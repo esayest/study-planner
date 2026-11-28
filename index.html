@@ -1014,10 +1014,35 @@ input, select, textarea, button {
   scrollbar-width: none;
 }
 
-/* Lock app shell to viewport on screen (fallback 100vh for older browsers, 100dvh for mobile URL bars) */
-html, body {
+:root {
+  --app-height: 100dvh;
+}
+
+/* Lock app shell to viewport on screen (supporting dynamic viewport height, iOS -webkit-fill-available & safe areas) */
+html {
+  height: 100%;
+  -webkit-text-size-adjust: 100% !important;
+  text-size-adjust: 100% !important;
+}
+
+body {
+  height: 100%;
   height: 100vh;
+  height: 100svh;
   height: 100dvh;
+  height: var(--app-height, 100dvh) !important;
+  max-height: var(--app-height, 100dvh) !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  position: relative !important;
+}
+
+@supports (-webkit-touch-callout: none) {
+  body {
+    height: -webkit-fill-available;
+    height: var(--app-height, -webkit-fill-available) !important;
+    max-height: var(--app-height, -webkit-fill-available) !important;
+  }
 }
 
 #editor-nav-tabs,
@@ -1030,7 +1055,7 @@ html, body {
 #editor-content-panel {
   min-height: 0 !important;
   -webkit-overflow-scrolling: touch;
-  padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 24px)) !important;
 }
 
 .editor-tab-btn {
@@ -1078,19 +1103,49 @@ html, body {
 }
 
 @media (max-width: 1023px) {
+  #app-header {
+    padding-top: max(0.5rem, env(safe-area-inset-top, 0.5rem)) !important;
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0.75rem)) !important;
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0.75rem)) !important;
+  }
+  #main-app-container {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
+  }
+  #editor-panel-wrapper,
+  #preview-panel-wrapper {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
+  }
+  #editor-content-panel {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 24px)) !important;
+  }
   #editor-fullscreen-divider,
   #btn-editor-fullscreen {
     display: none !important;
   }
   #pdf-preview-scroll {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
     overflow-x: auto !important;
     overflow-y: auto !important;
-    padding: 0.75rem 0.5rem 0 0.5rem !important;
+    padding: 0.75rem 0.5rem calc(7rem + env(safe-area-inset-bottom, 24px)) 0.5rem !important;
     touch-action: pan-x pan-y;
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
   }
   #pdf-preview-container {
-    margin: 0 auto calc(6rem + env(safe-area-inset-bottom, 0px)) auto !important;
+    margin: 0 auto calc(7rem + env(safe-area-inset-bottom, 24px)) auto !important;
   }
   .a4-page {
     margin-bottom: 1.25rem !important;
@@ -1778,7 +1833,10 @@ body.auth-locked.auth-light {
 /* بهینه‌سازی ریسپانسیو و ضد سرریز مودال‌های دانش‌آموزان و مشاوران در موبایل */
 #students-manager-modal,
 #admin-counselors-modal {
-  padding: 0.5rem !important;
+  padding: max(0.5rem, env(safe-area-inset-top, 0.5rem)) 0.5rem calc(2.5rem + env(safe-area-inset-bottom, 24px)) 0.5rem !important;
+  height: 100% !important;
+  height: var(--app-height, 100dvh) !important;
+  max-height: var(--app-height, 100dvh) !important;
   overflow-y: auto !important;
   overscroll-behavior: contain !important;
   -webkit-overflow-scrolling: touch;
@@ -1795,9 +1853,8 @@ body.auth-locked.auth-light {
 #admin-counselors-modal > div {
   margin-top: auto !important;
   margin-bottom: auto !important;
-  height: 86dvh;
-  max-height: calc(100dvh - 1rem) !important;
-  max-height: calc(100vh - 1rem);
+  height: auto !important;
+  max-height: calc(var(--app-height, 100dvh) - 2.5rem - env(safe-area-inset-bottom, 24px)) !important;
   width: 100% !important;
 }
 
@@ -1824,9 +1881,55 @@ body.auth-locked.auth-light {
   background: rgba(148, 163, 184, 0.4);
   border-radius: 9999px;
 }
+
+/* بهینه‌سازی ریسپانسیو و ضد سرریز صفحه ورود در مرورگرهای موبایل با نوار آدرس پایینی */
+#auth-login-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  height: 100% !important;
+  height: 100vh !important;
+  height: 100svh !important;
+  height: 100dvh !important;
+  height: var(--app-height, 100dvh) !important;
+  max-height: var(--app-height, 100dvh) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  padding-top: max(1rem, env(safe-area-inset-top, 1rem)) !important;
+  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 24px)) !important;
+  padding-left: max(1rem, env(safe-area-inset-left, 1rem)) !important;
+  padding-right: max(1rem, env(safe-area-inset-right, 1rem)) !important;
+  box-sizing: border-box !important;
+}
+
+#auth-card {
+  margin-top: auto !important;
+  margin-bottom: auto !important;
+  flex-shrink: 0 !important;
+  width: 100% !important;
+  max-width: 28rem !important;
+}
+
+@media (max-height: 680px) {
+  #auth-card {
+    padding: 1.25rem 1.25rem !important;
+  }
+  #auth-card .mb-6 {
+    margin-bottom: 0.875rem !important;
+  }
+  #auth-logo-badge {
+    width: 3.75rem !important;
+    height: 3.75rem !important;
+    margin-bottom: 0.5rem !important;
+  }
+}
   </style>
 </head>
-<body class="auth-locked bg-slate-900 text-slate-800 antialiased h-screen h-dvh overflow-hidden flex flex-col selection:bg-amber-500 selection:text-white">
+<body class="auth-locked bg-slate-900 text-slate-800 antialiased overflow-hidden flex flex-col selection:bg-amber-500 selection:text-white">
 
   <!-- ==================== صفحه ورود اختصاصی آکادمی (SHA-256 Auth) ==================== -->
   <div id="auth-login-overlay" class="fixed inset-0 z-[99999] bg-slate-950/95 backdrop-blur-2xl flex items-center justify-center p-4 overflow-y-auto selection:bg-amber-500 selection:text-white" dir="rtl">
@@ -2183,6 +2286,18 @@ body.auth-locked.auth-light {
 (function () {
   'use strict';
 
+  // اندازه‌گیری بلادرنگ ارتفاع بصری ویوپورت جهت جلوگیری از برش صفحه توسط نوار آدرس پایینی مرورگرهای موبایل
+  function updateAppViewportHeight() {
+    if (typeof window === 'undefined') return;
+    const vh = (window.visualViewport && typeof window.visualViewport.height === 'number')
+      ? Math.round(window.visualViewport.height)
+      : window.innerHeight;
+    if (vh > 0 && typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.style.setProperty('--app-height', `${vh}px`);
+    }
+  }
+  updateAppViewportHeight();
+
   // Disable DevTools shortcuts (F12, Ctrl+Shift+I/J/C, Ctrl+U)
   document.addEventListener('keydown', (e) => {
     const isModifier = e.ctrlKey || e.metaKey;
@@ -2259,7 +2374,7 @@ body.auth-locked.auth-light {
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '1.1.25';
+  const APP_VERSION = '1.1.34';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {
@@ -3982,7 +4097,17 @@ body.auth-locked.auth-light {
   let pendingCloudSync = false;
   let cloudSaveTimeout = null;
   let isCloudSyncInFlight = false;
+  let cloudSyncInFlightPromise = null;
+  let localEditVersion = 0;
   let authReadyPromise = Promise.resolve();
+
+  async function waitForInFlightCloudSync() {
+    while (cloudSyncInFlightPromise) {
+      try {
+        await cloudSyncInFlightPromise;
+      } catch (e) {}
+    }
+  }
 
   function getScopedStorageKey(baseKey) {
     const uid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : '';
@@ -4103,6 +4228,7 @@ body.auth-locked.auth-light {
   }
 
   function debouncedSaveToLocalStorage(state, delay = 400) {
+    localEditVersion++;
     if (saveStorageTimeout) {
       clearTimeout(saveStorageTimeout);
     }
@@ -4891,14 +5017,24 @@ body.auth-locked.auth-light {
       const hadCorruptData = Boolean(corruptStorageBackupInfo);
       if (hadCorruptData) {
         appState = getInitialState();
+      } else if (saved) {
+        appState = normalizeState(saved);
       } else {
-        appState = normalizeState(saved || getSampleState());
+        appState = getInitialState();
       }
 
       bindGlobalEvents();
       activeTab = 'cover';
       updateEditorTabButtons('cover');
-      renderAll();
+      resetPlannerBudgets();
+      resetStudentBudgets();
+      resetReportBudgets();
+      resetPlannerCopying();
+      renderEditorPanel();
+      renderPreviewPages();
+      if (saved && !hadCorruptData) {
+        saveCurrentToLocalStorage(appState);
+      }
 
       if (hadCorruptData && corruptStorageBackupInfo) {
         const backupData = corruptStorageBackupInfo;
@@ -4966,7 +5102,7 @@ body.auth-locked.auth-light {
     } catch (e) {
       console.error('Error during initApp:', e);
       try {
-        appState = normalizeState(getSampleState());
+        appState = getInitialState();
         renderEditorPanel();
         renderPreviewPages();
       } catch (err2) {
@@ -5015,6 +5151,7 @@ body.auth-locked.auth-light {
 
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       const handleResizeOrOrientation = () => {
+        updateAppViewportHeight();
         if (typeof document !== 'undefined' && document.body && document.body.classList.contains('is-printing')) {
           return;
         }
@@ -5050,10 +5187,16 @@ body.auth-locked.auth-light {
         }
       };
 
-      window.addEventListener('resize', handleResizeOrOrientation);
+      window.addEventListener('resize', handleResizeOrOrientation, { passive: true });
       window.addEventListener('orientationchange', () => {
-        setTimeout(handleResizeOrOrientation, 100);
+        updateAppViewportHeight();
+        setTimeout(handleResizeOrOrientation, 80);
+        setTimeout(handleResizeOrOrientation, 250);
       });
+      if (typeof window !== 'undefined' && window.visualViewport) {
+        window.visualViewport.addEventListener('resize', handleResizeOrOrientation, { passive: true });
+        window.visualViewport.addEventListener('scroll', updateAppViewportHeight, { passive: true });
+      }
       window.addEventListener('beforeprint', () => {
         if (typeof document !== 'undefined' && document.body && document.body.classList.contains('is-printing')) {
           return;
@@ -5080,7 +5223,33 @@ body.auth-locked.auth-light {
 
       // همگام‌سازی بلادرنگ بین چند تب باز در مرورگر (Cross-Tab Synchronization)
       window.addEventListener('storage', (e) => {
-        if (e.key !== getScopedStorageKey(STORAGE_KEY_CURRENT) || !e.newValue) return;
+        const currentKey = getScopedStorageKey(STORAGE_KEY_CURRENT);
+        const activeStudentKey = getActiveStudentStorageKey();
+        const dirtyKey = getDirtyCloudStorageKey();
+
+        // ۱. همگام‌سازی تغییر پرونده فعال در تب دیگر
+        if (activeStudentKey && e.key === activeStudentKey) {
+          activeStudentId = e.newValue || null;
+          const cachedStudent = activeStudentId ? studentsListCache.find(s => s.id === activeStudentId) : null;
+          if (cachedStudent) {
+            activeStudentCounselorId = cachedStudent.counselor_id || null;
+          }
+          if (dirtyKey) {
+            try { pendingCloudSync = localStorage.getItem(dirtyKey) === '1'; } catch (err) {}
+          }
+          updateActiveStudentBarUI();
+          return;
+        }
+
+        // ۲. همگام‌سازی پرچم تغییرات ابری در تب دیگر
+        if (dirtyKey && e.key === dirtyKey) {
+          pendingCloudSync = e.newValue === '1';
+          updateActiveStudentBarUI();
+          return;
+        }
+
+        // ۳. همگام‌سازی محتوای برنامه مطالعاتی جاری
+        if (e.key !== currentKey || !e.newValue) return;
         try {
           cancelPendingSave();
           const remoteData = JSON.parse(e.newValue);
@@ -5090,6 +5259,20 @@ body.auth-locked.auth-light {
           const remoteUpdated = remoteData?.meta?.updatedAt || '';
           if (remoteUpdated && remoteUpdated === localUpdated) return;
 
+          // بازخوانی همزمان پرونده فعال و پرچم ابری جهت جلوگیری از بازنویسی اشتباه دانش‌آموز دیگر
+          if (activeStudentKey) {
+            try {
+              activeStudentId = localStorage.getItem(activeStudentKey) || null;
+              const cachedStudent = activeStudentId ? studentsListCache.find(s => s.id === activeStudentId) : null;
+              if (cachedStudent) {
+                activeStudentCounselorId = cachedStudent.counselor_id || null;
+              }
+            } catch (err) {}
+          }
+          if (dirtyKey) {
+            try { pendingCloudSync = localStorage.getItem(dirtyKey) === '1'; } catch (err) {}
+          }
+
           resetPlannerCopying();
           resetPlannerBudgets();
           resetStudentBudgets();
@@ -5097,8 +5280,10 @@ body.auth-locked.auth-light {
           cachedMeasuredHeights = {};
           try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
           appState = normalizeState(remoteData);
+          localEditVersion++;
           renderEditorPanel(true);
           renderPreviewPages();
+          updateActiveStudentBarUI();
           showToast('برنامه با تغییرات اعمال‌شده در تب دیگر همگام شد.', 'info');
         } catch (err) {
           console.warn('خطا در همگام‌سازی بین تب‌ها:', err);
@@ -5364,7 +5549,7 @@ body.auth-locked.auth-light {
         parent.style.width = `${Math.round(1122.5 * currentZoom)}px`;
         parent.style.height = `${Math.round(unscaledHeight * currentZoom)}px`;
         parent.style.position = 'relative';
-        parent.style.margin = isMobile ? '0 auto 6rem auto' : '0 auto 3rem auto';
+        parent.style.margin = isMobile ? '0 auto calc(7rem + env(safe-area-inset-bottom, 24px)) auto' : '0 auto 3rem auto';
         parent.style.flexShrink = '0';
       }
     }
@@ -5825,7 +6010,7 @@ body.auth-locked.auth-light {
         const selectedTheme = btn.getAttribute('data-theme') || 'navy';
         if (appState.meta.theme !== selectedTheme) {
           appState.meta.theme = selectedTheme;
-          saveCurrentToLocalStorage(appState);
+          debouncedSaveToLocalStorage(appState);
           renderEditorPanel();
           renderPreviewPages();
           showToast(selectedTheme === 'pink' ? 'تم صورتی و سرخابی فعال شد.' : 'تم سرمه‌ای (کلاسیک) فعال شد.', 'info');
@@ -10729,6 +10914,11 @@ body.auth-locked.auth-light {
           data.planner = appState.planner;
         }
 
+        // اگر تغییراتی روی دانش‌آموز قبلی در صف بوده ابتدا با اطلاعات همان دانش‌آموز ذخیره شود
+        if (currentAuthSession && activeStudentId && pendingCloudSync) {
+          await flushCloudSync({ silent: true });
+        }
+        await waitForInFlightCloudSync();
         cancelPendingSave();
         cachedMeasuredHeights = {};
         resetPlannerBudgets();
@@ -11097,6 +11287,9 @@ body.auth-locked.auth-light {
 
     // ==================== پشتیبانی از Progressive Web App (PWA) ====================
   function initPWA() {
+    if (initPWA._initialized) return;
+    initPWA._initialized = true;
+
     if ('serviceWorker' in navigator && typeof window !== 'undefined' && window.location) {
       const hostname = window.location.hostname || '';
       const isLocalhost = Boolean(
@@ -11329,7 +11522,24 @@ body.auth-locked.auth-light {
 
   async function flushCloudSync({ silent = true } = {}) {
     const sb = initSupabaseClient();
-    if (!sb || !currentAuthSession || !activeStudentId || !pendingCloudSync || isCloudSyncInFlight) {
+    if (!sb || !currentAuthSession || !activeStudentId) {
+      return { ok: false, skipped: true };
+    }
+
+    // منتظر پایان هرگونه همگام‌سازی ابری در حال اجرا می‌مانیم تا از مسابقه همزمانی جلوگیری شود
+    while (cloudSyncInFlightPromise) {
+      try {
+        await cloudSyncInFlightPromise;
+      } catch (e) {}
+      if (!pendingCloudSync || !activeStudentId) {
+        if (!silent) {
+          showToast('برنامه با موفقیت در سایت ذخیره شد.', 'success');
+        }
+        return { ok: true, alreadySynced: true };
+      }
+    }
+
+    if (!pendingCloudSync) {
       return { ok: false, skipped: true };
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -11337,52 +11547,91 @@ body.auth-locked.auth-light {
       return { ok: false, offline: true };
     }
 
-    isCloudSyncInFlight = true;
-    updateActiveStudentBarUI();
-    showToast('در حال ذخیره برنامه...', 'info');
-    try {
-      const payload = buildStudentRowPayload(appState);
-      const ownerId = activeStudentCounselorId || (currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null);
-      const dupStudent = findDuplicateStudentByName(payload.full_name, { excludeStudentId: activeStudentId, counselorId: ownerId });
-      if (dupStudent) {
-        setCloudDirtyFlag(true);
-        showToast(`دانش‌آموزی با نام «${payload.full_name}» از قبل در لیست شما وجود دارد.`, 'warning');
-        return { ok: false, duplicateName: true };
-      }
-      payload.updated_at = new Date().toISOString();
-      const { data, error } = await sb
-        .from('students')
-        .update(payload)
-        .eq('id', activeStudentId)
-        .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, updated_at')
-        .maybeSingle();
+    const syncStudentId = activeStudentId;
+    const syncVersion = localEditVersion;
 
-      if (error) throw error;
-      if (!data) {
-        setActiveStudentTracking(null);
-        return { ok: false, notFound: true };
-      }
-
-      setCloudDirtyFlag(false);
-      const idx = studentsListCache.findIndex(item => item.id === data.id);
-      if (idx >= 0) {
-        studentsListCache[idx] = { ...studentsListCache[idx], ...data };
-      }
-      showToast('برنامه با موفقیت در سایت ذخیره شد.', 'success');
-      return { ok: true, data };
-    } catch (err) {
-      console.warn('[Cloud Sync]', err);
-      setCloudDirtyFlag(true);
-      if (err && (err.code === '23505' || String(err.message || '').includes('duplicate key'))) {
-        showToast('دانش‌آموزی با این نام از قبل در لیست شما وجود دارد.', 'warning');
-      } else if (!silent) {
-        showToast('خطا در همگام‌سازی با سرور: تغییرات به‌صورت محلی ذخیره شدند.', 'warning');
-      }
-      return { ok: false, error: err };
-    } finally {
-      isCloudSyncInFlight = false;
+    const syncExecution = (async () => {
+      isCloudSyncInFlight = true;
       updateActiveStudentBarUI();
-    }
+      if (!silent) {
+        showToast('در حال ذخیره برنامه...', 'info');
+      }
+
+      try {
+        const payload = buildStudentRowPayload(appState);
+        const ownerId = activeStudentCounselorId || (currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null);
+        const dupStudent = findDuplicateStudentByName(payload.full_name, { excludeStudentId: syncStudentId, counselorId: ownerId });
+        if (dupStudent) {
+          if (activeStudentId === syncStudentId) {
+            setCloudDirtyFlag(true);
+          }
+          showToast(`دانش‌آموزی با نام «${payload.full_name}» از قبل در لیست شما وجود دارد.`, 'warning');
+          return { ok: false, duplicateName: true };
+        }
+
+        payload.updated_at = new Date().toISOString();
+        const { data, error } = await sb
+          .from('students')
+          .update(payload)
+          .eq('id', syncStudentId)
+          .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, updated_at')
+          .maybeSingle();
+
+        if (error) throw error;
+        if (!data) {
+          // فقط در صورتی که پرونده فعال جاری هنوز همان پرونده در حال ارسال باشد ردگیری پاک شود
+          if (activeStudentId === syncStudentId) {
+            setActiveStudentTracking(null);
+          }
+          return { ok: false, notFound: true };
+        }
+
+        const idx = studentsListCache.findIndex(item => item.id === syncStudentId);
+        if (idx >= 0) {
+          studentsListCache[idx] = { ...studentsListCache[idx], ...data };
+        }
+
+        // فقط در صورت انطباق شناسه پرونده فعال و نسخه ویرایش محلی، نشانگر ابری پاک شود
+        if (activeStudentId === syncStudentId) {
+          if (localEditVersion === syncVersion) {
+            setCloudDirtyFlag(false);
+            if (!silent) {
+              showToast('برنامه با موفقیت در سایت ذخیره شد.', 'success');
+            }
+          } else {
+            // ویرایش‌های جدیدی در حین آپلود در فرم ثبت شده است؛ پرچم حفظ شده و بلافاصله همگام‌سازی تریگر می‌شود
+            setCloudDirtyFlag(true);
+            if (cloudSaveTimeout) {
+              clearTimeout(cloudSaveTimeout);
+              cloudSaveTimeout = null;
+            }
+            setTimeout(() => {
+              flushCloudSync({ silent: true });
+            }, 50);
+          }
+        }
+
+        return { ok: true, data };
+      } catch (err) {
+        console.warn('[Cloud Sync]', err);
+        if (activeStudentId === syncStudentId) {
+          setCloudDirtyFlag(true);
+        }
+        if (err && (err.code === '23505' || String(err.message || '').includes('duplicate key'))) {
+          showToast('دانش‌آموزی با این نام از قبل در لیست شما وجود دارد.', 'warning');
+        } else if (!silent) {
+          showToast('خطا در همگام‌سازی با سرور: تغییرات به‌صورت محلی ذخیره شدند.', 'warning');
+        }
+        return { ok: false, error: err };
+      } finally {
+        isCloudSyncInFlight = false;
+        cloudSyncInFlightPromise = null;
+        updateActiveStudentBarUI();
+      }
+    })();
+
+    cloudSyncInFlightPromise = syncExecution;
+    return syncExecution;
   }
 
   async function loadCurrentUserProfile(user) {
@@ -11548,6 +11797,7 @@ body.auth-locked.auth-light {
     const sb = initSupabaseClient();
     if (!sb || !studentId) return;
     await flushCloudSync({ silent: true });
+    await waitForInFlightCloudSync();
     try {
       const { data, error } = await sb
         .from('students')
@@ -11623,6 +11873,7 @@ body.auth-locked.auth-light {
       }
 
       await flushCloudSync({ silent: true });
+      await waitForInFlightCloudSync();
       const { data, error } = await sb
         .from('students')
         .insert(insertPayload)
@@ -11656,6 +11907,7 @@ body.auth-locked.auth-light {
       updateActiveStudentBarUI();
       return null;
     }
+    await waitForInFlightCloudSync();
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setCloudDirtyFlag(true);
       updateActiveStudentBarUI();
@@ -11664,9 +11916,6 @@ body.auth-locked.auth-light {
     }
 
     try {
-      // اگر تغییراتی روی دانش‌آموز قبلی در صف بوده ابتدا ذخیره شود
-      await flushCloudSync({ silent: true });
-
       // اطمینان از تازه‌بودن لیست دانش‌آموزان
       if (studentsListCache.length === 0) {
         await fetchStudentsList();
@@ -11989,6 +12238,7 @@ body.auth-locked.auth-light {
     })();
 
     activeStudentId = savedActiveId;
+    activeStudentCounselorId = currentUserProfile ? currentUserProfile.id : null;
     pendingCloudSync = hadDirtyFlag;
 
     const savedDraft = loadCurrentFromLocalStorage();
@@ -11996,14 +12246,17 @@ body.auth-locked.auth-light {
     if (hadRealDraft && savedDraft) {
       appState = normalizeState(savedDraft);
       renderAll();
+    } else if (!hadRealDraft && pendingCloudSync) {
+      setCloudDirtyFlag(false);
     }
     updateActiveStudentBarUI();
 
     const list = await fetchStudentsList();
     if (!currentAuthSession || currentAuthSession.user.id !== uid) return;
 
-    if (pendingCloudSync && activeStudentId) {
+    if (hadRealDraft && pendingCloudSync && activeStudentId) {
       await flushCloudSync({ silent: true });
+      await waitForInFlightCloudSync();
       return;
     }
 
@@ -12015,7 +12268,7 @@ body.auth-locked.auth-light {
       return;
     }
 
-    if (activeStudentId && !list.some(s => s.id === activeStudentId)) {
+    if (activeStudentId && list.length > 0 && !list.some(s => s.id === activeStudentId)) {
       if (typeof navigator === 'undefined' || navigator.onLine !== false) {
         setActiveStudentTracking(null);
       }
@@ -12234,8 +12487,15 @@ body.auth-locked.auth-light {
           currentAuthSession = null;
           currentUserProfile = null;
           activeStudentId = null;
+          activeStudentCounselorId = null;
           studentsListCache = [];
           pendingCloudSync = false;
+          cancelPendingSave();
+          appState = getInitialState();
+          const pdfWrapper = document.getElementById('pdf-pages-wrapper');
+          if (pdfWrapper) pdfWrapper.innerHTML = '';
+          const editorPanel = document.getElementById('editor-content-panel');
+          if (editorPanel) editorPanel.innerHTML = '';
           applyLockedUI();
         } else if (event === 'TOKEN_REFRESHED' && session) {
           currentAuthSession = session;
@@ -12256,8 +12516,50 @@ body.auth-locked.auth-light {
           return false;
         }
         if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-          const { data: userCheck, error: userErr } = await sb.auth.getUser();
-          if (userErr || !userCheck || !userCheck.user) {
+          let userCheck = null;
+          let userErr = null;
+          try {
+            const res = await sb.auth.getUser();
+            userCheck = res.data;
+            userErr = res.error;
+          } catch (fetchErr) {
+            userErr = fetchErr;
+          }
+
+          if (userErr) {
+            // تفکیک خطاهای قطعی احراز هویت (۴۰۱ / ۴۰۳) از خطاهای گذرا، شبکه، سرور ۵xx یا خطاهای تلاش مجدد Supabase
+            const isRetryable = Boolean(
+              (typeof window !== 'undefined' && window.supabase && typeof window.supabase.isAuthRetryableFetchError === 'function' && window.supabase.isAuthRetryableFetchError(userErr)) ||
+              userErr.name === 'AuthRetryableFetchError'
+            );
+            const status = Number(userErr.status) || 0;
+            const isServer5xx = status >= 500 && status < 600;
+            const isNetworkError = status === 0 || !userErr.status || (() => {
+              const msg = String(userErr.message || '').toLowerCase();
+              const name = String(userErr.name || '').toLowerCase();
+              return msg.includes('fetch') || msg.includes('network') || msg.includes('abort') || msg.includes('timeout') || name.includes('abort') || name.includes('typeerror');
+            })();
+
+            const isDefinitiveAuth = !isRetryable && !isServer5xx && !isNetworkError && (
+              status === 401 ||
+              status === 403 ||
+              (status === 400 && (() => {
+                const code = String(userErr.code || userErr.error_description || userErr.message || '').toLowerCase();
+                return code.includes('invalid') || code.includes('expired') || code.includes('not_found') || code.includes('token') || code.includes('jwt') || code.includes('grant');
+              })())
+            );
+
+            if (isDefinitiveAuth) {
+              console.warn('[Auth] Definitive authentication error:', userErr);
+              try { await sb.auth.signOut(); } catch (e) {}
+              applyLockedUI();
+              return false;
+            } else {
+              // خطای گذرای شبکه، پورتال کپتیو یا سرور ۵xx: نشست معتبر محلی حفظ شده و برنامه در حالت آفلاین باز می‌شود
+              console.warn('[Auth] Transient network/server error verifying session. Keeping cached session for offline mode:', userErr);
+            }
+          } else if (!userCheck || !userCheck.user) {
+            console.warn('[Auth] User object missing from server response. Signing out.');
             try { await sb.auth.signOut(); } catch (e) {}
             applyLockedUI();
             return false;
@@ -12266,6 +12568,14 @@ body.auth-locked.auth-light {
         await applyAuthenticatedUI(session);
         return true;
       } catch (e) {
+        console.warn('[Auth] Unexpected error during authentication startup:', e);
+        try {
+          const { data } = await sb.auth.getSession();
+          if (data && data.session) {
+            await applyAuthenticatedUI(data.session);
+            return true;
+          }
+        } catch (innerErr) {}
         applyLockedUI();
         return false;
       }
@@ -12275,9 +12585,11 @@ body.auth-locked.auth-light {
   // ==================== راه‌اندازی (Init) ====================
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
+      initPWA();
       initAuthSystem();
     });
   } else {
+    initPWA();
     initAuthSystem();
   }
 })();

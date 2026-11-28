@@ -2,66 +2,52 @@
  * Service Worker for Study Planner PWA
  * آکادمی دکتر شهروز فروتن کیا
  * طراح و توسعه‌دهنده: محمد شکیبا (Mohammad Shakiba)
- * نسخه: 1.1.25
+ * نسخه: 1.1.34
  */
 
-const CACHE_NAME = 'study-planner-pwa-v1.1.25';
+const CACHE_NAME = 'study-planner-pwa-v1.1.34';
 
-const PRECACHE_ASSETS = [
+// فایل‌های حیاتی مورد نیاز برنامه در حالت آفلاین
+const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './js/tailwindcss.js',
   './js/supabase.min.js',
-  './assets/Study Planner App Icon.png',
-  './assets/academy-logo-transparent.png',
-  './assets/academy-logo-dark-transparent.png',
-  './assets/academy-logo.png',
-  './assets/academy-logo-dark.png',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-512.png',
   './assets/icons/apple-touch-icon.png',
-  './assets/icons/favicon-32.png',
-  './assets/fonts/dana-regular.woff2',
-  './assets/fonts/dana-medium.woff2',
-  './assets/fonts/dana-bold.woff2',
-  './assets/fonts/dana-demibold.woff2',
-  './assets/fonts/dana-extrabold.woff2',
-  './assets/fonts/dana-black.woff2',
-  './assets/fonts/dana-light.woff2',
-  './assets/fonts/dana-thin.woff2',
-  './assets/fonts/dana-ultrabold.woff2',
-  './assets/fonts/dana-regularitalic.woff2',
-  './assets/fonts/dana-mediumitalic.woff2',
-  './assets/fonts/dana-bolditalic.woff2',
-  './assets/fonts/dana-demibolditalic.woff2',
-  './assets/fonts/dana-extrabolditalic.woff2',
-  './assets/fonts/dana-blackitalic.woff2',
-  './assets/fonts/dana-lightitalic.woff2',
-  './assets/fonts/dana-thinitalic.woff2',
-  './assets/fonts/dana-ultrabolditalic.woff2',
-  './assets/fonts/Estedad-Arabic.woff2',
-  './assets/fonts/Estedad-Latin.woff2',
-  './assets/fonts/PeydaWeb-Regular.woff2',
-  './assets/fonts/PeydaWeb-Medium.woff2',
-  './assets/fonts/PeydaWeb-SemiBold.woff2',
-  './assets/fonts/PeydaWeb-Bold.woff2',
-  './assets/fonts/PeydaWeb-ExtraBold.woff2',
-  './assets/fonts/PeydaWeb-Black.woff2',
-  './assets/fonts/PeydaWeb-Light.woff2',
-  './assets/fonts/PeydaWeb-ExtraLight.woff2',
-  './assets/fonts/PeydaWeb-Thin.woff2'
+  './assets/icons/favicon-32.png'
+];
+
+// فایل‌های کمکی و اختیاری (شکست کش این موارد مانع کارکرد هسته نمی‌شود)
+const OPTIONAL_ASSETS = [
+  './index-mobile-standalone.html'
 ];
 
 // مرحله نصب (Installation & Pre-caching)
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_ASSETS).catch((err) => {
-        console.warn('Some assets could not be pre-cached during install:', err);
-      });
-    }).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then(async (cache) => {
+      // ۱. کش کردن فایل‌های حیاتی و اصلی: در صورت بروز هرگونه خطا در این مرحله،
+      // پرامیس ریجکت شده و نصب متوقف می‌شود تا سرویس‌ورکر و کش معتبر قبلی فعال باقی بماند.
+      await cache.addAll(CORE_ASSETS);
+
+      // ۲. کش کردن دارایی‌های اختیاری: با Promise.allSettled مدیریت می‌شود تا شکست آنها به هسته آسیب نزند
+      if (OPTIONAL_ASSETS.length > 0) {
+        await Promise.allSettled(
+          OPTIONAL_ASSETS.map((asset) =>
+            cache.add(asset).catch((err) => {
+              console.warn('[SW] Optional asset pre-cache skipped:', asset, err);
+            })
+          )
+        );
+      }
+
+      // تنها پس از اطمینان کامل از ذخیره شدن دارایی‌های حیاتی، سرویس‌ورکر جدید آماده فعال‌سازی می‌شود
+      await self.skipWaiting();
+    })
   );
 });
 
