@@ -1983,7 +1983,12 @@ body.auth-locked.auth-light {
 }
 
 /* بهینه‌سازی ریسپانسیو و ضد سرریز صفحه ورود در مرورگرهای موبایل با نوار آدرس پایینی */
-#auth-login-overlay {
+#auth-login-overlay.hidden,
+body:not(.auth-locked) #auth-login-overlay {
+  display: none !important;
+}
+
+body.auth-locked #auth-login-overlay:not(.hidden) {
   position: fixed !important;
   inset: 0 !important;
   height: 100% !important;
@@ -12424,7 +12429,10 @@ body.auth-locked.auth-light {
     document.body.classList.remove('auth-locked');
     document.body.classList.remove('auth-light');
     const overlay = document.getElementById('auth-login-overlay');
-    if (overlay) overlay.classList.add('hidden');
+    if (overlay) {
+      overlay.classList.add('hidden');
+      overlay.style.setProperty('display', 'none', 'important');
+    }
     syncAuthColorScheme();
 
     startApplication();
@@ -12439,7 +12447,10 @@ body.auth-locked.auth-light {
     closeAdminCounselorsModal();
     document.body.classList.add('auth-locked');
     const overlay = document.getElementById('auth-login-overlay');
-    if (overlay) overlay.classList.remove('hidden');
+    if (overlay) {
+      overlay.classList.remove('hidden');
+      overlay.style.removeProperty('display');
+    }
     syncAuthColorScheme();
     updateHeaderAccountUI();
 
@@ -12450,6 +12461,9 @@ body.auth-locked.auth-light {
   }
 
   function initAuthSystem() {
+    if (initAuthSystem._initialized) return;
+    initAuthSystem._initialized = true;
+
     const loginForm = document.getElementById('auth-login-form');
     const userInput = document.getElementById('auth-username');
     const passInput = document.getElementById('auth-password');
@@ -12584,10 +12598,8 @@ body.auth-locked.auth-light {
     if (sb && sb.auth) {
       sb.auth.onAuthStateChange((event, session) => {
         if (event === 'SIGNED_OUT') {
-          // فقط در صورتی که کاربری واقعاً وارد شده بود (نه رویداد SIGNED_OUT میانی هنگام ورود)
-          // Supabase هنگام signInWithPassword ابتدا یک SIGNED_OUT داخلی می‌فرستد؛
-          // اگر currentAuthSession هنوز null باشد، یعنی این رویداد میانی است و نباید UI را پاک کنیم.
-          const wasActuallySignedIn = Boolean(currentAuthSession);
+          // فقط در صورتی که کاربری واقعاً در حال حاضر نشست معتبر داشته باشد عملیات خروج انجام شود
+          if (!currentAuthSession) return;
           currentAuthSession = null;
           currentUserProfile = null;
           activeStudentId = null;
@@ -12595,13 +12607,11 @@ body.auth-locked.auth-light {
           studentsListCache = [];
           pendingCloudSync = false;
           cancelPendingSave();
-          if (wasActuallySignedIn) {
-            appState = getInitialState();
-            const pdfWrapper = document.getElementById('pdf-pages-wrapper');
-            if (pdfWrapper) pdfWrapper.innerHTML = '';
-            const editorPanel = document.getElementById('editor-content-panel');
-            if (editorPanel) editorPanel.innerHTML = '';
-          }
+          appState = getInitialState();
+          const pdfWrapper = document.getElementById('pdf-pages-wrapper');
+          if (pdfWrapper) pdfWrapper.innerHTML = '';
+          const editorPanel = document.getElementById('editor-content-panel');
+          if (editorPanel) editorPanel.innerHTML = '';
           applyLockedUI();
         } else if (event === 'TOKEN_REFRESHED' && session) {
           currentAuthSession = session;
