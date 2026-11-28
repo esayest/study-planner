@@ -1,0 +1,96 @@
+# CURRENT_TASK.md
+
+> Single source of truth for the work currently authorized. Read this before touching code.
+> If this file says **IDLE**, **STOP**: do not edit, create, or delete application files until an
+> ACTIVE task with an explicit Allowed files list is defined.
+
+---
+
+## Status: IDLE
+
+**Last updated:** 2026-11-29
+**Active task:** None
+
+No implementation task is currently authorized. Do not edit application files, install
+packages, or refactor code until this section is replaced with an active task definition.
+
+---
+
+## How to use this file
+
+1. Replace the **Active task** section with exactly one task.
+2. List every file the agent may create or modify. Anything not listed is out of scope.
+3. State explicit acceptance criteria and the verification steps expected.
+4. Keep the task small enough to finish and verify in one pass.
+5. When the task is complete, move a one-line summary to **Completed** and set the status back
+   to **IDLE**.
+
+Rules:
+
+- One active task at a time.
+- Allowed files must be concrete paths (no broad globs such as `**/*`).
+- For `index.html` or `index-mobile-standalone.html`, name the **exact target functions**
+  under Allowed files as grep anchors, for example:
+  `` `index.html` — functions: `renderPlannerEditorHtml()`, `renderDayActionsSlotHtml()` ``.
+  Agents must not read either file in full.
+- Do not add dependencies unless the task explicitly says so.
+- Do not change public interfaces, data shapes, or print geometry unless the task requires it.
+- If the task conflicts with `docs/ARCHITECTURE.md`, stop and ask before proceeding.
+
+---
+
+## Active task template
+
+```markdown
+## Status: ACTIVE
+
+**Task:** <short title>
+**Last updated:** <YYYY-MM-DD>
+
+### Goal
+<What should be true when this is done? One or two sentences.>
+
+### Context
+<Relevant background, bug report, screenshots, expected behavior.>
+
+### Allowed files
+- `index.html` — functions: `<functionName()>`, `<helperName()>`; <why they must change>
+- `path/to/other.ext` — <why it must change>
+
+> For `index.html` / `index-mobile-standalone.html`, always list exact function names. They are
+> the agent's grep anchors and prevent it from reading the 1–2 MB file in full.
+
+### Out of scope
+- <Files/features that must not be touched.>
+
+### Acceptance criteria
+- [ ] <Observable behavior 1>
+- [ ] <Observable behavior 2>
+- [ ] Existing saved drafts / imported JSON still load
+- [ ] Print preview remains correct (A4 landscape, no clipping)
+
+### Verification
+- [ ] `npm start` and manual smoke test of the affected flow
+- [ ] Reload restores the draft from `localStorage`
+- [ ] <Any additional checks required by the task>
+
+### Notes
+<Constraints, edge cases, links, credentials availability, etc.>
+```
+
+---
+
+## Verification baseline
+
+This repository currently has **no** `typecheck`, `lint`, or test scripts. `package.json`
+exposes only `start`, `dev`, and `serve`. All code must remain plain JavaScript — never add
+TypeScript syntax to `.js` files or inline `<script>` blocks. See `docs/ARCHITECTURE.md` §13
+for the manual verification checklist.
+
+If a task adds automated checks, document the exact commands here and in `AGENTS.md`.
+
+---
+
+## Completed
+
+- **2026-11-29** — Bootstrapped `AGENTS.md`, `docs/ARCHITECTURE.md`, and `docs/CURRENT_TASK.md`.
