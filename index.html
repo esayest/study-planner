@@ -11499,15 +11499,31 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       .toLowerCase();
   }
 
-  function findDuplicateStudentByName(fullName, { excludeStudentId = null, counselorId = null } = {}) {
+  function findDuplicateStudentByName(fullName, { excludeStudentId = null, counselorId, preferredCounselorName = '', preferredCounselorId = null } = {}) {
     const targetKey = normalizeStudentNameKey(fullName);
     if (!targetKey) return null;
-    const ownerId = counselorId || activeStudentCounselorId || (currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null);
-    return studentsListCache.find(item => {
+    // فقط زمانی به مشاور فعال/کاربر جاری برمی‌گردیم که counselorId اصلاً پاس داده نشده باشد.
+    // counselorId === null به‌معنای جست‌وجوی سراسری (ادمین) است و نباید فیلتر مشاور اعمال شود.
+    const ownerId = counselorId === undefined
+      ? (activeStudentCounselorId || (currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null))
+      : counselorId;
+    const matches = studentsListCache.filter(item => {
       if (excludeStudentId && item.id === excludeStudentId) return false;
       if (ownerId && item.counselor_id && item.counselor_id !== ownerId) return false;
       return normalizeStudentNameKey(item.full_name) === targetKey;
-    }) || null;
+    });
+    if (matches.length <= 1) return matches[0] || null;
+    // چند مشاور دانش‌آموزی با همین نام دارند؛ ابتدا با نام مشاور و سپس با شناسه او تفکیک می‌کنیم.
+    const prefNameKey = normalizeStudentNameKey(preferredCounselorName);
+    if (prefNameKey) {
+      const byName = matches.find(item => item.counselor && normalizeStudentNameKey(item.counselor.display_name) === prefNameKey);
+      if (byName) return byName;
+    }
+    if (preferredCounselorId) {
+      const byId = matches.find(item => item.counselor_id === preferredCounselorId);
+      if (byId) return byId;
+    }
+    return matches[0];
   }
 
   function buildStudentRowPayload(state, counselorIdOverride) {
@@ -11932,7 +11948,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       const isCounselor = !currentUserProfile || currentUserProfile.role === 'counselor';
 
       // بررسی وجود دانش‌آموز با این نام در سرور
-      const dupStudent = findDuplicateStudentByName(studentName, { counselorId: isCounselor ? ownerId : null });
+      const dupStudent = findDuplicateStudentByName(studentName, {
+        counselorId: isCounselor ? ownerId : null,
+        preferredCounselorName: (clean.student && clean.student.counselorName) ? clean.student.counselorName : '',
+        preferredCounselorId: ownerId,
+      });
 
       if (dupStudent) {
         // ۱. دانش‌آموز با این نام از قبل در سرور وجود دارد: به‌روزرسانی برنامه و باز کردن آن
