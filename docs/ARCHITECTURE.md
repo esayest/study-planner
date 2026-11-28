@@ -64,6 +64,7 @@ on pushes to `main`.
 | `js/tailwindcss.js` | Self-hosted Tailwind runtime used by `index.html`. Do not edit. |
 | `js/supabase.min.js` | Self-hosted Supabase JS client used by `index.html`. Do not edit. |
 | `scripts/serve.mjs` | Zero-dependency static server (`npm start` / `npm run dev`). |
+| `scripts/check.mjs` | Zero-dependency syntax validator (`npm run check`) for JSON, JS/MJS, and inline scripts in `index.html`. |
 | `assets/fonts/` | Dana, Peyda, Estedad WOFF2 font families. |
 | `assets/icons/` | PWA icons and favicons. |
 | `assets/*.png` | Academy logos (light/dark, transparent variants). |
@@ -271,11 +272,16 @@ Cloud functions to know: `fetchStudentsList()`, `openStudentById()`, `createNewC
 ## 9. Local development and deployment
 
 ```bash
+npm run check      # node scripts/check.mjs
 npm start          # node scripts/serve.mjs --port 3000
 npm run dev        # same
 npm run serve      # default port 3000
 ```
 
+- `npm run check` validates `package.json` and `manifest.json` with `JSON.parse`, runs
+  `node --check` on `sw.js`, `scripts/serve.mjs`, and `scripts/check.mjs`, and compiles every
+  inline script in `index.html` with `node:vm` (including `custom-app-bundle`). It exits `0` on
+  success and `1` on failure.
 - Server binds `127.0.0.1` by default (`HOST` env var to override), supports `--port`/`PORT`,
   serves only GET/HEAD, blocks dotfiles and path traversal, and sends `Cache-Control: no-cache`.
 - There are **no dependencies** and no `node_modules` requirement.
@@ -339,9 +345,10 @@ See `AGENTS.md` → **Large File Protocol**.
 
 ## 13. Verification: current reality
 
-`package.json` currently defines **only** `start`, `dev`, and `serve`. There is **no**
-`typecheck`, `lint`, or test suite, and no TypeScript, ESLint, or test-runner configuration.
-Do not invent or install tooling unless the active task explicitly authorizes it.
+`package.json` defines `check`, `start`, `dev`, and `serve`. `npm run check` is a
+zero-dependency syntax validator; there is still **no** `typecheck`, `lint`, or test suite, and
+no TypeScript, ESLint, or test-runner configuration. Do not invent or install tooling unless
+the active task explicitly authorizes it.
 
 `AGENTS.md` intentionally does **not** require `npm run typecheck`, `npm run lint`, or test
 commands, because they do not exist. Never add TypeScript syntax (annotations, `interface`,
@@ -350,13 +357,14 @@ inline bundle and the entire app will stop working.
 
 Minimum verification for any change:
 
-1. `npm start` and open `http://localhost:3000`.
-2. Log in (or verify the auth gate still renders if credentials are unavailable).
-3. Exercise the affected editor tab(s) and confirm the live preview updates.
-4. Check print preview at A4 landscape; confirm no clipped/overflowing pages and hidden chrome.
-5. Reload and confirm the draft restores from `localStorage`.
-6. If cloud code changed, verify save/open/switch flows and the sync-status dot.
-7. If the service worker changed, bump `CACHE_NAME` and verify offline reload.
-8. Run `node --check scripts/serve.mjs` and `node --check sw.js` for syntax where relevant.
+1. `npm run check` and confirm exit code `0`.
+2. `npm start` and open `http://localhost:3000`.
+3. Log in (or verify the auth gate still renders if credentials are unavailable).
+4. Exercise the affected editor tab(s) and confirm the live preview updates.
+5. Check print preview at A4 landscape; confirm no clipped/overflowing pages and hidden chrome.
+6. Reload and confirm the draft restores from `localStorage`.
+7. If cloud code changed, verify save/open/switch flows and the sync-status dot.
+8. If the service worker changed, bump `CACHE_NAME` and verify offline reload.
+9. Run `node --check scripts/serve.mjs` and `node --check sw.js` for standalone syntax checks.
 
 If a task introduces a typecheck/lint/test command, update this section and `AGENTS.md`.

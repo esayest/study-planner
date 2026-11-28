@@ -6,13 +6,55 @@
 
 ---
 
-## Status: IDLE
+## Status: ACTIVE
 
-**Last updated:** 2026-11-29
-**Active task:** None
+**Task:** 001 — Add zero-dependency `npm run check` syntax validator
 
-No implementation task is currently authorized. Do not edit application files, install
-packages, or refactor code until this section is replaced with an active task definition.
+### Goal
+Add a zero-dependency Node script (`scripts/check.mjs`) wired to `npm run check` that validates JSON files, standalone JS/MJS files, and all inline JavaScript blocks inside `index.html` so syntax errors are caught immediately from the command line.
+
+### Context
+This repository uses vanilla JS inside a monolithic `index.html` (~1.1 MB) with no linter or build step. We need a fast, cross-platform (Windows/macOS/Linux), zero-dependency check script that catches broken JS/JSON syntax without reading `index.html` into an AI context window or modifying application files.
+
+### Allowed files
+- `scripts/check.mjs` — Create the new syntax-checking script (ES module, Node built-ins only).
+- `package.json` — Add `"check": "node scripts/check.mjs"` to `"scripts"` only.
+- `AGENTS.md` — Add `npm run check` as the first step in the `Verification` section.
+- `docs/ARCHITECTURE.md` — Add `scripts/check.mjs` to §3 (Repository map) and document `npm run check` in §9 and §13.
+
+### Out of scope
+- Do NOT modify `index.html`, `index-mobile-standalone.html`, `sw.js`, `manifest.json`, `scripts/serve.mjs`, or any file in `js/` or `assets/`.
+- Do NOT read `index.html` or `index-mobile-standalone.html` in full. You do not need to open `index.html` to write this script; just run `npm run check` against it.
+- Do NOT add npm packages or change `version` / existing scripts (`start`, `dev`, `serve`) in `package.json`.
+- Do NOT edit `docs/CURRENT_TASK.md` (leave status as `ACTIVE` until architect review).
+
+### Technical requirements for `scripts/check.mjs`
+1. Use only Node built-in modules (`node:fs`, `node:path`, `node:vm`, `node:child_process`, `node:url`). No external dependencies.
+2. Resolve the repository root relative to `import.meta.url` so the script works regardless of current working directory.
+3. Perform these three groups of checks:
+   - **JSON syntax (`JSON.parse`):** Validate `package.json` and `manifest.json`.
+   - **JS/MJS syntax (`node --check`):** Run `spawnSync(process.execPath, ['--check', filePath], { encoding: 'utf8' })` on `sw.js`, `scripts/serve.mjs`, and `scripts/check.mjs`.
+   - **Inline `<script>` syntax in `index.html`:**
+     - Read `index.html` as UTF-8.
+     - Find all `<script ...>...</script>` tags using a case-insensitive regex.
+     - Skip scripts that have a `src=` attribute.
+     - Skip scripts that have a `type=` attribute whose value is neither empty, `text/javascript`, nor `application/javascript`.
+     - Verify that an inline script with `id="custom-app-bundle"` was found and is non-empty (fail the check if missing).
+     - Parse each inline script using `new vm.Script(code, { filename: 'index.html', lineOffset })`, where `lineOffset` is the 0-based line number in `index.html` where that script's body begins (calculated by counting `\n` characters before the body).
+     - Catch any error and print the file name, approximate line number, and error message cleanly.
+4. Print a concise PASS / FAIL summary line for each checked item (including how many inline scripts were checked in `index.html`).
+5. Exit with code `0` if every check passes, or code `1` if any check fails.
+
+### Acceptance criteria
+- [ ] `scripts/check.mjs` exists, uses only Node built-ins, and follows `.mjs` conventions matching `scripts/serve.mjs`.
+- [ ] `package.json` has `"check": "node scripts/check.mjs"` and no other unintended changes.
+- [ ] Running `npm run check` succeeds with exit code `0` and reports PASS for `package.json`, `manifest.json`, `sw.js`, `scripts/serve.mjs`, `scripts/check.mjs`, and `index.html` (including `custom-app-bundle`).
+- [ ] `AGENTS.md` and `docs/ARCHITECTURE.md` accurately document `npm run check`.
+- [ ] No application code (`index.html`, `sw.js`, etc.) was modified.
+
+### Verification
+- [ ] Run `npm run check` and confirm exit code `0` and readable output.
+- [ ] Run `git status` and confirm only allowed files were created/modified.
 
 ---
 

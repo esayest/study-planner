@@ -4,6 +4,7 @@
   "description": "سامانه هوشمند طراحی و صدور دفترچه برنامه‌ریزی تحصیلی ویژه آکادمی دکتر فروتن کیا",
   "type": "module",
   "scripts": {
+    "check": "node scripts/check.mjs",
     "start": "node scripts/serve.mjs --port 3000",
     "dev": "node scripts/serve.mjs --port 3000",
     "serve": "node scripts/serve.mjs"

@@ -58,8 +58,12 @@
    `docs/CURRENT_TASK.md`; do not scan or read the whole file.
 
 ## Verification (Required Before Finishing)
-There are no automated typecheck, lint, or test commands in this repository. Do not claim to
-have run them. Verify with the checks that actually exist:
+Run the syntax validator first:
+- `npm run check` — validates `package.json`, `manifest.json`, `sw.js`, `scripts/serve.mjs`,
+  `scripts/check.mjs`, and every inline script in `index.html`.
+
+There are no typecheck, lint, or test commands in this repository. Do not claim to have run
+them. Verify with the checks that actually exist:
 
 - `node --check scripts/serve.mjs` and `node --check sw.js` when those files change.
 - `npm start`, then open `http://localhost:3000` and exercise the affected flow.
