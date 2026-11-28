@@ -12484,6 +12484,10 @@ body.auth-locked.auth-light {
     if (sb && sb.auth) {
       sb.auth.onAuthStateChange((event, session) => {
         if (event === 'SIGNED_OUT') {
+          // فقط در صورتی که کاربری واقعاً وارد شده بود (نه رویداد SIGNED_OUT میانی هنگام ورود)
+          // Supabase هنگام signInWithPassword ابتدا یک SIGNED_OUT داخلی می‌فرستد؛
+          // اگر currentAuthSession هنوز null باشد، یعنی این رویداد میانی است و نباید UI را پاک کنیم.
+          const wasActuallySignedIn = Boolean(currentAuthSession);
           currentAuthSession = null;
           currentUserProfile = null;
           activeStudentId = null;
@@ -12491,11 +12495,13 @@ body.auth-locked.auth-light {
           studentsListCache = [];
           pendingCloudSync = false;
           cancelPendingSave();
-          appState = getInitialState();
-          const pdfWrapper = document.getElementById('pdf-pages-wrapper');
-          if (pdfWrapper) pdfWrapper.innerHTML = '';
-          const editorPanel = document.getElementById('editor-content-panel');
-          if (editorPanel) editorPanel.innerHTML = '';
+          if (wasActuallySignedIn) {
+            appState = getInitialState();
+            const pdfWrapper = document.getElementById('pdf-pages-wrapper');
+            if (pdfWrapper) pdfWrapper.innerHTML = '';
+            const editorPanel = document.getElementById('editor-content-panel');
+            if (editorPanel) editorPanel.innerHTML = '';
+          }
           applyLockedUI();
         } else if (event === 'TOKEN_REFRESHED' && session) {
           currentAuthSession = session;
