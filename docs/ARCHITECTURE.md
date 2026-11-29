@@ -341,7 +341,8 @@ It is not generated from `index.html` by any build step in this repository. Trea
 shared behavior as two separate edits, and verify both files if the task requires parity.
 
 Its inline `<script id="custom-app-bundle">` mirrors `index.html` closely, including Supabase
-sync, `planner.hiddenDays` remapping in `setPlannerStartDay()`, and
+sync, weekday-preserving `setPlannerStartDay()` (changing `startDay` reorders the display only,
+without remapping `planner.hiddenDays` or shifting `planner.blocks` across weekdays), and
 `flushActiveStudentBeforeReset()`. **`npm run check` validates `index.html` only — not
 `index-mobile-standalone.html`** — so standalone edits need a separate syntax check and an exact
 diff against `index.html`.

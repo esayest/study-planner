@@ -4477,46 +4477,27 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function setPlannerStartDay(state, dayKey) {
-    cachedMeasuredHeights = {};
-    resetPlannerBudgets();
-    try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
-    resetPlannerCopying();
-
     const valid = DAYS_OF_WEEK.some(d => d.key === dayKey);
     if (!valid || !state || !state.planner) return;
 
     const oldStartDay = state.planner.startDay || 'sat';
     if (oldStartDay === dayKey) return;
 
-    // نگاشت مجدد تمام ۱۴ جایگاه چرخه به‌گونه‌ای که روزهای پنهان نیز حفظ و به‌درستی جابجا شوند
-    const oldAll14 = getOrderedDays(oldStartDay, 14);
-    const newAll14 = getOrderedDays(dayKey, 14);
+    cachedMeasuredHeights = {};
+    resetPlannerBudgets();
+    try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
+    resetPlannerCopying();
 
+    // تغییر روز شروع فقط ترتیب نمایش را عوض می‌کند؛ داده‌های هر روز و روزهای پنهان سر جای خود می‌مانند
     if (Array.isArray(state.planner.blocks)) {
       state.planner.blocks.forEach(block => {
-        const allRowData = oldAll14.map(d => {
-          const item = block[d.key];
-          return {
-            topic: (item && item.topic !== undefined) ? item.topic : '',
-            tests: (item && item.tests !== undefined) ? item.tests : ''
-          };
-        });
-
-        newAll14.forEach((newDay, idx) => {
-          block[newDay.key] = allRowData[idx] || { topic: '', tests: '' };
+        if (!block || typeof block !== 'object') return;
+        ALL_PLANNER_DAY_KEYS.forEach(key => {
+          if (!block[key]) {
+            block[key] = { topic: '', tests: '' };
+          }
         });
       });
-    }
-
-    if (Array.isArray(state.planner.hiddenDays) && state.planner.hiddenDays.length > 0) {
-      // نگاشت مجدد روزهای تعطیل/مخفی با همان چرخه ۱۴ روزه تا پنهان‌بودن روزها پس از تغییر شروع حفظ شود
-      const hiddenDayMap = new Map(oldAll14.map((oldDay, idx) => [oldDay.key, newAll14[idx].key]));
-      const remappedHiddenDays = new Set();
-      state.planner.hiddenDays.forEach(hiddenKey => {
-        const mappedKey = hiddenDayMap.get(hiddenKey);
-        if (mappedKey) remappedHiddenDays.add(mappedKey);
-      });
-      state.planner.hiddenDays = Array.from(remappedHiddenDays);
     }
 
     state.planner.startDay = dayKey;

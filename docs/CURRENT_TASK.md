@@ -95,5 +95,4 @@ verification checklist.
 
 ## Completed
 
-- **Task 006B** — Bumped the release version from `1.1.34` to `1.1.35` in `package.json`, `package-lock.json`, `sw.js` (`CACHE_NAME`), `APP_VERSION` in both HTML builds, the static `#app-version-badge` text (was stale at `۱.۱.۲`), the README heading/badge, and `AUTHOR.md`.
-- **Task 006A** — Removed the 4 unused `800`/`900` base64 `@font-face` blocks (`Dana` 800/900 and `Peyda` 800/900) from `index.html` and `index-mobile-standalone.html`.
+- **Task 007** — Made `setPlannerStartDay()` weekday-preserving in `index.html` and `index-mobile-standalone.html` (kept `planner.hiddenDays` and `planner.blocks` pinned to their weekday keys when `startDay` changes) and updated `docs/ARCHITECTURE.md` §10.
