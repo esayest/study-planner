@@ -95,4 +95,5 @@ verification checklist.
 
 ## Completed
 
-- **Task 014** — Guarded `deleteCloudStudent()` against `isCreatingCloudStudent` and ensured deleting the active student cancels pending save timers, awaits in-flight cloud sync, and clears `cachedMeasuredHeights` before resetting state in `index.html` and `index-mobile-standalone.html`.
+- **Task 015** — Added a non-destructive `#report-farhangian-toggle` (`report.showFarhangian`, defaulting to `true`) in Page 4 setup and preview partitioning for Tajrobi, Riyazi, and Humanities streams across `index.html`, `index-mobile-standalone.html`, and `docs/ARCHITECTURE.md` §5.
+- **Task 016** — Removed helper subtext from `#report-farhangian-toggle`, standardized Page 4 setup into `renderStreamReportSetupHtml()` with a symmetric `grid-cols-2` grade selector for mobile/desktop, and pinned the `مرحله / درس` row-label column (`sticky right-0`) in `index.html` and `index-mobile-standalone.html`.

@@ -771,9 +771,10 @@ body, input, textarea, select, button, table, .a4-page {
 .btn-riyazi-grade-tab {
   display: inline-flex !important;
   align-items: center !important;
+  justify-content: center !important;
   padding-top: 6px !important;
   padding-bottom: 6px !important;
-  line-height: 1.1 !important;
+  line-height: 1.15 !important;
   box-sizing: border-box !important;
 }
 
@@ -3556,7 +3557,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     delete r.counselorOverallAnalysis;
     delete r.prioritiesForNextCycle;
 
+    const showFarhangian = r.showFarhangian !== undefined
+      ? Boolean(r.showFarhangian)
+      : (r.hasFarhangian !== undefined ? Boolean(r.hasFarhangian) : defaults.report.showFarhangian);
+
     return {
+      showFarhangian,
       books,
       humanitiesProgress: isPlainObject(r.humanitiesProgress) ? r.humanitiesProgress : defaults.report.humanitiesProgress,
       tajrobiProgress: isPlainObject(r.tajrobiProgress) ? r.tajrobiProgress : defaults.report.tajrobiProgress,
@@ -3757,6 +3763,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         blocks: blocks,
       },
       report: {
+        showFarhangian: true,
         humanitiesProgress: getInitialHumanitiesProgress(),
         tajrobiProgress: getInitialTajrobiProgress(),
         riyaziProgress: getInitialRiyaziProgress(),
@@ -4003,6 +4010,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             ]
         },
         "report": {
+            "showFarhangian": true,
             "humanitiesProgress": getInitialHumanitiesProgress(),
             "tajrobiProgress": getInitialTajrobiProgress(),
             "riyaziProgress": getInitialRiyaziProgress(),
@@ -8066,18 +8074,18 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             <span class="text-indigo-200 text-[10.5px] font-normal">(${toPersianDigits(subjects.length)} درس)</span>
           </div>
         </div>
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto overscroll-x-contain">
           <table style="--report-subject-cols: ${colCount};" class="tajrobi-editor-table ${farhangianClass} w-full ${tableMinW} text-center text-xs divide-y divide-slate-200">
             <thead class="bg-slate-50 text-slate-800 font-bold">
               <tr class="divide-x divide-x-reverse divide-slate-200">
-                <th class="py-2 px-2 w-24 min-w-[84px] bg-slate-100 text-slate-900 text-right pr-3 text-xs whitespace-nowrap font-bold">مرحله / درس</th>
+                <th class="sticky right-0 z-10 py-2 px-2 w-24 min-w-[84px] bg-slate-100 text-slate-900 text-right pr-3 text-xs whitespace-nowrap font-bold shadow-[-1px_0_0_0_#e2e8f0]">مرحله / درس</th>
                 ${subjects.map(s => `<th class="py-2 px-1 text-[11px] font-bold text-indigo-950 whitespace-nowrap min-w-[76px] sm:min-w-[84px]">${s.name}</th>`).join('')}
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 font-medium">
               ${PROGRESS_ROWS.map(row => `
                 <tr class="hover:bg-indigo-50/20 transition-colors divide-x divide-x-reverse divide-slate-200">
-                  <td class="py-1.5 px-2 min-w-[84px] font-bold text-slate-700 bg-slate-50/90 text-right pr-3 text-[11px] whitespace-nowrap align-middle">${row.label}:</td>
+                  <td class="sticky right-0 z-10 py-1.5 px-2 min-w-[84px] font-bold text-slate-700 bg-slate-50 text-right pr-3 text-[11px] whitespace-nowrap align-middle shadow-[-1px_0_0_0_#e2e8f0]">${row.label}:</td>
                   ${subjects.map(s => {
                     const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
                     return `
@@ -8095,49 +8103,78 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     `;
   }
 
-  function renderTajrobiReportEditorHtml() {
-    let tablesHtml = '';
-    if (tajrobiEditorActiveGrade === 'all') {
-      tablesHtml = `
-        <div class="space-y-4">
-          ${renderTajrobiGradeEditorTable('grade10', 'پایه دهم', 'bg-amber-400')}
-          ${renderTajrobiGradeEditorTable('grade11', 'پایه یازدهم', 'bg-purple-400')}
-          ${renderTajrobiGradeEditorTable('grade12', 'پایه دوازدهم', 'bg-sky-400')}
-          ${renderTajrobiGradeEditorTable('farhangian', 'کنکور فرهنگیان', 'bg-emerald-400')}
-        </div>
-      `;
-    } else if (tajrobiEditorActiveGrade === 'grade11') {
-      tablesHtml = renderTajrobiGradeEditorTable('grade11', 'پایه یازدهم', 'bg-purple-400');
-    } else if (tajrobiEditorActiveGrade === 'grade12') {
-      tablesHtml = renderTajrobiGradeEditorTable('grade12', 'پایه دوازدهم', 'bg-sky-400');
-    } else if (tajrobiEditorActiveGrade === 'farhangian') {
-      tablesHtml = renderTajrobiGradeEditorTable('farhangian', 'کنکور فرهنگیان', 'bg-emerald-400');
-    } else {
-      tablesHtml = renderTajrobiGradeEditorTable('grade10', 'پایه دهم', 'bg-amber-400');
-    }
+  function isFarhangianEnabled(state) {
+    return !(state && state.report && state.report.showFarhangian === false);
+  }
 
+  function renderReportFarhangianToggleHtml(showFarhangian) {
     return `
-      <div class="space-y-4">
-        <!-- تب‌های انتخاب پایه تحصیلی علوم تجربی -->
-        <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
-          <button type="button" class="btn-tajrobi-grade-tab px-3 py-1.5 rounded-xl text-xs font-bold transition ${tajrobiEditorActiveGrade === 'grade10' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}" data-grade="grade10">
-            پایه دهم (۸ درس)
-          </button>
-          <button type="button" class="btn-tajrobi-grade-tab px-3 py-1.5 rounded-xl text-xs font-bold transition ${tajrobiEditorActiveGrade === 'grade11' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}" data-grade="grade11">
-            پایه یازدهم (۹ درس)
-          </button>
-          <button type="button" class="btn-tajrobi-grade-tab px-3 py-1.5 rounded-xl text-xs font-bold transition ${tajrobiEditorActiveGrade === 'grade12' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}" data-grade="grade12">
-            پایه دوازدهم (۱۰ درس)
-          </button>
-          <button type="button" class="btn-tajrobi-grade-tab px-3 py-1.5 rounded-xl text-xs font-bold transition ${tajrobiEditorActiveGrade === 'farhangian' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}" data-grade="farhangian">
-            کنکور فرهنگیان (۴ درس)
-          </button>
-          <button type="button" class="btn-tajrobi-grade-tab px-3 py-1.5 rounded-xl text-xs font-bold transition ${tajrobiEditorActiveGrade === 'all' ? 'bg-purple-700 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}" data-grade="all">
-            نمای یکپارچه (همه پایه‌ها)
-          </button>
+      <label for="report-farhangian-toggle" class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white hover:bg-emerald-50/40 border ${showFarhangian ? 'border-emerald-300/90 bg-emerald-50/30' : 'border-slate-200/90'} transition cursor-pointer select-none shadow-2xs">
+        <span class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full ${showFarhangian ? 'bg-emerald-600' : 'bg-slate-400'} shrink-0"></span>
+          <span class="text-xs font-bold text-slate-800 truncate">نمایش جدول کنکور فرهنگیان</span>
+        </span>
+        <input
+          type="checkbox"
+          id="report-farhangian-toggle"
+          ${showFarhangian ? 'checked' : ''}
+          class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 transition cursor-pointer accent-emerald-600 shrink-0"
+        />
+      </label>
+    `;
+  }
+
+  function renderStreamReportSetupHtml({ tabClass, activeGrade, showFarhangian, grades, tablesHtml }) {
+    const items = [
+      ...grades.map(g => ({
+        key: g.key,
+        label: g.label,
+        activeCls: 'bg-indigo-600 text-white shadow-xs',
+      })),
+      ...(showFarhangian ? [{
+        key: 'farhangian',
+        label: 'کنکور فرهنگیان (۴ درس)',
+        activeCls: 'bg-emerald-600 text-white shadow-xs',
+      }] : []),
+      {
+        key: 'all',
+        label: 'نمای یکپارچه (همه پایه‌ها)',
+        activeCls: 'bg-purple-700 text-white shadow-xs',
+        spanFull: showFarhangian,
+      },
+    ];
+
+    const buttonsHtml = items.map(item => {
+      const isActive = activeGrade === item.key;
+      const stateCls = isActive
+        ? item.activeCls
+        : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100';
+      const spanCls = item.spanFull ? 'col-span-2' : '';
+      return `
+        <button type="button" class="${tabClass} ${spanCls} w-full justify-center text-center min-h-[38px] px-2.5 py-2 rounded-lg text-[11px] sm:text-xs font-bold transition cursor-pointer whitespace-nowrap ${stateCls}" data-grade="${item.key}">
+          ${item.label}
+        </button>
+      `;
+    }).join('');
+
+    const hintHidden = isPcEditorFullscreen();
+    return `
+      <div class="space-y-3.5">
+        <!-- تنظیمات و انتخاب پایه کارنامه (سازگار با موبایل و دسکتاپ) -->
+        <div class="bg-slate-50/90 p-2.5 sm:p-3 rounded-xl border border-slate-200/90 shadow-2xs space-y-2.5">
+          ${renderReportFarhangianToggleHtml(showFarhangian)}
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-bold text-slate-600 flex items-center gap-1.5 px-0.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0"></span>
+              <span>انتخاب پایه یا نمای جدول</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              ${buttonsHtml}
+            </div>
+          </div>
         </div>
 
-        <div class="report-scroll-hint flex items-center gap-2 text-xs bg-amber-50/70 border border-amber-200/80 px-3.5 py-2 rounded-xl shadow-2xs ${isPcEditorFullscreen() ? 'hidden' : ''}" style="${isPcEditorFullscreen() ? 'display: none !important;' : ''}">
+        <div class="report-scroll-hint flex items-center gap-2 text-[11px] sm:text-xs bg-amber-50/70 border border-amber-200/80 px-3 py-1.5 rounded-xl shadow-2xs ${hintHidden ? 'hidden' : ''}" style="${hintHidden ? 'display: none !important;' : ''}">
           <span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-amber-200/70 text-amber-900 font-bold text-xs shrink-0">↔</span>
           <span class="font-bold text-amber-950">
             برای دسترسی و ویرایش درس‌های دیگر، جدول را به چپ یا راست اسکرول کنید.
@@ -8148,6 +8185,44 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         ${tablesHtml}
       </div>
     `;
+  }
+
+  function renderTajrobiReportEditorHtml() {
+    const showFarhangian = isFarhangianEnabled(appState);
+    if (!showFarhangian && tajrobiEditorActiveGrade === 'farhangian') {
+      tajrobiEditorActiveGrade = 'grade10';
+    }
+    let tablesHtml = '';
+    if (tajrobiEditorActiveGrade === 'all') {
+      tablesHtml = `
+        <div class="space-y-4">
+          ${renderTajrobiGradeEditorTable('grade10', 'پایه دهم', 'bg-amber-400')}
+          ${renderTajrobiGradeEditorTable('grade11', 'پایه یازدهم', 'bg-purple-400')}
+          ${renderTajrobiGradeEditorTable('grade12', 'پایه دوازدهم', 'bg-sky-400')}
+          ${showFarhangian ? renderTajrobiGradeEditorTable('farhangian', 'کنکور فرهنگیان', 'bg-emerald-400') : ''}
+        </div>
+      `;
+    } else if (tajrobiEditorActiveGrade === 'grade11') {
+      tablesHtml = renderTajrobiGradeEditorTable('grade11', 'پایه یازدهم', 'bg-purple-400');
+    } else if (tajrobiEditorActiveGrade === 'grade12') {
+      tablesHtml = renderTajrobiGradeEditorTable('grade12', 'پایه دوازدهم', 'bg-sky-400');
+    } else if (showFarhangian && tajrobiEditorActiveGrade === 'farhangian') {
+      tablesHtml = renderTajrobiGradeEditorTable('farhangian', 'کنکور فرهنگیان', 'bg-emerald-400');
+    } else {
+      tablesHtml = renderTajrobiGradeEditorTable('grade10', 'پایه دهم', 'bg-amber-400');
+    }
+
+    return renderStreamReportSetupHtml({
+      tabClass: 'btn-tajrobi-grade-tab',
+      activeGrade: tajrobiEditorActiveGrade,
+      showFarhangian,
+      grades: [
+        { key: 'grade10', label: 'پایه دهم (۸ درس)' },
+        { key: 'grade11', label: 'پایه یازدهم (۹ درس)' },
+        { key: 'grade12', label: 'پایه دوازدهم (۱۰ درس)' },
+      ],
+      tablesHtml,
+    });
   }
 
   function syncTajrobiRowHeight(tr) {
@@ -8231,18 +8306,18 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             <span class="text-indigo-200 text-[10.5px] font-normal">(${toPersianDigits(subjects.length)} درس)</span>
           </div>
         </div>
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto overscroll-x-contain">
           <table style="--report-subject-cols: ${colCount};" class="riyazi-editor-table ${farhangianClass} w-full ${tableMinW} text-center text-xs divide-y divide-slate-200">
             <thead class="bg-slate-50 text-slate-800 font-bold">
               <tr class="divide-x divide-x-reverse divide-slate-200">
-                <th class="py-2 px-2 w-24 min-w-[84px] bg-slate-100 text-slate-900 text-right pr-3 text-xs whitespace-nowrap font-bold">مرحله / درس</th>
+                <th class="sticky right-0 z-10 py-2 px-2 w-24 min-w-[84px] bg-slate-100 text-slate-900 text-right pr-3 text-xs whitespace-nowrap font-bold shadow-[-1px_0_0_0_#e2e8f0]">مرحله / درس</th>
                 ${subjects.map(s => `<th class="py-2 px-1 text-[11px] font-bold text-indigo-950 whitespace-nowrap min-w-[76px] sm:min-w-[84px]">${s.name}</th>`).join('')}
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 font-medium">
               ${PROGRESS_ROWS.map(row => `
                 <tr class="hover:bg-indigo-50/20 transition-colors divide-x divide-x-reverse divide-slate-200">
-                  <td class="py-1.5 px-2 min-w-[84px] font-bold text-slate-700 bg-slate-50/90 text-right pr-3 text-[11px] whitespace-nowrap align-middle">${row.label}:</td>
+                  <td class="sticky right-0 z-10 py-1.5 px-2 min-w-[84px] font-bold text-slate-700 bg-slate-50 text-right pr-3 text-[11px] whitespace-nowrap align-middle shadow-[-1px_0_0_0_#e2e8f0]">${row.label}:</td>
                   ${subjects.map(s => {
                     const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
                     return `
@@ -8261,6 +8336,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function renderRiyaziReportEditorHtml() {
+    const showFarhangian = isFarhangianEnabled(appState);
+    if (!showFarhangian && riyaziEditorActiveGrade === 'farhangian') {
+      riyaziEditorActiveGrade = 'grade10';
+    }
     let tablesHtml = '';
     if (riyaziEditorActiveGrade === 'all') {
       tablesHtml = `
@@ -8268,51 +8347,30 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           ${renderRiyaziGradeEditorTable('grade10', 'پایه دهم', 'bg-amber-400')}
           ${renderRiyaziGradeEditorTable('grade11', 'پایه یازدهم', 'bg-purple-400')}
           ${renderRiyaziGradeEditorTable('grade12', 'پایه دوازدهم', 'bg-sky-400')}
-          ${renderRiyaziGradeEditorTable('farhangian', 'کنکور فرهنگیان', 'bg-emerald-400')}
+          ${showFarhangian ? renderRiyaziGradeEditorTable('farhangian', 'کنکور فرهنگیان', 'bg-emerald-400') : ''}
         </div>
       `;
     } else if (riyaziEditorActiveGrade === 'grade11') {
       tablesHtml = renderRiyaziGradeEditorTable('grade11', 'پایه یازدهم', 'bg-purple-400');
     } else if (riyaziEditorActiveGrade === 'grade12') {
       tablesHtml = renderRiyaziGradeEditorTable('grade12', 'پایه دوازدهم', 'bg-sky-400');
-    } else if (riyaziEditorActiveGrade === 'farhangian') {
+    } else if (showFarhangian && riyaziEditorActiveGrade === 'farhangian') {
       tablesHtml = renderRiyaziGradeEditorTable('farhangian', 'کنکور فرهنگیان', 'bg-emerald-400');
     } else {
       tablesHtml = renderRiyaziGradeEditorTable('grade10', 'پایه دهم', 'bg-amber-400');
     }
 
-    return `
-      <div class="space-y-4">
-        <!-- تب‌های انتخاب پایه تحصیلی ریاضی و فیزیک -->
-        <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
-          <button type="button" class="btn-riyazi-grade-tab px-3 py-1.5 rounded-xl text-xs font-bold transition ${riyaziEditorActiveGrade === 'grade10' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}" data-grade="grade10">
-            پایه دهم (۸ درس)
-          </button>
-          <button type="button" class="btn-riyazi-grade-tab px-3 py-1.5 rounded-xl text-xs font-bold transition ${riyaziEditorActiveGrade === 'grade11' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}" data-grade="grade11">
-            پایه یازدهم (۱۰ درس)
-          </button>
-          <button type="button" class="btn-riyazi-grade-tab px-3 py-1.5 rounded-xl text-xs font-bold transition ${riyaziEditorActiveGrade === 'grade12' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}" data-grade="grade12">
-            پایه دوازدهم (۱۱ درس)
-          </button>
-          <button type="button" class="btn-riyazi-grade-tab px-3 py-1.5 rounded-xl text-xs font-bold transition ${riyaziEditorActiveGrade === 'farhangian' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}" data-grade="farhangian">
-            کنکور فرهنگیان (۴ درس)
-          </button>
-          <button type="button" class="btn-riyazi-grade-tab px-3 py-1.5 rounded-xl text-xs font-bold transition ${riyaziEditorActiveGrade === 'all' ? 'bg-purple-700 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}" data-grade="all">
-            نمای یکپارچه (همه پایه‌ها)
-          </button>
-        </div>
-
-        <div class="report-scroll-hint flex items-center gap-2 text-xs bg-amber-50/70 border border-amber-200/80 px-3.5 py-2 rounded-xl shadow-2xs ${isPcEditorFullscreen() ? 'hidden' : ''}" style="${isPcEditorFullscreen() ? 'display: none !important;' : ''}">
-          <span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-amber-200/70 text-amber-900 font-bold text-xs shrink-0">↔</span>
-          <span class="font-bold text-amber-950">
-            برای دسترسی و ویرایش درس‌های دیگر، جدول را به چپ یا راست اسکرول کنید.
-          </span>
-        </div>
-
-        <!-- جدول ویرایش پایه انتخابی -->
-        ${tablesHtml}
-      </div>
-    `;
+    return renderStreamReportSetupHtml({
+      tabClass: 'btn-riyazi-grade-tab',
+      activeGrade: riyaziEditorActiveGrade,
+      showFarhangian,
+      grades: [
+        { key: 'grade10', label: 'پایه دهم (۸ درس)' },
+        { key: 'grade11', label: 'پایه یازدهم (۱۰ درس)' },
+        { key: 'grade12', label: 'پایه دوازدهم (۱۱ درس)' },
+      ],
+      tablesHtml,
+    });
   }
 
   function syncRiyaziRowHeight(tr) {
@@ -8460,18 +8518,18 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             <span class="text-indigo-200 text-[10.5px] font-normal">(${toPersianDigits(subjects.length)} درس)</span>
           </div>
         </div>
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto overscroll-x-contain">
           <table style="--report-subject-cols: ${colCount};" class="humanities-editor-table ${farhangianClass} w-full ${tableMinW} text-center text-xs divide-y divide-slate-200">
             <thead class="bg-slate-50 text-slate-800 font-bold">
               <tr class="divide-x divide-x-reverse divide-slate-200">
-                <th class="py-2 px-2 w-24 min-w-[84px] bg-slate-100 text-slate-900 text-right pr-3 text-xs whitespace-nowrap font-bold">مرحله / درس</th>
+                <th class="sticky right-0 z-10 py-2 px-2 w-24 min-w-[84px] bg-slate-100 text-slate-900 text-right pr-3 text-xs whitespace-nowrap font-bold shadow-[-1px_0_0_0_#e2e8f0]">مرحله / درس</th>
                 ${subjects.map(s => `<th class="py-2 px-1 text-[11px] font-bold text-indigo-950 whitespace-nowrap min-w-[80px] sm:min-w-[88px]">${s.name}</th>`).join('')}
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 font-medium">
               ${PROGRESS_ROWS.map(row => `
                 <tr class="hover:bg-indigo-50/20 transition-colors divide-x divide-x-reverse divide-slate-200">
-                  <td class="py-1.5 px-2 min-w-[84px] font-bold text-slate-700 bg-slate-50/90 text-right pr-3 text-[11px] whitespace-nowrap align-middle">${row.label}:</td>
+                  <td class="sticky right-0 z-10 py-1.5 px-2 min-w-[84px] font-bold text-slate-700 bg-slate-50 text-right pr-3 text-[11px] whitespace-nowrap align-middle shadow-[-1px_0_0_0_#e2e8f0]">${row.label}:</td>
                   ${subjects.map(s => {
                     const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
                     return `
@@ -8490,6 +8548,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function renderHumanitiesReportEditorHtml() {
+    const showFarhangian = isFarhangianEnabled(appState);
+    if (!showFarhangian && humanitiesEditorActiveGrade === 'farhangian') {
+      humanitiesEditorActiveGrade = 'grade10';
+    }
     let tablesHtml = '';
     if (humanitiesEditorActiveGrade === 'all') {
       tablesHtml = `
@@ -8497,54 +8559,51 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           ${renderHumanitiesGradeEditorTable('grade10', 'پایه دهم', 'bg-amber-400')}
           ${renderHumanitiesGradeEditorTable('grade11', 'پایه یازدهم', 'bg-purple-400')}
           ${renderHumanitiesGradeEditorTable('grade12', 'پایه دوازدهم', 'bg-sky-400')}
-          ${renderHumanitiesGradeEditorTable('farhangian', 'کنکور فرهنگیان', 'bg-emerald-400')}
+          ${showFarhangian ? renderHumanitiesGradeEditorTable('farhangian', 'کنکور فرهنگیان', 'bg-emerald-400') : ''}
         </div>
       `;
     } else if (humanitiesEditorActiveGrade === 'grade11') {
       tablesHtml = renderHumanitiesGradeEditorTable('grade11', 'پایه یازدهم', 'bg-purple-400');
     } else if (humanitiesEditorActiveGrade === 'grade12') {
       tablesHtml = renderHumanitiesGradeEditorTable('grade12', 'پایه دوازدهم', 'bg-sky-400');
-    } else if (humanitiesEditorActiveGrade === 'farhangian') {
+    } else if (showFarhangian && humanitiesEditorActiveGrade === 'farhangian') {
       tablesHtml = renderHumanitiesGradeEditorTable('farhangian', 'کنکور فرهنگیان', 'bg-emerald-400');
     } else {
       tablesHtml = renderHumanitiesGradeEditorTable('grade10', 'پایه دهم', 'bg-amber-400');
     }
 
-    return `
-      <div class="space-y-4">
-        <!-- تب‌های انتخاب پایه تحصیلی -->
-        <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
-          <button type="button" class="btn-humanities-grade-tab px-3 py-1.5 rounded-xl text-xs font-bold transition ${humanitiesEditorActiveGrade === 'grade10' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}" data-grade="grade10">
-            پایه دهم (۱۱ درس)
-          </button>
-          <button type="button" class="btn-humanities-grade-tab px-3 py-1.5 rounded-xl text-xs font-bold transition ${humanitiesEditorActiveGrade === 'grade11' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}" data-grade="grade11">
-            پایه یازدهم (۱۱ درس)
-          </button>
-          <button type="button" class="btn-humanities-grade-tab px-3 py-1.5 rounded-xl text-xs font-bold transition ${humanitiesEditorActiveGrade === 'grade12' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}" data-grade="grade12">
-            پایه دوازدهم (۱۱ درس)
-          </button>
-          <button type="button" class="btn-humanities-grade-tab px-3 py-1.5 rounded-xl text-xs font-bold transition ${humanitiesEditorActiveGrade === 'farhangian' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}" data-grade="farhangian">
-            کنکور فرهنگیان (۴ درس)
-          </button>
-          <button type="button" class="btn-humanities-grade-tab px-3 py-1.5 rounded-xl text-xs font-bold transition ${humanitiesEditorActiveGrade === 'all' ? 'bg-purple-700 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}" data-grade="all">
-            نمای یکپارچه (همه پایه‌ها)
-          </button>
-        </div>
-
-        <div class="report-scroll-hint flex items-center gap-2 text-xs bg-amber-50/70 border border-amber-200/80 px-3.5 py-2 rounded-xl shadow-2xs ${isPcEditorFullscreen() ? 'hidden' : ''}" style="${isPcEditorFullscreen() ? 'display: none !important;' : ''}">
-          <span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-amber-200/70 text-amber-900 font-bold text-xs shrink-0">↔</span>
-          <span class="font-bold text-amber-950">
-            برای دسترسی و ویرایش درس‌های دیگر، جدول را به چپ یا راست اسکرول کنید.
-          </span>
-        </div>
-
-        <!-- جدول ویرایش پایه انتخابی -->
-        ${tablesHtml}
-      </div>
-    `;
+    return renderStreamReportSetupHtml({
+      tabClass: 'btn-humanities-grade-tab',
+      activeGrade: humanitiesEditorActiveGrade,
+      showFarhangian,
+      grades: [
+        { key: 'grade10', label: 'پایه دهم (۱۱ درس)' },
+        { key: 'grade11', label: 'پایه یازدهم (۱۱ درس)' },
+        { key: 'grade12', label: 'پایه دوازدهم (۱۱ درس)' },
+      ],
+      tablesHtml,
+    });
   }
 
   function bindReportEditorEvents() {
+    const farhangianToggle = document.getElementById('report-farhangian-toggle');
+    if (farhangianToggle) {
+      farhangianToggle.addEventListener('change', (e) => {
+        const enabled = Boolean(e.target.checked);
+        if (!appState.report) appState.report = {};
+        appState.report.showFarhangian = enabled;
+        if (!enabled) {
+          if (humanitiesEditorActiveGrade === 'farhangian') humanitiesEditorActiveGrade = 'grade10';
+          if (tajrobiEditorActiveGrade === 'farhangian') tajrobiEditorActiveGrade = 'grade10';
+          if (riyaziEditorActiveGrade === 'farhangian') riyaziEditorActiveGrade = 'grade10';
+        }
+        resetReportBudgets();
+        renderEditorPanel();
+        patchPreviewPage('report');
+        debouncedSaveToLocalStorage(appState);
+      });
+    }
+
     if (isHumanitiesField(appState)) {
       bindHumanitiesReportEditorEvents();
     } else if (isTajrobiField(appState)) {
@@ -8988,17 +9047,18 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function getActiveStreamReportPages(state) {
+    const includeFarhangian = isFarhangianEnabled(state);
     if (isHumanitiesField(state)) {
       const progress = (state.report && state.report.humanitiesProgress) || getInitialHumanitiesProgress();
-      return partitionStreamReport(progress, estimateHumanitiesGradeHeight, humanitiesPageBudget);
+      return partitionStreamReport(progress, estimateHumanitiesGradeHeight, humanitiesPageBudget, includeFarhangian);
     }
     if (isTajrobiField(state)) {
       const progress = (state.report && state.report.tajrobiProgress) || getInitialTajrobiProgress();
-      return partitionStreamReport(progress, estimateTajrobiGradeHeight, humanitiesPageBudget);
+      return partitionStreamReport(progress, estimateTajrobiGradeHeight, humanitiesPageBudget, includeFarhangian);
     }
     if (isRiyaziField(state)) {
       const progress = (state.report && state.report.riyaziProgress) || getInitialRiyaziProgress();
-      return partitionStreamReport(progress, estimateRiyaziGradeHeight, humanitiesPageBudget);
+      return partitionStreamReport(progress, estimateRiyaziGradeHeight, humanitiesPageBudget, includeFarhangian);
     }
     return null;
   }
@@ -10095,9 +10155,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     return h;
   }
 
-  function partitionStreamReport(progress, estimateGradeFn, maxPageBudget = 640) {
+  function partitionStreamReport(progress, estimateGradeFn, maxPageBudget = 640, includeFarhangian = true) {
     const table1Overhead = 14;
-    const hFar = estimateFarhangianHeight(progress);
+    const hFar = includeFarhangian ? estimateFarhangianHeight(progress) : 0;
     const gradeKeys = ['grade10', 'grade11', 'grade12'];
     const gradeHeights = {};
     gradeKeys.forEach(g => {
@@ -10123,25 +10183,29 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       }
     }
 
-    if ((current.grades.length > 0 || current.hasFarhangian) && current.estHeight + hFar > maxPageBudget) {
-      pages.push(current);
-      pages.push({ grades: [], hasFarhangian: true, estHeight: hFar });
-    } else {
-      current.hasFarhangian = true;
-      current.estHeight += hFar;
+    if (includeFarhangian) {
+      if ((current.grades.length > 0 || current.hasFarhangian) && current.estHeight + hFar > maxPageBudget) {
+        pages.push(current);
+        pages.push({ grades: [], hasFarhangian: true, estHeight: hFar });
+      } else {
+        current.hasFarhangian = true;
+        current.estHeight += hFar;
+        pages.push(current);
+      }
+    } else if (current.grades.length > 0) {
       pages.push(current);
     }
 
     return pages;
   }
 
-  function partitionHumanitiesReport(progress, maxPageBudget = 640) {
-    return partitionStreamReport(progress, estimateHumanitiesGradeHeight, maxPageBudget)
+  function partitionHumanitiesReport(progress, maxPageBudget = 640, includeFarhangian = true) {
+    return partitionStreamReport(progress, estimateHumanitiesGradeHeight, maxPageBudget, includeFarhangian)
       .map(({ grades, hasFarhangian }) => ({ grades, hasFarhangian }));
   }
 
-  function shouldSplitHumanitiesReport(progress) {
-    const pages = partitionHumanitiesReport(progress, humanitiesPageBudget);
+  function shouldSplitHumanitiesReport(progress, includeFarhangian = true) {
+    const pages = partitionHumanitiesReport(progress, humanitiesPageBudget, includeFarhangian);
     return pages.length > 1;
   }
 
@@ -10151,8 +10215,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     return estimateStreamGradeHeight(progress, TAJROBI_SUBJECTS, g, 12);
   }
 
-  function partitionTajrobiReport(progress, maxPageBudget = 640) {
-    return partitionStreamReport(progress, estimateTajrobiGradeHeight, maxPageBudget)
+  function partitionTajrobiReport(progress, maxPageBudget = 640, includeFarhangian = true) {
+    return partitionStreamReport(progress, estimateTajrobiGradeHeight, maxPageBudget, includeFarhangian)
       .map(({ grades, hasFarhangian }) => ({ grades, hasFarhangian }));
   }
 
@@ -10272,7 +10336,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const progress = (state.report && state.report.tajrobiProgress) || getInitialTajrobiProgress();
     const themeName = (state.meta && state.meta.theme === 'pink') ? 'pink' : 'navy';
     const cfg = getThemeConfig(themeName);
-    const pages = partitionTajrobiReport(progress, humanitiesPageBudget);
+    const pages = partitionTajrobiReport(progress, humanitiesPageBudget, isFarhangianEnabled(state));
     const totalPages = pages.length;
 
     return pages.map((pageCfg, idx) => {
@@ -10326,13 +10390,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     );
   }
 
-  function partitionRiyaziReport(progress, maxPageBudget = 640) {
-    return partitionStreamReport(progress, estimateRiyaziGradeHeight, maxPageBudget)
+  function partitionRiyaziReport(progress, maxPageBudget = 640, includeFarhangian = true) {
+    return partitionStreamReport(progress, estimateRiyaziGradeHeight, maxPageBudget, includeFarhangian)
       .map(({ grades, hasFarhangian }) => ({ grades, hasFarhangian }));
   }
 
-  function shouldSplitRiyaziReport(progress) {
-    const pages = partitionRiyaziReport(progress, humanitiesPageBudget);
+  function shouldSplitRiyaziReport(progress, includeFarhangian = true) {
+    const pages = partitionRiyaziReport(progress, humanitiesPageBudget, includeFarhangian);
     return pages.length > 1;
   }
 
@@ -10452,7 +10516,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const progress = (state.report && state.report.riyaziProgress) || getInitialRiyaziProgress();
     const themeName = (state.meta && state.meta.theme === 'pink') ? 'pink' : 'navy';
     const cfg = getThemeConfig(themeName);
-    const pages = partitionRiyaziReport(progress, humanitiesPageBudget);
+    const pages = partitionRiyaziReport(progress, humanitiesPageBudget, isFarhangianEnabled(state));
     const totalPages = pages.length;
 
     return pages.map((pageCfg, idx) => {
@@ -10698,7 +10762,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const progress = (state.report && state.report.humanitiesProgress) || getInitialHumanitiesProgress();
     const themeName = (state.meta && state.meta.theme === 'pink') ? 'pink' : 'navy';
     const cfg = getThemeConfig(themeName);
-    const pages = partitionHumanitiesReport(progress, humanitiesPageBudget);
+    const pages = partitionHumanitiesReport(progress, humanitiesPageBudget, isFarhangianEnabled(state));
     const totalPages = pages.length;
 
     return pages.map((pageCfg, idx) => {
@@ -11301,8 +11365,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       },
       partitionStudentNotes: (t, m1, m2) => partitionStudentNotes(t, m1, m2),
       estimateNoteItemHeight: (t, c, u) => estimateNoteItemHeight(t, c, u),
-      partitionHumanitiesReport: (p, b) => partitionHumanitiesReport(p, b),
-      shouldSplitHumanitiesReport: (p) => shouldSplitHumanitiesReport(p),
+      isFarhangianEnabled: () => isFarhangianEnabled(appState),
+      partitionHumanitiesReport: (p, b, f) => partitionHumanitiesReport(p, b, f),
+      shouldSplitHumanitiesReport: (p, f) => shouldSplitHumanitiesReport(p, f),
       estimateHumanitiesGradeHeight: (p, g) => estimateHumanitiesGradeHeight(p, g),
       estimateFarhangianHeight: (p) => estimateFarhangianHeight(p),
       toPersianDigits: (i, p) => toPersianDigits(i, p),

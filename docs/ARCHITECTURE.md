@@ -141,6 +141,7 @@ The single source of truth is the module-scoped `appState` object. Shape:
     ]
   },
   report: {
+    showFarhangian: true | false,
     humanitiesProgress: { grade10, grade11, grade12, farhangian },
     tajrobiProgress:    { grade10, grade11, grade12, farhangian },
     riyaziProgress:     { grade10, grade11, grade12, farhangian },
