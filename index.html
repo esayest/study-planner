@@ -4542,6 +4542,17 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       });
     }
 
+    if (Array.isArray(state.planner.hiddenDays) && state.planner.hiddenDays.length > 0) {
+      // نگاشت مجدد روزهای تعطیل/مخفی با همان چرخه ۱۴ روزه تا پنهان‌بودن روزها پس از تغییر شروع حفظ شود
+      const hiddenDayMap = new Map(oldAll14.map((oldDay, idx) => [oldDay.key, newAll14[idx].key]));
+      const remappedHiddenDays = new Set();
+      state.planner.hiddenDays.forEach(hiddenKey => {
+        const mappedKey = hiddenDayMap.get(hiddenKey);
+        if (mappedKey) remappedHiddenDays.add(mappedKey);
+      });
+      state.planner.hiddenDays = Array.from(remappedHiddenDays);
+    }
+
     state.planner.startDay = dayKey;
   }
 

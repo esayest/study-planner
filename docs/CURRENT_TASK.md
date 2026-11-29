@@ -90,5 +90,4 @@ finishing any task to validate JSON, standalone JS/MJS files, and inline scripts
 
 ## Completed
 
-- **Task 001** — Added zero-dependency `npm run check` syntax validator (`scripts/check.mjs`) and updated workflow docs.
-- **Bootstrap** — Bootstrapped `AGENTS.md`, `docs/ARCHITECTURE.md`, and `docs/CURRENT_TASK.md`.
+- **Task 003** — Remapped `planner.hiddenDays` inside `setPlannerStartDay()` in both `index.html` and `index-mobile-standalone.html`.
