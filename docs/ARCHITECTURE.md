@@ -242,6 +242,7 @@ Keys are scoped by the authenticated Supabase user id where relevant:
 | :--- | :--- |
 | `forootan_kia_current_plan_<uid>` | Full `appState` draft (JSON). |
 | `forootan_kia_active_student_<uid>` | Currently open `students.id`. |
+| `forootan_kia_active_student_name_<uid>` | Original `full_name` of the opened student; detects a renamed active student. |
 | `forootan_kia_dirty_cloud_<uid>` | `"1"` when local edits await cloud sync. |
 | `forootan_kia_profile_<uid>` | Cached `profiles` row. |
 | `forootan_kia_measured_heights_v3` | Table row-height measurement cache. |
@@ -249,8 +250,8 @@ Keys are scoped by the authenticated Supabase user id where relevant:
 | `forootan_auth_persist_mode` | `"local"` or `"session"` auth persistence. |
 | `forootan_kia_mobile_view` | `sessionStorage`: last mobile view (`editor` / `preview`). |
 
-Cross-tab sync: a `window` `storage` listener keeps `activeStudentId`, `activeStudentCounselorId`,
-`pendingCloudSync`, and the draft aligned across open tabs.
+Cross-tab sync: a `window` `storage` listener keeps `activeStudentId`, `activeStudentOriginalName`,
+`activeStudentCounselorId`, `pendingCloudSync`, and the draft aligned across open tabs.
 
 Write path:
 
@@ -262,7 +263,14 @@ Write path:
   importing JSON.
 - `flushActiveStudentBeforeReset()` — used by `handleNewPlan()` / `handleLoadSample()`: clears
   debounce timers, flushes pending/in-flight cloud edits, and aborts the reset with a toast when
-  saving fails or the browser is offline.
+  saving fails or the browser is offline. A pending rename (`nameChanged`) never blocks the reset.
+- **Renaming an active cloud student:** `activeStudentOriginalName` (persisted in
+  `forootan_kia_active_student_name_<uid>`) stores the server `full_name` of the opened student.
+  When `hasActiveStudentNameChanged()` is true, `flushCloudSync()` skips the `students` update and
+  returns `{ ok: false, skipped: true, nameChanged: true }`, so the original row is never
+  overwritten. `#btn-save-student-cloud` switches to `ذخیره جدید` and calls
+  `createNewCloudStudent({ fromCurrentState: true })` to insert a new student (with a
+  `showConfirmModal()` warning when the new name already belongs to another student of the user).
 
 ### Supabase
 
@@ -285,8 +293,8 @@ Write path:
 - Input limits: `FIELD_MAX_LENGTHS` is the single source of truth for field length caps;
   `truncateWithWarning()` applies them and reports truncations to the user.
 - Sync status dot in `#active-student-bar` (`updateActiveStudentBarUI()`): slate gray = unsaved /
-  no active cloud student, blinking amber (`sync-dot-saving`) = saving or pending sync, emerald
-  green = synced.
+  no active cloud student / renamed active student, blinking amber (`sync-dot-saving`) = saving or
+  pending sync, emerald green = synced.
 
 Cloud functions to know: `fetchStudentsList()`, `openStudentById()`, `createNewCloudStudent()`,
 `deleteCloudStudent()`, `syncImportedJsonWithServer()`, `loadWorkspaceForCurrentUser()`,

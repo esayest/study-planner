@@ -95,4 +95,4 @@ verification checklist.
 
 ## Completed
 
-- **Task 007** — Made `setPlannerStartDay()` weekday-preserving in `index.html` and `index-mobile-standalone.html` (kept `planner.hiddenDays` and `planner.blocks` pinned to their weekday keys when `startDay` changes) and updated `docs/ARCHITECTURE.md` §10.
+- **Task 008** — Tracked the active server student's original name (`activeStudentOriginalName` / `hasActiveStudentNameChanged()`) in `index.html` and `index-mobile-standalone.html` so renaming a loaded student prevents overwriting the original row and creates a new student on save, and documented the behavior in `docs/ARCHITECTURE.md` §7.
