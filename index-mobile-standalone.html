@@ -10840,7 +10840,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   // پیش از پاک‌کردن برنامه، تغییرات ذخیره‌نشده دانش‌آموز فعال را به سرور می‌فرستیم
   async function flushActiveStudentBeforeReset() {
+    const hadPendingLocalSave = Boolean(saveStorageTimeout);
     cancelPendingSave();
+    if (hadPendingLocalSave) {
+      saveCurrentToLocalStorage(appState);
+    }
     if (currentAuthSession && activeStudentId && (pendingCloudSync || isCloudSyncInFlight || cloudSyncInFlightPromise)) {
       try {
         let syncRes = await flushCloudSync({ silent: true });
@@ -12013,8 +12017,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   async function openStudentById(studentId) {
     const sb = initSupabaseClient();
     if (!sb || !studentId) return;
-    await flushCloudSync({ silent: true });
-    await waitForInFlightCloudSync();
+    if (isCreatingCloudStudent) {
+      showToast('لطفاً تا پایان ذخیره‌سازی فعلی صبر کنید.', 'warning');
+      return;
+    }
+    const canProceed = await flushActiveStudentBeforeReset();
+    if (!canProceed) return;
     try {
       const { data, error } = await sb
         .from('students')
@@ -12107,8 +12115,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         return null;
       }
 
-      await flushCloudSync({ silent: true });
-      await waitForInFlightCloudSync();
+      const canProceed = await flushActiveStudentBeforeReset();
+      if (!canProceed) return null;
       const { data, error } = await sb
         .from('students')
         .insert(insertPayload)
@@ -12351,6 +12359,29 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (modal) modal.classList.add('hidden');
   }
 
+  function confirmDiscardUnsavedRenameIfNeeded(onProceed) {
+    if (!(activeStudentId && hasActiveStudentNameChanged())) return false;
+    const liveName = appState && appState.student ? getStudentFullName(appState.student).trim() : '';
+    showConfirmModal({
+      title: 'تغییر نام ذخیره‌نشده',
+      message: [
+        'نام دانش‌آموز به ',
+        { strong: `«${liveName || 'دانش‌آموز بدون نام'}»` },
+        ' تغییر کرده و هنوز به‌عنوان دانش‌آموز جدید در سایت ذخیره نشده است. اگر بدون ذخیره ادامه دهید، این تغییر نام کنار گذاشته می‌شود.',
+      ],
+      subMessage: 'پرونده اصلی در سرور بدون تغییر باقی می‌ماند.',
+      subMessageType: 'warning',
+      confirmText: 'ادامه بدون ذخیره',
+      cancelText: 'انصراف',
+      type: 'warning',
+      icon: '⚠️',
+      onConfirm: () => {
+        if (typeof onProceed === 'function') onProceed();
+      },
+    });
+    return true;
+  }
+
   function bindCloudAndModalEvents() {
     if (bindCloudAndModalEvents._bound) return;
     bindCloudAndModalEvents._bound = true;
@@ -12358,7 +12389,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     document.getElementById('btn-switch-student')?.addEventListener('click', openStudentsModal);
     document.getElementById('btn-close-students-modal')?.addEventListener('click', closeStudentsModal);
     document.getElementById('btn-refresh-students')?.addEventListener('click', () => fetchStudentsList());
-    document.getElementById('btn-create-new-student')?.addEventListener('click', () => createNewCloudStudent({ fromCurrentState: false }));
+    document.getElementById('btn-create-new-student')?.addEventListener('click', () => {
+      if (confirmDiscardUnsavedRenameIfNeeded(() => createNewCloudStudent({ fromCurrentState: false }))) return;
+      createNewCloudStudent({ fromCurrentState: false });
+    });
     document.getElementById('btn-save-current-as-student')?.addEventListener('click', () => createNewCloudStudent({ fromCurrentState: true }));
     document.getElementById('btn-save-student-cloud')?.addEventListener('click', () => {
       if (isCreatingCloudStudent) return;
@@ -12408,8 +12442,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       if (!btn) return;
       const action = btn.getAttribute('data-student-action');
       const sid = btn.getAttribute('data-student-id');
-      if (action === 'open') openStudentById(sid);
-      else if (action === 'delete') deleteCloudStudent(sid);
+      if (action === 'open') {
+        if (confirmDiscardUnsavedRenameIfNeeded(() => openStudentById(sid))) return;
+        openStudentById(sid);
+      } else if (action === 'delete') deleteCloudStudent(sid);
     });
 
     document.getElementById('btn-admin-counselors')?.addEventListener('click', openAdminCounselorsModal);

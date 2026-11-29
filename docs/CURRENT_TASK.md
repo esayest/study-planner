@@ -95,4 +95,4 @@ verification checklist.
 
 ## Completed
 
-- **Task 010** — Guarded `handleImportJson()` with `flushActiveStudentBeforeReset()` and `isCreatingCloudStudent`, cleared stale `activeStudentId` tracking before syncing imported plans, and prevented stale dirty flags on offline/failed `syncImportedJsonWithServer()` calls in `index.html` and `index-mobile-standalone.html`.
+- **Task 011** — Guarded `openStudentById()` and `createNewCloudStudent()` with `flushActiveStudentBeforeReset()` (preserving `< 400 ms` pending local drafts), blocked `openStudentById()` during `isCreatingCloudStudent`, and added `confirmDiscardUnsavedRenameIfNeeded()` before discarding unsaved renames in `index.html` and `index-mobile-standalone.html`.
