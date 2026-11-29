@@ -10929,6 +10929,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       return;
     }
 
+    if (isCreatingCloudStudent) {
+      showToast('لطفاً تا پایان ذخیره‌سازی فعلی صبر کنید.', 'warning');
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = async (event) => {
       try {
@@ -10989,11 +10994,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         }
 
         // اگر تغییراتی روی دانش‌آموز قبلی در صف بوده ابتدا با اطلاعات همان دانش‌آموز ذخیره شود
-        if (currentAuthSession && activeStudentId && pendingCloudSync) {
-          await flushCloudSync({ silent: true });
-        }
-        await waitForInFlightCloudSync();
+        const canProceed = await flushActiveStudentBeforeReset();
+        if (!canProceed) return;
         cancelPendingSave();
+        setActiveStudentTracking(null);
         cachedMeasuredHeights = {};
         resetPlannerBudgets();
         resetStudentBudgets();
@@ -12047,10 +12051,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       return null;
     }
     await waitForInFlightCloudSync();
+    setActiveStudentTracking(null);
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setCloudDirtyFlag(true);
       updateActiveStudentBarUI();
-      showToast('برنامه بارگذاری شد؛ به دلیل آفلاین بودن، ذخیره در سرور پس از اتصال انجام خواهد شد.', 'info');
+      showToast('برنامه در مرورگر بارگذاری شد؛ به دلیل آفلاین بودن، پس از اتصال به اینترنت با دکمه «ذخیره برنامه» آن را در سایت ذخیره کنید.', 'info');
       return null;
     }
 
@@ -12121,7 +12125,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       }
     } catch (err) {
       console.warn('[Sync Imported JSON]', err);
-      setCloudDirtyFlag(true);
+      if (activeStudentId) setCloudDirtyFlag(true);
       updateActiveStudentBarUI();
       showToast('برنامه در مرورگر اعمال شد؛ خطا در ذخیره سرور: ' + (err.message || err), 'warning');
       return null;

@@ -95,4 +95,4 @@ verification checklist.
 
 ## Completed
 
-- **Task 009** — Added `isCreatingCloudStudent` re-entry/button lock, upfront offline check, `cancelPendingSave()` on success, and `SIGNED_OUT` reset in `createNewCloudStudent()` across `index.html` and `index-mobile-standalone.html`.
+- **Task 010** — Guarded `handleImportJson()` with `flushActiveStudentBeforeReset()` and `isCreatingCloudStudent`, cleared stale `activeStudentId` tracking before syncing imported plans, and prevented stale dirty flags on offline/failed `syncImportedJsonWithServer()` calls in `index.html` and `index-mobile-standalone.html`.
