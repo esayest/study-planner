@@ -470,30 +470,30 @@ body, input, textarea, select, button, table, .a4-page {
   box-sizing: border-box !important;
 }
 
-/* استایل‌های اختصاصی و صیقلی تنظیمات جدول برنامه (طراحی فشرده، مدرن و هماهنگ) */
+/* استایل‌های اختصاصی و فشرده تنظیمات جدول برنامه (بهینه‌شده برای موبایل و دسکتاپ) */
 .planner-setting-card {
   background: #ffffff !important;
   border: 1px solid #e2e8f0 !important;
-  border-radius: 0.75rem !important;
-  padding: 0.6rem 0.75rem !important;
-  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03) !important;
-  transition: all 0.15s ease-in-out !important;
+  border-radius: 0.625rem !important;
+  padding: 0.3rem 0.4rem !important;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.025) !important;
+  transition: border-color 0.15s ease-in-out !important;
 }
 .planner-setting-card:hover {
   border-color: #cbd5e1 !important;
 }
 .planner-setting-select {
-  height: 34px !important;
-  min-height: 34px !important;
-  line-height: 34px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  line-height: normal !important;
   border: 1px solid #cbd5e1 !important;
   border-radius: 0.5rem !important;
-  padding: 0 0.5rem !important;
-  font-size: 0.75rem !important;
+  padding: 0 0.35rem !important;
+  font-size: 0.72rem !important;
   font-weight: 700 !important;
   color: #1e293b !important;
   background-color: #ffffff !important;
-  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03) !important;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.025) !important;
   cursor: pointer !important;
   outline: none !important;
   transition: all 0.15s ease-in-out !important;
@@ -765,15 +765,16 @@ body, input, textarea, select, button, table, .a4-page {
   box-sizing: border-box !important;
 }
 
-/* سنتر نوری تب‌های پایه در گزارش انسانی */
+/* سنتر نوری و تراز افقی تب‌های فشرده پایه در گزارش */
 .btn-humanities-grade-tab,
 .btn-tajrobi-grade-tab,
 .btn-riyazi-grade-tab {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  padding-top: 6px !important;
-  padding-bottom: 6px !important;
+  flex: 1 0 auto !important;
+  padding-top: 5px !important;
+  padding-bottom: 5px !important;
   line-height: 1.15 !important;
   box-sizing: border-box !important;
 }
@@ -1183,8 +1184,53 @@ body {
     margin-right: auto !important;
     width: 100% !important;
   }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .planner-setup-bar {
+    width: fit-content !important;
+    max-width: 100% !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    flex-direction: row !important;
+    align-items: flex-end !important;
+    justify-content: center !important;
+    gap: 0.75rem !important;
+    padding: 0.5rem 0.75rem !important;
+  }
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .planner-settings-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(3, minmax(6.5rem, 7.5rem)) !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    gap: 0.5rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .planner-setup-meta {
+    flex: 0 0 auto !important;
+    padding: 0 !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .planner-night-toggle-chip {
+    min-height: 30px !important;
+    padding-left: 0.65rem !important;
+    padding-right: 0.65rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-clipboard-bar {
+    max-width: 56rem !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll {
+    max-width: 106rem !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll:has(thead th:nth-child(4):last-child) {
+    max-width: 50rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll:has(thead th:nth-child(5):last-child) {
+    max-width: 64rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll:has(thead th:nth-child(6):last-child) {
+    max-width: 78rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll:has(thead th:nth-child(7):last-child) {
+    max-width: 90rem !important;
   }
   /* جداول عریض (برنامه هفتگی و کارنامه دروس) تمام عرض موجود صفحه را اشغال می‌کنند */
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll > table {
@@ -1200,57 +1246,54 @@ body {
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .report-scroll-hint {
     display: none !important;
   }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .report-setup-bar {
+    width: fit-content !important;
+    max-width: 100% !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.75rem !important;
+    padding: 0.4rem 0.65rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .report-grade-tabs {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-humanities-grade-tab,
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-tajrobi-grade-tab,
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-riyazi-grade-tab {
+    flex: 0 0 auto !important;
+    min-width: 4.25rem !important;
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .report-setup-meta {
+    flex: 0 0 auto !important;
+    padding: 0 !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.humanities-editor-table),
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.tajrobi-editor-table),
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.riyazi-editor-table) {
+    width: 100% !important;
+    max-width: 88rem !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.is-farhangian) {
+    max-width: 48rem !important;
+  }
 }
 
-/* ==========================================================================
-   پشتیبانی از حالت Window Controls Overlay (PWA دسکتاپ) برای جلوگیری از هم‌پوشانی دکمه‌های هدر با کنترل‌های سیستم‌عامل
-   ========================================================================== */
-@media (display-mode: window-controls-overlay) {
-  #app-header {
-    -webkit-app-region: drag;
-    app-region: drag;
-    padding-top: max(0.5rem, env(titlebar-area-y, 0px));
-    padding-left: max(0.75rem, env(titlebar-area-x, 0px));
-    padding-right: max(0.75rem, calc(100% - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100%)));
-    min-height: calc(env(titlebar-area-y, 0px) + env(titlebar-area-height, 0px));
-  }
-
-  #app-header button,
-  #app-header a,
-  #app-header input,
-  #app-header select,
-  #app-header [role="button"],
-  #app-header #mobile-view-toggle-bar {
-    -webkit-app-region: no-drag;
-    app-region: no-drag;
-  }
-
-  body.auth-locked #auth-login-overlay {
-    padding-top: max(1rem, calc(env(titlebar-area-y, 0px) + env(titlebar-area-height, 0px) + 0.5rem));
-  }
-}
-
-@media (display-mode: window-controls-overlay) and (min-width: 640px) {
-  #app-header {
-    padding-top: max(0.625rem, env(titlebar-area-y, 0px));
-    padding-left: max(1rem, env(titlebar-area-x, 0px));
-    padding-right: max(1rem, calc(100% - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100%)));
-  }
-}
-
-@media (display-mode: window-controls-overlay) and (min-width: 1024px) {
-  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-nav-tabs {
-    -webkit-app-region: drag;
-    app-region: drag;
-    padding-top: max(0.5rem, env(titlebar-area-y, 0px));
-    padding-left: max(0.5rem, env(titlebar-area-x, 0px));
-    padding-right: max(0.5rem, calc(100% - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100%)));
-    min-height: calc(env(titlebar-area-y, 0px) + env(titlebar-area-height, 0px));
-  }
-
-  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-nav-tabs button {
-    -webkit-app-region: no-drag;
-    app-region: no-drag;
+@media screen and (min-width: 640px) and (max-width: 1023px) {
+  .planner-setup-bar,
+  .report-setup-bar {
+    width: 100%;
+    max-width: 36rem;
+    margin-left: auto;
+    margin-right: auto;
   }
 }
 
@@ -7058,19 +7101,20 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const partColWidth = 172;
     const tableWidth = dayColWidth + rowCount * partColWidth;
 
+    const plannerHintHidden = isPcEditorFullscreen();
     let html = `
-      <div class="space-y-4">
-        <!-- تنظیمات فشرده و صیقلی برنامه مطالعاتی -->
-        <div class="bg-slate-50/90 p-2.5 rounded-xl border border-slate-200/90 shadow-2xs">
-          <div class="planner-settings-grid grid grid-cols-2 gap-2">
+      <div class="space-y-2 sm:space-y-3">
+        <!-- نوار فشرده تنظیمات برنامه مطالعاتی (بهینه‌شده برای موبایل و دسکتاپ) -->
+        <div class="planner-setup-bar bg-slate-50/90 p-1.5 sm:p-2 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col gap-1.5">
+          <div class="planner-settings-grid grid grid-cols-3 gap-1.5">
             <!-- ۱. تعداد روزها -->
-            <div class="planner-setting-card space-y-1 flex flex-col justify-between">
-              <label for="planner-day-count-select" class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer">
+            <div class="space-y-0.5 min-w-0">
+              <label for="planner-day-count-select" class="text-[10px] font-bold text-slate-600 flex items-center gap-1 px-0.5 cursor-pointer whitespace-nowrap">
                 <span class="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0"></span>
-                <span>تعداد روزها</span>
+                <span>تعداد روز</span>
               </label>
-              <select 
-                id="planner-day-count-select" 
+              <select
+                id="planner-day-count-select"
                 class="planner-setting-select w-full"
               >
                 ${[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(num => `
@@ -7080,13 +7124,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             </div>
 
             <!-- ۲. تعداد پارت‌ها -->
-            <div class="planner-setting-card space-y-1 flex flex-col justify-between">
-              <label for="planner-row-select" class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer">
+            <div class="space-y-0.5 min-w-0">
+              <label for="planner-row-select" class="text-[10px] font-bold text-slate-600 flex items-center gap-1 px-0.5 cursor-pointer whitespace-nowrap">
                 <span class="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0"></span>
-                <span>تعداد پارت‌ها</span>
+                <span>تعداد پارت</span>
               </label>
-              <select 
-                id="planner-row-select" 
+              <select
+                id="planner-row-select"
                 class="planner-setting-select w-full"
               >
                 ${[3, 4, 5, 6, 7, 8, 9].map(num => `
@@ -7096,13 +7140,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             </div>
 
             <!-- ۳. روز شروع -->
-            <div class="planner-setting-card space-y-1 flex flex-col justify-between">
-              <label for="planner-start-day-select" class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer">
+            <div class="space-y-0.5 min-w-0">
+              <label for="planner-start-day-select" class="text-[10px] font-bold text-slate-600 flex items-center gap-1 px-0.5 cursor-pointer whitespace-nowrap">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0"></span>
                 <span>روز شروع</span>
               </label>
-              <select 
-                id="planner-start-day-select" 
+              <select
+                id="planner-start-day-select"
                 class="planner-setting-select w-full"
               >
                 ${DAYS_OF_WEEK.map(d => `
@@ -7110,34 +7154,28 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                 `).join('')}
               </select>
             </div>
+          </div>
 
+          <div class="planner-setup-meta flex items-center justify-between gap-2 px-0.5">
             <!-- ۴. روتین شبانه -->
-            <div class="planner-setting-card space-y-1 flex flex-col justify-between">
-              <span class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
-                <span class="w-1.5 h-1.5 rounded-full bg-purple-600 shrink-0"></span>
+            <label for="planner-night-routine-toggle" class="planner-night-toggle-chip inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border ${hasNightRoutine ? 'border-purple-300/90 bg-purple-50/80 text-purple-950' : 'border-slate-200 bg-white text-slate-600'} hover:bg-purple-50/60 transition cursor-pointer select-none shrink-0" title="تبدیل پارت آخر به روتین شبانه">
+              <input
+                type="checkbox"
+                id="planner-night-routine-toggle"
+                ${hasNightRoutine ? 'checked' : ''}
+                class="w-3.5 h-3.5 rounded text-purple-600 focus:ring-purple-500 border-slate-300 transition cursor-pointer accent-purple-600 shrink-0"
+              />
+              <span class="text-[11px] font-bold leading-none whitespace-nowrap flex items-center gap-1">
+                <span>🌙</span>
                 <span>روتین شبانه</span>
               </span>
-              <label class="flex items-center justify-between px-2.5 h-[34px] rounded-lg bg-purple-50/50 hover:bg-purple-100/60 border border-purple-200/80 transition cursor-pointer select-none">
-                <span class="text-[11px] font-bold text-purple-950 flex items-center gap-1">
-                  <span>🌙</span>
-                  <span>پارت آخر</span>
-                </span>
-                <input 
-                  type="checkbox" 
-                  id="planner-night-routine-toggle" 
-                  ${hasNightRoutine ? 'checked' : ''} 
-                  class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-slate-300 transition cursor-pointer accent-purple-600"
-                />
-              </label>
+            </label>
+
+            <div class="planner-scroll-hint inline-flex items-center gap-1 text-[10px] sm:text-[10.5px] font-bold text-amber-800 bg-amber-50/90 border border-amber-200/80 px-2 py-1 rounded-lg whitespace-nowrap shrink-0 ${plannerHintHidden ? 'hidden' : ''}" style="${plannerHintHidden ? 'display: none !important;' : ''}">
+              <span class="text-amber-700 leading-none">↔</span>
+              <span class="leading-none">اسکرول افقی پارت‌ها</span>
             </div>
           </div>
-        </div>
-
-        <div class="planner-scroll-hint flex items-center gap-2 text-xs bg-amber-50/70 border border-amber-200/80 px-3.5 py-2 rounded-xl shadow-2xs ${isPcEditorFullscreen() ? 'hidden' : ''}" style="${isPcEditorFullscreen() ? 'display: none !important;' : ''}">
-          <span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-amber-200/70 text-amber-900 font-bold text-xs shrink-0">↔</span>
-          <span class="font-bold text-amber-950">
-            برای دسترسی و ویرایش پارت‌های دیگر، جدول را به چپ یا راست اسکرول کنید.
-          </span>
         </div>
 
         <!-- جدول برنامه هفتگی (چیدمان جابجاشده) -->
@@ -8059,7 +8097,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     return `
       <div class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
-        <div class="p-2.5 bg-indigo-950 text-white flex items-center justify-between text-xs font-bold border-b border-indigo-900">
+        <div class="px-2.5 py-1.5 sm:px-3 sm:py-2 bg-indigo-950 text-white flex items-center justify-between text-xs font-bold border-b border-indigo-900">
           <div class="flex items-center gap-2">
             <span class="${badgeColor} w-2 h-2 rounded-full shadow-2xs"></span>
             <span class="text-white text-xs font-bold">${title}</span>
@@ -8101,38 +8139,45 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   function renderReportFarhangianToggleHtml(showFarhangian) {
     return `
-      <label for="report-farhangian-toggle" class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white hover:bg-emerald-50/40 border ${showFarhangian ? 'border-emerald-300/90 bg-emerald-50/30' : 'border-slate-200/90'} transition cursor-pointer select-none shadow-2xs">
-        <span class="flex items-center gap-2 min-w-0">
-          <span class="w-2 h-2 rounded-full ${showFarhangian ? 'bg-emerald-600' : 'bg-slate-400'} shrink-0"></span>
-          <span class="text-xs font-bold text-slate-800 truncate">نمایش جدول کنکور فرهنگیان</span>
-        </span>
+      <label for="report-farhangian-toggle" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border ${showFarhangian ? 'border-emerald-300/90 bg-emerald-50/70 text-emerald-950' : 'border-slate-200 bg-white text-slate-600'} hover:bg-emerald-50/60 transition cursor-pointer select-none shrink-0" title="نمایش جدول کنکور فرهنگیان در کارنامه">
         <input
           type="checkbox"
           id="report-farhangian-toggle"
           ${showFarhangian ? 'checked' : ''}
-          class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 transition cursor-pointer accent-emerald-600 shrink-0"
+          class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 transition cursor-pointer accent-emerald-600 shrink-0"
         />
+        <span class="text-[11px] font-bold leading-none whitespace-nowrap">جدول فرهنگیان</span>
       </label>
     `;
   }
 
   function renderStreamReportSetupHtml({ tabClass, activeGrade, showFarhangian, grades, tablesHtml }) {
+    const shortLabels = {
+      grade10: 'دهم',
+      grade11: 'یازدهم',
+      grade12: 'دوازدهم',
+      farhangian: 'فرهنگیان',
+      all: 'همه',
+    };
+
     const items = [
       ...grades.map(g => ({
         key: g.key,
-        label: g.label,
+        label: shortLabels[g.key] || g.label,
+        fullLabel: g.label,
         activeCls: 'bg-indigo-600 text-white shadow-xs',
       })),
       ...(showFarhangian ? [{
         key: 'farhangian',
-        label: 'کنکور فرهنگیان (۴ درس)',
+        label: shortLabels.farhangian,
+        fullLabel: 'کنکور فرهنگیان (۴ درس)',
         activeCls: 'bg-emerald-600 text-white shadow-xs',
       }] : []),
       {
         key: 'all',
-        label: 'نمای یکپارچه (همه پایه‌ها)',
+        label: shortLabels.all,
+        fullLabel: 'نمای یکپارچه (همه پایه‌ها)',
         activeCls: 'bg-purple-700 text-white shadow-xs',
-        spanFull: showFarhangian,
       },
     ];
 
@@ -8140,10 +8185,16 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       const isActive = activeGrade === item.key;
       const stateCls = isActive
         ? item.activeCls
-        : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100';
-      const spanCls = item.spanFull ? 'col-span-2' : '';
+        : 'text-slate-600 hover:text-slate-900 hover:bg-white/75';
       return `
-        <button type="button" class="${tabClass} ${spanCls} w-full justify-center text-center min-h-[38px] px-2.5 py-2 rounded-lg text-[11px] sm:text-xs font-bold transition cursor-pointer whitespace-nowrap ${stateCls}" data-grade="${item.key}">
+        <button
+          type="button"
+          class="${tabClass} justify-center text-center min-h-[32px] px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-bold transition active:scale-95 cursor-pointer whitespace-nowrap ${stateCls}"
+          data-grade="${item.key}"
+          title="${sanitizeHtml(item.fullLabel)}"
+          aria-label="${sanitizeHtml(item.fullLabel)}"
+          aria-pressed="${isActive ? 'true' : 'false'}"
+        >
           ${item.label}
         </button>
       `;
@@ -8151,26 +8202,19 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     const hintHidden = isPcEditorFullscreen();
     return `
-      <div class="space-y-3.5">
-        <!-- تنظیمات و انتخاب پایه کارنامه (سازگار با موبایل و دسکتاپ) -->
-        <div class="bg-slate-50/90 p-2.5 sm:p-3 rounded-xl border border-slate-200/90 shadow-2xs space-y-2.5">
-          ${renderReportFarhangianToggleHtml(showFarhangian)}
-          <div class="space-y-1.5">
-            <div class="text-[11px] font-bold text-slate-600 flex items-center gap-1.5 px-0.5">
-              <span class="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0"></span>
-              <span>انتخاب پایه یا نمای جدول</span>
-            </div>
-            <div class="grid grid-cols-2 gap-1.5">
-              ${buttonsHtml}
+      <div class="space-y-2 sm:space-y-3">
+        <!-- نوار فشرده انتخاب پایه و تنظیمات کارنامه (بهینه‌شده برای موبایل و دسکتاپ) -->
+        <div class="report-setup-bar bg-slate-50/90 p-1.5 sm:p-2 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col gap-1.5">
+          <div class="report-grade-tabs flex items-center gap-1 bg-slate-200/65 p-1 rounded-lg overflow-x-auto no-scrollbar" role="group" aria-label="انتخاب پایه یا نمای جدول">
+            ${buttonsHtml}
+          </div>
+          <div class="report-setup-meta flex items-center justify-between gap-2 px-0.5">
+            ${renderReportFarhangianToggleHtml(showFarhangian)}
+            <div class="report-scroll-hint inline-flex items-center gap-1 text-[10px] sm:text-[10.5px] font-bold text-amber-800 bg-amber-50/90 border border-amber-200/80 px-2 py-1 rounded-lg whitespace-nowrap shrink-0 ${hintHidden ? 'hidden' : ''}" style="${hintHidden ? 'display: none !important;' : ''}">
+              <span class="text-amber-700 leading-none">↔</span>
+              <span class="leading-none">اسکرول افقی جدول</span>
             </div>
           </div>
-        </div>
-
-        <div class="report-scroll-hint flex items-center gap-2 text-[11px] sm:text-xs bg-amber-50/70 border border-amber-200/80 px-3 py-1.5 rounded-xl shadow-2xs ${hintHidden ? 'hidden' : ''}" style="${hintHidden ? 'display: none !important;' : ''}">
-          <span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-amber-200/70 text-amber-900 font-bold text-xs shrink-0">↔</span>
-          <span class="font-bold text-amber-950">
-            برای دسترسی و ویرایش درس‌های دیگر، جدول را به چپ یا راست اسکرول کنید.
-          </span>
         </div>
 
         <!-- جدول ویرایش پایه انتخابی -->
@@ -8187,7 +8231,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     let tablesHtml = '';
     if (tajrobiEditorActiveGrade === 'all') {
       tablesHtml = `
-        <div class="space-y-4">
+        <div class="space-y-2.5 sm:space-y-3.5">
           ${renderTajrobiGradeEditorTable('grade10', 'پایه دهم', 'bg-amber-400')}
           ${renderTajrobiGradeEditorTable('grade11', 'پایه یازدهم', 'bg-purple-400')}
           ${renderTajrobiGradeEditorTable('grade12', 'پایه دوازدهم', 'bg-sky-400')}
@@ -8291,7 +8335,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     return `
       <div class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
-        <div class="p-2.5 bg-indigo-950 text-white flex items-center justify-between text-xs font-bold border-b border-indigo-900">
+        <div class="px-2.5 py-1.5 sm:px-3 sm:py-2 bg-indigo-950 text-white flex items-center justify-between text-xs font-bold border-b border-indigo-900">
           <div class="flex items-center gap-2">
             <span class="${badgeColor} w-2 h-2 rounded-full shadow-2xs"></span>
             <span class="text-white text-xs font-bold">${title}</span>
@@ -8335,7 +8379,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     let tablesHtml = '';
     if (riyaziEditorActiveGrade === 'all') {
       tablesHtml = `
-        <div class="space-y-4">
+        <div class="space-y-2.5 sm:space-y-3.5">
           ${renderRiyaziGradeEditorTable('grade10', 'پایه دهم', 'bg-amber-400')}
           ${renderRiyaziGradeEditorTable('grade11', 'پایه یازدهم', 'bg-purple-400')}
           ${renderRiyaziGradeEditorTable('grade12', 'پایه دوازدهم', 'bg-sky-400')}
@@ -8444,17 +8488,15 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const canAddBook = books.length < MAX_REPORT_BOOKS;
 
     let html = `
-      <div class="space-y-6 editor-form-constrained">
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <button type="button" id="btn-add-book" ${!canAddBook ? 'disabled' : ''} class="inline-flex items-center gap-2 px-4 py-2 rounded-lg ${canAddBook ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs' : 'bg-slate-200 text-slate-400 opacity-50 cursor-not-allowed'} text-xs font-bold transition">
-              + افزودن کتاب / منبع جدید
-            </button>
-            <span class="text-xs text-slate-500">(${toPersianDigits(books.length)} منبع از حداکثر ${toPersianDigits(MAX_REPORT_BOOKS)})</span>
-          </div>
+      <div class="space-y-3 sm:space-y-5 editor-form-constrained">
+        <div class="bg-slate-50/90 p-2 rounded-xl border border-slate-200/90 shadow-2xs flex items-center justify-between gap-2 flex-wrap">
+          <button type="button" id="btn-add-book" ${!canAddBook ? 'disabled' : ''} class="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg ${canAddBook ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs cursor-pointer' : 'bg-slate-200 text-slate-400 opacity-50 cursor-not-allowed'} text-[11px] sm:text-xs font-bold transition">
+            + افزودن منبع جدید
+          </button>
+          <span class="text-[11px] font-bold text-slate-500 px-1.5">${toPersianDigits(books.length)} از ${toPersianDigits(MAX_REPORT_BOOKS)} منبع</span>
         </div>
 
-        <div class="space-y-3">
+        <div class="space-y-2.5 sm:space-y-3">
           ${books.map((book, idx) => {
             return `
               <div class="p-4 rounded-lg border border-slate-200 bg-white hover:border-indigo-300 hover:shadow-xs transition shadow-2xs space-y-3">
@@ -8503,7 +8545,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     return `
       <div class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
-        <div class="p-2.5 bg-indigo-950 text-white flex items-center justify-between text-xs font-bold border-b border-indigo-900">
+        <div class="px-2.5 py-1.5 sm:px-3 sm:py-2 bg-indigo-950 text-white flex items-center justify-between text-xs font-bold border-b border-indigo-900">
           <div class="flex items-center gap-2">
             <span class="${badgeColor} w-2 h-2 rounded-full shadow-2xs"></span>
             <span class="text-white text-xs font-bold">${title}</span>
@@ -8547,7 +8589,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     let tablesHtml = '';
     if (humanitiesEditorActiveGrade === 'all') {
       tablesHtml = `
-        <div class="space-y-4">
+        <div class="space-y-2.5 sm:space-y-3.5">
           ${renderHumanitiesGradeEditorTable('grade10', 'پایه دهم', 'bg-amber-400')}
           ${renderHumanitiesGradeEditorTable('grade11', 'پایه یازدهم', 'bg-purple-400')}
           ${renderHumanitiesGradeEditorTable('grade12', 'پایه دوازدهم', 'bg-sky-400')}
