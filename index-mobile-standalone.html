@@ -4171,6 +4171,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   let cloudSaveTimeout = null;
   let isCloudSyncInFlight = false;
   let cloudSyncInFlightPromise = null;
+  let isCreatingCloudStudent = false;
   let localEditVersion = 0;
   let authReadyPromise = Promise.resolve();
 
@@ -12041,7 +12042,24 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   async function createNewCloudStudent({ fromCurrentState = false } = {}) {
     const sb = initSupabaseClient();
-    if (!sb || !currentAuthSession) return null;
+    if (!sb || !currentAuthSession || isCreatingCloudStudent) return null;
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      showToast('اتصال اینترنت برقرار نیست؛ امکان ذخیره پرونده در سایت وجود ندارد.', 'warning');
+      return null;
+    }
+
+    isCreatingCloudStudent = true;
+    const busyButtons = [
+      document.getElementById('btn-save-student-cloud'),
+      document.getElementById('btn-create-new-student'),
+      document.getElementById('btn-save-current-as-student'),
+    ];
+    busyButtons.forEach((btn) => {
+      if (!btn) return;
+      btn.disabled = true;
+      btn.setAttribute('aria-busy', 'true');
+    });
 
     try {
       const baseState = fromCurrentState ? normalizeState(appState) : getInitialState();
@@ -12067,6 +12085,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             .single();
           if (error || !data) throw error || new Error('خطا در به‌روزرسانی دانش‌آموز');
 
+          cancelPendingSave();
           studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
           setActiveStudentTracking(data.id, data.counselor_id, data.full_name);
           setCloudDirtyFlag(false);
@@ -12093,6 +12112,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         .single();
       if (error || !data) throw error || new Error('خطا در ثبت دانش‌آموز');
 
+      cancelPendingSave();
       studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
       setActiveStudentTracking(data.id, data.counselor_id, data.full_name);
       setCloudDirtyFlag(false);
@@ -12109,6 +12129,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       const isDupErr = err && (err.code === '23505' || String(err.message || '').includes('duplicate key'));
       showToast(isDupErr ? 'دانش‌آموزی با این نام از قبل در لیست شما وجود دارد.' : ('خطا در ایجاد دانش‌آموز جدید: ' + (err.message || err)), 'error');
       return null;
+    } finally {
+      isCreatingCloudStudent = false;
+      busyButtons.forEach((btn) => {
+        if (!btn) return;
+        btn.disabled = false;
+        btn.removeAttribute('aria-busy');
+      });
     }
   }
 
@@ -12330,6 +12357,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     document.getElementById('btn-create-new-student')?.addEventListener('click', () => createNewCloudStudent({ fromCurrentState: false }));
     document.getElementById('btn-save-current-as-student')?.addEventListener('click', () => createNewCloudStudent({ fromCurrentState: true }));
     document.getElementById('btn-save-student-cloud')?.addEventListener('click', () => {
+      if (isCreatingCloudStudent) return;
       if (activeStudentId && hasActiveStudentNameChanged()) {
         const liveName = appState && appState.student ? getStudentFullName(appState.student).trim() : '';
         if (!liveName) {
@@ -12751,6 +12779,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           activeStudentOriginalName = null;
           studentsListCache = [];
           pendingCloudSync = false;
+          isCreatingCloudStudent = false;
           cancelPendingSave();
           appState = getInitialState();
           const pdfWrapper = document.getElementById('pdf-pages-wrapper');

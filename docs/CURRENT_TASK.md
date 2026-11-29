@@ -95,4 +95,4 @@ verification checklist.
 
 ## Completed
 
-- **Task 008** — Tracked the active server student's original name (`activeStudentOriginalName` / `hasActiveStudentNameChanged()`) in `index.html` and `index-mobile-standalone.html` so renaming a loaded student prevents overwriting the original row and creates a new student on save, and documented the behavior in `docs/ARCHITECTURE.md` §7.
+- **Task 009** — Added `isCreatingCloudStudent` re-entry/button lock, upfront offline check, `cancelPendingSave()` on success, and `SIGNED_OUT` reset in `createNewCloudStudent()` across `index.html` and `index-mobile-standalone.html`.
