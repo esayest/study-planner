@@ -54,10 +54,14 @@ Rules:
 
 ### Allowed files
 - `index.html` — functions: `<functionName()>`, `<helperName()>`; <why they must change>
+- `docs/<file>.md` — sections: `## <section>`; <why it must change>
 - `path/to/other.ext` — <why it must change>
 
-> For `index.html` / `index-mobile-standalone.html`, always list exact function names. They are
-> the agent's grep anchors and prevent it from reading the 1–2 MB file in full.
+> For monolithic HTML files, always name exact target functions or section anchors. They are the
+> agent's grep anchors and prevent it from reading the 1–2 MB file in full.
+
+### Standalone parity
+- `index-mobile-standalone.html`: <in scope — mirror the change exactly / out of scope — no edits>.
 
 ### Out of scope
 - <Files/features that must not be touched.>
@@ -69,6 +73,7 @@ Rules:
 - [ ] Print preview remains correct (A4 landscape, no clipping)
 
 ### Verification
+- [ ] `npm run check` exits with code 0
 - [ ] `npm start` and manual smoke test of the affected flow
 - [ ] Reload restores the draft from `localStorage`
 - [ ] <Any additional checks required by the task>
@@ -79,13 +84,15 @@ Rules:
 
 ## Verification baseline
 
-`package.json` exposes `check`, `start`, `dev`, and `serve`. Run `npm run check` before
-finishing any task to validate JSON, standalone JS/MJS files, and inline scripts in
-`index.html`. There is still no `typecheck`, `lint`, or automated test suite; see
-`docs/ARCHITECTURE.md` §13 for the manual verification checklist.
+`package.json` exposes `check`, `start`, `dev`, and `serve`. `npm run check` validates
+`package.json`, `manifest.json`, `sw.js`, `scripts/serve.mjs`, `scripts/check.mjs`, and both
+inline scripts in `index.html` (including `custom-app-bundle`). It does **not** validate
+`index-mobile-standalone.html`; verify that file separately when it changes. There is still no
+`typecheck`, `lint`, or automated test suite; see `docs/ARCHITECTURE.md` §13 for the manual
+verification checklist.
 
 ---
 
 ## Completed
 
-- **Task 004** — Flushed pending/in-flight cloud sync (with safe offline/failure abort) before resetting workspace in `handleNewPlan()` and `handleLoadSample()` across `index.html` and `index-mobile-standalone.html`.
+- **Task 005** — Synced `docs/ARCHITECTURE.md`, `AGENTS.md`, and `docs/CURRENT_TASK.md` template/baseline with verified codebase details.

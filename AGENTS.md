@@ -37,6 +37,9 @@
   file in full.** Do not `cat`, stream, or load the whole file into context.
 - Never call the read tool on these files without `offset` and `limit`. Read only **50–150
   lines** around the target, then expand the range only if necessary.
+- The top of `<style id="custom-app-styles">` holds ~900 KB of single-line base64 `@font-face`
+  blocks, and `EMBEDDED_DARK_LOGO` is a base64 PNG. Never start reading from line 1 of either
+  HTML file; grep for selectors, comment banners, or function names first.
 - Locate code first with grep/search: start with the target function names listed in
   `docs/CURRENT_TASK.md`, then `docs/ARCHITECTURE.md` §12, element IDs, or section comments.
   Search results give you the line numbers.
@@ -56,16 +59,24 @@
    saved drafts and imported JSON.
 7. For `index.html` tasks, jump straight to the target functions named in
    `docs/CURRENT_TASK.md`; do not scan or read the whole file.
+8. **Incremental rendering:** prefer `requestPagePatch(pageKey)` for live field edits; reserve
+   `renderAll()` for full state replacements (load, import, reset, theme switch).
+9. **Cloud reset safety:** any action that clears or replaces `appState` or `activeStudentId`
+   must flush pending/in-flight cloud edits via `flushActiveStudentBeforeReset()` (or
+   `flushCloudSync()` + `waitForInFlightCloudSync()`) before resetting.
 
 ## Verification (Required Before Finishing)
 Run the syntax validator first:
 - `npm run check` — validates `package.json`, `manifest.json`, `sw.js`, `scripts/serve.mjs`,
-  `scripts/check.mjs`, and every inline script in `index.html`.
+  `scripts/check.mjs`, and every inline script in `index.html`. It does **not** validate
+  `index-mobile-standalone.html`; for that file, mirror/parity edits need a separate syntax
+  check and an exact diff against `index.html`.
 
 There are no typecheck, lint, or test commands in this repository. Do not claim to have run
 them. Verify with the checks that actually exist:
 
-- `node --check scripts/serve.mjs` and `node --check sw.js` when those files change.
+- `package.json` sets `"type": "module"`, so `sw.js` must stay strict-mode/ESM-clean (no
+  CommonJS syntax) for the `node --check sw.js` step inside `npm run check` to pass.
 - `npm start`, then open `http://localhost:3000` and exercise the affected flow.
 - Check the browser console for errors; confirm the live preview updates.
 - Open print preview and confirm A4 landscape output, no clipped pages, no UI chrome.
