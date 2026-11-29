@@ -5242,11 +5242,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
         // ۱. همگام‌سازی تغییر پرونده فعال در تب دیگر
         if (activeStudentKey && e.key === activeStudentKey) {
+          cancelPendingSave();
           activeStudentId = e.newValue || null;
           const cachedStudent = activeStudentId ? studentsListCache.find(s => s.id === activeStudentId) : null;
-          if (cachedStudent) {
-            activeStudentCounselorId = cachedStudent.counselor_id || null;
-          }
+          activeStudentCounselorId = activeStudentId
+            ? (cachedStudent ? (cachedStudent.counselor_id || null) : (currentUserProfile ? currentUserProfile.id : null))
+            : null;
           try {
             activeStudentOriginalName = activeStudentNameKey ? (localStorage.getItem(activeStudentNameKey) || null) : null;
           } catch (err) {}
@@ -5267,6 +5268,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         // ۲. همگام‌سازی پرچم تغییرات ابری در تب دیگر
         if (dirtyKey && e.key === dirtyKey) {
           pendingCloudSync = e.newValue === '1';
+          if (!pendingCloudSync && cloudSaveTimeout) {
+            clearTimeout(cloudSaveTimeout);
+            cloudSaveTimeout = null;
+          }
           updateActiveStudentBarUI();
           return;
         }
@@ -5287,9 +5292,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             try {
               activeStudentId = localStorage.getItem(activeStudentKey) || null;
               const cachedStudent = activeStudentId ? studentsListCache.find(s => s.id === activeStudentId) : null;
-              if (cachedStudent) {
-                activeStudentCounselorId = cachedStudent.counselor_id || null;
-              }
+              activeStudentCounselorId = activeStudentId
+                ? (cachedStudent ? (cachedStudent.counselor_id || null) : (currentUserProfile ? currentUserProfile.id : null))
+                : null;
             } catch (err) {}
           }
           if (activeStudentNameKey) {
@@ -12282,6 +12287,45 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     return true;
   }
 
+  function saveCurrentPlanAsStudent() {
+    if (isCreatingCloudStudent) return;
+    if (activeStudentId && !hasActiveStudentNameChanged()) {
+      setCloudDirtyFlag(true);
+      flushCloudSync({ silent: false }).then((res) => {
+        if (res && res.ok) closeStudentsModal();
+      });
+      return;
+    }
+    const liveName = appState && appState.student ? getStudentFullName(appState.student).trim() : '';
+    if (!liveName) {
+      showToast('لطفاً ابتدا نام و نام خانوادگی دانش‌آموز را وارد کنید.', 'warning');
+      return;
+    }
+    const dupStudent = findDuplicateStudentByName(liveName, {
+      excludeStudentId: activeStudentId,
+      counselorId: currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : undefined,
+    });
+    if (dupStudent) {
+      showConfirmModal({
+        title: 'ذخیره با نام تکراری',
+        message: ['دانش‌آموزی با نام ', { strong: `«${liveName}»` }, ' از قبل در لیست شما وجود دارد. آیا برنامه فعلی جایگزین برنامه او شود؟'],
+        subMessage: (activeStudentId && hasActiveStudentNameChanged())
+          ? 'پرونده اصلی که باز کرده بودید بدون تغییر باقی می‌ماند.'
+          : 'اطلاعات قبلی این دانش‌آموز در سایت با برنامه فعلی جایگزین خواهد شد.',
+        subMessageType: 'warning',
+        confirmText: 'جایگزینی برنامه',
+        cancelText: 'انصراف',
+        type: 'warning',
+        icon: '⚠️',
+        onConfirm: async () => {
+          await createNewCloudStudent({ fromCurrentState: true });
+        },
+      });
+      return;
+    }
+    createNewCloudStudent({ fromCurrentState: true });
+  }
+
   function bindCloudAndModalEvents() {
     if (bindCloudAndModalEvents._bound) return;
     bindCloudAndModalEvents._bound = true;
@@ -12293,45 +12337,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       if (confirmDiscardUnsavedRenameIfNeeded(() => createNewCloudStudent({ fromCurrentState: false }))) return;
       createNewCloudStudent({ fromCurrentState: false });
     });
-    document.getElementById('btn-save-current-as-student')?.addEventListener('click', () => createNewCloudStudent({ fromCurrentState: true }));
-    document.getElementById('btn-save-student-cloud')?.addEventListener('click', () => {
-      if (isCreatingCloudStudent) return;
-      if (activeStudentId && hasActiveStudentNameChanged()) {
-        const liveName = appState && appState.student ? getStudentFullName(appState.student).trim() : '';
-        if (!liveName) {
-          showToast('لطفاً ابتدا نام و نام خانوادگی دانش‌آموز را وارد کنید.', 'warning');
-          return;
-        }
-        const dupStudent = findDuplicateStudentByName(liveName, {
-          excludeStudentId: activeStudentId,
-          counselorId: currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : undefined,
-        });
-        if (dupStudent) {
-          showConfirmModal({
-            title: 'ذخیره با نام تکراری',
-            message: ['دانش‌آموزی با نام ', { strong: `«${liveName}»` }, ' از قبل در لیست شما وجود دارد. آیا برنامه فعلی جایگزین برنامه او شود؟'],
-            subMessage: 'پرونده اصلی که باز کرده بودید بدون تغییر باقی می‌ماند.',
-            subMessageType: 'warning',
-            confirmText: 'جایگزینی برنامه',
-            cancelText: 'انصراف',
-            type: 'warning',
-            icon: '⚠️',
-            onConfirm: async () => {
-              await createNewCloudStudent({ fromCurrentState: true });
-            },
-          });
-        } else {
-          createNewCloudStudent({ fromCurrentState: true });
-        }
-        return;
-      }
-      if (activeStudentId) {
-        setCloudDirtyFlag(true);
-        flushCloudSync({ silent: false });
-      } else {
-        createNewCloudStudent({ fromCurrentState: true });
-      }
-    });
+    document.getElementById('btn-save-current-as-student')?.addEventListener('click', () => saveCurrentPlanAsStudent());
+    document.getElementById('btn-save-student-cloud')?.addEventListener('click', () => saveCurrentPlanAsStudent());
     document.getElementById('students-search-input')?.addEventListener('input', renderStudentsModalList);
     document.getElementById('students-counselor-filter')?.addEventListener('change', renderStudentsModalList);
     document.getElementById('students-manager-modal')?.addEventListener('click', (e) => {
