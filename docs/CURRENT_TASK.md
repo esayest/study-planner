@@ -77,8 +77,6 @@ Rules:
 <Constraints, edge cases, links, credentials availability, etc.>
 ```
 
----
-
 ## Verification baseline
 
 `package.json` exposes `check`, `start`, `dev`, and `serve`. Run `npm run check` before
@@ -90,4 +88,4 @@ finishing any task to validate JSON, standalone JS/MJS files, and inline scripts
 
 ## Completed
 
-- **Task 003** — Remapped `planner.hiddenDays` inside `setPlannerStartDay()` in both `index.html` and `index-mobile-standalone.html`.
+- **Task 004** — Flushed pending/in-flight cloud sync (with safe offline/failure abort) before resetting workspace in `handleNewPlan()` and `handleLoadSample()` across `index.html` and `index-mobile-standalone.html`.

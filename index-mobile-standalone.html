@@ -10825,6 +10825,37 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   // ==================== عملیات ذخیره، نمونه و خروجی‌ها ====================
+  // پرچم جلوگیری از اجرای هم‌زمان بازنشانی برنامه
+  let isResettingPlan = false;
+
+  // پیش از پاک‌کردن برنامه، تغییرات ذخیره‌نشده دانش‌آموز فعال را به سرور می‌فرستیم
+  async function flushActiveStudentBeforeReset() {
+    cancelPendingSave();
+    if (currentAuthSession && activeStudentId && (pendingCloudSync || isCloudSyncInFlight || cloudSyncInFlightPromise)) {
+      try {
+        let syncRes = await flushCloudSync({ silent: true });
+        await waitForInFlightCloudSync();
+        if (syncRes && syncRes.ok && activeStudentId && pendingCloudSync) {
+          syncRes = await flushCloudSync({ silent: true });
+          await waitForInFlightCloudSync();
+        }
+        if (activeStudentId && (pendingCloudSync || (syncRes && !syncRes.ok && !syncRes.skipped && !syncRes.notFound))) {
+          if (syncRes && syncRes.offline) {
+            showToast('اتصال اینترنت برقرار نیست؛ تغییرات دانش‌آموز فعلی هنوز در سرور ذخیره نشده است. برای جلوگیری از حذف تغییرات، ابتدا آنلاین شوید یا خروجی JSON بگیرید.', 'warning');
+          } else if (!(syncRes && syncRes.duplicateName)) {
+            showToast('ذخیره تغییرات دانش‌آموز فعلی در سرور ناموفق بود؛ برای جلوگیری از از دست رفتن اطلاعات، برنامه فعلی پاک نشد.', 'error');
+          }
+          return false;
+        }
+      } catch (err) {
+        console.warn('[Reset Flush]', err);
+        showToast('خطا در ذخیره تغییرات دانش‌آموز فعلی روی سرور؛ برای جلوگیری از از دست رفتن اطلاعات، برنامه فعلی پاک نشد.', 'error');
+        return false;
+      }
+    }
+    return true;
+  }
+
   function handleNewPlan() {
     showConfirmModal({
       title: 'ایجاد برنامه جدید',
@@ -10835,22 +10866,30 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       cancelText: 'انصراف',
       type: 'warning',
       icon: '📄',
-      onConfirm: () => {
-        cancelPendingSave();
-        cachedMeasuredHeights = {};
-        resetPlannerBudgets();
-        resetStudentBudgets();
-        resetReportBudgets();
-        try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
-        resetPlannerCopying();
-        setActiveStudentTracking(null);
-        appState = getInitialState();
-        if (currentUserProfile && currentUserProfile.role === 'counselor' && appState.student) {
-          appState.student.counselorName = currentUserProfile.display_name || '';
+      onConfirm: async () => {
+        if (isResettingPlan) return;
+        isResettingPlan = true;
+        try {
+          const canProceed = await flushActiveStudentBeforeReset();
+          if (!canProceed) return;
+          cancelPendingSave();
+          cachedMeasuredHeights = {};
+          resetPlannerBudgets();
+          resetStudentBudgets();
+          resetReportBudgets();
+          try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
+          resetPlannerCopying();
+          setActiveStudentTracking(null);
+          appState = getInitialState();
+          if (currentUserProfile && currentUserProfile.role === 'counselor' && appState.student) {
+            appState.student.counselorName = currentUserProfile.display_name || '';
+          }
+          renderAll();
+          saveCurrentToLocalStorage(appState);
+          showToast('برنامه مطالعاتی جدید ایجاد شد.', 'info');
+        } finally {
+          isResettingPlan = false;
         }
-        renderAll();
-        saveCurrentToLocalStorage(appState);
-        showToast('برنامه مطالعاتی جدید ایجاد شد.', 'info');
       }
     });
   }
@@ -10866,19 +10905,27 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       cancelText: 'انصراف',
       type: 'info',
       icon: '✨',
-      onConfirm: () => {
-        cancelPendingSave();
-        cachedMeasuredHeights = {};
-        resetPlannerBudgets();
-        resetStudentBudgets();
-        resetReportBudgets();
-        try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
-        resetPlannerCopying();
-        setActiveStudentTracking(null);
-        appState = normalizeState(getSampleState());
-        renderAll();
-        saveCurrentToLocalStorage(appState);
-        showToast('برنامه نمونه آزمایشی با موفقیت بارگذاری شد.', 'success');
+      onConfirm: async () => {
+        if (isResettingPlan) return;
+        isResettingPlan = true;
+        try {
+          const canProceed = await flushActiveStudentBeforeReset();
+          if (!canProceed) return;
+          cancelPendingSave();
+          cachedMeasuredHeights = {};
+          resetPlannerBudgets();
+          resetStudentBudgets();
+          resetReportBudgets();
+          try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
+          resetPlannerCopying();
+          setActiveStudentTracking(null);
+          appState = normalizeState(getSampleState());
+          renderAll();
+          saveCurrentToLocalStorage(appState);
+          showToast('برنامه نمونه آزمایشی با موفقیت بارگذاری شد.', 'success');
+        } finally {
+          isResettingPlan = false;
+        }
       }
     });
   }
