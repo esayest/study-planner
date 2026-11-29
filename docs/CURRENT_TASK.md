@@ -95,5 +95,4 @@ verification checklist.
 
 ## Completed
 
-- **Task 015** — Added a non-destructive `#report-farhangian-toggle` (`report.showFarhangian`, defaulting to `true`) in Page 4 setup and preview partitioning for Tajrobi, Riyazi, and Humanities streams across `index.html`, `index-mobile-standalone.html`, and `docs/ARCHITECTURE.md` §5.
-- **Task 016** — Removed helper subtext from `#report-farhangian-toggle`, standardized Page 4 setup into `renderStreamReportSetupHtml()` with a symmetric `grid-cols-2` grade selector for mobile/desktop, and pinned the `مرحله / درس` row-label column (`sticky right-0`) in `index.html` and `index-mobile-standalone.html`.
+- **Task 017** — Removed the redundant blue info banner from `renderCoverEditorHtml()` on Page 1 (`صفحه ۱: جلد`) in `index.html` and `index-mobile-standalone.html`.
