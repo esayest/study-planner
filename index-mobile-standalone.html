@@ -12246,6 +12246,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function deleteCloudStudent(studentId) {
+    if (isCreatingCloudStudent) {
+      showToast('لطفاً تا پایان ذخیره‌سازی فعلی صبر کنید.', 'warning');
+      return;
+    }
     const item = studentsListCache.find(s => s.id === studentId);
     const label = (item && item.full_name) ? item.full_name : 'این دانش‌آموز';
     showConfirmModal({
@@ -12259,10 +12263,17 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         const sb = initSupabaseClient();
         if (!sb) return;
         try {
+          if (activeStudentId === studentId) {
+            cancelPendingSave();
+            await waitForInFlightCloudSync();
+          }
           const { error } = await sb.from('students').delete().eq('id', studentId);
           if (error) throw error;
           studentsListCache = studentsListCache.filter(s => s.id !== studentId);
           if (activeStudentId === studentId) {
+            cancelPendingSave();
+            cachedMeasuredHeights = {};
+            try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
             setActiveStudentTracking(null);
             appState = getInitialState();
             if (currentUserProfile && currentUserProfile.role === 'counselor' && appState.student) {

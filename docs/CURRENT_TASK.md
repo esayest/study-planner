@@ -95,6 +95,4 @@ verification checklist.
 
 ## Completed
 
-- **Task 011** — Guarded `openStudentById()` and `createNewCloudStudent()` with `flushActiveStudentBeforeReset()` (preserving `< 400 ms` pending local drafts), blocked `openStudentById()` during `isCreatingCloudStudent`, and added `confirmDiscardUnsavedRenameIfNeeded()` before discarding unsaved renames in `index.html` and `index-mobile-standalone.html`.
-- **Task 012** — Unified `#btn-save-current-as-student` and `#btn-save-student-cloud` through `saveCurrentPlanAsStudent()` with empty-name guard and duplicate-name `showConfirmModal()` confirmation in `index.html` and `index-mobile-standalone.html`.
-- **Task 013** — Cancelled pending save timers on cross-tab `activeStudentKey`/`dirtyKey` changes and reset/resolved `activeStudentCounselorId` cleanly in `bindGlobalEvents()` across `index.html` and `index-mobile-standalone.html`.
+- **Task 014** — Guarded `deleteCloudStudent()` against `isCreatingCloudStudent` and ensured deleting the active student cancels pending save timers, awaits in-flight cloud sync, and clears `cachedMeasuredHeights` before resetting state in `index.html` and `index-mobile-standalone.html`.
