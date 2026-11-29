@@ -2039,7 +2039,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
         <!-- دکمه نصب اپلیکیشن PWA -->
         <button type="button" id="btn-pwa-install" class="hidden p-1.5 sm:px-3 sm:py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold transition items-center justify-center gap-1.5 shadow-xs shrink-0" title="نصب اپلیکیشن روی دستگاه (PWA)" aria-label="نصب اپلیکیشن">
-          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 7v7m-2.5-2.5L12 14l2.5-2.5M12 18.5h.01"/></svg>
           <span class="hidden sm:inline text-xs">نصب برنامه</span>
         </button>
 
@@ -2109,13 +2109,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         <div class="active-student-bar-inner w-full flex items-center justify-between gap-3">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0 transition-colors duration-300" id="cloud-sync-dot" title="ذخیره نشده"></span>
-            <span class="text-slate-500 font-medium text-[11px] shrink-0">پرونده:</span>
             <strong id="active-student-name-label" class="text-slate-900 font-bold truncate">دانش‌آموز بدون نام</strong>
             <span id="cloud-sync-status-label" class="hidden"></span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" id="btn-save-student-cloud" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition shadow-2xs cursor-pointer">ذخیره برنامه</button>
-            <button type="button" id="btn-switch-student" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold transition cursor-pointer">لیست دانش‌آموزان</button>
+            <button type="button" id="btn-save-student-cloud" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition shadow-2xs cursor-pointer">ذخیره</button>
+            <button type="button" id="btn-switch-student" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold transition cursor-pointer">دانش‌آموزان</button>
           </div>
         </div>
       </div>
@@ -11633,8 +11632,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     if (saveBtn) {
       saveBtn.textContent = activeStudentId
-        ? (nameChanged ? 'ذخیره جدید' : 'اعمال تغییرات')
-        : 'ذخیره برنامه';
+        ? (nameChanged ? 'ذخیره جدید' : 'اعمال')
+        : 'ذخیره';
     }
   }
 
@@ -12125,7 +12124,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     setActiveStudentTracking(null);
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       updateActiveStudentBarUI();
-      showToast('برنامه در مرورگر بارگذاری شد؛ به دلیل آفلاین بودن، پس از اتصال به اینترنت با دکمه «ذخیره برنامه» آن را در سایت ذخیره کنید.', 'info');
+      showToast('برنامه در مرورگر بارگذاری شد؛ به دلیل آفلاین بودن، پس از اتصال به اینترنت با دکمه «ذخیره» آن را در سایت ذخیره کنید.', 'info');
       return null;
     }
 
