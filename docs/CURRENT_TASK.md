@@ -95,4 +95,5 @@ verification checklist.
 
 ## Completed
 
-- **Task 005** — Synced `docs/ARCHITECTURE.md`, `AGENTS.md`, and `docs/CURRENT_TASK.md` template/baseline with verified codebase details.
+- **Task 006B** — Bumped the release version from `1.1.34` to `1.1.35` in `package.json`, `package-lock.json`, `sw.js` (`CACHE_NAME`), `APP_VERSION` in both HTML builds, the static `#app-version-badge` text (was stale at `۱.۱.۲`), the README heading/badge, and `AUTHOR.md`.
+- **Task 006A** — Removed the 4 unused `800`/`900` base64 `@font-face` blocks (`Dana` 800/900 and `Peyda` 800/900) from `index.html` and `index-mobile-standalone.html`.
