@@ -2060,7 +2060,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         <div>
           <div class="flex items-center gap-1.5 sm:gap-2">
             <h1 class="text-sm sm:text-base font-bold text-white tracking-wide">سامانه برنامه‌ریزی</h1>
-            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">۱.۱.۳۶</span>
+            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">۱.۱.۳۷</span>
           </div>
           <p class="text-[10px] sm:text-xs text-slate-400 font-medium hidden sm:block">آکادمی مشاوره دکتر فروتن کیا</p>
         </div>
@@ -2560,7 +2560,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '1.1.36';
+  const APP_VERSION = '1.1.37';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {
@@ -8906,7 +8906,6 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       `;
     }).join('');
 
-    const hintHidden = isPcEditorFullscreen();
     const videoClassesEnabled = showVideoClasses === undefined ? isVideoClassesEnabled(appState) : Boolean(showVideoClasses);
     return `
       <div class="space-y-2 sm:space-y-3">
@@ -8919,10 +8918,6 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             <div class="flex items-center gap-1.5 flex-wrap">
               ${renderReportFarhangianToggleHtml(showFarhangian)}
               ${renderReportVideoClassesToggleHtml(videoClassesEnabled)}
-            </div>
-            <div class="report-scroll-hint inline-flex items-center gap-1 text-[10px] sm:text-[10.5px] font-bold text-amber-800 bg-amber-50/90 border border-amber-200/80 px-2 py-1 rounded-lg whitespace-nowrap shrink-0 ${hintHidden ? 'hidden' : ''}">
-              <span class="text-amber-700 leading-none">↔</span>
-              <span class="leading-none">اسکرول افقی جدول</span>
             </div>
           </div>
         </div>

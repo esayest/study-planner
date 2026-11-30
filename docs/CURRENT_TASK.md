@@ -18,7 +18,7 @@
 
 **Last updated:** 2026-11-30
 
-Task 021 completed. No active task. Do not edit application files until a new task with an
+Task 023 completed. No active task. Do not edit application files until a new task with an
 explicit Allowed files list is authorized.
 
 ---
@@ -52,6 +52,8 @@ Rules:
 - **Task 019** — Added the optional `جدول پیشروی کلاس‌ها` progress table (`report.showVideoClasses`, `report.videoClasses`, schema v2 migration) to the Tajrobi, Riyazi, and Ensani report editors and PDF previews in `index.html` and `index-mobile-standalone.html`, including add/edit/delete rows, field limits, `sanitizeHtml()`, Page 4 attachment when Farhangian is off, Page 5+ overflow splitting when it is on, `CACHE_NAME` bump, and `docs/ARCHITECTURE.md` updates.
 - **Task 020** — Fixed the mobile on-screen keyboard covering the editor in `index.html` and the regenerated `index-mobile-standalone.html`: `updateAppViewportHeight()` now detects the keyboard via `visualViewport`, toggles `body.keyboard-open` to collapse the navy `#app-header` (preserving the top safe area), and re-scrolls the focused field inside `#editor-content-panel`; `CACHE_NAME` bumped and `docs/ARCHITECTURE.md` §4/§13 updated.
 - **Task 021** — Released v1.1.36: updated `package.json`, `package-lock.json`, `README.md`, `AUTHOR.md`, `APP_VERSION`/`#app-version-badge` in `index.html`, regenerated `index-mobile-standalone.html`, and set `CACHE_NAME` to `study-planner-pwa-v1.1.36`; committed and pushed to `origin/main`.
+- **Task 022** — Removed the amber `اسکرول افقی جدول` hint pill from `renderStreamReportSetupHtml()` in `index.html` (shared by the Tajrobi, Riyazi, and Ensani report setups), regenerated `index-mobile-standalone.html`, and bumped `CACHE_NAME` to `study-planner-pwa-v1.1.37`; the planner's `اسکرول افقی پارت‌ها` pill is unchanged.
+- **Task 023** — Released v1.1.37: updated `package.json`, `package-lock.json`, `README.md`, `AUTHOR.md`, `APP_VERSION`/`#app-version-badge` in `index.html`, regenerated `index-mobile-standalone.html`, and kept `CACHE_NAME` at `study-planner-pwa-v1.1.37`; committed and pushed the release together with the Task 022 pill removal to `origin/main`.
 ---
 
 ## How to use this file
