@@ -1943,36 +1943,52 @@ body.auth-locked.auth-light {
 /* بهینه‌سازی ریسپانسیو و ضد سرریز مودال‌های دانش‌آموزان و مشاوران در موبایل */
 #students-manager-modal,
 #admin-counselors-modal {
-  padding: max(0.5rem, env(safe-area-inset-top, 0.5rem)) 0.5rem calc(2.5rem + env(safe-area-inset-bottom, 24px)) 0.5rem !important;
+  padding: max(0.875rem, env(safe-area-inset-top, 0.875rem)) 0.75rem max(1rem, env(safe-area-inset-bottom, 1rem)) 0.75rem !important;
   height: 100% !important;
   height: var(--app-height, 100dvh) !important;
   max-height: var(--app-height, 100dvh) !important;
-  overflow-y: auto !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
   overscroll-behavior: contain !important;
-  -webkit-overflow-scrolling: touch;
+}
+
+#students-manager-modal > .modal-sheet-card,
+#admin-counselors-modal > .modal-sheet-card {
+  margin: auto !important;
+  width: 100% !important;
+  max-width: 26rem !important;
+  height: auto !important;
+  max-height: min(72dvh, 460px, calc(var(--app-height, 100dvh) - 2rem)) !important;
+  border-radius: 1.125rem !important;
+  animation: scaleUp 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @media (min-width: 640px) {
   #students-manager-modal,
   #admin-counselors-modal {
-    padding: 1.25rem !important;
+    padding: 1.5rem !important;
+  }
+
+  #students-manager-modal > .modal-sheet-card,
+  #admin-counselors-modal > .modal-sheet-card {
+    max-width: 32rem !important;
+    max-height: min(78vh, 540px, calc(var(--app-height, 100dvh) - 3rem)) !important;
+    border-radius: 1.25rem !important;
   }
 }
 
-#students-manager-modal > div,
-#admin-counselors-modal > div {
-  margin-top: auto !important;
-  margin-bottom: auto !important;
-  height: auto !important;
-  max-height: calc(var(--app-height, 100dvh) - 2.5rem - env(safe-area-inset-bottom, 24px)) !important;
-  width: 100% !important;
+#admin-create-counselor-panel {
+  max-height: calc(var(--app-height, 100dvh) * 0.48);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 @media (min-width: 640px) {
-  #students-manager-modal > div,
-  #admin-counselors-modal > div {
-    height: auto;
-    max-height: 88vh !important;
+  #admin-create-counselor-panel {
+    max-height: none;
+    overflow-y: visible;
   }
 }
 
@@ -1982,13 +1998,14 @@ body.auth-locked.auth-light {
   -webkit-overflow-scrolling: touch;
   word-break: break-word;
 }
+
 #students-modal-list::-webkit-scrollbar,
 #admin-counselors-list::-webkit-scrollbar {
   width: 4px;
 }
 #students-modal-list::-webkit-scrollbar-thumb,
 #admin-counselors-list::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.4);
+  background: rgba(148, 163, 184, 0.45);
   border-radius: 9999px;
 }
 
@@ -2304,67 +2321,116 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   </main>
 
   <!-- مودال لیست و مدیریت دانش‌آموزان مشاور -->
-  <div id="students-manager-modal" class="hidden fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5 overflow-y-auto overscroll-contain no-print" dir="rtl">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl my-auto max-h-[calc(100dvh-1rem)] sm:max-h-[88vh] flex flex-col overflow-hidden text-right">
-      <div class="px-3 sm:px-4 py-2 sm:py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50 shrink-0">
-        <div>
-          <h3 class="text-xs sm:text-sm font-bold text-slate-900">لیست دانش‌آموزان من</h3>
+  <div id="students-manager-modal" class="hidden fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-hidden overscroll-contain no-print" dir="rtl">
+    <div class="modal-sheet-card bg-white rounded-2xl border border-slate-200/90 shadow-2xl w-full flex flex-col overflow-hidden text-right">
+      <!-- سربرگ فشرده مودال -->
+      <div class="px-3.5 py-2.5 border-b border-slate-200/90 flex items-center justify-between gap-2 bg-slate-50/90 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-indigo-600 shrink-0"></span>
+          <h3 id="students-modal-title" class="text-xs sm:text-sm font-bold text-slate-900 truncate">لیست دانش‌آموزان من</h3>
+          <span id="students-count-badge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/80 shrink-0"></span>
         </div>
-        <button type="button" id="btn-close-students-modal" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center text-lg font-bold cursor-pointer" aria-label="بستن">&times;</button>
+        <button type="button" id="btn-close-students-modal" class="w-7 h-7 rounded-lg bg-slate-200/70 hover:bg-slate-200 active:scale-95 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer shrink-0" aria-label="بستن">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
       </div>
 
-      <div class="p-2 sm:p-3.5 border-b border-slate-200 space-y-1.5 sm:space-y-2.5 bg-white shrink-0">
-        <div class="flex items-center gap-1.5 sm:gap-2">
-          <button type="button" id="btn-create-new-student" class="flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center justify-center gap-1 shadow-xs cursor-pointer active:scale-95">
+      <!-- نوار ابزار و جستجوی فشرده -->
+      <div class="p-2.5 border-b border-slate-200/90 space-y-2 bg-white shrink-0">
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btn-create-new-student" class="flex-1 h-8 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95">
             <span>+ دانش‌آموز جدید</span>
           </button>
-          <button type="button" id="btn-save-current-as-student" class="flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center justify-center gap-1 shadow-xs cursor-pointer active:scale-95">
-            <span class="sm:hidden">ذخیره فعلی</span>
-            <span class="hidden sm:inline">ذخیره برنامه فعلی</span>
+          <button type="button" id="btn-save-current-as-student" class="flex-1 h-8 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95">
+            <span>ذخیره فعلی</span>
           </button>
-          <button type="button" id="btn-refresh-students" class="w-8 sm:w-auto px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-300 transition cursor-pointer flex items-center justify-center shrink-0 sm:mr-auto active:scale-95" title="بروزرسانی">
-            <svg class="w-3.5 h-3.5 text-slate-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-            <span class="hidden sm:inline mr-1">بروزرسانی</span>
+          <button type="button" id="btn-refresh-students" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-slate-600 border border-slate-200/90 transition cursor-pointer flex items-center justify-center shrink-0 active:scale-95" title="بروزرسانی">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
           </button>
         </div>
-        <div class="flex flex-col sm:flex-row gap-1.5 sm:gap-2">
-          <input type="text" id="students-search-input" placeholder="جستجو بر اساس نام دانش‌آموز..." class="flex-1 px-3 py-1.5 sm:py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-slate-50/50 focus:bg-white transition">
-          <select id="students-counselor-filter" class="hidden px-3 py-1.5 sm:py-2 rounded-xl border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+        <div class="flex gap-1.5">
+          <div class="relative flex-1 min-w-0">
+            <div class="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none text-slate-400">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </div>
+            <input type="text" id="students-search-input" placeholder="جستجو نام دانش‌آموز..." class="w-full h-8 pr-8 pl-7 rounded-xl border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:outline-none bg-slate-50/70 focus:bg-white transition">
+            <button type="button" id="btn-clear-students-search" class="hidden absolute inset-y-0 left-0 pl-2 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer" title="پاک کردن">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <select id="students-counselor-filter" class="hidden w-32 sm:w-40 h-8 px-2 rounded-xl border border-slate-200 text-[11px] font-semibold text-slate-700 bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:outline-none shrink-0">
             <option value="">همه مشاوران</option>
           </select>
         </div>
       </div>
 
-      <div id="students-modal-list" class="flex-1 min-h-0 overflow-y-auto p-2 sm:p-3 space-y-1.5 sm:space-y-2 bg-slate-50/60 overscroll-contain">
+      <!-- لیست فشرده دانش‌آموزان -->
+      <div id="students-modal-list" class="flex-1 min-h-0 overflow-y-auto p-2 space-y-1.5 bg-slate-50/70 overscroll-contain">
         <!-- رندر خودکار -->
       </div>
     </div>
   </div>
 
   <!-- مودال مدیریت مشاوران (ویژه مدیر ارشد) -->
-  <div id="admin-counselors-modal" class="hidden fixed inset-0 z-[75] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5 overflow-y-auto overscroll-contain no-print" dir="rtl">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl my-auto max-h-[calc(100dvh-1rem)] sm:max-h-[88vh] flex flex-col overflow-hidden text-right">
-      <div class="px-3 sm:px-4 py-2 sm:py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-purple-50/70 shrink-0">
-        <div>
-          <h3 class="text-xs sm:text-sm font-bold text-purple-950">مدیریت مشاوران و دسترسی‌ها</h3>
+  <div id="admin-counselors-modal" class="hidden fixed inset-0 z-[75] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-hidden overscroll-contain no-print" dir="rtl">
+    <div class="modal-sheet-card bg-white rounded-2xl border border-slate-200/90 shadow-2xl w-full flex flex-col overflow-hidden text-right">
+      <!-- سربرگ فشرده مودال -->
+      <div class="px-3.5 py-2.5 border-b border-slate-200/90 flex items-center justify-between gap-2 bg-purple-50/60 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-purple-600 shrink-0"></span>
+          <h3 class="text-xs sm:text-sm font-bold text-purple-950 truncate">مدیریت مشاوران</h3>
+          <span id="admin-counselors-count-badge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-purple-100/80 text-purple-800 border border-purple-200/80 shrink-0"></span>
         </div>
-        <button type="button" id="btn-close-admin-modal" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg hover:bg-purple-100 text-purple-700 flex items-center justify-center text-lg font-bold cursor-pointer" aria-label="بستن">&times;</button>
+        <button type="button" id="btn-close-admin-modal" class="w-7 h-7 rounded-lg bg-purple-100/70 hover:bg-purple-200/80 active:scale-95 text-purple-700 flex items-center justify-center transition cursor-pointer shrink-0" aria-label="بستن">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
       </div>
 
-      <form id="admin-create-counselor-form" class="p-2 sm:p-3.5 border-b border-slate-200 grid grid-cols-2 gap-1.5 sm:gap-2 text-xs bg-white shrink-0">
-        <input type="text" id="new-counselor-username" required pattern="[A-Za-z0-9._-]{2,40}" title="فقط حروف انگلیسی، اعداد و کاراکترهای . _ - (۲ تا ۴۰ کاراکتر بدون فاصله)" placeholder="نام کاربری (لاتین)" dir="ltr" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-purple-500 focus:outline-none text-left placeholder:text-right text-xs">
-        <input type="text" id="new-counselor-display" required placeholder="نام نمایشی" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-purple-500 focus:outline-none text-xs">
-        <input type="password" id="new-counselor-password" required minlength="6" placeholder="رمز عبور (حداقل ۶)" dir="ltr" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-purple-500 focus:outline-none text-left placeholder:text-right text-xs">
-        <div class="flex gap-1.5 sm:gap-2">
-          <select id="new-counselor-role" class="flex-1 min-w-0 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-purple-500 focus:outline-none text-xs">
-            <option value="counselor">مشاور</option>
-            <option value="admin">مدیر</option>
-          </select>
-          <button type="submit" id="btn-submit-new-counselor" class="px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold transition cursor-pointer shrink-0 text-xs shadow-xs active:scale-95">افزودن</button>
+      <!-- نوار ابزار و جستجوی مشاوران -->
+      <div class="p-2.5 border-b border-slate-200/90 bg-white shrink-0">
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btn-toggle-create-counselor" aria-expanded="false" class="h-8 px-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95 shrink-0">
+            <span id="label-toggle-create-counselor" class="whitespace-nowrap">+ مشاور جدید</span>
+          </button>
+          <div class="relative flex-1 min-w-0">
+            <div class="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none text-slate-400">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </div>
+            <input type="text" id="admin-counselors-search-input" placeholder="جستجو نام کاربری..." class="w-full h-8 pr-8 pl-7 rounded-xl border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 focus:outline-none bg-slate-50/70 focus:bg-white transition">
+            <button type="button" id="btn-clear-admin-search" class="hidden absolute inset-y-0 left-0 pl-2 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer" title="پاک کردن">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <button type="button" id="btn-refresh-counselors" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-slate-600 border border-slate-200/90 transition cursor-pointer flex items-center justify-center shrink-0 active:scale-95" title="بروزرسانی">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          </button>
         </div>
-      </form>
+      </div>
 
-      <div id="admin-counselors-list" class="flex-1 min-h-0 overflow-y-auto p-2 sm:p-3 space-y-1.5 sm:space-y-2 bg-slate-50/60 overscroll-contain">
+      <!-- فرم تاشوی افزودن مشاور -->
+      <div id="admin-create-counselor-panel" class="hidden border-b border-purple-200/80 bg-purple-50/40 shrink-0">
+        <form id="admin-create-counselor-form" class="p-2.5 sm:p-3 grid grid-cols-2 gap-2 text-xs">
+          <input type="text" id="new-counselor-username" required pattern="[A-Za-z0-9._-]{2,40}" title="فقط حروف انگلیسی، اعداد و کاراکترهای . _ - (۲ تا ۴۰ کاراکتر بدون فاصله)" placeholder="نام کاربری (لاتین)" dir="ltr" class="h-8.5 px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs text-left placeholder:text-right focus:ring-2 focus:ring-purple-500/25 focus:border-purple-500 focus:outline-none">
+          <input type="text" id="new-counselor-display" required placeholder="نام نمایشی" class="h-8.5 px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs focus:ring-2 focus:ring-purple-500/25 focus:border-purple-500 focus:outline-none">
+          <div class="relative">
+            <input type="password" id="new-counselor-password" required minlength="6" autocomplete="new-password" placeholder="رمز عبور (حداقل ۶)" dir="ltr" class="w-full h-8.5 pl-2.5 pr-8 py-1.5 rounded-xl border border-slate-300 bg-white text-xs text-left placeholder:text-right focus:ring-2 focus:ring-purple-500/25 focus:border-purple-500 focus:outline-none">
+            <button type="button" id="btn-toggle-new-counselor-pass" class="absolute inset-y-0 right-0 pr-2 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer" title="نمایش رمز">
+              <svg class="icon-eye-show w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+              <svg class="icon-eye-hide w-3.5 h-3.5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/></svg>
+            </button>
+          </div>
+          <div class="flex gap-1.5">
+            <select id="new-counselor-role" class="flex-1 min-w-0 h-8.5 px-2 py-1.5 rounded-xl border border-slate-300 bg-white text-xs focus:ring-2 focus:ring-purple-500/25 focus:border-purple-500 focus:outline-none">
+              <option value="counselor">مشاور</option>
+              <option value="admin">مدیر</option>
+            </select>
+            <button type="submit" id="btn-submit-new-counselor" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold transition cursor-pointer shrink-0 text-xs shadow-2xs active:scale-95">ثبت</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- لیست فشرده مشاوران -->
+      <div id="admin-counselors-list" class="flex-1 min-h-0 overflow-y-auto p-2 space-y-1.5 bg-slate-50/70 overscroll-contain">
         <!-- رندر خودکار -->
       </div>
     </div>
@@ -4250,6 +4316,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   let lastStudentsFetchSucceeded = false;
   let localEditVersion = 0;
   let authReadyPromise = Promise.resolve();
+  let isStudentsListLoading = false;
+  let adminCounselorsCache = [];
+  let isAdminCounselorsLoading = false;
+  let adminCounselorsError = '';
+  let isAdminCreatePanelOpen = false;
 
   async function waitForInFlightCloudSync() {
     while (cloudSyncInFlightPromise) {
@@ -12574,6 +12645,16 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       lastStudentsFetchSucceeded = false;
       return studentsListCache;
     }
+
+    const refreshBtn = document.getElementById('btn-refresh-students');
+    const refreshIcon = refreshBtn ? refreshBtn.querySelector('svg') : null;
+    isStudentsListLoading = true;
+    if (refreshBtn) refreshBtn.disabled = true;
+    if (refreshIcon) refreshIcon.classList.add('animate-spin');
+    if (studentsListCache.length === 0) {
+      renderStudentsModalList();
+    }
+
     try {
       const { data, error } = await sb
         .from('students')
@@ -12597,12 +12678,16 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       }
       updateActiveStudentBarUI();
       populateStudentsCounselorFilter();
-      renderStudentsModalList();
       return studentsListCache;
     } catch (err) {
       lastStudentsFetchSucceeded = false;
       console.warn('[Students Fetch]', err);
       return studentsListCache;
+    } finally {
+      isStudentsListLoading = false;
+      if (refreshBtn) refreshBtn.disabled = false;
+      if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+      renderStudentsModalList();
     }
   }
 
@@ -12643,53 +12728,87 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (!listEl) return;
 
     const searchInput = document.getElementById('students-search-input');
+    const clearSearchBtn = document.getElementById('btn-clear-students-search');
+    const countBadge = document.getElementById('students-count-badge');
     const counselorSelect = document.getElementById('students-counselor-filter');
-    const q = normalizePersianText((searchInput ? searchInput.value : '') || '').toLowerCase();
+    const rawQ = searchInput ? searchInput.value : '';
+    const q = normalizePersianText(rawQ).toLowerCase();
     const filterCounselorId = (counselorSelect && !counselorSelect.classList.contains('hidden')) ? (counselorSelect.value || '') : '';
+
+    if (clearSearchBtn) {
+      clearSearchBtn.classList.toggle('hidden', !rawQ);
+    }
+
+    if (isStudentsListLoading && studentsListCache.length === 0) {
+      if (countBadge) countBadge.classList.add('hidden');
+      listEl.innerHTML = Array.from({ length: 3 }).map(() => `
+        <div class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 animate-pulse flex items-center justify-between gap-2">
+          <div class="space-y-1.5 flex-1">
+            <div class="h-3 bg-slate-200 rounded w-2/5"></div>
+            <div class="h-2.5 bg-slate-100 rounded w-1/4"></div>
+          </div>
+          <div class="h-7 w-24 bg-slate-100 rounded-lg shrink-0"></div>
+        </div>
+      `).join('');
+      return;
+    }
 
     const filtered = studentsListCache.filter(item => {
       if (filterCounselorId && item.counselor_id !== filterCounselorId) return false;
       if (!q) return true;
       const haystack = normalizePersianText([
         item.full_name,
-        item.field_of_study,
         item.weeks_passed,
       ].filter(Boolean).join(' ')).toLowerCase();
       return haystack.includes(q);
     });
 
+    if (countBadge) {
+      const hasFilter = Boolean(q || filterCounselorId);
+      countBadge.textContent = hasFilter
+        ? `${toPersianDigits(filtered.length)}/${toPersianDigits(studentsListCache.length)}`
+        : toPersianDigits(studentsListCache.length);
+      countBadge.classList.remove('hidden');
+    }
+
     if (filtered.length === 0) {
-      listEl.innerHTML = `
-        <div class="text-center py-10 px-4 bg-white rounded-xl border border-dashed border-slate-300 text-xs text-slate-500">
-          ${studentsListCache.length === 0
-            ? 'هنوز دانش‌آموزی ثبت نشده است. روی «+ دانش‌آموز جدید» کلیک کنید یا برنامه فعلی را ذخیره کنید.'
-            : 'دانش‌آموزی مطابق با جستجوی شما یافت نشد.'}
-        </div>
-      `;
+      listEl.innerHTML = studentsListCache.length === 0
+        ? `
+          <div class="text-center py-7 px-3 bg-white rounded-xl border border-dashed border-slate-300 text-xs text-slate-500">
+            هنوز دانش‌آموزی ثبت نشده است.
+          </div>
+        `
+        : `
+          <div class="text-center py-6 px-3 bg-white rounded-xl border border-dashed border-slate-300 space-y-2">
+            <p class="text-xs text-slate-500">موردی یافت نشد.</p>
+            <button type="button" id="btn-reset-students-filters" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition cursor-pointer">
+              نمایش همه
+            </button>
+          </div>
+        `;
       return;
     }
 
     listEl.innerHTML = filtered.map(item => {
       const isCurrent = item.id === activeStudentId;
-      const cardBorder = isCurrent ? 'border-indigo-500 ring-2 ring-indigo-100 bg-indigo-50/30' : 'border-slate-200 bg-white hover:border-indigo-300';
+      const fullName = item.full_name || 'دانش‌آموز بدون نام';
+      const cardBorder = isCurrent
+        ? 'border-indigo-500 bg-indigo-50/40 ring-1 ring-indigo-500/20'
+        : 'border-slate-200/90 bg-white hover:border-indigo-300';
       const weekText = (item.weeks_passed && String(item.weeks_passed).trim())
         ? formatWeekDisplay(item.weeks_passed)
         : 'بدون هفته';
 
       return `
-        <div class="rounded-xl border ${cardBorder} p-2 sm:p-2.5 transition shadow-2xs flex items-center justify-between gap-2">
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <strong class="text-xs sm:text-sm font-bold text-slate-900 truncate">${sanitizeHtml(item.full_name || 'دانش‌آموز بدون نام')}</strong>
-              ${isCurrent ? '<span class="text-[10px] px-1.5 sm:px-2 py-0.5 rounded-full bg-indigo-600 text-white font-bold shrink-0">فعال</span>' : ''}
-            </div>
-            <div class="flex items-center gap-1.5 text-[11px] text-slate-600 mt-0.5">
-              <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-medium text-[10px] sm:text-[11px]">${sanitizeHtml(weekText)}</span>
-            </div>
+        <div class="rounded-xl border ${cardBorder} px-2.5 py-2 transition flex items-center justify-between gap-2">
+          <div class="min-w-0 flex-1 flex items-center gap-2 flex-wrap">
+            <strong class="text-xs sm:text-[13px] font-bold text-slate-900 truncate">${sanitizeHtml(fullName)}</strong>
+            <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80 font-medium text-[10px] shrink-0">${sanitizeHtml(weekText)}</span>
+            ${isCurrent ? '<span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-indigo-600 text-white font-bold shrink-0">فعال</span>' : ''}
           </div>
-          <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 text-xs">
-            <button type="button" data-student-action="open" data-student-id="${sanitizeHtml(item.id)}" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer shadow-xs active:scale-95">باز کردن</button>
-            <button type="button" data-student-action="delete" data-student-id="${sanitizeHtml(item.id)}" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition cursor-pointer active:scale-95" title="حذف دانش‌آموز">حذف</button>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-student-action="open" data-student-id="${sanitizeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer active:scale-95">باز کردن</button>
+            <button type="button" data-student-action="delete" data-student-id="${sanitizeHtml(item.id)}" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-[11px] font-bold transition cursor-pointer active:scale-95" title="حذف">حذف</button>
           </div>
         </div>
       `;
@@ -13113,50 +13232,162 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     return json;
   }
 
+  function setAdminCreatePanelOpen(open, { skipFocus = false } = {}) {
+    isAdminCreatePanelOpen = Boolean(open);
+    const panel = document.getElementById('admin-create-counselor-panel');
+    const toggleBtn = document.getElementById('btn-toggle-create-counselor');
+    const labelEl = document.getElementById('label-toggle-create-counselor');
+
+    if (panel) {
+      panel.classList.toggle('hidden', !isAdminCreatePanelOpen);
+    }
+    if (toggleBtn) {
+      toggleBtn.setAttribute('aria-expanded', isAdminCreatePanelOpen ? 'true' : 'false');
+      toggleBtn.className = isAdminCreatePanelOpen
+        ? 'h-8 px-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0'
+        : 'h-8 px-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95 shrink-0';
+    }
+    if (labelEl) {
+      labelEl.textContent = isAdminCreatePanelOpen ? 'بستن فرم' : '+ مشاور جدید';
+    }
+    if (isAdminCreatePanelOpen && !skipFocus) {
+      setTimeout(() => {
+        document.getElementById('new-counselor-username')?.focus();
+      }, 40);
+    }
+  }
+
+  function renderAdminCounselorsList() {
+    const listEl = document.getElementById('admin-counselors-list');
+    if (!listEl) return;
+
+    const searchInput = document.getElementById('admin-counselors-search-input');
+    const clearSearchBtn = document.getElementById('btn-clear-admin-search');
+    const countBadge = document.getElementById('admin-counselors-count-badge');
+    const rawQ = searchInput ? searchInput.value : '';
+    const q = normalizePersianText(rawQ).toLowerCase();
+
+    if (clearSearchBtn) {
+      clearSearchBtn.classList.toggle('hidden', !rawQ);
+    }
+
+    if (adminCounselorsError && adminCounselorsCache.length === 0 && !isAdminCounselorsLoading) {
+      if (countBadge) countBadge.classList.add('hidden');
+      listEl.innerHTML = `
+        <div class="text-center py-6 px-3 bg-white rounded-xl border border-rose-200 text-xs text-rose-600">
+          خطا: ${sanitizeHtml(adminCounselorsError)}
+        </div>
+      `;
+      return;
+    }
+
+    if (isAdminCounselorsLoading && adminCounselorsCache.length === 0) {
+      if (countBadge) countBadge.classList.add('hidden');
+      listEl.innerHTML = Array.from({ length: 3 }).map(() => `
+        <div class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 animate-pulse flex items-center justify-between gap-2">
+          <div class="space-y-1.5 flex-1">
+            <div class="h-3 bg-slate-200 rounded w-1/3"></div>
+            <div class="h-2.5 bg-slate-100 rounded w-1/4"></div>
+          </div>
+          <div class="h-7 w-24 bg-slate-100 rounded-lg shrink-0"></div>
+        </div>
+      `).join('');
+      return;
+    }
+
+    const filtered = adminCounselorsCache.filter(c => {
+      if (!q) return true;
+      const roleText = c.role === 'admin' ? 'مدیر' : 'مشاور';
+      const haystack = normalizePersianText([c.username, roleText].filter(Boolean).join(' ')).toLowerCase();
+      return haystack.includes(q);
+    });
+
+    if (countBadge) {
+      countBadge.textContent = q
+        ? `${toPersianDigits(filtered.length)}/${toPersianDigits(adminCounselorsCache.length)}`
+        : toPersianDigits(adminCounselorsCache.length);
+      countBadge.classList.remove('hidden');
+    }
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = adminCounselorsCache.length === 0
+        ? '<div class="text-center py-6 text-xs text-slate-500">مشاوری ثبت نشده است.</div>'
+        : `
+          <div class="text-center py-6 px-3 bg-white rounded-xl border border-dashed border-slate-300 space-y-2">
+            <p class="text-xs text-slate-500">مشاوری یافت نشد.</p>
+            <button type="button" id="btn-reset-admin-search" class="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 text-[11px] font-bold transition cursor-pointer">
+              نمایش همه
+            </button>
+          </div>
+        `;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(c => {
+      const isSelf = currentUserProfile && currentUserProfile.username === c.username;
+      const isAdminRole = c.role === 'admin';
+      const isActiveStatus = c.status === 'active';
+
+      const cardClasses = isSelf
+        ? 'border-purple-300 bg-purple-50/30'
+        : 'border-slate-200/90 bg-white hover:border-purple-300';
+
+      const roleBadge = isAdminRole
+        ? '<span class="text-[9.5px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-bold shrink-0">مدیر</span>'
+        : '<span class="text-[9.5px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200/70 font-bold shrink-0">مشاور</span>';
+
+      const statusText = isActiveStatus ? 'فعال' : 'در انتظار';
+      const statusDot = isActiveStatus ? 'bg-emerald-500' : 'bg-amber-400';
+
+      return `
+        <div class="rounded-xl border ${cardClasses} px-2.5 py-2 transition flex items-center justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-xs sm:text-[13px] font-mono font-normal text-slate-800 truncate" dir="ltr">@${sanitizeHtml(c.username)}</span>
+              ${roleBadge}
+            </div>
+            <div class="flex items-center gap-2 text-[10px] text-slate-500 mt-0.5">
+              <span class="inline-flex items-center gap-1">
+                <span class="w-1.5 h-1.5 rounded-full ${statusDot}"></span>
+                <span>${statusText}</span>
+              </span>
+              <span>•</span>
+              <span>${toPersianDigits(c.student_count || 0)} دانش‌آموز</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-admin-action="reset-pass" data-username="${sanitizeHtml(c.username)}" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/80 font-bold text-[11px] cursor-pointer transition active:scale-95">تغییر رمز</button>
+            ${isSelf ? '' : `<button type="button" data-admin-action="delete-user" data-username="${sanitizeHtml(c.username)}" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 font-bold text-[11px] cursor-pointer transition active:scale-95">حذف</button>`}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
   async function refreshAdminCounselorsList() {
     const listEl = document.getElementById('admin-counselors-list');
     if (!listEl) return;
-    listEl.innerHTML = '<div class="text-center py-6 text-xs text-slate-500">در حال بارگذاری لیست مشاوران...</div>';
+
+    const refreshBtn = document.getElementById('btn-refresh-counselors');
+    const refreshIcon = refreshBtn ? refreshBtn.querySelector('svg') : null;
+    isAdminCounselorsLoading = true;
+    adminCounselorsError = '';
+    if (refreshBtn) refreshBtn.disabled = true;
+    if (refreshIcon) refreshIcon.classList.add('animate-spin');
+    if (adminCounselorsCache.length === 0) {
+      renderAdminCounselorsList();
+    }
+
     try {
       const { counselors = [] } = await callManageCounselors({ action: 'list' });
-      if (counselors.length === 0) {
-        listEl.innerHTML = '<div class="text-center py-6 text-xs text-slate-500">مشاوری ثبت نشده است.</div>';
-        return;
-      }
-      listEl.innerHTML = counselors.map(c => {
-        const isSelf = currentUserProfile && currentUserProfile.username === c.username;
-        const roleBadge = c.role === 'admin'
-          ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-bold shrink-0">مدیر ارشد</span>'
-          : '<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-bold shrink-0">مشاور</span>';
-        const statusBadge = c.status === 'active'
-          ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium shrink-0">فعال</span>'
-          : '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-medium shrink-0">در انتظار ورود</span>';
-        return `
-          <div class="bg-white rounded-xl border border-slate-200 p-2 sm:p-2.5 transition shadow-2xs space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="min-w-0 flex-1 flex items-center gap-1.5 flex-wrap">
-                <code class="text-xs sm:text-sm px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 font-mono truncate" dir="ltr">@${sanitizeHtml(c.username)}</code>
-                ${roleBadge}
-              </div>
-              <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                <button type="button" data-admin-action="reset-pass" data-username="${sanitizeHtml(c.username)}" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold text-[11px] sm:text-xs cursor-pointer transition active:scale-95">تغییر رمز</button>
-                ${isSelf ? '' : `<button type="button" data-admin-action="delete-user" data-username="${sanitizeHtml(c.username)}" class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px] sm:text-xs cursor-pointer transition active:scale-95">حذف</button>`}
-              </div>
-            </div>
-            <div class="flex items-center justify-between gap-2 text-[10px] sm:text-[11px] text-slate-500 border-t border-slate-100 pt-1">
-              <div class="flex items-center gap-1">
-                <span class="inline-block w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-                <span>${toPersianDigits(c.student_count || 0)} پرونده دانش‌آموز</span>
-              </div>
-              <div>
-                ${statusBadge}
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
+      adminCounselorsCache = Array.isArray(counselors) ? counselors : [];
     } catch (err) {
-      listEl.innerHTML = `<div class="text-center py-6 text-xs text-rose-600">خطا: ${sanitizeHtml(err.message || err)}</div>`;
+      adminCounselorsError = err && err.message ? String(err.message) : String(err);
+    } finally {
+      isAdminCounselorsLoading = false;
+      if (refreshBtn) refreshBtn.disabled = false;
+      if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+      renderAdminCounselorsList();
     }
   }
 
@@ -13164,13 +13395,18 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (!currentUserProfile || currentUserProfile.role !== 'admin') return;
     const modal = document.getElementById('admin-counselors-modal');
     if (!modal) return;
+    const searchInput = document.getElementById('admin-counselors-search-input');
+    if (searchInput) searchInput.value = '';
+    setAdminCreatePanelOpen(false, { skipFocus: true });
     modal.classList.remove('hidden');
+    renderAdminCounselorsList();
     refreshAdminCounselorsList();
   }
 
   function closeAdminCounselorsModal() {
     const modal = document.getElementById('admin-counselors-modal');
     if (modal) modal.classList.add('hidden');
+    setAdminCreatePanelOpen(false, { skipFocus: true });
   }
 
   function confirmDiscardUnsavedRenameIfNeeded(onProceed) {
@@ -13253,11 +13489,28 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     document.getElementById('btn-save-current-as-student')?.addEventListener('click', () => saveCurrentPlanAsStudent());
     document.getElementById('btn-save-student-cloud')?.addEventListener('click', () => saveCurrentPlanAsStudent());
     document.getElementById('students-search-input')?.addEventListener('input', renderStudentsModalList);
+    document.getElementById('btn-clear-students-search')?.addEventListener('click', () => {
+      const searchInput = document.getElementById('students-search-input');
+      if (searchInput) {
+        searchInput.value = '';
+        searchInput.focus();
+      }
+      renderStudentsModalList();
+    });
     document.getElementById('students-counselor-filter')?.addEventListener('change', renderStudentsModalList);
     document.getElementById('students-manager-modal')?.addEventListener('click', (e) => {
       if (e.target && e.target.id === 'students-manager-modal') closeStudentsModal();
     });
     document.getElementById('students-modal-list')?.addEventListener('click', (e) => {
+      const resetBtn = e.target && typeof e.target.closest === 'function' ? e.target.closest('#btn-reset-students-filters') : null;
+      if (resetBtn) {
+        const searchInput = document.getElementById('students-search-input');
+        const filterSelect = document.getElementById('students-counselor-filter');
+        if (searchInput) searchInput.value = '';
+        if (filterSelect) filterSelect.value = '';
+        renderStudentsModalList();
+        return;
+      }
       const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-student-action]') : null;
       if (!btn) return;
       const action = btn.getAttribute('data-student-action');
@@ -13270,38 +13523,62 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     document.getElementById('btn-admin-counselors')?.addEventListener('click', openAdminCounselorsModal);
     document.getElementById('btn-close-admin-modal')?.addEventListener('click', closeAdminCounselorsModal);
+    document.getElementById('btn-toggle-create-counselor')?.addEventListener('click', () => {
+      setAdminCreatePanelOpen(!isAdminCreatePanelOpen);
+    });
+    document.getElementById('btn-refresh-counselors')?.addEventListener('click', () => refreshAdminCounselorsList());
+    document.getElementById('admin-counselors-search-input')?.addEventListener('input', renderAdminCounselorsList);
+    document.getElementById('btn-clear-admin-search')?.addEventListener('click', () => {
+      const searchInput = document.getElementById('admin-counselors-search-input');
+      if (searchInput) {
+        searchInput.value = '';
+        searchInput.focus();
+      }
+      renderAdminCounselorsList();
+    });
+    document.getElementById('btn-toggle-new-counselor-pass')?.addEventListener('click', (e) => {
+      const passInput = document.getElementById('new-counselor-password');
+      if (!passInput) return;
+      const isPass = passInput.type === 'password';
+      passInput.type = isPass ? 'text' : 'password';
+      const btn = e.currentTarget;
+      btn.querySelector('.icon-eye-show')?.classList.toggle('hidden', isPass);
+      btn.querySelector('.icon-eye-hide')?.classList.toggle('hidden', !isPass);
+    });
     document.getElementById('admin-counselors-modal')?.addEventListener('click', (e) => {
       if (e.target && e.target.id === 'admin-counselors-modal') closeAdminCounselorsModal();
     });
+
     function showAdminPasswordResetModal(username) {
       document.querySelectorAll('#admin-reset-pass-modal-overlay').forEach((el) => el.remove());
 
       const overlay = document.createElement('div');
       overlay.id = 'admin-reset-pass-modal-overlay';
-      overlay.className = 'fixed inset-0 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center z-[95] p-4';
+      overlay.className = 'fixed inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center z-[95] p-4';
       overlay.innerHTML = `
-        <div class="bg-white rounded-2xl border border-slate-300 shadow-2xl max-w-sm w-full p-5 text-right space-y-4 animate-scale-up" dir="rtl">
-          <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-xs sm:max-w-sm w-full p-4 text-right space-y-3.5 animate-scale-up" dir="rtl">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
             <div class="flex items-center gap-2 min-w-0">
-              <span class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0"></span>
-              <h3 class="text-xs font-bold text-slate-900 truncate">تغییر رمز عبور <code id="reset-pass-username" class="font-mono text-purple-700" dir="ltr"></code></h3>
+              <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+              <h3 class="text-xs font-bold text-slate-900 truncate">تغییر رمز <span id="reset-pass-username" class="font-mono font-normal text-purple-700" dir="ltr"></span></h3>
             </div>
-            <button type="button" id="btn-reset-pass-close" class="text-slate-400 hover:text-slate-700 text-lg font-bold leading-none cursor-pointer" aria-label="بستن">&times;</button>
+            <button type="button" id="btn-reset-pass-close" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer shrink-0" aria-label="بستن">&times;</button>
           </div>
           <form id="admin-reset-pass-form" class="space-y-3">
             <div>
-              <label for="admin-reset-pass-input" class="block text-xs font-bold text-slate-700 mb-1.5">رمز عبور جدید (حداقل ۶ کاراکتر):</label>
+              <label for="admin-reset-pass-input" class="block text-[11px] font-bold text-slate-700 mb-1">رمز عبور جدید (حداقل ۶ کاراکتر):</label>
               <div class="relative">
-                <input type="password" id="admin-reset-pass-input" required minlength="6" autocomplete="new-password" dir="ltr" placeholder="حداقل ۶ کاراکتر" class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs text-left placeholder:text-right focus:ring-2 focus:ring-amber-500 focus:outline-none">
-                <button type="button" id="btn-reset-pass-toggle" class="absolute inset-y-0 left-0 pl-2.5 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer" title="نمایش/مخفی‌سازی رمز" aria-label="نمایش/مخفی‌سازی رمز">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                <input type="password" id="admin-reset-pass-input" required minlength="6" autocomplete="new-password" dir="ltr" placeholder="حداقل ۶ کاراکتر" class="w-full h-9 pl-3 pr-9 rounded-xl border border-slate-300 text-xs text-left placeholder:text-right focus:ring-2 focus:ring-amber-500/25 focus:border-amber-500 focus:outline-none">
+                <button type="button" id="btn-reset-pass-toggle" class="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer" title="نمایش/مخفی‌سازی رمز">
+                  <svg class="icon-eye-show w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                  <svg class="icon-eye-hide w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/></svg>
                 </button>
               </div>
-              <p id="admin-reset-pass-err" class="hidden text-[11px] font-semibold text-rose-600 mt-1.5"></p>
+              <p id="admin-reset-pass-err" class="hidden text-[11px] font-semibold text-rose-600 mt-1"></p>
             </div>
-            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
-              <button type="button" id="btn-reset-pass-cancel" class="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition cursor-pointer">انصراف</button>
-              <button type="submit" id="btn-reset-pass-submit" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer">ذخیره رمز جدید</button>
+            <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-200">
+              <button type="button" id="btn-reset-pass-cancel" class="h-8 px-3 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition cursor-pointer">انصراف</button>
+              <button type="submit" id="btn-reset-pass-submit" class="h-8 px-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer">ذخیره رمز</button>
             </div>
           </form>
         </div>
@@ -13340,7 +13617,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       });
       toggleBtn?.addEventListener('click', () => {
         if (!inputEl) return;
-        inputEl.type = inputEl.type === 'password' ? 'text' : 'password';
+        const isPass = inputEl.type === 'password';
+        inputEl.type = isPass ? 'text' : 'password';
+        toggleBtn.querySelector('.icon-eye-show')?.classList.toggle('hidden', isPass);
+        toggleBtn.querySelector('.icon-eye-hide')?.classList.toggle('hidden', !isPass);
       });
       formEl?.addEventListener('submit', async (ev) => {
         ev.preventDefault();
@@ -13370,7 +13650,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           isSubmitting = false;
           if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.textContent = 'ذخیره رمز جدید';
+            submitBtn.textContent = 'ذخیره رمز';
           }
           if (errEl) {
             errEl.textContent = 'خطا در تغییر رمز عبور: ' + (err.message || err);
@@ -13412,12 +13692,18 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.classList.add('opacity-60');
-        submitBtn.textContent = 'در حال ثبت...';
+        submitBtn.textContent = '...';
       }
       try {
         await callManageCounselors({ action: 'create', username, display_name, password, role });
         e.target.reset();
-        showToast(`حساب «${display_name}» ایجاد شد.`, 'success');
+        const passInput = document.getElementById('new-counselor-password');
+        if (passInput) passInput.type = 'password';
+        const passToggleBtn = document.getElementById('btn-toggle-new-counselor-pass');
+        passToggleBtn?.querySelector('.icon-eye-show')?.classList.remove('hidden');
+        passToggleBtn?.querySelector('.icon-eye-hide')?.classList.add('hidden');
+        setAdminCreatePanelOpen(false, { skipFocus: true });
+        showToast(`حساب «${username}» ایجاد شد.`, 'success');
         refreshAdminCounselorsList();
       } catch (err) {
         showToast('خطا در ایجاد حساب: ' + (err.message || err), 'error');
@@ -13426,11 +13712,18 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         if (submitBtn) {
           submitBtn.disabled = false;
           submitBtn.classList.remove('opacity-60');
-          submitBtn.textContent = 'افزودن';
+          submitBtn.textContent = 'ثبت';
         }
       }
     });
     document.getElementById('admin-counselors-list')?.addEventListener('click', async (e) => {
+      const resetSearchBtn = e.target && typeof e.target.closest === 'function' ? e.target.closest('#btn-reset-admin-search') : null;
+      if (resetSearchBtn) {
+        const searchInput = document.getElementById('admin-counselors-search-input');
+        if (searchInput) searchInput.value = '';
+        renderAdminCounselorsList();
+        return;
+      }
       const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-admin-action]') : null;
       if (!btn || btn.disabled) return;
       const action = btn.getAttribute('data-admin-action');
@@ -13826,6 +14119,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           lastKeepaliveEditVersion = -1;
           keepaliveInFlightVersion = -1;
           studentsListCache = [];
+          isStudentsListLoading = false;
+          adminCounselorsCache = [];
+          isAdminCounselorsLoading = false;
+          adminCounselorsError = '';
+          isAdminCreatePanelOpen = false;
           lastStudentsFetchSucceeded = false;
           pendingCloudSync = false;
           isCreatingCloudStudent = false;
