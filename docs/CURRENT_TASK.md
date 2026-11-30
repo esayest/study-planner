@@ -95,4 +95,4 @@ verification checklist.
 
 ## Completed
 
-- **Task 017** — Removed the redundant blue info banner from `renderCoverEditorHtml()` on Page 1 (`صفحه ۱: جلد`) in `index.html` and `index-mobile-standalone.html`.
+- **Task 018** — Updated `setPlannerStartDay()` in `index.html` and `index-mobile-standalone.html` (plus `docs/ARCHITECTURE.md` §10) so changing the planner starting day rotates only the day labels while keeping study parts (`planner.blocks`) in their existing row positions and leaving `planner.hiddenDays` unchanged.

@@ -4823,12 +4823,15 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const oldStartDay = state.planner.startDay || 'sat';
     if (oldStartDay === dayKey) return;
 
+    const oldOrderedDays = getOrderedDays(oldStartDay, 14);
+    const newOrderedDays = getOrderedDays(dayKey, 14);
+
     cachedMeasuredHeights = {};
     resetPlannerBudgets();
     try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
     resetPlannerCopying();
 
-    // تغییر روز شروع فقط ترتیب نمایش را عوض می‌کند؛ داده‌های هر روز و روزهای پنهان سر جای خود می‌مانند
+    // تغییر روز شروع فقط برچسب روزها را جابه‌جا می‌کند؛ داده‌های هر ردیف در همان ردیف می‌مانند و روزهای پنهان دست‌نخورده باقی می‌مانند
     if (Array.isArray(state.planner.blocks)) {
       state.planner.blocks.forEach(block => {
         if (!block || typeof block !== 'object') return;
@@ -4836,6 +4839,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           if (!block[key]) {
             block[key] = { topic: '', tests: '' };
           }
+        });
+        const rowCells = oldOrderedDays.map(day => {
+          const cell = block[day.key] || {};
+          return { topic: cell.topic || '', tests: cell.tests || '' };
+        });
+        newOrderedDays.forEach((day, index) => {
+          block[day.key] = rowCells[index];
         });
       });
     }
