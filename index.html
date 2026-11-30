@@ -938,17 +938,7 @@ body, input, textarea, select, button, table, .a4-page {
   }
 }
 
-/* مخفی‌سازی کامل هشدارهای اسکرول جدول در هر نوع حالت تمام‌صفحه (کلاسی یا بومی مرورگر) */
-body.pc-editor-fullscreen .planner-scroll-hint,
-body.pc-editor-fullscreen .report-scroll-hint,
-body:fullscreen .planner-scroll-hint,
-body:fullscreen .report-scroll-hint,
-:fullscreen .planner-scroll-hint,
-:fullscreen .report-scroll-hint,
-:-webkit-full-screen .planner-scroll-hint,
-:-webkit-full-screen .report-scroll-hint {
-  display: none !important;
-}
+/* نمایش و مخفی‌سازی هشدارهای اسکرول افقی جداول به‌صورت پویا بر اساس سرریز واقعی مدیریت می‌شود */
 
 @keyframes scaleUp {
   0% { transform: scale(0.94); opacity: 0; }
@@ -1235,16 +1225,14 @@ body {
   /* جداول عریض (برنامه هفتگی و کارنامه دروس) تمام عرض موجود صفحه را اشغال می‌کنند */
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll > table {
     width: 100% !important;
+    min-width: calc(92px + var(--planner-part-cols, 6) * 156px) !important;
   }
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll > table col:not(:first-child),
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll > table thead th:not(:first-child),
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll > table tbody td:not(:first-child) {
     width: auto !important;
+    min-width: 140px !important;
     max-width: none !important;
-  }
-  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .planner-scroll-hint,
-  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .report-scroll-hint {
-    display: none !important;
   }
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .report-setup-bar {
     width: fit-content !important;
@@ -1372,23 +1360,32 @@ body {
 }
 
 /* حالت آماده‌سازی برای چاپ قبل از باز شدن پنجره پرینت */
-html:has(body.is-printing),
+html.is-printing,
 body.is-printing {
   background: #ffffff !important;
   color: #000000 !important;
   overflow: visible !important;
   height: auto !important;
   min-height: 100% !important;
+  max-height: none !important;
+}
+
+html:has(body.is-printing) {
+  background: #ffffff !important;
+  color: #000000 !important;
+  overflow: visible !important;
+  height: auto !important;
+  min-height: 100% !important;
+  max-height: none !important;
 }
 
 body.is-printing #app-header,
 body.is-printing #mobile-view-toggle-bar,
 body.is-printing #editor-panel-wrapper,
 body.is-printing #preview-toolbar,
-body.is-printing #toast-container,
 body.is-printing .btn-remove-book,
 body.is-printing #file-input-json,
-body.is-printing .no-print {
+body.is-printing .no-print:not(#toast-container) {
   display: none !important;
 }
 
@@ -1416,6 +1413,7 @@ body.is-printing #pdf-pages-wrapper {
     width: 297mm !important;
     height: auto !important;
     min-height: 100% !important;
+    max-height: none !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
@@ -2171,44 +2169,31 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     <!-- ستون دوم: پنل پیش‌نمایش زنده ۴ صفحه PDF -->
     <section id="preview-panel-wrapper" class="flex-1 min-h-0 lg:h-full bg-slate-900 hidden lg:flex flex-col overflow-hidden relative">
-      
-      <!-- نوار ابزار کنترل پیش‌نمایش -->
-      <div id="preview-toolbar" class="bg-slate-950/80 backdrop-blur border-b border-slate-800 px-2.5 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-1.5 sm:gap-3 text-xs text-white shrink-0 z-10 no-print flex-nowrap">
-        
-        <!-- دکمه‌های ناوبری به صفحات با تم رنگی اختصاصی -->
-        <div class="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar py-0.5 flex-1 min-w-0">
-          <button type="button" class="page-jump-btn px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-blue-950/70 hover:bg-blue-900/90 text-blue-300 border border-blue-500/40 transition font-bold text-[11px] sm:text-xs shadow-2xs whitespace-nowrap shrink-0" data-page-target="pdf-page-1">
-            جلد (۱)
-          </button>
-          <button type="button" class="page-jump-btn px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-purple-950/70 hover:bg-purple-900/90 text-purple-300 border border-purple-500/40 transition font-bold text-[11px] sm:text-xs shadow-2xs whitespace-nowrap shrink-0" data-page-target="pdf-page-2">
-            برنامه (۲)
-          </button>
-          <button type="button" class="page-jump-btn px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-emerald-950/70 hover:bg-emerald-900/90 text-emerald-300 border border-emerald-500/40 transition font-bold text-[11px] sm:text-xs shadow-2xs whitespace-nowrap shrink-0" data-page-target="pdf-page-3">
-            مشخصات (۳)
-          </button>
-          <button type="button" class="page-jump-btn px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-amber-950/70 hover:bg-amber-900/90 text-amber-300 border border-amber-500/40 transition font-bold text-[11px] sm:text-xs shadow-2xs whitespace-nowrap shrink-0" data-page-target="pdf-page-4">
-            گزارش (۴)
-          </button>
-        </div>
-
-        <div class="h-4 w-px bg-slate-800 mx-0.5 shrink-0 hidden sm:block"></div>
-
-        <!-- کنترل زوم -->
-        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
-          <button type="button" id="btn-zoom-out" class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center font-bold text-xs" title="کوچک‌نمایی">-</button>
-          <span id="zoom-percentage" class="w-9 sm:w-11 text-center font-bold text-amber-400 text-[11px] sm:text-xs">۶۸٪</span>
-          <button type="button" id="btn-zoom-in" class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center font-bold text-xs" title="بزرگ‌نمایی">+</button>
-          <button type="button" id="btn-zoom-reset" class="px-1.5 sm:px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-semibold" title="اندازه استاندارد">تطبیق</button>
-        </div>
-
-      </div>
 
       <!-- محوطه اسکرول پیش‌نمایش صفحات A4 -->
-      <div id="pdf-preview-scroll" dir="ltr" class="flex-1 min-h-0 overflow-auto p-2 sm:p-4 md:p-6">
+      <div id="pdf-preview-scroll" dir="ltr" class="flex-1 min-h-0 overflow-auto px-2 pt-2 sm:px-4 sm:pt-4 md:px-6 md:pt-6 pb-20">
         <div id="pdf-preview-container" class="mx-auto my-0 relative flex-shrink-0">
           <div id="pdf-pages-wrapper" class="flex flex-col items-center origin-top-left transition-transform duration-150">
             <!-- ۴ صفحه استاندارد رندر می‌شوند -->
           </div>
+        </div>
+      </div>
+
+      <!-- پیل شناور کنترل زوم در پایین پیش‌نمایش -->
+      <div id="preview-toolbar" data-zoom-pill="floating" class="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-3 no-print" style="bottom: max(1rem, env(safe-area-inset-bottom, 1rem));">
+        <div dir="rtl" class="pointer-events-auto inline-flex items-center gap-1.5 px-2 py-1.5 rounded-full bg-slate-950/85 backdrop-blur-xl border border-slate-700/80 shadow-[0_12px_32px_-4px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.06)_inset] text-white select-none">
+          <button type="button" id="btn-zoom-in" class="w-8 h-8 rounded-full bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-200 hover:text-white border border-slate-700/60 transition cursor-pointer" title="بزرگ‌نمایی" aria-label="بزرگ‌نمایی">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 5v14m7-7H5"/></svg>
+          </button>
+          <span id="zoom-percentage" class="min-w-[3.25rem] px-1 text-center font-bold text-amber-400 text-xs tracking-wide">۶۸٪</span>
+          <button type="button" id="btn-zoom-out" class="w-8 h-8 rounded-full bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-200 hover:text-white border border-slate-700/60 transition cursor-pointer" title="کوچک‌نمایی" aria-label="کوچک‌نمایی">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 12h14"/></svg>
+          </button>
+          <span class="w-px h-4 bg-slate-700/80 mx-0.5 shrink-0" aria-hidden="true"></span>
+          <button type="button" id="btn-zoom-reset" class="h-8 px-3 rounded-full bg-amber-400/15 hover:bg-amber-400/25 active:scale-95 text-amber-300 hover:text-amber-200 border border-amber-400/35 text-[11px] font-bold transition gap-1.5 cursor-pointer whitespace-nowrap" title="اندازه استاندارد" aria-label="تطبیق با صفحه">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V5a1 1 0 011-1h3m8 0h3a1 1 0 011 1v3m0 8v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3"/></svg>
+            <span>تطبیق</span>
+          </button>
         </div>
       </div>
 
@@ -2265,7 +2250,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       </div>
 
       <form id="admin-create-counselor-form" class="p-2 sm:p-3.5 border-b border-slate-200 grid grid-cols-2 gap-1.5 sm:gap-2 text-xs bg-white shrink-0">
-        <input type="text" id="new-counselor-username" required placeholder="نام کاربری (لاتین)" dir="ltr" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-purple-500 focus:outline-none text-left placeholder:text-right text-xs">
+        <input type="text" id="new-counselor-username" required pattern="[A-Za-z0-9._-]{2,40}" title="فقط حروف انگلیسی، اعداد و کاراکترهای . _ - (۲ تا ۴۰ کاراکتر بدون فاصله)" placeholder="نام کاربری (لاتین)" dir="ltr" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-purple-500 focus:outline-none text-left placeholder:text-right text-xs">
         <input type="text" id="new-counselor-display" required placeholder="نام نمایشی" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-purple-500 focus:outline-none text-xs">
         <input type="password" id="new-counselor-password" required minlength="6" placeholder="رمز عبور (حداقل ۶)" dir="ltr" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-purple-500 focus:outline-none text-left placeholder:text-right text-xs">
         <div class="flex gap-1.5 sm:gap-2">
@@ -2311,6 +2296,18 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
   }
   updateAppViewportHeight();
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', updateAppViewportHeight, { passive: true });
+    window.addEventListener('orientationchange', () => {
+      updateAppViewportHeight();
+      setTimeout(updateAppViewportHeight, 120);
+      setTimeout(updateAppViewportHeight, 300);
+    }, { passive: true });
+    if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+      window.visualViewport.addEventListener('resize', updateAppViewportHeight, { passive: true });
+      window.visualViewport.addEventListener('scroll', updateAppViewportHeight, { passive: true });
+    }
+  }
 
   // Disable DevTools shortcuts (F12, Ctrl+Shift+I/J/C, Ctrl+U)
   document.addEventListener('keydown', (e) => {
@@ -2470,7 +2467,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       return 'هفته اول';
     }
     let cleanStr = String(val).trim();
-    cleanStr = cleanStr.replace(/^هفته(?:[\s\u200c]+|$)/, '').trim();
+    cleanStr = cleanStr.replace(/^(?:هفته(?:[\s\u200c]+|(?=[0-9۰-۹٠-٩])|$))+/, '').trim();
     if (!cleanStr) {
       return 'هفته اول';
     }
@@ -2612,6 +2609,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   // محدودیت‌های مجاز طول متن در فیلدها (Single Source of Truth)
   const FIELD_MAX_LENGTHS = Object.freeze({
+    meta: Object.freeze({
+      academicYear: 40,
+    }),
     student: Object.freeze({
       fullName: 100,
       firstName: 50,
@@ -2631,14 +2631,15 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       tests: 200,
     }),
     report: Object.freeze({
-      bookName: 200,
-      bookTopicsCovered: 1000,
-      bookNotes: 500,
-      progressCell: 50,
+      bookName: Infinity,
+      bookTopicsCovered: Infinity,
+      bookNotes: Infinity,
+      progressCell: Infinity,
     }),
   });
 
   const FIELD_LENGTH_LABELS = Object.freeze({
+    academicYear: 'سال تحصیلی',
     fullName: 'نام و نام خانوادگی',
     firstName: 'نام',
     lastName: 'نام خانوادگی',
@@ -2680,7 +2681,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   function truncateWithWarning(value, maxLen, fieldLabel, truncations = null) {
     if (value === undefined || value === null) return '';
     const str = String(value);
-    if (str.length > maxLen) {
+    if (Number.isFinite(maxLen) && maxLen > 0 && str.length > maxLen) {
       if (Array.isArray(truncations)) {
         truncations.push({
           label: fieldLabel || 'این فیلد',
@@ -3540,7 +3541,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       'جمعه': 'fri', 'friday': 'fri', '6': 'fri',
     };
     if (dayMap[startDay]) startDay = dayMap[startDay];
-    if (!ALL_PLANNER_DAY_KEYS.includes(startDay)) startDay = 'sat';
+    if (!DAYS_OF_WEEK.some(d => d.key === startDay)) startDay = 'sat';
 
     const dayCount = Math.max(2, Math.min(14, parseInt(p.dayCount || p.day_count || p.daysCount || p.totalDays, 10) || 7));
     const rowCount = Math.max(3, Math.min(9, parseInt(p.rowCount || p.row_count || p.partCount || cleanBlocks.length, 10) || 6));
@@ -3556,7 +3557,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       cleanBlocks.pop();
     }
 
-    return {
+    const plannerObj = {
       startDay,
       dayCount,
       rowCount,
@@ -3564,6 +3565,17 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       hiddenDays,
       blocks: cleanBlocks,
     };
+    ensureAtLeastOneVisibleDay(plannerObj);
+    return plannerObj;
+  }
+
+  function ensureAtLeastOneVisibleDay(planner) {
+    if (!planner || !Array.isArray(planner.hiddenDays) || planner.hiddenDays.length === 0) return;
+    const ordered = getOrderedDays(planner.startDay || 'sat', planner.dayCount || 7);
+    const hasVisible = ordered.some(d => !planner.hiddenDays.includes(d.key));
+    if (!hasVisible && ordered.length > 0) {
+      planner.hiddenDays = planner.hiddenDays.filter(k => k !== ordered[0].key);
+    }
   }
 
   // سازگاری کامل بخش منابع و کتب گزارش
@@ -3641,20 +3653,26 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
 
     if ((data.books || data.resources || data.sources) && (!data.report || !data.report.books)) {
-      data.report = {
-        ...(isPlainObject(data.report) ? data.report : {}),
-        books: data.books || data.resources || data.sources
+      data = {
+        ...data,
+        report: {
+          ...(isPlainObject(data.report) ? data.report : {}),
+          books: data.books || data.resources || data.sources
+        }
       };
     }
 
     if ((data.blocks || data.schedule || data.rows || data.table) && (!data.planner || !data.planner.blocks)) {
-      data.planner = {
-        ...(isPlainObject(data.planner) ? data.planner : {}),
-        blocks: data.blocks || data.schedule || data.rows || data.table,
-        startDay: data.startDay || data.start_day,
-        dayCount: data.dayCount || data.day_count,
-        rowCount: data.rowCount || data.row_count,
-        hasNightRoutine: data.hasNightRoutine ?? data.nightRoutine,
+      data = {
+        ...data,
+        planner: {
+          ...(isPlainObject(data.planner) ? data.planner : {}),
+          blocks: data.blocks || data.schedule || data.rows || data.table,
+          startDay: data.startDay || data.start_day,
+          dayCount: data.dayCount || data.day_count,
+          rowCount: data.rowCount || data.row_count,
+          hasNightRoutine: data.hasNightRoutine ?? data.nightRoutine,
+        }
       };
     }
 
@@ -4102,6 +4120,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   const STORAGE_KEY_CORRUPT_BACKUP_PREFIX = 'forootan_kia_corrupt_backup_';
   const STORAGE_KEY_ACTIVE_STUDENT_PREFIX = 'forootan_kia_active_student_';
   const STORAGE_KEY_ACTIVE_STUDENT_NAME_PREFIX = 'forootan_kia_active_student_name_';
+  const STORAGE_KEY_ACTIVE_STUDENT_COUNSELOR_PREFIX = 'forootan_kia_active_student_counselor_';
+  let lastKeepaliveEditVersion = -1;
+  let keepaliveInFlightVersion = -1;
   const STORAGE_KEY_PROFILE_PREFIX = 'forootan_kia_profile_';
   const STORAGE_KEY_DIRTY_CLOUD_PREFIX = 'forootan_kia_dirty_cloud_';
 
@@ -4122,6 +4143,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   let isCloudSyncInFlight = false;
   let cloudSyncInFlightPromise = null;
   let isCreatingCloudStudent = false;
+  let isOpeningCloudStudent = false;
+  let openStudentRequestSeq = 0;
+  let lastStudentsFetchSucceeded = false;
   let localEditVersion = 0;
   let authReadyPromise = Promise.resolve();
 
@@ -4170,7 +4194,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   function hasActiveStudentNameChanged() {
     if (!activeStudentId) return false;
     const originalKey = normalizeStudentNameKey(getActiveStudentOriginalName());
-    if (!originalKey) return false;
+    const UNNAMED_KEY = normalizeStudentNameKey('دانش‌آموز بدون نام');
+    if (!originalKey || originalKey === UNNAMED_KEY) return false;
     const liveName = appState && appState.student ? getStudentFullName(appState.student) : '';
     const effectiveName = liveName || 'دانش‌آموز بدون نام';
     return normalizeStudentNameKey(effectiveName) !== originalKey;
@@ -4181,17 +4206,38 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     return uid ? `${STORAGE_KEY_DIRTY_CLOUD_PREFIX}${uid}` : '';
   }
 
+  function getActiveStudentCounselorStorageKey() {
+    const uid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : '';
+    return uid ? `${STORAGE_KEY_ACTIVE_STUDENT_COUNSELOR_PREFIX}${uid}` : '';
+  }
+
+  function persistActiveStudentCounselorId(counselorId) {
+    const key = getActiveStudentCounselorStorageKey();
+    if (!key) return;
+    try {
+      if (counselorId) {
+        localStorage.setItem(key, counselorId);
+      } else {
+        localStorage.removeItem(key);
+      }
+    } catch (e) {}
+  }
+
   function setActiveStudentTracking(studentId, counselorId = null, originalName = null) {
     activeStudentId = studentId || null;
-    activeStudentCounselorId = counselorId || (currentUserProfile ? currentUserProfile.id : null);
+    lastKeepaliveEditVersion = -1;
+    keepaliveInFlightVersion = -1;
     if (activeStudentId) {
       const cachedRow = studentsListCache.find(s => s.id === activeStudentId);
+      activeStudentCounselorId = counselorId || (cachedRow && cachedRow.counselor_id) || (currentUserProfile ? currentUserProfile.id : null);
       activeStudentOriginalName = String(
         originalName || (cachedRow && cachedRow.full_name) || ''
       ).trim() || null;
     } else {
+      activeStudentCounselorId = null;
       activeStudentOriginalName = null;
     }
+    persistActiveStudentCounselorId(activeStudentCounselorId);
     persistActiveStudentOriginalName(activeStudentOriginalName);
     const key = getActiveStudentStorageKey();
     if (key) {
@@ -4321,12 +4367,126 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
   }
 
-  function flushPendingSave() {
+  function flushCloudSyncKeepalive() {
+    if (!activeStudentId || !pendingCloudSync || !currentAuthSession || !currentAuthSession.access_token) {
+      return { sent: false, reason: 'none' };
+    }
+    if (hasActiveStudentNameChanged()) {
+      return { sent: false, reason: 'nameChanged' };
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { sent: false, reason: 'offline' };
+    }
+    if (lastKeepaliveEditVersion === localEditVersion) {
+      return { sent: true, reason: 'alreadySent' };
+    }
+
+    try {
+      const syncStudentId = activeStudentId;
+      const syncVersion = localEditVersion;
+      const payload = buildStudentRowPayload(appState);
+      const ownerId = activeStudentCounselorId || (currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null);
+      const dupStudent = findDuplicateStudentByName(payload.full_name, { excludeStudentId: syncStudentId, counselorId: ownerId });
+      if (dupStudent) {
+        return { sent: false, reason: 'duplicateName' };
+      }
+
+      payload.updated_at = new Date().toISOString();
+      const bodyStr = JSON.stringify(payload);
+      const byteLen = typeof TextEncoder !== 'undefined'
+        ? new TextEncoder().encode(bodyStr).length
+        : bodyStr.length * 2;
+      if (byteLen > 60000) {
+        return { sent: false, reason: 'tooLarge' };
+      }
+
+      lastKeepaliveEditVersion = syncVersion;
+      keepaliveInFlightVersion = syncVersion;
+      const scheduleRetryIfVisible = () => {
+        if (lastKeepaliveEditVersion === syncVersion) {
+          lastKeepaliveEditVersion = -1;
+        }
+        if (
+          activeStudentId === syncStudentId &&
+          pendingCloudSync &&
+          !isCloudSyncInFlight &&
+          !cloudSaveTimeout &&
+          !hasActiveStudentNameChanged() &&
+          typeof document !== 'undefined' &&
+          document.visibilityState === 'visible' &&
+          !(typeof navigator !== 'undefined' && navigator.onLine === false)
+        ) {
+          cloudSaveTimeout = setTimeout(() => {
+            cloudSaveTimeout = null;
+            flushCloudSync({ silent: true });
+          }, 400);
+        }
+      };
+      const url = `${SUPABASE_URL}/rest/v1/students?id=eq.${encodeURIComponent(syncStudentId)}`;
+      fetch(url, {
+        method: 'PATCH',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_PUBLISHABLE_KEY,
+          'Authorization': `Bearer ${currentAuthSession.access_token}`,
+          'Prefer': 'return=minimal',
+        },
+        body: bodyStr,
+      }).then((res) => {
+        if (keepaliveInFlightVersion === syncVersion) {
+          keepaliveInFlightVersion = -1;
+        }
+        if (res && res.ok) {
+          const idx = studentsListCache.findIndex(item => item.id === syncStudentId);
+          if (idx >= 0) {
+            studentsListCache[idx] = {
+              ...studentsListCache[idx],
+              full_name: payload.full_name,
+              field_of_study: payload.field_of_study,
+              weeks_passed: payload.weeks_passed,
+              school_name: payload.school_name,
+              updated_at: payload.updated_at,
+            };
+          }
+          if (activeStudentId === syncStudentId && payload.full_name) {
+            activeStudentOriginalName = payload.full_name;
+            persistActiveStudentOriginalName(activeStudentOriginalName);
+          }
+          if (activeStudentId === syncStudentId && localEditVersion === syncVersion) {
+            setCloudDirtyFlag(false);
+          }
+          return;
+        }
+        scheduleRetryIfVisible();
+      }).catch(() => {
+        if (keepaliveInFlightVersion === syncVersion) {
+          keepaliveInFlightVersion = -1;
+        }
+        scheduleRetryIfVisible();
+      });
+
+      return { sent: true, reason: 'dispatched' };
+    } catch (err) {
+      console.warn('[Keepalive Cloud Sync]', err);
+      return { sent: false, reason: 'error' };
+    }
+  }
+
+  function flushPendingSave({ forUnload = false } = {}) {
     cancelPendingSave();
     saveCurrentToLocalStorage(appState);
     if (activeStudentId && pendingCloudSync && currentAuthSession) {
+      if (forUnload) {
+        const res = flushCloudSyncKeepalive();
+        if (!res.sent && res.reason === 'tooLarge') {
+          flushCloudSync({ silent: true });
+        }
+        return res;
+      }
       flushCloudSync({ silent: true });
     }
+    return { sent: false, reason: 'none' };
   }
 
   function loadCurrentFromLocalStorage() {
@@ -4337,11 +4497,16 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       try {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          corruptStorageBackupInfo = null;
           return parsed;
         }
         throw new Error('محتوای ذخیره‌شده شیء معتبر برنامه نیست.');
       } catch (parseErr) {
+        if (corruptStorageBackupInfo && corruptStorageBackupInfo.rawString === raw) {
+          return null;
+        }
         // داده‌ها آسیب‌دیده‌اند - پشتیبان‌گیری اضطراری فوری
+        pruneStorageBackups(2);
         const timestamp = Date.now();
         const backupKey = STORAGE_KEY_CORRUPT_BACKUP_PREFIX + timestamp;
         try {
@@ -4409,6 +4574,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     const hasStudentFullName = Boolean(student.fullName !== undefined && student.fullName !== null && String(student.fullName).trim());
     const lengthIssues = [];
+    const metaYear = state.meta && state.meta.academicYear;
+    if (metaYear !== undefined && metaYear !== null && String(metaYear).length > FIELD_MAX_LENGTHS.meta.academicYear) {
+      lengthIssues.push({ label: FIELD_LENGTH_LABELS.academicYear, maxLen: FIELD_MAX_LENGTHS.meta.academicYear, actualLen: String(metaYear).length });
+    }
     STUDENT_STRING_LIMITS.forEach(([prop, maxLen, label]) => {
       if (hasStudentFullName && (prop === 'firstName' || prop === 'lastName')) return;
       const val = student[prop];
@@ -4563,6 +4732,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (!state || !state.planner) return;
     const count = Math.min(14, Math.max(2, parseInt(newDayCount, 10) || 7));
     state.planner.dayCount = count;
+    ensureAtLeastOneVisibleDay(state.planner);
     if (Array.isArray(state.planner.blocks)) {
       state.planner.blocks.forEach(block => {
         ALL_PLANNER_DAY_KEYS.forEach(key => {
@@ -4600,6 +4770,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
 
     state.planner.startDay = dayKey;
+    ensureAtLeastOneVisibleDay(state.planner);
   }
 
   function setPlannerNightRoutine(state, enabled) {
@@ -4725,14 +4896,35 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function getAutoFitZoom() {
-    if (typeof window === 'undefined') return 0.68;
+    if (typeof window === 'undefined') return 0.85;
     const scrollEl = document.getElementById('pdf-preview-scroll');
     const isDesktop = typeof window.innerWidth === 'number' && window.innerWidth >= 1024;
+    const fallbackWinW = typeof window.innerWidth === 'number' ? Math.min(1920, window.innerWidth) : 1200;
     const availW = (scrollEl && scrollEl.clientWidth > 0)
       ? scrollEl.clientWidth - (isDesktop ? 48 : 24)
-      : Math.max(300, (typeof window.innerWidth === 'number' ? window.innerWidth : 1200) - (isDesktop ? 520 : 24));
-    const fit = Math.round((availW / 1122.5) * 100) / 100;
-    return Math.max(0.24, Math.min(0.68, fit));
+      : Math.max(300, fallbackWinW - (isDesktop ? 548 : 24));
+    const fit = Math.floor((availW / 1122.5) * 100) / 100;
+    return Math.max(0.24, Math.min(0.8, fit));
+  }
+
+  function updateHorizontalScrollHints() {
+    if (typeof document === 'undefined') return;
+    const plannerScroll = document.getElementById('planner-editor-table-scroll');
+    document.querySelectorAll('.planner-scroll-hint').forEach(h => {
+      if (!plannerScroll || plannerScroll.clientWidth <= 0) return;
+      const needsScroll = plannerScroll.scrollWidth > plannerScroll.clientWidth + 2;
+      h.classList.toggle('hidden', !needsScroll);
+      if (h.style) h.style.removeProperty('display');
+    });
+
+    const reportTable = document.querySelector('.humanities-editor-table, .tajrobi-editor-table, .riyazi-editor-table');
+    const reportScroll = reportTable ? reportTable.parentElement : null;
+    document.querySelectorAll('.report-scroll-hint').forEach(h => {
+      if (!reportScroll || reportScroll.clientWidth <= 0) return;
+      const needsScroll = reportScroll.scrollWidth > reportScroll.clientWidth + 2;
+      h.classList.toggle('hidden', !needsScroll);
+      if (h.style) h.style.removeProperty('display');
+    });
   }
 
   function syncVisibleEditorRowHeights() {
@@ -4740,6 +4932,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     syncAllTajrobiRowHeights();
     syncAllRiyaziRowHeights();
     syncAllHumanitiesRowHeights();
+    updateHorizontalScrollHints();
   }
 
   function isPcLayout() {
@@ -4781,24 +4974,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (iconCompress) iconCompress.classList.toggle('hidden', !next);
     if (label) label.classList.toggle('hidden', !next);
 
-    const scrollHints = (typeof document !== 'undefined') ? document.querySelectorAll('.planner-scroll-hint, .report-scroll-hint') : [];
-    scrollHints.forEach(h => {
-      if (next) {
-        h.classList.add('hidden');
-        if (h.style && typeof h.style.setProperty === 'function') {
-          h.style.setProperty('display', 'none', 'important');
-        } else if (h.style) {
-          h.style.display = 'none';
-        }
-      } else {
-        h.classList.remove('hidden');
-        if (h.style && typeof h.style.removeProperty === 'function') {
-          h.style.removeProperty('display');
-        } else if (h.style) {
-          h.style.display = '';
-        }
-      }
-    });
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(updateHorizontalScrollHints);
+    } else {
+      updateHorizontalScrollHints();
+    }
 
     if (!changed && !options.forceSync) return;
 
@@ -4937,30 +5117,31 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (!isPlainObject(rawMatrix)) {
       return defaultMatrix;
     }
+    const clonedMatrix = {};
     PROGRESS_GRADE_KEYS.forEach(gradeKey => {
       const gradeObj = rawMatrix[gradeKey];
-      if (!isPlainObject(gradeObj)) {
-        rawMatrix[gradeKey] = defaultMatrix[gradeKey] || {};
-      } else {
-        const subjects = subjectsMap[gradeKey] || [];
-        subjects.forEach(subj => {
-          const entry = gradeObj[subj.id];
-          if (!isPlainObject(entry)) {
-            gradeObj[subj.id] = { status: '', r1: '', r2: '', r3: '' };
-          } else {
-            PROGRESS_ROW_FIELDS.forEach(field => {
-              entry[field] = truncateWithWarning(
-                entry[field],
-                FIELD_MAX_LENGTHS.report.progressCell,
-                FIELD_LENGTH_LABELS.progressCell,
-                truncations
-              );
-            });
-          }
-        });
-      }
+      const subjects = subjectsMap[gradeKey] || [];
+      const clonedGrade = {};
+      subjects.forEach(subj => {
+        const entry = isPlainObject(gradeObj) ? gradeObj[subj.id] : (defaultMatrix[gradeKey] && defaultMatrix[gradeKey][subj.id]);
+        if (!isPlainObject(entry)) {
+          clonedGrade[subj.id] = { status: '', r1: '', r2: '', r3: '' };
+        } else {
+          const clonedEntry = {};
+          PROGRESS_ROW_FIELDS.forEach(field => {
+            clonedEntry[field] = truncateWithWarning(
+              entry[field],
+              FIELD_MAX_LENGTHS.report.progressCell,
+              FIELD_LENGTH_LABELS.progressCell,
+              truncations
+            );
+          });
+          clonedGrade[subj.id] = clonedEntry;
+        }
+      });
+      clonedMatrix[gradeKey] = clonedGrade;
     });
-    return rawMatrix;
+    return clonedMatrix;
   }
 
   function normalizeState(raw, truncations = null) {
@@ -5053,7 +5234,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       meta: {
         ...defaults.meta,
         ...rawMeta,
-        academicYear: String(academicYear || defaults.meta.academicYear).trim(),
+        academicYear: truncateWithWarning(
+          String(academicYear || defaults.meta.academicYear).trim(),
+          FIELD_MAX_LENGTHS.meta.academicYear,
+          FIELD_LENGTH_LABELS.academicYear,
+          truncations
+        ),
         theme,
         schemaVersion: CURRENT_SCHEMA_VERSION,
       },
@@ -5263,40 +5449,125 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         if (typeof document !== 'undefined' && document.body && document.body.classList.contains('is-printing')) {
           return;
         }
+        const prevZoom = currentZoom;
+        const prevMobileView = mobileView;
+        const pagesWrapper = document.getElementById('pdf-pages-wrapper');
+        const previewWrapper = document.getElementById('preview-panel-wrapper');
+        const editorWrapper = document.getElementById('editor-panel-wrapper');
+        const parentContainer = document.getElementById('pdf-preview-container');
+        const prevPreviewDisplay = previewWrapper ? previewWrapper.style.display : '';
+        const prevEditorDisplay = editorWrapper ? editorWrapper.style.display : '';
+
+        document.documentElement.classList.add('is-printing');
+        document.body.classList.add('is-printing');
+        if (pagesWrapper) {
+          pagesWrapper.style.transform = 'none';
+          pagesWrapper.style.position = '';
+          pagesWrapper.style.top = '';
+          pagesWrapper.style.left = '';
+          pagesWrapper.style.transformOrigin = '';
+          pagesWrapper.style.width = '';
+          pagesWrapper.style.height = '';
+        }
+        if (parentContainer) {
+          parentContainer.style.width = '';
+          parentContainer.style.height = '';
+          parentContainer.style.position = '';
+          parentContainer.style.margin = '';
+        }
+        if (previewWrapper) {
+          previewWrapper.style.display = 'block';
+        }
+
         if (previewIsDirty || pendingPatchPages.size > 0) {
           renderPreviewPages();
+        } else {
+          checkAndFixAllDomOverflow();
         }
+
+        const restoreNativePrint = () => {
+          document.documentElement.classList.remove('is-printing');
+          document.body.classList.remove('is-printing');
+          const isMobileNow = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
+          if (isMobileNow) {
+            if (previewWrapper) {
+              previewWrapper.style.display = prevPreviewDisplay || (prevMobileView === 'editor' ? 'none' : 'flex');
+            }
+            if (editorWrapper) {
+              editorWrapper.style.display = prevEditorDisplay || (prevMobileView === 'editor' ? 'flex' : 'none');
+            }
+          } else {
+            if (previewWrapper) previewWrapper.style.display = '';
+            if (editorWrapper) editorWrapper.style.display = '';
+          }
+          setZoom(prevZoom);
+        };
+
+        window.addEventListener('afterprint', restoreNativePrint, { once: true });
       });
 
-      // ذخیره فوری در هنگام خروج، تغییر تب یا معلق شدن مرورگر (پشتیبانی کامل موبایل)
+      // ذخیره فوری در هنگام خروج، تغییر تب یا معلق شدن مرورگر با keepalive (پشتیبانی کامل موبایل)
       const handleLifecycleFlush = () => {
-        flushPendingSave();
+        flushPendingSave({ forUnload: true });
       };
 
-      window.addEventListener('beforeunload', handleLifecycleFlush);
+      window.addEventListener('beforeunload', (e) => {
+        const res = flushPendingSave({ forUnload: true });
+        const hasUnsavedRename = Boolean(currentAuthSession && activeStudentId && hasActiveStudentNameChanged());
+        const hasUnflushableCloudChanges = Boolean(
+          currentAuthSession && activeStudentId && pendingCloudSync && (!res || !res.sent)
+        );
+        if (hasUnsavedRename || hasUnflushableCloudChanges) {
+          e.preventDefault();
+          e.returnValue = '';
+        }
+      });
       window.addEventListener('pagehide', handleLifecycleFlush);
       if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'hidden') {
-            flushPendingSave();
+            flushPendingSave({ forUnload: true });
+          } else if (document.visibilityState === 'visible') {
+            if (
+              currentAuthSession &&
+              activeStudentId &&
+              pendingCloudSync &&
+              !isCloudSyncInFlight &&
+              !cloudSaveTimeout &&
+              !hasActiveStudentNameChanged() &&
+              keepaliveInFlightVersion !== localEditVersion &&
+              !(typeof navigator !== 'undefined' && navigator.onLine === false)
+            ) {
+              flushCloudSync({ silent: true });
+            }
           }
         });
       }
 
       // همگام‌سازی بلادرنگ بین چند تب باز در مرورگر (Cross-Tab Synchronization)
       window.addEventListener('storage', (e) => {
+        if (!currentAuthSession || (typeof document !== 'undefined' && document.body && document.body.classList.contains('auth-locked'))) {
+          return;
+        }
         const currentKey = getScopedStorageKey(STORAGE_KEY_CURRENT);
         const activeStudentKey = getActiveStudentStorageKey();
         const activeStudentNameKey = getActiveStudentNameStorageKey();
+        const activeStudentCounselorKey = getActiveStudentCounselorStorageKey();
         const dirtyKey = getDirtyCloudStorageKey();
 
         // ۱. همگام‌سازی تغییر پرونده فعال در تب دیگر
         if (activeStudentKey && e.key === activeStudentKey) {
           cancelPendingSave();
           activeStudentId = e.newValue || null;
+          lastKeepaliveEditVersion = -1;
+          keepaliveInFlightVersion = -1;
           const cachedStudent = activeStudentId ? studentsListCache.find(s => s.id === activeStudentId) : null;
+          let storedCounselorId = null;
+          try {
+            storedCounselorId = activeStudentCounselorKey ? (localStorage.getItem(activeStudentCounselorKey) || null) : null;
+          } catch (err) {}
           activeStudentCounselorId = activeStudentId
-            ? (cachedStudent ? (cachedStudent.counselor_id || null) : (currentUserProfile ? currentUserProfile.id : null))
+            ? (storedCounselorId || (cachedStudent ? (cachedStudent.counselor_id || null) : null) || (currentUserProfile ? currentUserProfile.id : null))
             : null;
           try {
             activeStudentOriginalName = activeStudentNameKey ? (localStorage.getItem(activeStudentNameKey) || null) : null;
@@ -5305,6 +5576,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             try { pendingCloudSync = localStorage.getItem(dirtyKey) === '1'; } catch (err) {}
           }
           updateActiveStudentBarUI();
+          return;
+        }
+
+        // ۱.۰. همگام‌سازی شناسه مشاور پرونده فعال در تب دیگر
+        if (activeStudentCounselorKey && e.key === activeStudentCounselorKey) {
+          activeStudentCounselorId = e.newValue || null;
           return;
         }
 
@@ -5342,8 +5619,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             try {
               activeStudentId = localStorage.getItem(activeStudentKey) || null;
               const cachedStudent = activeStudentId ? studentsListCache.find(s => s.id === activeStudentId) : null;
+              const storedCounselorId = activeStudentCounselorKey ? (localStorage.getItem(activeStudentCounselorKey) || null) : null;
               activeStudentCounselorId = activeStudentId
-                ? (cachedStudent ? (cachedStudent.counselor_id || null) : (currentUserProfile ? currentUserProfile.id : null))
+                ? (storedCounselorId || (cachedStudent ? (cachedStudent.counselor_id || null) : null) || (currentUserProfile ? currentUserProfile.id : null))
                 : null;
             } catch (err) {}
           }
@@ -5373,6 +5651,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
       // خروج از حالت کپی با فشردن کلید Escape و بازگردانی جای‌گذاری با Ctrl+Z / Cmd+Z
       window.addEventListener('keydown', (e) => {
+        if (!currentAuthSession || (typeof document !== 'undefined' && document.body && document.body.classList.contains('auth-locked'))) {
+          return;
+        }
         // رهگیری میانبر چاپ مرورگر (Ctrl+P / Cmd+P) و هدایت مستقیم به handlePrintPdf
         if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'p' || e.key === 'P' || e.code === 'KeyP')) {
           e.preventDefault();
@@ -5380,12 +5661,18 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           return;
         }
 
-        // بازگردانی محتوای جای‌گذاری‌شده با میانبر Ctrl+Z / Cmd+Z
+        const adminModalEl = document.getElementById('admin-counselors-modal');
+        const studentsModalEl = document.getElementById('students-manager-modal');
+        const isAdminModalOpen = Boolean(adminModalEl && !adminModalEl.classList.contains('hidden'));
+        const isStudentsModalOpen = Boolean(studentsModalEl && !studentsModalEl.classList.contains('hidden'));
+        const hasTopOverlayModal = Boolean(document.querySelector('#app-confirm-modal-overlay, #admin-reset-pass-modal-overlay'));
+
+        // بازگردانی محتوای جای‌گذاری‌شده با میانبر Ctrl+Z / Cmd+Z (فقط در تب برنامه و بدون مودال باز)
         if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'z' || e.key === 'Z' || e.code === 'KeyZ')) {
-          const hasOpenModal = document.querySelector('#app-confirm-modal-overlay');
+          const hasOpenModal = hasTopOverlayModal || isAdminModalOpen || isStudentsModalOpen;
           const activeEl = document.activeElement;
           const isInputFocused = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable);
-          if (!hasOpenModal && !isInputFocused && lastPastedUndoAction && !isCopyMode && !isMultiSelectMode) {
+          if (!hasOpenModal && activeTab === 'planner' && !isInputFocused && lastPastedUndoAction && !isCopyMode && !isMultiSelectMode) {
             e.preventDefault();
             undoPastedContent();
             return;
@@ -5393,8 +5680,19 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         }
 
         if (e.key === 'Escape') {
-          const hasOpenModal = document.querySelector('#app-confirm-modal-overlay');
-          if (hasOpenModal) return;
+          if (hasTopOverlayModal) return;
+
+          if (isAdminModalOpen) {
+            e.preventDefault();
+            closeAdminCounselorsModal();
+            return;
+          }
+
+          if (isStudentsModalOpen) {
+            e.preventDefault();
+            closeStudentsModal();
+            return;
+          }
 
           if (isCopyMode || isMultiSelectMode) {
             e.preventDefault();
@@ -5920,6 +6218,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     renderEditorPanel();
     renderPreviewPages();
     saveCurrentToLocalStorage(appState);
+    updateActiveStudentBarUI();
   }
 
   let renderedTab = null;
@@ -6048,7 +6347,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             <label for="cover-academic-year-input" class="block font-bold text-slate-700 text-xs mb-1">سال تحصیلی دانش‌آموز:</label>
             <input 
               type="text" 
-              id="cover-academic-year-input" 
+              id="cover-academic-year-input" maxlength="${FIELD_MAX_LENGTHS.meta.academicYear}" data-maxlength-label="${FIELD_LENGTH_LABELS.academicYear}" 
               value="${sanitizeHtml(appState.meta.academicYear)}" 
               placeholder="مثال: ۱۴۰۵ - ۱۴۰۶" 
               class="w-full p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs font-bold text-indigo-950" 
@@ -6969,6 +7268,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const formattedDayLabel = getDayLabel(dayKey) || dayLabel || dayKey;
 
     if (isNowHidden) {
+      const orderedDays = getOrderedDays(appState.planner.startDay || 'sat', appState.planner.dayCount || 7);
+      const remainingVisible = orderedDays.filter(d => d.key !== dayKey && !appState.planner.hiddenDays.includes(d.key));
+      if (remainingVisible.length === 0) {
+        showToast('حداقل یک روز باید در برنامه و پیش‌نمایش فعال باقی بماند.', 'warning');
+        return;
+      }
       appState.planner.hiddenDays.push(dayKey);
     } else {
       appState.planner.hiddenDays.splice(idx, 1);
@@ -7171,7 +7476,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
               </span>
             </label>
 
-            <div class="planner-scroll-hint inline-flex items-center gap-1 text-[10px] sm:text-[10.5px] font-bold text-amber-800 bg-amber-50/90 border border-amber-200/80 px-2 py-1 rounded-lg whitespace-nowrap shrink-0 ${plannerHintHidden ? 'hidden' : ''}" style="${plannerHintHidden ? 'display: none !important;' : ''}">
+            <div class="planner-scroll-hint inline-flex items-center gap-1 text-[10px] sm:text-[10.5px] font-bold text-amber-800 bg-amber-50/90 border border-amber-200/80 px-2 py-1 rounded-lg whitespace-nowrap shrink-0 ${plannerHintHidden ? 'hidden' : ''}">
               <span class="text-amber-700 leading-none">↔</span>
               <span class="leading-none">اسکرول افقی پارت‌ها</span>
             </div>
@@ -7184,7 +7489,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             ${renderPlannerClipboardBarHtml()}
           </div>
           <div id="planner-editor-table-scroll" class="overflow-x-auto pb-4 custom-scrollbar rounded-xl border border-slate-300 shadow-sm bg-white ${(isCopyMode || isMultiSelectMode) ? 'mode-interactive-locked' : ''}">
-            <table class="text-right border-collapse" style="width: ${tableWidth}px; min-width: ${tableWidth}px; table-layout: fixed;">
+            <table class="text-right border-collapse" style="--planner-part-cols: ${rowCount}; width: ${tableWidth}px; min-width: ${tableWidth}px; table-layout: fixed;">
               <colgroup>
                 <col style="width: ${dayColWidth}px; min-width: ${dayColWidth}px; max-width: ${dayColWidth}px;" />
                 ${Array.from({ length: rowCount }).map(() => `<col style="width: ${partColWidth}px; min-width: ${partColWidth}px; max-width: ${partColWidth}px;" />`).join('')}
@@ -7400,7 +7705,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   function bindPlannerEditorEvents() {
     autoResizeAllPlannerInputs();
-    requestAnimationFrame(syncPlannerDayRowHeights);
+    requestAnimationFrame(() => {
+      syncPlannerDayRowHeights();
+      updateHorizontalScrollHints();
+    });
     const tableContainer = document.getElementById('planner-editor-table-scroll');
     if (tableContainer) {
       tableContainer.addEventListener('click', (e) => {
@@ -7681,7 +7989,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const existingOverlays = document.querySelectorAll('#app-confirm-modal-overlay');
     existingOverlays.forEach((oldOverlay) => {
       if (typeof oldOverlay._closeModal === 'function') {
-        oldOverlay._closeModal();
+        oldOverlay._closeModal(true);
       } else {
         oldOverlay.remove();
       }
@@ -7771,12 +8079,15 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     document.body.appendChild(overlay);
 
     let isClosed = false;
-    const closeModal = () => {
+    const closeModal = (invokeCancel = false) => {
       if (isClosed) return;
       isClosed = true;
       document.removeEventListener('keydown', handleKeyDown);
       overlay._closeModal = null;
       overlay.remove();
+      if (invokeCancel && typeof onCancel === 'function') {
+        onCancel();
+      }
     };
 
     overlay._closeModal = closeModal;
@@ -8076,6 +8387,22 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       };
       input.addEventListener('input', updateField);
       input.addEventListener('change', updateField);
+      if (input.getAttribute('data-prop') === 'fullName') {
+        input.addEventListener('blur', () => {
+          if (!activeStudentId) return;
+          const unnamedKey = normalizeStudentNameKey('دانش‌آموز بدون نام');
+          if (normalizeStudentNameKey(activeStudentOriginalName) !== unnamedKey) return;
+          if (!pendingCloudSync && !isCloudSyncInFlight) {
+            const cachedRow = studentsListCache.find(s => s.id === activeStudentId);
+            const syncedName = cachedRow && cachedRow.full_name ? String(cachedRow.full_name).trim() : '';
+            if (syncedName && normalizeStudentNameKey(syncedName) !== unnamedKey) {
+              activeStudentOriginalName = syncedName;
+              persistActiveStudentOriginalName(activeStudentOriginalName);
+              updateActiveStudentBarUI();
+            }
+          }
+        });
+      }
     });
   }
 
@@ -8120,7 +8447,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                     const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
                     return `
                       <td class="p-1 min-w-[76px] sm:min-w-[84px] align-middle">
-                        <textarea rows="1" maxlength="${FIELD_MAX_LENGTHS.report.progressCell}" data-maxlength-label="${sanitizeHtml(`${s.name} (${row.label})`)}" style="text-align: center !important;" class="tajrobi-progress-input w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 resize-none overflow-hidden leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" placeholder="-">${sanitizeHtml(val)}</textarea>
+                        <textarea rows="1" style="text-align: center !important;" class="tajrobi-progress-input w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 resize-none overflow-hidden leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" placeholder="-">${sanitizeHtml(val)}</textarea>
                       </td>
                     `;
                   }).join('')}
@@ -8210,7 +8537,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           </div>
           <div class="report-setup-meta flex items-center justify-between gap-2 px-0.5">
             ${renderReportFarhangianToggleHtml(showFarhangian)}
-            <div class="report-scroll-hint inline-flex items-center gap-1 text-[10px] sm:text-[10.5px] font-bold text-amber-800 bg-amber-50/90 border border-amber-200/80 px-2 py-1 rounded-lg whitespace-nowrap shrink-0 ${hintHidden ? 'hidden' : ''}" style="${hintHidden ? 'display: none !important;' : ''}">
+            <div class="report-scroll-hint inline-flex items-center gap-1 text-[10px] sm:text-[10.5px] font-bold text-amber-800 bg-amber-50/90 border border-amber-200/80 px-2 py-1 rounded-lg whitespace-nowrap shrink-0 ${hintHidden ? 'hidden' : ''}">
               <span class="text-amber-700 leading-none">↔</span>
               <span class="leading-none">اسکرول افقی جدول</span>
             </div>
@@ -8358,7 +8685,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                     const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
                     return `
                       <td class="p-1 min-w-[76px] sm:min-w-[84px] align-middle">
-                        <textarea rows="1" maxlength="${FIELD_MAX_LENGTHS.report.progressCell}" data-maxlength-label="${sanitizeHtml(`${s.name} (${row.label})`)}" style="text-align: center !important;" class="riyazi-progress-input w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 resize-none overflow-hidden leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" placeholder="-">${sanitizeHtml(val)}</textarea>
+                        <textarea rows="1" style="text-align: center !important;" class="riyazi-progress-input w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 resize-none overflow-hidden leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" placeholder="-">${sanitizeHtml(val)}</textarea>
                       </td>
                     `;
                   }).join('')}
@@ -8512,17 +8839,17 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                   <div>
                     <label class="block font-bold text-slate-700 mb-1">نام کتاب / منبع:</label>
-                    <input type="text" class="report-input-field w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none" data-book-id="${sanitizeHtml(book.id)}" data-field="name" maxlength="${FIELD_MAX_LENGTHS.report.bookName}" data-maxlength-label="${FIELD_LENGTH_LABELS.bookName}" value="${sanitizeHtml(book.name)}" placeholder="مثال: زیست جامع خیلی سبز" />
+                    <input type="text" class="report-input-field w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none" data-book-id="${sanitizeHtml(book.id)}" data-field="name" value="${sanitizeHtml(book.name)}" placeholder="مثال: زیست جامع خیلی سبز" />
                   </div>
                   <div>
                     <label class="block font-bold text-slate-700 mb-1">مباحث خوانده‌شده:</label>
-                    <input type="text" class="report-input-field w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none" data-book-id="${sanitizeHtml(book.id)}" data-field="topicsCovered" maxlength="${FIELD_MAX_LENGTHS.report.bookTopicsCovered}" data-maxlength-label="${FIELD_LENGTH_LABELS.bookTopicsCovered}" value="${sanitizeHtml(book.topicsCovered)}" placeholder="مثال: فصل ۱ و ۲ دوازدهم" />
+                    <input type="text" class="report-input-field w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none" data-book-id="${sanitizeHtml(book.id)}" data-field="topicsCovered" value="${sanitizeHtml(book.topicsCovered)}" placeholder="مثال: فصل ۱ و ۲ دوازدهم" />
                   </div>
                 </div>
 
                 <div>
                   <label class="block font-bold text-slate-700 mb-1 text-xs">یادداشت:</label>
-                  <input type="text" class="report-input-field w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs" data-book-id="${sanitizeHtml(book.id)}" data-field="notes" maxlength="${FIELD_MAX_LENGTHS.report.bookNotes}" data-maxlength-label="${FIELD_LENGTH_LABELS.bookNotes}" value="${sanitizeHtml(book.notes)}" placeholder="مثال: تسلط مطلوب، مرور شکل‌ها لازم است" />
+                  <input type="text" class="report-input-field w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs" data-book-id="${sanitizeHtml(book.id)}" data-field="notes" value="${sanitizeHtml(book.notes)}" placeholder="مثال: تسلط مطلوب، مرور شکل‌ها لازم است" />
                 </div>
               </div>
             `;
@@ -8568,7 +8895,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                     const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
                     return `
                       <td class="p-1 min-w-[80px] sm:min-w-[88px] align-middle">
-                        <textarea rows="1" maxlength="${FIELD_MAX_LENGTHS.report.progressCell}" data-maxlength-label="${sanitizeHtml(`${s.name} (${row.label})`)}" style="text-align: center !important;" class="humanities-progress-input w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 resize-none overflow-hidden leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" placeholder="-">${sanitizeHtml(val)}</textarea>
+                        <textarea rows="1" style="text-align: center !important;" class="humanities-progress-input w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 resize-none overflow-hidden leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" placeholder="-">${sanitizeHtml(val)}</textarea>
                       </td>
                     `;
                   }).join('')}
@@ -8646,6 +8973,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       bindRiyaziReportEditorEvents();
     } else {
       bindGeneralReportEditorEvents();
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(updateHorizontalScrollHints);
+    } else {
+      updateHorizontalScrollHints();
     }
   }
 
@@ -8940,7 +9272,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           isAdjustingPlannerDom = false;
         }
 
-        if (pass < 3) {
+        if (pass < 8) {
           checkAndFixPlannerDomOverflow(pass + 1, splitBeforeDays, effectiveBodyBudget);
         }
         setZoom(currentZoom);
@@ -8975,7 +9307,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     studentPageBudgets = {};
   }
 
-  function checkAndFixStudentDomOverflow(pass = 0) {
+  function checkAndFixStudentDomOverflow(pass = 0, shrunkPages = null) {
     if (isAdjustingStudentDom) return false;
     if (typeof document === 'undefined') return false;
     const container = document.getElementById('pdf-pages-wrapper');
@@ -8991,9 +9323,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (studentPages[0].offsetHeight === 0) return false;
 
     const pages = partitionStudentNotes((appState.student && appState.student.extraNotes) || '', (pIdx) => getStudentPageBudget(pIdx));
+    const shrunkSet = new Set(shrunkPages || []);
     let anyBudgetChanged = false;
 
-    // ۱. بررسی سرریز و کاهش بودجه در صورت نیاز واقعی
+    // ۱. بررسی سرریز و کاهش بودجه بر اساس ارتفاع تخمینی واقعی صفحه (حتی در صورت دست‌کم‌گرفتن ارتفاع متن)
     for (let i = 0; i < studentPages.length; i++) {
       const page = studentPages[i];
       const pageNotes = pages[i] || [];
@@ -9003,21 +9336,24 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         const overflow = page.scrollHeight - 794;
         const currentBudget = getStudentPageBudget(i);
         const estHeight = estimatePageNotesHeight(pageNotes);
-        // تنها در صورتی بودجه کاهش می‌یابد که یادداشت‌ها نزدیک به سقف بودجه باشند
-        if (estHeight >= currentBudget - Math.max(25, overflow + 10)) {
-          const minBudget = 44;
-          const nextBudget = Math.max(minBudget, currentBudget - Math.max(25, overflow + 15));
-          if (nextBudget < currentBudget) {
-            setStudentPageBudget(i, nextBudget);
-            anyBudgetChanged = true;
-          }
+        const baseBudget = estHeight > 0 ? Math.min(currentBudget, estHeight) : currentBudget;
+        const minBudget = 54;
+        const nextBudget = Math.max(minBudget, baseBudget - Math.max(25, overflow + 15));
+        if (nextBudget < currentBudget) {
+          setStudentPageBudget(i, nextBudget);
+          shrunkSet.add(i);
+          anyBudgetChanged = true;
         }
       }
     }
 
-    // ۲. بررسی بازگرداندن یادداشت‌ها به صفحه قبل (Pull-Back) در صورت وجود فضای خالی واقعی در صفحه
+    // ۲. بررسی بازگرداندن یادداشت‌ها به صفحه قبل (Pull-Back) با بررسی فضای خالی واقعی DOM برای جلوگیری از نوسان
     if (!anyBudgetChanged && studentPages.length > 1) {
       for (let i = 0; i < studentPages.length - 1; i++) {
+        if (shrunkSet.has(i)) continue;
+        const currentPageEl = studentPages[i];
+        const nextPageEl = studentPages[i + 1];
+        if (!currentPageEl || !nextPageEl || currentPageEl.scrollHeight > 794) continue;
         const nextNotes = pages[i + 1] || [];
         if (nextNotes.length === 0) continue;
         const candidateNote = nextNotes[0];
@@ -9026,6 +9362,23 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         const combinedHeight = estimatePageNotesHeight(combinedNotes);
         const maxBudgetForPage = i === 0 ? defaultStudentFirstPageBudget : defaultStudentContinuationBudget;
         const currentBudget = getStudentPageBudget(i);
+
+        const currentCards = Array.from(currentPageEl.querySelectorAll('.counselor-note-card'));
+        const nextFirstCard = nextPageEl.querySelector('.counselor-note-card');
+        const notesGrid = currentCards.length > 0 ? currentCards[0].parentElement : null;
+        const notesViewport = notesGrid ? notesGrid.parentElement : null;
+        if (notesViewport && notesGrid && nextFirstCard && notesViewport.clientHeight > 0) {
+          const spareDomH = notesViewport.clientHeight - notesGrid.offsetHeight;
+          const nextCardH = nextFirstCard.offsetHeight || 44;
+          const lastCardH = currentCards.length > 0 ? (currentCards[currentCards.length - 1].offsetHeight || 0) : 0;
+          const neededDomH = (currentCards.length % 2 === 1)
+            ? Math.max(0, nextCardH - lastCardH)
+            : (nextCardH + 10);
+          if (spareDomH < neededDomH + 12) {
+            continue;
+          }
+        }
+
         if (combinedHeight + 20 <= maxBudgetForPage && currentBudget < maxBudgetForPage) {
           const newBudget = Math.min(maxBudgetForPage, Math.max(currentBudget + 40, combinedHeight + 15));
           if (newBudget > currentBudget) {
@@ -9058,8 +9411,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         isAdjustingStudentDom = false;
       }
 
-      if (pass < 3) {
-        checkAndFixStudentDomOverflow(pass + 1);
+      if (pass < 8) {
+        checkAndFixStudentDomOverflow(pass + 1, shrunkSet);
       }
       setZoom(currentZoom);
       updateDossierNotesCounter();
@@ -9072,12 +9425,48 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   // رفع سرریز بر اساس DOM واقعی برای صفحه ۴ (کارنامه انسانی و عمومی)
   // ===============================================================
   let isAdjustingReportDom = false;
+  let defaultHumanitiesPageBudget = 640;
+  let defaultGeneralReportBodyBudget = 650;
   let humanitiesPageBudget = 640;
   let generalReportBodyBudget = 650;
+  let humanitiesPageBudgets = {};
+  let generalReportPageBudgets = {};
+
+  function getHumanitiesPageBudget(pageIndex = 0) {
+    if (humanitiesPageBudgets[pageIndex] !== undefined) {
+      return humanitiesPageBudgets[pageIndex];
+    }
+    return pageIndex === 0 ? humanitiesPageBudget : defaultHumanitiesPageBudget;
+  }
+
+  function setHumanitiesPageBudget(pageIndex, value) {
+    humanitiesPageBudgets[pageIndex] = value;
+    if (pageIndex === 0) {
+      humanitiesPageBudget = value;
+    }
+  }
+
+  function getGeneralReportPageBudget(pageIndex = 0) {
+    if (generalReportPageBudgets[pageIndex] !== undefined) {
+      return generalReportPageBudgets[pageIndex];
+    }
+    return pageIndex === 0 ? generalReportBodyBudget : defaultGeneralReportBodyBudget;
+  }
+
+  function setGeneralReportPageBudget(pageIndex, value) {
+    generalReportPageBudgets[pageIndex] = value;
+    if (pageIndex === 0) {
+      generalReportBodyBudget = value;
+    }
+  }
 
   function resetReportBudgets() {
+    defaultHumanitiesPageBudget = 640;
+    defaultGeneralReportBodyBudget = 650;
     humanitiesPageBudget = 640;
     generalReportBodyBudget = 650;
+    humanitiesPageBudgets = {};
+    generalReportPageBudgets = {};
   }
 
   function getActiveStreamReportPages(state) {
@@ -9115,8 +9504,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const streamPages = getActiveStreamReportPages(appState);
     const isHum = Boolean(streamPages);
     const generalPages = isHum ? null : partitionReportBooks((appState.report && appState.report.books) || [], generalReportBodyBudget);
-    const prevBudget = isHum ? humanitiesPageBudget : generalReportBodyBudget;
-    let anyOverflow = false;
+    let anyBudgetChanged = false;
 
     for (let i = 0; i < reportPages.length; i++) {
       const page = reportPages[i];
@@ -9124,30 +9512,31 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       if (isHum) {
         const pageMeta = streamPages[i];
         const blockCount = pageMeta ? (pageMeta.grades.length + (pageMeta.hasFarhangian ? 1 : 0)) : 0;
+        const currentBudget = getHumanitiesPageBudget(i);
         if (page.scrollHeight > 794 && blockCount > 1) {
           const overflow = page.scrollHeight - 794;
-          const baseBudget = Math.min(humanitiesPageBudget, pageMeta.estHeight);
+          const baseBudget = Math.min(currentBudget, pageMeta.estHeight);
           const nextBudget = Math.max(100, baseBudget - Math.max(30, overflow + 20));
-          if (nextBudget < humanitiesPageBudget) {
-            humanitiesPageBudget = nextBudget;
-            anyOverflow = true;
+          if (nextBudget < currentBudget) {
+            setHumanitiesPageBudget(i, nextBudget);
+            anyBudgetChanged = true;
           }
         }
       } else if (page.scrollHeight > 794 && tableRows.length > 1) {
         const overflow = page.scrollHeight - 794;
         const pageBooks = (generalPages && generalPages[i]) || [];
+        const currentBudget = getGeneralReportPageBudget(i);
         const estHeight = estimateGeneralReportPageHeight(pageBooks);
-        const baseBudget = estHeight > 0 ? Math.min(generalReportBodyBudget, estHeight) : generalReportBodyBudget;
+        const baseBudget = estHeight > 0 ? Math.min(currentBudget, estHeight) : currentBudget;
         const nextBudget = Math.max(40, baseBudget - Math.max(30, overflow + 20));
-        if (nextBudget < generalReportBodyBudget) {
-          generalReportBodyBudget = nextBudget;
-          anyOverflow = true;
+        if (nextBudget < currentBudget) {
+          setGeneralReportPageBudget(i, nextBudget);
+          anyBudgetChanged = true;
         }
       }
     }
 
-    const budgetChanged = isHum ? (humanitiesPageBudget < prevBudget) : (generalReportBodyBudget < prevBudget);
-    if (anyOverflow && budgetChanged) {
+    if (anyBudgetChanged) {
       isAdjustingReportDom = true;
       try {
         const existingPages = Array.from(container.querySelectorAll('.page-report'));
@@ -9168,7 +9557,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         isAdjustingReportDom = false;
       }
 
-      if (pass < 3) {
+      if (pass < 6) {
         checkAndFixReportDomOverflow(pass + 1);
       }
       setZoom(currentZoom);
@@ -9461,12 +9850,22 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             for (const word of words) {
               const wLen = word.length;
               if (currentLineLen === 0) {
-                currentLineLen = wLen;
+                if (wLen <= topicCharsPerLine) {
+                  currentLineLen = wLen;
+                } else {
+                  linesForThisPara += Math.floor((wLen - 1) / topicCharsPerLine);
+                  currentLineLen = ((wLen - 1) % topicCharsPerLine) + 1;
+                }
               } else if (currentLineLen + 1 + wLen <= topicCharsPerLine) {
                 currentLineLen += 1 + wLen;
               } else {
                 linesForThisPara++;
-                currentLineLen = wLen;
+                if (wLen <= topicCharsPerLine) {
+                  currentLineLen = wLen;
+                } else {
+                  linesForThisPara += Math.floor((wLen - 1) / topicCharsPerLine);
+                  currentLineLen = ((wLen - 1) % topicCharsPerLine) + 1;
+                }
               }
             }
             topicLines += linesForThisPara;
@@ -9488,12 +9887,22 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             for (const word of words) {
               const wLen = word.length;
               if (currentLineLen === 0) {
-                currentLineLen = wLen;
+                if (wLen <= testCharsPerLine) {
+                  currentLineLen = wLen;
+                } else {
+                  linesForThisPara += Math.floor((wLen - 1) / testCharsPerLine);
+                  currentLineLen = ((wLen - 1) % testCharsPerLine) + 1;
+                }
               } else if (currentLineLen + 1 + wLen <= testCharsPerLine) {
                 currentLineLen += 1 + wLen;
               } else {
                 linesForThisPara++;
-                currentLineLen = wLen;
+                if (wLen <= testCharsPerLine) {
+                  currentLineLen = wLen;
+                } else {
+                  linesForThisPara += Math.floor((wLen - 1) / testCharsPerLine);
+                  currentLineLen = ((wLen - 1) % testCharsPerLine) + 1;
+                }
               }
             }
             testsLines += linesForThisPara;
@@ -9837,12 +10246,25 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       if (cleaned.length > 350) {
         if (/[.!?؟؛]/.test(cleaned)) {
           const sentences = cleaned.split(/(?<=[.!?؟؛])\s+/).map(s => s.trim()).filter(Boolean);
+          let sentenceChunk = '';
           for (const s of sentences) {
             if (s.length > 350) {
+              if (sentenceChunk) {
+                notes.push(sentenceChunk);
+                sentenceChunk = '';
+              }
               notes.push(...splitTextAtWordBoundaries(s, 350));
-            } else if (s) {
-              notes.push(s);
+            } else if (!sentenceChunk) {
+              sentenceChunk = s;
+            } else if (sentenceChunk.length + 1 + s.length <= 350) {
+              sentenceChunk += ' ' + s;
+            } else {
+              notes.push(sentenceChunk);
+              sentenceChunk = s;
             }
+          }
+          if (sentenceChunk) {
+            notes.push(sentenceChunk);
           }
         } else {
           notes.push(...splitTextAtWordBoundaries(cleaned, 350));
@@ -10122,13 +10544,19 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   function partitionReportBooks(books, maxBodyHeight = 650) {
     if (!Array.isArray(books) || books.length === 0) return [[]];
+    const resolveBookBudget = (pIdx) => {
+      if (typeof maxBodyHeight === 'function') return maxBodyHeight(pIdx);
+      if (maxBodyHeight === generalReportBodyBudget) return getGeneralReportPageBudget(pIdx);
+      return maxBodyHeight;
+    };
     const pages = [];
     let current = [];
     let currentH = 0;
 
     for (const b of books) {
       const rowH = estimateReportBookRowHeight(b);
-      if (current.length > 0 && currentH + rowH > maxBodyHeight) {
+      const limit = resolveBookBudget(pages.length);
+      if (current.length > 0 && currentH + rowH > limit) {
         pages.push(current);
         current = [b];
         currentH = rowH;
@@ -10190,6 +10618,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function partitionStreamReport(progress, estimateGradeFn, maxPageBudget = 640, includeFarhangian = true) {
+    const resolveStreamBudget = (pIdx) => {
+      if (typeof maxPageBudget === 'function') return maxPageBudget(pIdx);
+      if (maxPageBudget === humanitiesPageBudget) return getHumanitiesPageBudget(pIdx);
+      return maxPageBudget;
+    };
     const table1Overhead = 14;
     const hFar = includeFarhangian ? estimateFarhangianHeight(progress) : 0;
     const gradeKeys = ['grade10', 'grade11', 'grade12'];
@@ -10203,8 +10636,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     let current = { grades: [], hasFarhangian: false, estHeight: 0 };
 
     for (const g of gradeKeys) {
+      const limit = resolveStreamBudget(pages.length);
       const addedHeight = (current.grades.length === 0 ? table1Overhead : 0) + gradeHeights[g];
-      if (current.grades.length > 0 && current.estHeight + addedHeight > maxPageBudget) {
+      if (current.grades.length > 0 && current.estHeight + addedHeight > limit) {
         pages.push(current);
         current = {
           grades: [g],
@@ -10218,7 +10652,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
 
     if (includeFarhangian) {
-      if ((current.grades.length > 0 || current.hasFarhangian) && current.estHeight + hFar > maxPageBudget) {
+      const limit = resolveStreamBudget(pages.length);
+      if ((current.grades.length > 0 || current.hasFarhangian) && current.estHeight + hFar > limit) {
         pages.push(current);
         pages.push({ grades: [], hasFarhangian: true, estHeight: hFar });
       } else {
@@ -10305,7 +10740,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                 ${subjects.map(s => {
                   const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
                   const hasVal = Boolean(val !== '' && String(val).trim() !== '');
-                  return `<td class="py-1.5 px-1 ${colWidth} font-bold text-center break-words whitespace-normal align-middle ${getCellTextClass(hasVal)}">${hasVal ? sanitizeHtml(toPersianDigits(val)) : '-'}</td>`;
+                  return `<td class="py-1.5 px-1 ${colWidth} font-bold text-center break-words whitespace-normal align-middle ${getCellTextClass(hasVal)}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
                 }).join('')}
               </tr>
             `;
@@ -10352,7 +10787,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                     ${TAJROBI_SUBJECTS.farhangian.map(s => {
                       const val = (progress.farhangian && progress.farhangian[s.id] && progress.farhangian[s.id][row.key] !== undefined && progress.farhangian[s.id][row.key] !== null) ? progress.farhangian[s.id][row.key] : '';
                       const hasVal = Boolean(val !== '' && String(val).trim() !== '');
-                      return `<td class="py-2 px-1 font-bold text-center break-words whitespace-normal align-middle ${hasVal ? cfg.humanitiesFarhangianCellActive + ' text-[11.5px]' : 'text-slate-300 font-normal'}">${hasVal ? sanitizeHtml(toPersianDigits(val)) : '-'}</td>`;
+                      return `<td class="py-2 px-1 font-bold text-center break-words whitespace-normal align-middle ${hasVal ? cfg.humanitiesFarhangianCellActive + ' text-[11.5px]' : 'text-slate-300 font-normal'}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
                     }).join('')}
                   </tr>
                 `;
@@ -10485,7 +10920,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                 ${subjects.map(s => {
                   const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
                   const hasVal = Boolean(val !== '' && String(val).trim() !== '');
-                  return `<td class="py-1.5 px-1 ${colWidth} font-bold text-center break-words whitespace-normal align-middle ${getCellTextClass(hasVal)}">${hasVal ? sanitizeHtml(toPersianDigits(val)) : '-'}</td>`;
+                  return `<td class="py-1.5 px-1 ${colWidth} font-bold text-center break-words whitespace-normal align-middle ${getCellTextClass(hasVal)}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
                 }).join('')}
               </tr>
             `;
@@ -10532,7 +10967,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                     ${RIYAZI_SUBJECTS.farhangian.map(s => {
                       const val = (progress.farhangian && progress.farhangian[s.id] && progress.farhangian[s.id][row.key] !== undefined && progress.farhangian[s.id][row.key] !== null) ? progress.farhangian[s.id][row.key] : '';
                       const hasVal = Boolean(val !== '' && String(val).trim() !== '');
-                      return `<td class="py-2 px-1 font-bold text-center break-words whitespace-normal align-middle ${hasVal ? cfg.humanitiesFarhangianCellActive + ' text-[11.5px]' : 'text-slate-300 font-normal'}">${hasVal ? sanitizeHtml(toPersianDigits(val)) : '-'}</td>`;
+                      return `<td class="py-2 px-1 font-bold text-center break-words whitespace-normal align-middle ${hasVal ? cfg.humanitiesFarhangianCellActive + ' text-[11.5px]' : 'text-slate-300 font-normal'}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
                     }).join('')}
                   </tr>
                 `;
@@ -10731,7 +11166,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                 ${subjects.map(s => {
                   const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
                   const hasVal = Boolean(val !== '' && String(val).trim() !== '');
-                  return `<td class="py-1.5 px-1 w-[8.18%] font-bold text-center break-words whitespace-normal align-middle ${getCellTextClass(hasVal)}">${hasVal ? sanitizeHtml(toPersianDigits(val)) : '-'}</td>`;
+                  return `<td class="py-1.5 px-1 w-[8.18%] font-bold text-center break-words whitespace-normal align-middle ${getCellTextClass(hasVal)}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
                 }).join('')}
               </tr>
             `;
@@ -10778,7 +11213,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                     ${HUMANITIES_SUBJECTS.farhangian.map(s => {
                       const val = (progress.farhangian && progress.farhangian[s.id] && progress.farhangian[s.id][row.key] !== undefined && progress.farhangian[s.id][row.key] !== null) ? progress.farhangian[s.id][row.key] : '';
                       const hasVal = Boolean(val !== '' && String(val).trim() !== '');
-                      return `<td class="py-2 px-1 font-bold text-center break-words whitespace-normal align-middle ${hasVal ? cfg.humanitiesFarhangianCellActive + ' text-[11.5px]' : 'text-slate-300 font-normal'}">${hasVal ? sanitizeHtml(toPersianDigits(val)) : '-'}</td>`;
+                      return `<td class="py-2 px-1 font-bold text-center break-words whitespace-normal align-middle ${hasVal ? cfg.humanitiesFarhangianCellActive + ' text-[11.5px]' : 'text-slate-300 font-normal'}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
                     }).join('')}
                   </tr>
                 `;
@@ -10875,15 +11310,27 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function handleNewPlan() {
+    const hasUnsavedRename = Boolean(activeStudentId && hasActiveStudentNameChanged());
+    const renamedName = hasUnsavedRename && appState && appState.student
+      ? (getStudentFullName(appState.student).trim() || 'دانش‌آموز بدون نام')
+      : '';
     showConfirmModal({
-      title: 'ایجاد برنامه جدید',
-      message: 'آیا مایل به ایجاد برنامه مطالعاتی جدید هستید؟',
-      subMessage: 'کلیه اطلاعات و پارت‌های فعلی پاک و فرم خام جایگزین خواهد شد.',
+      title: hasUnsavedRename ? 'ایجاد برنامه جدید (تغییر نام ذخیره‌نشده)' : 'ایجاد برنامه جدید',
+      message: hasUnsavedRename
+        ? [
+            'نام دانش‌آموز به ',
+            { strong: `«${renamedName}»` },
+            ' تغییر کرده و هنوز در سایت ذخیره نشده است. آیا از ایجاد برنامه جدید و کنار گذاشتن تغییرات فعلی اطمینان دارید؟',
+          ]
+        : 'آیا مایل به ایجاد برنامه مطالعاتی جدید هستید؟',
+      subMessage: hasUnsavedRename
+        ? 'پرونده اصلی قبلی در سرور بدون تغییر می‌ماند، اما تغییرات و نام جدید فعلی پاک خواهند شد.'
+        : 'کلیه اطلاعات و پارت‌های فعلی پاک و فرم خام جایگزین خواهد شد.',
       subMessageType: 'danger',
-      confirmText: 'ایجاد برنامه جدید',
+      confirmText: hasUnsavedRename ? 'ادامه و ایجاد برنامه جدید' : 'ایجاد برنامه جدید',
       cancelText: 'انصراف',
       type: 'warning',
-      icon: '📄',
+      icon: hasUnsavedRename ? '⚠️' : '📄',
       onConfirm: async () => {
         if (isResettingPlan) return;
         isResettingPlan = true;
@@ -10897,13 +11344,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           resetReportBudgets();
           try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
           resetPlannerCopying();
-          setActiveStudentTracking(null);
           appState = getInitialState();
           if (currentUserProfile && currentUserProfile.role === 'counselor' && appState.student) {
             appState.student.counselorName = currentUserProfile.display_name || '';
           }
+          setActiveStudentTracking(null);
           renderAll();
-          saveCurrentToLocalStorage(appState);
           showToast('برنامه مطالعاتی جدید ایجاد شد.', 'info');
         } finally {
           isResettingPlan = false;
@@ -10914,15 +11360,27 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   function handleLoadSample() {
     if (!currentUserProfile || currentUserProfile.role !== 'admin') return;
+    const hasUnsavedRename = Boolean(activeStudentId && hasActiveStudentNameChanged());
+    const renamedName = hasUnsavedRename && appState && appState.student
+      ? (getStudentFullName(appState.student).trim() || 'دانش‌آموز بدون نام')
+      : '';
     showConfirmModal({
-      title: 'بارگذاری داده‌های نمونه',
-      message: 'آیا مایل به بارگذاری اطلاعات نمونه آزمایشی هستید؟',
-      subMessage: 'اطلاعات برنامه فعلی با داده‌های نمونه جایگزین خواهند شد.',
-      subMessageType: 'warning',
-      confirmText: 'بارگذاری نمونه',
+      title: hasUnsavedRename ? 'بارگذاری داده‌های نمونه (تغییر نام ذخیره‌نشده)' : 'بارگذاری داده‌های نمونه',
+      message: hasUnsavedRename
+        ? [
+            'نام دانش‌آموز به ',
+            { strong: `«${renamedName}»` },
+            ' تغییر کرده و هنوز در سایت ذخیره نشده است. آیا از جایگزینی برنامه فعلی با داده‌های نمونه اطمینان دارید؟',
+          ]
+        : 'آیا مایل به بارگذاری اطلاعات نمونه آزمایشی هستید؟',
+      subMessage: hasUnsavedRename
+        ? 'پرونده اصلی قبلی در سرور بدون تغییر می‌ماند، اما تغییرات و نام جدید فعلی پاک خواهند شد.'
+        : 'اطلاعات برنامه فعلی با داده‌های نمونه جایگزین خواهند شد.',
+      subMessageType: hasUnsavedRename ? 'danger' : 'warning',
+      confirmText: hasUnsavedRename ? 'ادامه و بارگذاری نمونه' : 'بارگذاری نمونه',
       cancelText: 'انصراف',
-      type: 'info',
-      icon: '✨',
+      type: hasUnsavedRename ? 'warning' : 'info',
+      icon: hasUnsavedRename ? '⚠️' : '✨',
       onConfirm: async () => {
         if (isResettingPlan) return;
         isResettingPlan = true;
@@ -10936,10 +11394,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           resetReportBudgets();
           try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
           resetPlannerCopying();
-          setActiveStudentTracking(null);
           appState = normalizeState(getSampleState());
+          setActiveStudentTracking(null);
           renderAll();
-          saveCurrentToLocalStorage(appState);
           showToast('برنامه نمونه آزمایشی با موفقیت بارگذاری شد.', 'success');
         } finally {
           isResettingPlan = false;
@@ -11094,45 +11551,66 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           throw new Error('فایل انتخاب‌شده حاوی اطلاعات مشخصات دانش‌آموز یا برنامه مطالعاتی نیست.');
         }
 
-        // اگر فایل ورودی فقط حاوی مشخصات دانش‌آموز بود و جدول برنامه نداشت،
-        // جدول برنامه فعلی کاربر روی صفحه حفظ شود تا پاک نشود
-        if (!data.planner && isPlainObject(appState.planner) && Array.isArray(appState.planner.blocks) && appState.planner.blocks.length > 0) {
-          data.planner = appState.planner;
+        // تنها در صورتی که فایل ورودی فاقد جدول برنامه باشد و متعلق به همان دانش‌آموز فعلی (یا فرم بی‌نام) باشد،
+        // کپی عمیق جدول فعلی حفظ می‌شود تا برنامه یک دانش‌آموز به دانش‌آموز دیگری نشت نکند
+        const currentOpenName = normalizeStudentNameKey(getStudentFullName(appState && appState.student));
+        const importedPreviewStudent = normalizeLegacyStudent(isPlainObject(data.student) ? data.student : {});
+        const importedStudentName = normalizeStudentNameKey(getStudentFullName(importedPreviewStudent));
+        const isSameStudentProfile = Boolean(
+          !currentOpenName || (importedStudentName && currentOpenName === importedStudentName)
+        );
+        if (!data.planner && isSameStudentProfile && isPlainObject(appState.planner) && Array.isArray(appState.planner.blocks) && appState.planner.blocks.length > 0) {
+          data.planner = JSON.parse(JSON.stringify(appState.planner));
         }
 
-        // اگر تغییراتی روی دانش‌آموز قبلی در صف بوده ابتدا با اطلاعات همان دانش‌آموز ذخیره شود
-        const canProceed = await flushActiveStudentBeforeReset();
-        if (!canProceed) return;
-        cancelPendingSave();
-        setActiveStudentTracking(null);
-        cachedMeasuredHeights = {};
-        resetPlannerBudgets();
-        resetStudentBudgets();
-        resetReportBudgets();
-        try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
-        resetPlannerCopying();
-        const truncations = [];
-        appState = normalizeState(data, truncations);
-        renderAll();
-        saveCurrentToLocalStorage(appState);
-        if (truncations.length > 0) {
-          showToast(formatTruncationWarning(truncations, true), 'warning');
-        }
-        const val = validateState(appState);
-        if (!val.isValid) {
-          showToast('برنامه بارگذاری شد، اما توجه: ' + val.errors[0], 'warning');
-        }
+        const commitImport = async () => {
+          try {
+            if (isCreatingCloudStudent || isOpeningCloudStudent) {
+              showToast('لطفاً تا پایان عملیات قبلی صبر کنید.', 'warning');
+              return;
+            }
+            // اگر تغییراتی روی دانش‌آموز قبلی در صف بوده ابتدا با اطلاعات همان دانش‌آموز ذخیره شود
+            const canProceed = await flushActiveStudentBeforeReset();
+            if (!canProceed) return;
+            cancelPendingSave();
+            setActiveStudentTracking(null);
+            cachedMeasuredHeights = {};
+            resetPlannerBudgets();
+            resetStudentBudgets();
+            resetReportBudgets();
+            try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
+            resetPlannerCopying();
+            const truncations = [];
+            appState = normalizeState(data, truncations);
+            renderAll();
+            saveCurrentToLocalStorage(appState);
+            if (truncations.length > 0) {
+              showToast(formatTruncationWarning(truncations, true), 'warning');
+            }
+            const val = validateState(appState);
+            if (!val.isValid) {
+              showToast('برنامه بارگذاری شد، اما توجه: ' + val.errors[0], 'warning');
+            }
 
-        // همگام‌سازی ابری هوشمند: اگر نام در سرور نباشد ایجاد می‌شود و اگر باشد به‌روزرسانی و باز می‌شود
-        if (currentAuthSession && currentAuthSession.user) {
-          await syncImportedJsonWithServer(appState);
-        } else {
-          setActiveStudentTracking(null);
-          updateActiveStudentBarUI();
-          if (val.isValid) {
-            showToast('برنامه با موفقیت از فایل بارگذاری و اعمال شد.', 'success');
+            // همگام‌سازی ابری هوشمند با تأیید پیش از بازنویسی پرونده موجود
+            if (currentAuthSession && currentAuthSession.user) {
+              await syncImportedJsonWithServer(appState);
+            } else {
+              setActiveStudentTracking(null);
+              updateActiveStudentBarUI();
+              if (val.isValid) {
+                showToast('برنامه با موفقیت از فایل بارگذاری و اعمال شد.', 'success');
+              }
+            }
+          } catch (commitErr) {
+            showToast('خطا در بارگذاری فایل: ' + (commitErr && commitErr.message ? commitErr.message : commitErr), 'error');
           }
+        };
+
+        if (confirmDiscardUnsavedRenameIfNeeded(() => { commitImport(); })) {
+          return;
         }
+        await commitImport();
       } catch (err) {
         showToast('خطا در بارگذاری فایل: ' + err.message, 'error');
       }
@@ -11184,6 +11662,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     showToast('در حال باز کردن پنجره چاپ و ذخیره PDF...', 'info');
 
     // ۳. فعال‌سازی حالت چاپ (نمایان شدن پنل پیش‌نمایش و حذف ترنسفورم‌ها) پیش از رندر و اندازه‌گیری سرریز
+    document.documentElement.classList.add('is-printing');
     document.body.classList.add('is-printing');
     if (pagesWrapper) {
       pagesWrapper.style.transform = 'none';
@@ -11263,8 +11742,17 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       if (typeof document !== 'undefined') {
         document.removeEventListener('pointerdown', onUserInteraction, true);
         document.removeEventListener('keydown', onUserInteraction, true);
+        const toastContainer = document.getElementById('toast-container');
+        if (toastContainer) {
+          toastContainer.querySelectorAll('.toast').forEach((t) => {
+            if ((t.textContent || '').includes('پنجره چاپ و ذخیره PDF')) {
+              t.remove();
+            }
+          });
+        }
       }
 
+      document.documentElement.classList.remove('is-printing');
       document.body.classList.remove('is-printing');
       document.title = originalTitle;
 
@@ -11393,8 +11881,16 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           }
         }
         if (r) {
-          if (r.humanities !== undefined) humanitiesPageBudget = r.humanities;
-          if (r.general !== undefined) generalReportBodyBudget = r.general;
+          if (r.humanities !== undefined) {
+            humanitiesPageBudget = r.humanities;
+            defaultHumanitiesPageBudget = r.humanities;
+            humanitiesPageBudgets = {};
+          }
+          if (r.general !== undefined) {
+            generalReportBodyBudget = r.general;
+            defaultGeneralReportBodyBudget = r.general;
+            generalReportPageBudgets = {};
+          }
         }
       },
       partitionStudentNotes: (t, m1, m2) => partitionStudentNotes(t, m1, m2),
@@ -11467,9 +11963,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       getStudentsList: () => studentsListCache.slice(),
       openStudentsModal: () => openStudentsModal(),
       createNewStudent: (opts) => createNewCloudStudent(opts),
-      openStudentById: (id) => openStudentById(id),
+      openStudentById: (id, opts) => openStudentById(id, opts),
       flushCloudSync: (opts) => flushCloudSync(opts),
-      syncImportedJsonWithServer: (s) => syncImportedJsonWithServer(s)
+      syncImportedJsonWithServer: (s, opts) => syncImportedJsonWithServer(s, opts)
     };
   }
 
@@ -11603,16 +12099,72 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     return clean.includes('@') ? clean : `${clean}@${SUPABASE_EMAIL_DOMAIN}`;
   }
 
+  function sha256HexFallback(str) {
+    const bytes = typeof TextEncoder !== 'undefined'
+      ? Array.from(new TextEncoder().encode(str))
+      : Array.from(unescape(encodeURIComponent(str)), c => c.charCodeAt(0));
+    const bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while ((bytes.length % 64) !== 56) bytes.push(0);
+    const highBits = Math.floor(bitLen / 0x100000000);
+    const lowBits = bitLen >>> 0;
+    bytes.push((highBits >>> 24) & 0xff, (highBits >>> 16) & 0xff, (highBits >>> 8) & 0xff, highBits & 0xff);
+    bytes.push((lowBits >>> 24) & 0xff, (lowBits >>> 16) & 0xff, (lowBits >>> 8) & 0xff, lowBits & 0xff);
+
+    const K = [
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ];
+    let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+    let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+    const rotr = (n, x) => (x >>> n) | (x << (32 - n));
+    const w = new Uint32Array(64);
+
+    for (let i = 0; i < bytes.length; i += 64) {
+      for (let j = 0; j < 16; j++) {
+        const o = i + j * 4;
+        w[j] = ((bytes[o] << 24) | (bytes[o + 1] << 16) | (bytes[o + 2] << 8) | bytes[o + 3]) >>> 0;
+      }
+      for (let j = 16; j < 64; j++) {
+        const s0 = rotr(7, w[j - 15]) ^ rotr(18, w[j - 15]) ^ (w[j - 15] >>> 3);
+        const s1 = rotr(17, w[j - 2]) ^ rotr(19, w[j - 2]) ^ (w[j - 2] >>> 10);
+        w[j] = (w[j - 16] + s0 + w[j - 7] + s1) >>> 0;
+      }
+      let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+      for (let j = 0; j < 64; j++) {
+        const S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+        const ch = (e & f) ^ ((~e) & g);
+        const temp1 = (h + S1 + ch + K[j] + w[j]) >>> 0;
+        const S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const temp2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + temp1) >>> 0;
+        d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+      }
+      h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+      h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+    }
+    return [h0, h1, h2, h3, h4, h5, h6, h7].map(v => v.toString(16).padStart(8, '0')).join('');
+  }
+
   async function deriveSupabasePassword(rawPassword) {
     const pw = String(rawPassword || '');
     if (pw.length >= 6) return pw;
+    const input = 'forootan-legacy:' + pw;
     if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
-      const bytes = new TextEncoder().encode('forootan-legacy:' + pw);
+      const bytes = new TextEncoder().encode(input);
       const digest = await crypto.subtle.digest('SHA-256', bytes);
       const hex = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
       return `${pw}#fk_${hex.slice(0, 8)}`;
     }
-    return pw.padEnd(6, '_');
+    const hex = sha256HexFallback(input);
+    return `${pw}#fk_${hex.slice(0, 8)}`;
   }
 
   function updateHeaderAccountUI() {
@@ -11758,6 +12310,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       updateActiveStudentBarUI();
+      if (!silent) {
+        showToast('اتصال اینترنت برقرار نیست؛ تغییرات به‌صورت محلی ذخیره شدند و پس از اتصال ارسال می‌شوند.', 'warning');
+      }
       return { ok: false, offline: true };
     }
 
@@ -11793,9 +12348,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
         if (error) throw error;
         if (!data) {
+          studentsListCache = studentsListCache.filter(item => item.id !== syncStudentId);
           // فقط در صورتی که پرونده فعال جاری هنوز همان پرونده در حال ارسال باشد ردگیری پاک شود
           if (activeStudentId === syncStudentId) {
             setActiveStudentTracking(null);
+          }
+          if (!silent) {
+            showToast('پرونده این دانش‌آموز در سرور یافت نشد (ممکن است حذف شده باشد). برای ثبت مجدد روی «ذخیره» کلیک کنید.', 'warning');
           }
           return { ok: false, notFound: true };
         }
@@ -11804,7 +12363,15 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         if (idx >= 0) {
           studentsListCache[idx] = { ...studentsListCache[idx], ...data };
         }
-        if (activeStudentId === syncStudentId) {
+        const isTypingInitialFullName = Boolean(
+          silent &&
+          normalizeStudentNameKey(activeStudentOriginalName) === normalizeStudentNameKey('دانش‌آموز بدون نام') &&
+          typeof document !== 'undefined' &&
+          document.activeElement &&
+          typeof document.activeElement.getAttribute === 'function' &&
+          document.activeElement.getAttribute('data-prop') === 'fullName'
+        );
+        if (activeStudentId === syncStudentId && !isTypingInitialFullName) {
           activeStudentOriginalName = data.full_name || payload.full_name || activeStudentOriginalName;
           persistActiveStudentOriginalName(activeStudentOriginalName);
         }
@@ -11892,19 +12459,33 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   async function fetchStudentsList() {
     const sb = initSupabaseClient();
-    if (!sb || !currentAuthSession) return [];
+    if (!sb || !currentAuthSession) {
+      lastStudentsFetchSucceeded = false;
+      return [];
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      lastStudentsFetchSucceeded = false;
+      return studentsListCache;
+    }
     try {
       const { data, error } = await sb
         .from('students')
         .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, updated_at, counselor:profiles(username, display_name)')
         .order('updated_at', { ascending: false });
       if (error) throw error;
+      lastStudentsFetchSucceeded = true;
       studentsListCache = Array.isArray(data) ? data : [];
       if (activeStudentId) {
         const activeRow = studentsListCache.find(s => s.id === activeStudentId);
-        if (activeRow && activeRow.full_name) {
-          activeStudentOriginalName = activeRow.full_name;
-          persistActiveStudentOriginalName(activeStudentOriginalName);
+        if (activeRow) {
+          if (activeRow.counselor_id) {
+            activeStudentCounselorId = activeRow.counselor_id;
+            persistActiveStudentCounselorId(activeStudentCounselorId);
+          }
+          if (activeRow.full_name) {
+            activeStudentOriginalName = activeRow.full_name;
+            persistActiveStudentOriginalName(activeStudentOriginalName);
+          }
         }
       }
       updateActiveStudentBarUI();
@@ -11912,6 +12493,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       renderStudentsModalList();
       return studentsListCache;
     } catch (err) {
+      lastStudentsFetchSucceeded = false;
       console.warn('[Students Fetch]', err);
       return studentsListCache;
     }
@@ -11983,7 +12565,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     listEl.innerHTML = filtered.map(item => {
       const isCurrent = item.id === activeStudentId;
       const cardBorder = isCurrent ? 'border-indigo-500 ring-2 ring-indigo-100 bg-indigo-50/30' : 'border-slate-200 bg-white hover:border-indigo-300';
-      const weekText = item.weeks_passed ? `هفته ${toPersianDigits(item.weeks_passed)}` : 'بدون هفته';
+      const weekText = (item.weeks_passed && String(item.weeks_passed).trim())
+        ? formatWeekDisplay(item.weeks_passed)
+        : 'بدون هفته';
 
       return `
         <div class="rounded-xl border ${cardBorder} p-2 sm:p-2.5 transition shadow-2xs flex items-center justify-between gap-2">
@@ -12018,22 +12602,68 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (modal) modal.classList.add('hidden');
   }
 
-  async function openStudentById(studentId) {
+  function setStudentsModalOpenButtonsDisabled(disabled) {
+    const listEl = document.getElementById('students-modal-list');
+    if (!listEl) return;
+    listEl.querySelectorAll('[data-student-action="open"]').forEach((btn) => {
+      btn.disabled = Boolean(disabled);
+      btn.classList.toggle('opacity-60', Boolean(disabled));
+      btn.classList.toggle('pointer-events-none', Boolean(disabled));
+    });
+  }
+
+  async function openStudentById(studentId, { silent = false, abortOnLocalEdit = false } = {}) {
     const sb = initSupabaseClient();
-    if (!sb || !studentId) return;
+    if (!sb || !studentId) return false;
+    const isExplicitOpen = !abortOnLocalEdit;
     if (isCreatingCloudStudent) {
-      showToast('لطفاً تا پایان ذخیره‌سازی فعلی صبر کنید.', 'warning');
-      return;
+      if (isExplicitOpen) {
+        showToast('لطفاً تا پایان ذخیره‌سازی فعلی صبر کنید.', 'warning');
+      }
+      return false;
     }
-    const canProceed = await flushActiveStudentBeforeReset();
-    if (!canProceed) return;
+    if (isOpeningCloudStudent) {
+      if (isExplicitOpen) {
+        showToast('در حال بارگذاری پرونده دانش‌آموز، لطفاً کمی صبر کنید...', 'info');
+      }
+      return false;
+    }
+
+    const reqSeq = ++openStudentRequestSeq;
+    const authUid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null;
+    const initialEditVersion = localEditVersion;
+    if (isExplicitOpen) {
+      isOpeningCloudStudent = true;
+      setStudentsModalOpenButtonsDisabled(true);
+    }
+
     try {
+      const canProceed = await flushActiveStudentBeforeReset();
+      if (reqSeq !== openStudentRequestSeq) return false;
+      if (authUid && (!currentAuthSession || !currentAuthSession.user || currentAuthSession.user.id !== authUid)) {
+        return false;
+      }
+      if (!canProceed) return false;
+      if (abortOnLocalEdit && (localEditVersion !== initialEditVersion || pendingCloudSync)) {
+        return false;
+      }
+
+      const preFetchEditVersion = localEditVersion;
       const { data, error } = await sb
         .from('students')
         .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at')
         .eq('id', studentId)
         .single();
+
+      if (reqSeq !== openStudentRequestSeq) return false;
+      if (authUid && (!currentAuthSession || !currentAuthSession.user || currentAuthSession.user.id !== authUid)) {
+        return false;
+      }
       if (error || !data) throw error || new Error('پرونده یافت نشد');
+      if (abortOnLocalEdit && (localEditVersion !== preFetchEditVersion || pendingCloudSync)) {
+        // کاربر در حین دریافت از سرور مشغول ویرایش بوده است؛ تغییرات محلی حفظ می‌شوند
+        return false;
+      }
 
       cancelPendingSave();
       cachedMeasuredHeights = {};
@@ -12043,16 +12673,25 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
       resetPlannerCopying();
 
+      appState = normalizeState(data.plan_data);
       setActiveStudentTracking(data.id, data.counselor_id, data.full_name);
       setCloudDirtyFlag(false);
-      appState = normalizeState(data.plan_data);
-      saveCurrentToLocalStorage(appState);
       renderAll();
-      updateActiveStudentBarUI();
       closeStudentsModal();
-      showToast(`پرونده «${data.full_name || 'دانش‌آموز'}» بارگذاری شد.`, 'success');
+      if (!silent) {
+        showToast(`پرونده «${data.full_name || 'دانش‌آموز'}» بارگذاری شد.`, 'success');
+      }
+      return true;
     } catch (err) {
-      showToast('خطا در بارگذاری پرونده دانش‌آموز: ' + (err.message || err), 'error');
+      if (reqSeq === openStudentRequestSeq && !silent) {
+        showToast('خطا در بارگذاری پرونده دانش‌آموز: ' + (err.message || err), 'error');
+      }
+      return false;
+    } finally {
+      if (isExplicitOpen && reqSeq === openStudentRequestSeq) {
+        isOpeningCloudStudent = false;
+        setStudentsModalOpenButtonsDisabled(false);
+      }
     }
   }
 
@@ -12103,10 +12742,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
           cancelPendingSave();
           studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
+          appState = normalizeState(data.plan_data);
           setActiveStudentTracking(data.id, data.counselor_id, data.full_name);
           setCloudDirtyFlag(false);
-          appState = normalizeState(data.plan_data);
-          saveCurrentToLocalStorage(appState);
           renderAll();
           closeStudentsModal();
           showToast(`برنامه «${data.full_name || 'دانش‌آموز'}» به‌روزرسانی و ذخیره شد.`, 'success');
@@ -12130,10 +12768,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
       cancelPendingSave();
       studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
+      appState = normalizeState(data.plan_data);
       setActiveStudentTracking(data.id, data.counselor_id, data.full_name);
       setCloudDirtyFlag(false);
-      appState = normalizeState(data.plan_data);
-      saveCurrentToLocalStorage(appState);
       renderAll();
       if (!fromCurrentState) {
         switchTab('student');
@@ -12155,7 +12792,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
   }
 
-  async function syncImportedJsonWithServer(importedState) {
+  async function syncImportedJsonWithServer(importedState, { confirmOverwrite = true } = {}) {
     const sb = initSupabaseClient();
     if (!sb || !currentAuthSession || !currentAuthSession.user) {
       setActiveStudentTracking(null);
@@ -12171,9 +12808,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
 
     try {
-      // اطمینان از تازه‌بودن لیست دانش‌آموزان
-      if (studentsListCache.length === 0) {
-        await fetchStudentsList();
+      // همیشه فهرست سرور را تازه می‌کنیم تا پرونده‌های تکراری به‌دقت تشخیص داده شوند
+      await fetchStudentsList();
+      if (!lastStudentsFetchSucceeded) {
+        setActiveStudentTracking(null);
+        updateActiveStudentBarUI();
+        showToast('برنامه در مرورگر بارگذاری شد، اما ارتباط با سرور برقرار نشد. پس از اتصال، روی «ذخیره» کلیک کنید.', 'warning');
+        return null;
       }
 
       const clean = normalizeState(importedState);
@@ -12181,59 +12822,112 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       const ownerId = currentAuthSession.user.id;
       const isCounselor = !currentUserProfile || currentUserProfile.role === 'counselor';
 
-      // بررسی وجود دانش‌آموز با این نام در سرور
-      const dupStudent = findDuplicateStudentByName(studentName, {
-        counselorId: isCounselor ? ownerId : null,
-        preferredCounselorName: (clean.student && clean.student.counselorName) ? clean.student.counselorName : '',
-        preferredCounselorId: ownerId,
+      // اولویت با بررسی پرونده‌های متعلق به خود کاربر؛ برای مدیر فقط در صورت تطابق دقیق نام مشاور پرونده سایرین بررسی می‌شود
+      let dupStudent = findDuplicateStudentByName(studentName, {
+        counselorId: ownerId,
       });
+      if (!dupStudent && !isCounselor) {
+        const importedCounselorKey = normalizeStudentNameKey(clean.student && clean.student.counselorName);
+        if (importedCounselorKey) {
+          const targetNameKey = normalizeStudentNameKey(studentName);
+          dupStudent = studentsListCache.find(item =>
+            normalizeStudentNameKey(item.full_name) === targetNameKey &&
+            item.counselor &&
+            normalizeStudentNameKey(item.counselor.display_name) === importedCounselorKey
+          ) || null;
+        }
+      }
 
-      if (dupStudent) {
-        // ۱. دانش‌آموز با این نام از قبل در سرور وجود دارد: به‌روزرسانی برنامه و باز کردن آن
-        const updatePayload = buildStudentRowPayload(clean);
-        updatePayload.updated_at = new Date().toISOString();
-        const { data, error } = await sb
-          .from('students')
-          .update(updatePayload)
-          .eq('id', dupStudent.id)
-          .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
-          .single();
+      if (dupStudent && confirmOverwrite) {
+        const ownerLabel = (dupStudent.counselor_id && dupStudent.counselor_id !== ownerId && dupStudent.counselor && dupStudent.counselor.display_name)
+          ? ` (متعلق به مشاور «${dupStudent.counselor.display_name}»)`
+          : '';
+        const approved = await new Promise((resolve) => {
+          showConfirmModal({
+            title: 'تأیید جایگزینی پرونده موجود',
+            message: [
+              'دانش‌آموزی با نام ',
+              { strong: `«${dupStudent.full_name || studentName}»${ownerLabel}` },
+              ' از قبل در سایت وجود دارد. آیا اطلاعات فایل ورودی جایگزین پرونده موجود در سایت شود؟',
+            ],
+            subMessage: 'در صورت انصراف، برنامه فقط به‌صورت محلی در مرورگر باز می‌ماند و پرونده موجود در سایت تغییر نمی‌کند.',
+            subMessageType: 'warning',
+            confirmText: 'بله، جایگزین شود',
+            cancelText: 'انصراف (فقط نمایش محلی)',
+            type: 'warning',
+            icon: '⚠️',
+            onConfirm: () => resolve(true),
+            onCancel: () => resolve(false),
+          });
+        });
 
-        if (error || !data) throw error || new Error('خطا در به‌روزرسانی پرونده دانش‌آموز در سرور');
+        if (!approved) {
+          setActiveStudentTracking(null);
+          updateActiveStudentBarUI();
+          showToast('برنامه فقط به‌صورت محلی بارگذاری شد و پرونده موجود در سایت بدون تغییر ماند.', 'info');
+          return null;
+        }
+        if (!currentAuthSession || !currentAuthSession.user || currentAuthSession.user.id !== ownerId) {
+          return null;
+        }
+      }
 
-        studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
-        setActiveStudentTracking(data.id, data.counselor_id, data.full_name);
-        setCloudDirtyFlag(false);
-        appState = normalizeState(data.plan_data);
-        saveCurrentToLocalStorage(appState);
-        renderAll();
-        updateActiveStudentBarUI();
-        renderStudentsModalList();
-        populateStudentsCounselorFilter();
-        showToast(`برنامه «${data.full_name || studentName}» در سایت به‌روزرسانی و بارگذاری شد.`, 'success');
-        return data;
-      } else {
-        // ۲. دانش‌آموز با این نام در سرور وجود ندارد: ایجاد پرونده جدید در سرور با محتوای JSON
-        const insertPayload = buildStudentRowPayload(clean, ownerId);
-        const { data, error } = await sb
-          .from('students')
-          .insert(insertPayload)
-          .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
-          .single();
+      if (isCreatingCloudStudent) {
+        showToast('عملیات ذخیره‌سازی دیگری در حال انجام است؛ لطفاً مجدداً روی «ذخیره» کلیک کنید.', 'warning');
+        return null;
+      }
 
-        if (error || !data) throw error || new Error('خطا در ایجاد پرونده جدید در سرور');
+      isCreatingCloudStudent = true;
+      try {
+        if (dupStudent) {
+          // ۱. دانش‌آموز با این نام از قبل در سرور وجود دارد: به‌روزرسانی پس از تأیید کاربر
+          const updatePayload = buildStudentRowPayload(clean);
+          updatePayload.updated_at = new Date().toISOString();
+          const { data, error } = await sb
+            .from('students')
+            .update(updatePayload)
+            .eq('id', dupStudent.id)
+            .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
+            .single();
 
-        studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
-        setActiveStudentTracking(data.id, data.counselor_id, data.full_name);
-        setCloudDirtyFlag(false);
-        appState = normalizeState(data.plan_data);
-        saveCurrentToLocalStorage(appState);
-        renderAll();
-        updateActiveStudentBarUI();
-        renderStudentsModalList();
-        populateStudentsCounselorFilter();
-        showToast(`پرونده جدید «${data.full_name || studentName}» در سایت ایجاد و بارگذاری شد.`, 'success');
-        return data;
+          if (error || !data) throw error || new Error('خطا در به‌روزرسانی پرونده دانش‌آموز در سرور');
+
+          studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
+          setActiveStudentTracking(data.id, data.counselor_id, data.full_name);
+          setCloudDirtyFlag(false);
+          appState = normalizeState(data.plan_data);
+          saveCurrentToLocalStorage(appState);
+          renderAll();
+          updateActiveStudentBarUI();
+          renderStudentsModalList();
+          populateStudentsCounselorFilter();
+          showToast(`برنامه «${data.full_name || studentName}» در سایت به‌روزرسانی و بارگذاری شد.`, 'success');
+          return data;
+        } else {
+          // ۲. دانش‌آموز با این نام در سرور وجود ندارد: ایجاد پرونده جدید در سرور با محتوای JSON
+          const insertPayload = buildStudentRowPayload(clean, ownerId);
+          const { data, error } = await sb
+            .from('students')
+            .insert(insertPayload)
+            .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
+            .single();
+
+          if (error || !data) throw error || new Error('خطا در ایجاد پرونده جدید در سرور');
+
+          studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
+          setActiveStudentTracking(data.id, data.counselor_id, data.full_name);
+          setCloudDirtyFlag(false);
+          appState = normalizeState(data.plan_data);
+          saveCurrentToLocalStorage(appState);
+          renderAll();
+          updateActiveStudentBarUI();
+          renderStudentsModalList();
+          populateStudentsCounselorFilter();
+          showToast(`پرونده جدید «${data.full_name || studentName}» در سایت ایجاد و بارگذاری شد.`, 'success');
+          return data;
+        }
+      } finally {
+        isCreatingCloudStudent = false;
       }
     } catch (err) {
       console.warn('[Sync Imported JSON]', err);
@@ -12273,12 +12967,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             cancelPendingSave();
             cachedMeasuredHeights = {};
             try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
-            setActiveStudentTracking(null);
             appState = getInitialState();
             if (currentUserProfile && currentUserProfile.role === 'counselor' && appState.student) {
               appState.student.counselorName = currentUserProfile.display_name || '';
             }
-            saveCurrentToLocalStorage(appState);
+            setActiveStudentTracking(null);
             renderAll();
           }
           updateActiveStudentBarUI();
@@ -12335,7 +13028,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           <div class="bg-white rounded-xl border border-slate-200 p-2 sm:p-2.5 transition shadow-2xs space-y-1.5">
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0 flex-1 flex items-center gap-1.5 flex-wrap">
-                <code class="text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono" dir="ltr">@${sanitizeHtml(c.username)}</code>
+                <code class="text-xs sm:text-sm px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 font-mono truncate" dir="ltr">@${sanitizeHtml(c.username)}</code>
                 ${roleBadge}
               </div>
               <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
@@ -12399,6 +13092,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   function saveCurrentPlanAsStudent() {
     if (isCreatingCloudStudent) return;
     if (activeStudentId && !hasActiveStudentNameChanged()) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        showToast('اتصال اینترنت برقرار نیست؛ تغییرات به‌صورت محلی ذخیره شدند و پس از اتصال ارسال می‌شوند.', 'warning');
+        return;
+      }
       setCloudDirtyFlag(true);
       flushCloudSync({ silent: false }).then((res) => {
         if (res && res.ok) closeStudentsModal();
@@ -12469,12 +13166,147 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     document.getElementById('admin-counselors-modal')?.addEventListener('click', (e) => {
       if (e.target && e.target.id === 'admin-counselors-modal') closeAdminCounselorsModal();
     });
+    function showAdminPasswordResetModal(username) {
+      document.querySelectorAll('#admin-reset-pass-modal-overlay').forEach((el) => el.remove());
+
+      const overlay = document.createElement('div');
+      overlay.id = 'admin-reset-pass-modal-overlay';
+      overlay.className = 'fixed inset-0 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center z-[95] p-4';
+      overlay.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-300 shadow-2xl max-w-sm w-full p-5 text-right space-y-4 animate-scale-up" dir="rtl">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0"></span>
+              <h3 class="text-xs font-bold text-slate-900 truncate">تغییر رمز عبور <code id="reset-pass-username" class="font-mono text-purple-700" dir="ltr"></code></h3>
+            </div>
+            <button type="button" id="btn-reset-pass-close" class="text-slate-400 hover:text-slate-700 text-lg font-bold leading-none cursor-pointer" aria-label="بستن">&times;</button>
+          </div>
+          <form id="admin-reset-pass-form" class="space-y-3">
+            <div>
+              <label for="admin-reset-pass-input" class="block text-xs font-bold text-slate-700 mb-1.5">رمز عبور جدید (حداقل ۶ کاراکتر):</label>
+              <div class="relative">
+                <input type="password" id="admin-reset-pass-input" required minlength="6" autocomplete="new-password" dir="ltr" placeholder="حداقل ۶ کاراکتر" class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs text-left placeholder:text-right focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                <button type="button" id="btn-reset-pass-toggle" class="absolute inset-y-0 left-0 pl-2.5 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer" title="نمایش/مخفی‌سازی رمز" aria-label="نمایش/مخفی‌سازی رمز">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                </button>
+              </div>
+              <p id="admin-reset-pass-err" class="hidden text-[11px] font-semibold text-rose-600 mt-1.5"></p>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+              <button type="button" id="btn-reset-pass-cancel" class="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition cursor-pointer">انصراف</button>
+              <button type="submit" id="btn-reset-pass-submit" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer">ذخیره رمز جدید</button>
+            </div>
+          </form>
+        </div>
+      `;
+
+      const userCode = overlay.querySelector('#reset-pass-username');
+      if (userCode) userCode.textContent = '@' + username;
+      document.body.appendChild(overlay);
+
+      const inputEl = overlay.querySelector('#admin-reset-pass-input');
+      const errEl = overlay.querySelector('#admin-reset-pass-err');
+      const submitBtn = overlay.querySelector('#btn-reset-pass-submit');
+      const cancelBtn = overlay.querySelector('#btn-reset-pass-cancel');
+      const closeXBtn = overlay.querySelector('#btn-reset-pass-close');
+      const toggleBtn = overlay.querySelector('#btn-reset-pass-toggle');
+      const formEl = overlay.querySelector('#admin-reset-pass-form');
+
+      let isSubmitting = false;
+      const closeModal = () => {
+        if (isSubmitting) return;
+        document.removeEventListener('keydown', onKeyDown);
+        overlay.remove();
+      };
+      const onKeyDown = (ev) => {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          closeModal();
+        }
+      };
+      document.addEventListener('keydown', onKeyDown);
+
+      closeXBtn?.addEventListener('click', closeModal);
+      cancelBtn?.addEventListener('click', closeModal);
+      overlay.addEventListener('click', (ev) => {
+        if (ev.target === overlay) closeModal();
+      });
+      toggleBtn?.addEventListener('click', () => {
+        if (!inputEl) return;
+        inputEl.type = inputEl.type === 'password' ? 'text' : 'password';
+      });
+      formEl?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        if (isSubmitting) return;
+        const newPass = inputEl ? inputEl.value : '';
+        if (newPass.length < 6) {
+          if (errEl) {
+            errEl.textContent = 'رمز عبور باید حداقل ۶ کاراکتر باشد.';
+            errEl.classList.remove('hidden');
+          }
+          inputEl?.focus();
+          return;
+        }
+        if (errEl) errEl.classList.add('hidden');
+        isSubmitting = true;
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'در حال ثبت...';
+        }
+        try {
+          await callManageCounselors({ action: 'reset_password', username, new_password: newPass });
+          isSubmitting = false;
+          closeModal();
+          showToast(`رمز عبور ${username} با موفقیت تغییر یافت.`, 'success');
+          refreshAdminCounselorsList();
+        } catch (err) {
+          isSubmitting = false;
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'ذخیره رمز جدید';
+          }
+          if (errEl) {
+            errEl.textContent = 'خطا در تغییر رمز عبور: ' + (err.message || err);
+            errEl.classList.remove('hidden');
+          }
+        }
+      });
+
+      setTimeout(() => inputEl?.focus(), 40);
+    }
+
+    let isSubmittingNewCounselor = false;
     document.getElementById('admin-create-counselor-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (isSubmittingNewCounselor) return;
       const username = (document.getElementById('new-counselor-username')?.value || '').trim().toLowerCase();
       const display_name = (document.getElementById('new-counselor-display')?.value || '').trim();
       const password = document.getElementById('new-counselor-password')?.value || '';
       const role = document.getElementById('new-counselor-role')?.value || 'counselor';
+
+      if (!/^[a-z0-9._-]{2,40}$/.test(username)) {
+        showToast('نام کاربری باید فقط شامل حروف انگلیسی، اعداد یا . _ - (۲ تا ۴۰ کاراکتر بدون فاصله) باشد.', 'warning');
+        document.getElementById('new-counselor-username')?.focus();
+        return;
+      }
+      if (!display_name) {
+        showToast('لطفاً نام نمایشی مشاور را وارد کنید.', 'warning');
+        document.getElementById('new-counselor-display')?.focus();
+        return;
+      }
+      if (password.length < 6) {
+        showToast('رمز عبور باید حداقل ۶ کاراکتر باشد.', 'warning');
+        document.getElementById('new-counselor-password')?.focus();
+        return;
+      }
+
+      const submitBtn = document.getElementById('btn-submit-new-counselor');
+      isSubmittingNewCounselor = true;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.classList.add('opacity-60');
+        submitBtn.textContent = 'در حال ثبت...';
+      }
       try {
         await callManageCounselors({ action: 'create', username, display_name, password, role });
         e.target.reset();
@@ -12482,25 +13314,22 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         refreshAdminCounselorsList();
       } catch (err) {
         showToast('خطا در ایجاد حساب: ' + (err.message || err), 'error');
+      } finally {
+        isSubmittingNewCounselor = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.classList.remove('opacity-60');
+          submitBtn.textContent = 'افزودن';
+        }
       }
     });
     document.getElementById('admin-counselors-list')?.addEventListener('click', async (e) => {
       const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-admin-action]') : null;
-      if (!btn) return;
+      if (!btn || btn.disabled) return;
       const action = btn.getAttribute('data-admin-action');
       const username = btn.getAttribute('data-username');
       if (action === 'reset-pass') {
-        const newPass = typeof window !== 'undefined' && typeof window.prompt === 'function'
-          ? window.prompt(`رمز عبور جدید برای ${username} (حداقل ۶ کاراکتر):`)
-          : '';
-        if (!newPass) return;
-        try {
-          await callManageCounselors({ action: 'reset_password', username, new_password: newPass });
-          showToast(`رمز عبور ${username} با موفقیت تغییر یافت.`, 'success');
-          refreshAdminCounselorsList();
-        } catch (err) {
-          showToast('خطا در تغییر رمز عبور: ' + (err.message || err), 'error');
-        }
+        showAdminPasswordResetModal(username);
       } else if (action === 'delete-user') {
         showConfirmModal({
           title: `حذف حساب «${username}»`,
@@ -12509,12 +13338,14 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           cancelText: 'انصراف',
           type: 'danger',
           onConfirm: async () => {
+            btn.disabled = true;
             try {
               await callManageCounselors({ action: 'delete', username });
               showToast(`حساب ${username} حذف شد.`, 'info');
               refreshAdminCounselorsList();
               fetchStudentsList();
             } catch (err) {
+              btn.disabled = false;
               showToast('خطا در حذف حساب: ' + (err.message || err), 'error');
             }
           }
@@ -12565,20 +13396,29 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const savedActiveName = (() => {
       try { return localStorage.getItem(`${STORAGE_KEY_ACTIVE_STUDENT_NAME_PREFIX}${uid}`) || null; } catch (e) { return null; }
     })();
+    const savedActiveCounselorId = (() => {
+      try { return localStorage.getItem(`${STORAGE_KEY_ACTIVE_STUDENT_COUNSELOR_PREFIX}${uid}`) || null; } catch (e) { return null; }
+    })();
     const hadDirtyFlag = (() => {
       try { return localStorage.getItem(`${STORAGE_KEY_DIRTY_CLOUD_PREFIX}${uid}`) === '1'; } catch (e) { return false; }
     })();
 
     activeStudentId = savedActiveId;
-    activeStudentCounselorId = currentUserProfile ? currentUserProfile.id : null;
+    activeStudentCounselorId = savedActiveId
+      ? (savedActiveCounselorId || (currentUserProfile ? currentUserProfile.id : null))
+      : null;
     activeStudentOriginalName = savedActiveId ? savedActiveName : null;
     pendingCloudSync = hadDirtyFlag;
 
     const savedDraft = loadCurrentFromLocalStorage();
     const hadRealDraft = hasPreexistingLocalDraft !== null ? Boolean(hasPreexistingLocalDraft) : Boolean(savedDraft);
+    let workspaceRendered = false;
+    const startupEditVersion = localEditVersion;
+
     if (hadRealDraft && savedDraft) {
       appState = normalizeState(savedDraft);
       renderAll();
+      workspaceRendered = true;
     } else if (!hadRealDraft && pendingCloudSync) {
       setCloudDirtyFlag(false);
     }
@@ -12595,25 +13435,37 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     if (activeStudentId && list.some(s => s.id === activeStudentId)) {
       const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
-      if (!hadRealDraft || (isOnline && !pendingCloudSync)) {
-        await openStudentById(activeStudentId);
+      const userEditedDuringStartup = localEditVersion !== startupEditVersion;
+      if (!userEditedDuringStartup && (!hadRealDraft || (isOnline && !pendingCloudSync))) {
+        const opened = await openStudentById(activeStudentId, { abortOnLocalEdit: true });
+        if (opened) {
+          workspaceRendered = true;
+        }
       }
-      return;
+      if (workspaceRendered) return;
     }
 
-    if (activeStudentId && list.length > 0 && !list.some(s => s.id === activeStudentId)) {
-      if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-        setActiveStudentTracking(null);
+    if (activeStudentId && lastStudentsFetchSucceeded && !list.some(s => s.id === activeStudentId)) {
+      setActiveStudentTracking(null);
+    }
+
+    if (!activeStudentId && !hadRealDraft && localEditVersion === startupEditVersion && list.length > 0) {
+      const opened = await openStudentById(list[0].id, { abortOnLocalEdit: true });
+      if (opened) {
+        workspaceRendered = true;
       }
     }
 
-    if (!activeStudentId && !hadRealDraft) {
-      if (list.length > 0) {
-        await openStudentById(list[0].id);
+    if (!workspaceRendered) {
+      const userEditedDuringStartup = localEditVersion !== startupEditVersion;
+      if (userEditedDuringStartup && appState && appState.student) {
+        updateActiveStudentBarUI();
       } else {
-        appState = getInitialState();
-        if (currentUserProfile && currentUserProfile.role === 'counselor' && appState.student) {
-          appState.student.counselorName = currentUserProfile.display_name || '';
+        if (!appState || !appState.student || !hadRealDraft) {
+          appState = getInitialState();
+          if (currentUserProfile && currentUserProfile.role === 'counselor' && appState.student) {
+            appState.student.counselorName = currentUserProfile.display_name || '';
+          }
         }
         renderAll();
         updateActiveStudentBarUI();
@@ -12754,23 +13606,50 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
           const email = resolveUserLoginEmail(usernameVal);
           const authPassword = await deriveSupabasePassword(passwordVal);
-          let { data, error } = await sb.auth.signInWithPassword({ email, password: authPassword });
+          const classifyAuthError = (errObj) => {
+            if (!errObj) return null;
+            const status = Number(errObj.status) || 0;
+            const msg = String(errObj.message || '');
+            if (status === 429 || /rate limit|too many/i.test(msg)) {
+              return 'RATE_LIMITED';
+            }
+            if (
+              status >= 500 ||
+              errObj.name === 'AuthRetryableFetchError' ||
+              (status === 0 && /fetch|network|timeout|abort/i.test(msg))
+            ) {
+              return 'SERVER_ERROR';
+            }
+            return null;
+          };
 
-          if (error && !usernameVal.includes('@')) {
-            const legRes = await fetch(`${SUPABASE_URL}/functions/v1/legacy-login`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'apikey': SUPABASE_PUBLISHABLE_KEY,
-              },
-              body: JSON.stringify({ username: usernameVal.toLowerCase(), password: passwordVal }),
-            });
-            if (legRes.ok) {
-              const retry = await sb.auth.signInWithPassword({ email, password: authPassword });
-              data = retry.data;
-              error = retry.error;
-            } else if (legRes.status === 429) {
-              error = { message: 'RATE_LIMITED' };
+          let { data, error } = await sb.auth.signInWithPassword({ email, password: authPassword });
+          const primaryErrKind = classifyAuthError(error);
+
+          if (primaryErrKind) {
+            error = { message: primaryErrKind };
+          } else if (error && !usernameVal.includes('@')) {
+            try {
+              const legRes = await fetch(`${SUPABASE_URL}/functions/v1/legacy-login`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'apikey': SUPABASE_PUBLISHABLE_KEY,
+                },
+                body: JSON.stringify({ username: usernameVal.toLowerCase(), password: passwordVal }),
+              });
+              if (legRes.ok) {
+                const retry = await sb.auth.signInWithPassword({ email, password: authPassword });
+                data = retry.data;
+                const retryErrKind = classifyAuthError(retry.error);
+                error = retryErrKind ? { message: retryErrKind } : retry.error;
+              } else if (legRes.status === 429) {
+                error = { message: 'RATE_LIMITED' };
+              } else if (legRes.status >= 500) {
+                error = { message: 'SERVER_ERROR' };
+              }
+            } catch (legFetchErr) {
+              console.warn('[Auth] Legacy login fallback failed:', legFetchErr);
             }
           }
 
@@ -12780,9 +13659,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             await applyAuthenticatedUI(data.session);
           } else {
             if (errAlert && errText) {
-              errText.textContent = (error && error.message === 'RATE_LIMITED')
-                ? 'تلاش‌های ناموفق زیاد بوده است. لطفاً ۱۵ دقیقه دیگر تلاش کنید.'
-                : 'نام کاربری یا رمز عبور اشتباه است.';
+              if (error && error.message === 'RATE_LIMITED') {
+                errText.textContent = 'تلاش‌های ناموفق زیاد بوده است. لطفاً ۱۵ دقیقه دیگر تلاش کنید.';
+              } else if (error && error.message === 'SERVER_ERROR') {
+                errText.textContent = 'خطا در سرور احراز هویت رخ داد. لطفاً چند لحظه دیگر مجدداً تلاش کنید.';
+              } else {
+                errText.textContent = 'نام کاربری یا رمز عبور اشتباه است.';
+              }
               errAlert.classList.remove('hidden');
             }
             if (authCard) {
@@ -12833,9 +13716,14 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           activeStudentId = null;
           activeStudentCounselorId = null;
           activeStudentOriginalName = null;
+          lastKeepaliveEditVersion = -1;
+          keepaliveInFlightVersion = -1;
           studentsListCache = [];
+          lastStudentsFetchSucceeded = false;
           pendingCloudSync = false;
           isCreatingCloudStudent = false;
+          isOpeningCloudStudent = false;
+          openStudentRequestSeq++;
           cancelPendingSave();
           appState = getInitialState();
           const pdfWrapper = document.getElementById('pdf-pages-wrapper');

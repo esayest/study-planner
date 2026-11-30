@@ -1,89 +1,204 @@
-// build-standalone.mjs
-import { readFile, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+#!/usr/bin/env node
+import fs from 'node:fs';
 import path from 'node:path';
+import process from 'node:process';
 
-const rootDir = process.cwd();
-const inputFile = path.join(rootDir, process.argv[2] || 'index.html');
-const outputFile = path.join(rootDir, process.argv[3] || 'standalone.html');
-
-function isLocalPath(url) {
-  return Boolean(url && !/^(https?:|data:|blob:|\/\/)/i.test(url.trim()));
+const args = process.argv.slice(2);
+function getFlagValue(flag, fallback) {
+  const idx = args.indexOf(flag);
+  return idx !== -1 && args[idx + 1] ? args[idx + 1] : fallback;
 }
 
-function getMimeType(filePath) {
-  const ext = path.extname(filePath).toLowerCase();
-  const types = {
-    '.png': 'image/png',
-    '.jpg': 'image/jpeg',
-    '.jpeg': 'image/jpeg',
-    '.svg': 'image/svg+xml',
-    '.ico': 'image/x-icon',
-    '.webp': 'image/webp',
-  };
-  return types[ext] || 'application/octet-stream';
+const inputFile = path.resolve(process.cwd(), getFlagValue('--input', 'index.html'));
+const outputFile = path.resolve(process.cwd(), getFlagValue('--output', 'index-mobile-standalone.html'));
+const inputDir = path.dirname(inputFile);
+
+const MIME_BY_EXT = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+};
+
+const isRemoteOrData = (href) => /^(?:https?:|\/\/|data:|blob:)/i.test(href.trim());
+
+const escapeInlineScript = (code) => code.replace(/(<\/)(script)/gi, '$1\\$2');
+
+function applyStandaloneHardening(html) {
+  // 1. Add in-memory fallback in createSwitchableAuthStorage for restricted mobile file:// / content:// WebViews
+  const authStorageFind = [
+    "  function createSwitchableAuthStorage() {",
+    "    return {",
+    "      getItem(key) {",
+    "        try {",
+    "          const mode = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(AUTH_PERSIST_MODE_KEY)) ||",
+    "            (typeof localStorage !== 'undefined' && localStorage.getItem(AUTH_PERSIST_MODE_KEY));",
+    "          if (mode === 'session' && typeof sessionStorage !== 'undefined') {",
+    "            return sessionStorage.getItem(key);",
+    "          }",
+    "          const fromLocal = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;",
+    "          if (fromLocal !== null && fromLocal !== undefined) return fromLocal;",
+    "          return typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(key) : null;",
+    "        } catch (e) {",
+    "          return null;",
+    "        }",
+    "      },",
+    "      setItem(key, value) {",
+    "        try {",
+    "          const mode = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(AUTH_PERSIST_MODE_KEY)) || 'local';",
+    "          if (mode === 'session') {",
+    "            if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(key, value);",
+    "            if (typeof localStorage !== 'undefined') localStorage.removeItem(key);",
+    "          } else {",
+    "            if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);",
+    "            if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(key);",
+    "          }",
+    "        } catch (e) {}",
+    "      },",
+    "      removeItem(key) {",
+    "        try { if (typeof localStorage !== 'undefined') localStorage.removeItem(key); } catch (e) {}",
+    "        try { if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(key); } catch (e) {}",
+    "      }",
+    "    };",
+    "  }",
+  ].join('\n');
+
+  const authStorageReplace = [
+    "  function createSwitchableAuthStorage() {",
+    "    const memoryFallback = new Map();",
+    "    return {",
+    "      getItem(key) {",
+    "        try {",
+    "          const mode = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(AUTH_PERSIST_MODE_KEY)) ||",
+    "            (typeof localStorage !== 'undefined' && localStorage.getItem(AUTH_PERSIST_MODE_KEY));",
+    "          if (mode === 'session' && typeof sessionStorage !== 'undefined') {",
+    "            const v = sessionStorage.getItem(key);",
+    "            if (v !== null && v !== undefined) return v;",
+    "          } else {",
+    "            const fromLocal = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;",
+    "            if (fromLocal !== null && fromLocal !== undefined) return fromLocal;",
+    "            const fromSession = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(key) : null;",
+    "            if (fromSession !== null && fromSession !== undefined) return fromSession;",
+    "          }",
+    "        } catch (e) {}",
+    "        return memoryFallback.has(key) ? memoryFallback.get(key) : null;",
+    "      },",
+    "      setItem(key, value) {",
+    "        memoryFallback.set(key, String(value));",
+    "        try {",
+    "          const mode = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(AUTH_PERSIST_MODE_KEY)) || 'local';",
+    "          if (mode === 'session') {",
+    "            if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(key, value);",
+    "            if (typeof localStorage !== 'undefined') localStorage.removeItem(key);",
+    "          } else {",
+    "            if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);",
+    "            if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(key);",
+    "          }",
+    "        } catch (e) {}",
+    "      },",
+    "      removeItem(key) {",
+    "        memoryFallback.delete(key);",
+    "        try { if (typeof localStorage !== 'undefined') localStorage.removeItem(key); } catch (e) {}",
+    "        try { if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(key); } catch (e) {}",
+    "      }",
+    "    };",
+    "  }",
+  ].join('\n');
+
+  if (html.includes(authStorageFind)) {
+    html = html.replace(authStorageFind, () => authStorageReplace);
+    console.log('[HARDENED] Added in-memory fallback to auth storage.');
+  }
+
+  // 2. Guard sessionStorage read in initApp against SecurityError on opaque mobile origins
+  const mobileViewFind =
+    "        const savedMobileView = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(STORAGE_KEY_MOBILE_VIEW)) || 'editor';";
+  const mobileViewReplace =
+    "        const savedMobileView = (() => { try { return (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(STORAGE_KEY_MOBILE_VIEW)) || 'editor'; } catch (e) { return 'editor'; } })();";
+
+  if (html.includes(mobileViewFind)) {
+    html = html.replace(mobileViewFind, () => mobileViewReplace);
+    console.log('[HARDENED] Guarded sessionStorage read on mobile startup.');
+  }
+
+  return html;
 }
 
-let html = await readFile(inputFile, 'utf8');
-
-// 1. Inline all local <script src="..."> files (e.g., tailwindcss.js, supabase.min.js)
-const scriptTagRegex = /<script\b([^>]*?)\bsrc=["']([^"']+)["']([^>]*)><\/script>/gi;
-for (const match of [...html.matchAll(scriptTagRegex)]) {
-  const [fullTag, beforeSrc, src, afterSrc] = match;
-  if (!isLocalPath(src)) continue;
-
-  const fullPath = path.join(rootDir, src);
-  if (!existsSync(fullPath)) {
-    console.warn(`⚠️  Missing script: ${src} (skipped)`);
-    continue;
+function main() {
+  if (!fs.existsSync(inputFile)) {
+    console.error(`[ERROR] Input file not found: ${inputFile}`);
+    process.exit(1);
   }
 
-  // Escape </script> inside JS strings so it never breaks the HTML parser
-  const jsCode = (await readFile(fullPath, 'utf8')).replace(/<\/script>/gi, '<\\/script>');
-  const attrs = `${beforeSrc} ${afterSrc}`.replace(/\s+/g, ' ').trim();
-  const openTag = attrs ? `<script ${attrs}>` : '<script>';
+  let html = fs.readFileSync(inputFile, 'utf8').replace(/\r\n/g, '\n');
 
-  // Callback prevents `$` characters in minified JS from being treated as regex tokens
-  html = html.replace(fullTag, () => `${openTag}\n${jsCode}\n</script>`);
-  console.log(`✅ Inlined script: ${src}`);
+  // 1. Inline all local <script src="..."> tags (tailwindcss.js, supabase.min.js, etc.)
+  const missingScripts = [];
+  html = html.replace(
+    /<script\b([^>]*?)\bsrc=(["'])([^"']+)\2([^>]*)>\s*<\/script>/gi,
+    (fullMatch, before, _quote, src, after) => {
+      if (isRemoteOrData(src)) return fullMatch;
+      const assetPath = path.resolve(inputDir, src);
+      if (!fs.existsSync(assetPath)) {
+        missingScripts.push(src);
+        return fullMatch;
+      }
+      const code = escapeInlineScript(fs.readFileSync(assetPath, 'utf8'));
+      const extraAttrs = `${before} ${after}`.replace(/\s+/g, ' ').trim();
+      const attrStr = extraAttrs ? ` ${extraAttrs}` : '';
+      console.log(`[INLINED JS] ${src} (${(Buffer.byteLength(code) / 1024).toFixed(1)} KB)`);
+      return `<script${attrStr} data-inlined-src="${src}">\n${code}\n</script>`;
+    }
+  );
+
+  if (missingScripts.length > 0) {
+    console.error(`[ABORTED] Missing required JS asset(s): ${missingScripts.join(', ')}`);
+    process.exit(1);
+  }
+
+  // 2. Remove external manifest.json link and inline local icon <link> tags as base64 data URIs
+  html = html.replace(/^[ \t]*<link\b([^>]*?)>[ \t]*\n?/gim, (fullMatch, attrs) => {
+    if (/\brel=(["'])manifest\1/i.test(attrs)) {
+      console.log('[REMOVED] External manifest.json link (not needed in standalone file).');
+      return '';
+    }
+    const hrefMatch = attrs.match(/\bhref=(["'])([^"']+)\1/i);
+    if (!hrefMatch || isRemoteOrData(hrefMatch[2])) return fullMatch;
+
+    const href = hrefMatch[2];
+    const assetPath = path.resolve(inputDir, href);
+    if (!fs.existsSync(assetPath)) {
+      console.warn(`[WARN] Icon not found, removing link: ${href}`);
+      return '';
+    }
+    const mime = MIME_BY_EXT[path.extname(assetPath).toLowerCase()] || 'application/octet-stream';
+    const b64 = fs.readFileSync(assetPath).toString('base64');
+    const dataUri = `data:${mime};base64,${b64}`;
+    console.log(`[INLINED ICON] ${href} (${(b64.length / 1024).toFixed(1)} KB)`);
+    return fullMatch.replace(hrefMatch[0], () => `href="${dataUri}"`);
+  });
+
+  // 3. Apply mobile file:// / content:// compatibility hardening
+  html = applyStandaloneHardening(html);
+
+  // 4. Verify embedded app bundle syntax
+  const bundleMatch = html.match(/<script id="custom-app-bundle">([\s\S]*?)<\/script>/);
+  if (!bundleMatch) {
+    console.error('[ABORTED] Could not locate <script id="custom-app-bundle">.');
+    process.exit(1);
+  }
+  try {
+    new Function(bundleMatch[1]);
+  } catch (err) {
+    console.error('[ABORTED] App bundle syntax check failed:', err.message);
+    process.exit(1);
+  }
+
+  fs.writeFileSync(outputFile, html, 'utf8');
+  const sizeKB = (Buffer.byteLength(html, 'utf8') / 1024).toFixed(1);
+  console.log(`\n[SUCCESS] Built standalone HTML: ${outputFile} (${sizeKB} KB)`);
 }
 
-// 2. Inline local stylesheets & icons, and remove PWA manifest link
-const linkTagRegex = /<link\b[^>]*>/gi;
-for (const match of [...html.matchAll(linkTagRegex)]) {
-  const fullTag = match[0];
-  const relMatch = fullTag.match(/\brel=["']([^"']+)["']/i);
-  const hrefMatch = fullTag.match(/\bhref=["']([^"']+)["']/i);
-  if (!relMatch) continue;
-
-  const rel = relMatch[1].toLowerCase();
-  const href = hrefMatch ? hrefMatch[1] : '';
-
-  if (rel === 'manifest') {
-    html = html.replace(fullTag, () => '');
-    console.log('✅ Removed manifest link');
-    continue;
-  }
-
-  if (!isLocalPath(href)) continue;
-  const fullPath = path.join(rootDir, href);
-  if (!existsSync(fullPath)) {
-    console.warn(`⚠️  Missing asset: ${href} (skipped)`);
-    continue;
-  }
-
-  if (rel === 'stylesheet') {
-    const cssCode = (await readFile(fullPath, 'utf8')).replace(/<\/style>/gi, '<\\/style>');
-    html = html.replace(fullTag, () => `<style>\n${cssCode}\n</style>`);
-    console.log(`✅ Inlined stylesheet: ${href}`);
-  } else if (rel.includes('icon')) {
-    const base64 = (await readFile(fullPath)).toString('base64');
-    const dataUri = `data:${getMimeType(fullPath)};base64,${base64}`;
-    const updatedTag = fullTag.replace(href, () => dataUri);
-    html = html.replace(fullTag, () => updatedTag);
-    console.log(`✅ Inlined icon: ${href}`);
-  }
-}
-
-await writeFile(outputFile, html, 'utf8');
-console.log(`\n🎉 Generated up-to-date standalone file: ${path.basename(outputFile)}`);
+main();

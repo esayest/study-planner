@@ -26,26 +26,39 @@ const OPTIONAL_ASSETS = [
   './index-mobile-standalone.html'
 ];
 
+async function cleanRedirectedResponse(response) {
+  if (!response || !response.redirected) return response;
+  const body = await response.arrayBuffer();
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: new Headers(response.headers),
+  });
+}
+
+async function fetchAndCacheClean(cache, asset) {
+  const res = await fetch(new Request(asset, { cache: 'reload' }));
+  if (!res || !res.ok) throw new Error('Failed to fetch ' + asset + ' (' + (res ? res.status : 'no response') + ')');
+  const cleanRes = await cleanRedirectedResponse(res);
+  await cache.put(asset, cleanRes);
+}
+
 // مرحله نصب (Installation & Pre-caching)
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
-      // ۱. کش کردن فایل‌های حیاتی و اصلی: در صورت بروز هرگونه خطا در این مرحله،
-      // پرامیس ریجکت شده و نصب متوقف می‌شود تا سرویس‌ورکر و کش معتبر قبلی فعال باقی بماند.
-      await cache.addAll(CORE_ASSETS);
+      await Promise.all(CORE_ASSETS.map((asset) => fetchAndCacheClean(cache, asset)));
 
-      // ۲. کش کردن دارایی‌های اختیاری: با Promise.allSettled مدیریت می‌شود تا شکست آنها به هسته آسیب نزند
       if (OPTIONAL_ASSETS.length > 0) {
         await Promise.allSettled(
           OPTIONAL_ASSETS.map((asset) =>
-            cache.add(asset).catch((err) => {
+            fetchAndCacheClean(cache, asset).catch((err) => {
               console.warn('[SW] Optional asset pre-cache skipped:', asset, err);
             })
           )
         );
       }
 
-      // تنها پس از اطمینان کامل از ذخیره شدن دارایی‌های حیاتی، سرویس‌ورکر جدید آماده فعال‌سازی می‌شود
       await self.skipWaiting();
     })
   );
@@ -76,13 +89,26 @@ self.addEventListener('fetch', (event) => {
 
   // برای درخواست‌های ناوبری صفحه اصلی (HTML)، استراتژی Network-First جهت دریافت آنی تغییرات جدید
   if (event.request.mode === 'navigate') {
+    const rootPath = new URL('./', self.location).pathname;
+    const indexPath = new URL('./index.html', self.location).pathname;
+    const isShellRoute = url.pathname === rootPath || url.pathname === indexPath;
     event.respondWith(
       fetch(event.request).then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
+        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
           const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
+          event.waitUntil((async () => {
+            try {
+              const cache = await caches.open(CACHE_NAME);
+              const clean = await cleanRedirectedResponse(responseToCache);
+              if (isShellRoute) {
+                await cache.put('./', clean.clone());
+                await cache.put('./index.html', clean.clone());
+              }
+              await cache.put(event.request, clean);
+            } catch (err) {
+              console.warn('[SW] Navigate cache update failed:', err);
+            }
+          })());
         }
         return networkResponse;
       }).catch(async () => {
@@ -93,7 +119,7 @@ self.addEventListener('fetch', (event) => {
           (await caches.match('./'));
 
         if (cached) {
-          return cached;
+          return cleanRedirectedResponse(cached);
         }
 
         return new Response('در حالت آفلاین، نسخه ذخیره‌شده صفحه در دسترس نیست.', {
@@ -111,14 +137,14 @@ self.addEventListener('fetch', (event) => {
     caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) {
         // بازگردانی از کش و به‌روزرسانی نامحسوس در پس‌زمینه (Stale-While-Revalidate)
-        fetch(event.request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-            const responseToCache = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseToCache);
-            });
-          }
-        }).catch(() => {/* وضعیت آفلاین */});
+        event.waitUntil(
+          fetch(event.request).then(async (networkResponse) => {
+            if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+              const cache = await caches.open(CACHE_NAME);
+              await cache.put(event.request, await cleanRedirectedResponse(networkResponse));
+            }
+          }).catch(() => {/* وضعیت آفلاین */})
+        );
 
         return cachedResponse;
       }
@@ -130,9 +156,12 @@ self.addEventListener('fetch', (event) => {
         }
 
         const responseToCache = networkResponse.clone();
-        caches.open(CACHE_NAME).then((cache) => {
-          cache.put(event.request, responseToCache);
-        });
+        event.waitUntil((async () => {
+          try {
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put(event.request, await cleanRedirectedResponse(responseToCache));
+          } catch (err) {}
+        })());
 
         return networkResponse;
       }).catch(async () => {
