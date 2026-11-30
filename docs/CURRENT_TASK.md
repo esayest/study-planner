@@ -6,13 +6,52 @@
 
 ---
 
+# CURRENT_TASK.md
+
+> Single source of truth for the work currently authorized. Read this before touching code.
+> If this file says **IDLE**, **STOP**: do not edit, create, or delete application files until an
+> ACTIVE task with an explicit Allowed files list is defined.
+
+---
+
 ## Status: IDLE
 
-**Active task:** None
+**Last updated:** 2026-11-30
 
-No implementation task is currently authorized. Do not edit application files, install
-packages, or refactor code until this section is replaced with an active task definition.
+Task 021 completed. No active task. Do not edit application files until a new task with an
+explicit Allowed files list is authorized.
 
+---
+
+## How to use this file
+
+1. Replace the **Active task** section with exactly one task.
+2. List every file the agent may create or modify. Anything not listed is out of scope.
+3. State explicit acceptance criteria and the verification steps expected.
+4. Keep the task small enough to finish and verify in one pass.
+5. When the task is complete, move a one-line summary to **Completed** and set the status back
+   to **IDLE**.
+
+Rules:
+
+- One active task at a time.
+- Allowed files must be concrete paths (no broad globs such as `**/*`).
+- For `index.html` or `index-mobile-standalone.html`, name the **exact target functions**
+  under Allowed files as grep anchors, for example:
+  `` `index.html` — functions: `renderPlannerEditorHtml()`, `renderDayActionsSlotHtml()` ``.
+  Agents must not read either file in full.
+- Do not add dependencies unless the task explicitly says so.
+- Do not change public interfaces, data shapes, or print geometry unless the task requires it.
+- If the task conflicts with `docs/ARCHITECTURE.md`, stop and ask before proceeding.
+
+---
+
+## Completed
+
+- **Task 018** — Updated `setPlannerStartDay()` in `index.html` and `index-mobile-standalone.html` (plus `docs/ARCHITECTURE.md` §10) so changing the planner starting day rotates only the day labels while keeping study parts (`planner.blocks`) in their existing row positions and leaving `planner.hiddenDays` unchanged.
+- **Task 019** — Added the optional `جدول پیشروی کلاس‌ها` progress table (`report.showVideoClasses`, `report.videoClasses`, schema v2 migration) to the Tajrobi, Riyazi, and Ensani report editors and PDF previews in `index.html` and `index-mobile-standalone.html`, including add/edit/delete rows, field limits, `sanitizeHtml()`, Page 4 attachment when Farhangian is off, Page 5+ overflow splitting when it is on, `CACHE_NAME` bump, and `docs/ARCHITECTURE.md` updates.
+- **Task 020** — Fixed the mobile on-screen keyboard covering the editor in `index.html` and the regenerated `index-mobile-standalone.html`: `updateAppViewportHeight()` now detects the keyboard via `visualViewport`, toggles `body.keyboard-open` to collapse the navy `#app-header` (preserving the top safe area), and re-scrolls the focused field inside `#editor-content-panel`; `CACHE_NAME` bumped and `docs/ARCHITECTURE.md` §4/§13 updated.
+- **Task 021** — Released v1.1.36: updated `package.json`, `package-lock.json`, `README.md`, `AUTHOR.md`, `APP_VERSION`/`#app-version-badge` in `index.html`, regenerated `index-mobile-standalone.html`, and set `CACHE_NAME` to `study-planner-pwa-v1.1.36`; committed and pushed to `origin/main`.
 ---
 
 ## How to use this file
@@ -96,3 +135,4 @@ verification checklist.
 ## Completed
 
 - **Task 018** — Updated `setPlannerStartDay()` in `index.html` and `index-mobile-standalone.html` (plus `docs/ARCHITECTURE.md` §10) so changing the planner starting day rotates only the day labels while keeping study parts (`planner.blocks`) in their existing row positions and leaving `planner.hiddenDays` unchanged.
+- **Task 019** — Added the optional `جدول پیشروی کلاس‌ها` progress table (`report.showVideoClasses`, `report.videoClasses`, schema v2 migration) to the Tajrobi, Riyazi, and Ensani report editors and PDF previews in `index.html` and `index-mobile-standalone.html`, including add/edit/delete rows, field limits, `sanitizeHtml()`, Page 4 attachment when Farhangian is off, Page 5+ overflow splitting when it is on, `CACHE_NAME` bump, and `docs/ARCHITECTURE.md` updates.

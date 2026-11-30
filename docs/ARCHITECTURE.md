@@ -84,8 +84,12 @@ The file is intentionally monolithic. In order:
 1. **`<head>` bootstrap** — meta tags, manifest link, `js/tailwindcss.js`, `js/supabase.min.js`,
    and a small inline script that configures the Tailwind runtime via `tailwind.config`
    (`window.tailwind.config`): Dana/Peyda font families and the `academy` palette. The
-   viewport-height variable (`updateAppViewportHeight()`) and the DevTools keyboard-shortcut
-   guard live at the top of `<script id="custom-app-bundle">`, not in `<head>`.
+   viewport-height variable (`updateAppViewportHeight()`), the mobile on-screen keyboard
+   detection (`syncMobileKeyboardState()` / `ensureFocusedFieldVisible()`), and the DevTools
+   keyboard-shortcut guard live at the top of `<script id="custom-app-bundle">`, not in `<head>`.
+   While an editable field is focused and the visual viewport shrinks (keyboard open) on a
+   mobile layout, `body.keyboard-open` hides `#app-header` and the focused field is scrolled
+   into `#editor-content-panel`.
 2. **CSS block** (`<style id="custom-app-styles">`) — 12 base64 `@font-face` blocks (Dana
    400–900 and Peyda 400–900, ~900 KB of the ~1.1 MB file), typography scale, A4 page geometry,
    planner table layout, editor/preview chrome, auth screen, responsive breakpoints, and
@@ -120,7 +124,7 @@ The single source of truth is the module-scoped `appState` object. Shape:
 {
   meta: {
     id: "plan_<timestamp>",
-    schemaVersion: 1,
+    schemaVersion: 2,
     updatedAt: "ISO-8601",
     academicYear: "۱۴۰۵ - ۱۴۰۶",
     theme: "navy" | "pink"
@@ -142,6 +146,8 @@ The single source of truth is the module-scoped `appState` object. Shape:
   },
   report: {
     showFarhangian: true | false,
+    showVideoClasses: true | false,
+    videoClasses: [ { id, subject, source, progress } ],
     humanitiesProgress: { grade10, grade11, grade12, farhangian },
     tajrobiProgress:    { grade10, grade11, grade12, farhangian },
     riyaziProgress:     { grade10, grade11, grade12, farhangian },
@@ -152,13 +158,23 @@ The single source of truth is the module-scoped `appState` object. Shape:
 
 Key rules:
 
-- **Schema versioning:** `CURRENT_SCHEMA_VERSION` and the `MIGRATIONS` map. `migrateState()`
-  upgrades older payloads; `normalizeState()` validates/normalizes and fills defaults. Any state
-  shape change requires a new schema version + migration, and must keep old JSON imports working.
+- **Schema versioning:** `CURRENT_SCHEMA_VERSION` is `2` and the `MIGRATIONS` map contains a
+  `1 → 2` migration that adds `report.showVideoClasses: false` and `report.videoClasses: []`.
+  `migrateState()` upgrades older payloads; `normalizeState()` validates/normalizes and fills
+  defaults. Any state shape change requires a new schema version + migration, and must keep old
+  JSON imports working.
 - **Field of study drives page 4:** `student.fieldOfStudy` selects the report model
   (`tajrobiProgress`, `riyaziProgress`, or `humanitiesProgress`). Subject catalogs are constants
   (`TAJROBI_SUBJECTS`, `RIYAZI_SUBJECTS`, `HUMANITIES_SUBJECTS`) and progress rows use the shared
   shape `{ status, r1, r2, r3 }`.
+- **Optional Video Classes table:** `report.showVideoClasses` (default `false`) controls the
+  `پیشروی کلاس‌ها و منابع` table for Tajrobi, Riyazi, and Ensani reports. Rows use
+  `{ id, subject, source, progress }`, are capped at `MAX_VIDEO_CLASSES` (30), and are
+  normalized/truncated with `FIELD_MAX_LENGTHS.report.videoClass*`. Toggling the editor control
+  on seeds one blank row when the array is empty; toggling off preserves existing rows. With
+  Farhangian off the table attaches to the bottom of the final base report page; with Farhangian
+  on it starts on a new page. Overflow is split by `partitionVideoClassRows()` and
+  `checkAndFixReportDomOverflow()`.
 - **Planner day keys:** `sat`…`fri`, and `sat_2`…`fri_2` for days 8–14. `getOrderedDays()`
   computes the visible sequence from `startDay` + `dayCount`.
 - **Theme:** `meta.theme` selects the navy or pink palette through `getThemeConfig()`.
@@ -352,7 +368,9 @@ shared behavior as two separate edits, and verify both files if the task require
 Its inline `<script id="custom-app-bundle">` mirrors `index.html` closely, including Supabase
 sync, row-position-preserving `setPlannerStartDay()` (changing `startDay` rotates only the day
 labels, keeps every `planner.blocks` study part in its existing row position across all 14 day
-slots, and leaves `planner.hiddenDays` untouched), and `flushActiveStudentBeforeReset()`.
+slots, and leaves `planner.hiddenDays` untouched), `flushActiveStudentBeforeReset()`, and the
+optional video classes report table (`showVideoClasses`, `videoClasses`, editor toggle, and the
+Page 4/Page 5 preview renderers).
 **`npm run check` validates `index.html` only — not
 `index-mobile-standalone.html`** — so standalone edits need a separate syntax check and an exact
 diff against `index.html`.
@@ -397,7 +415,8 @@ See `AGENTS.md` → **Large File Protocol**.
 | State | `getInitialState()`, `normalizeState()`, `migrateState()`, `getSampleState()`, `validateState()` |
 | Editor | `switchTab()`, `renderEditorPanel()`, `renderCoverEditorHtml()`, `renderPlannerEditorHtml()`, `renderStudentEditorHtml()`, `renderReportEditorHtml()`, `setPlannerRowCount()`, `setPlannerDayCount()`, `setPlannerStartDay()`, `setPlannerNightRoutine()`, `toggleDayVisibility()` |
 | Preview | `renderPreviewPages()`, `requestPagePatch()`, `patchPreviewPage()`, `renderCoverPreviewPage()`, `renderPlannerPreviewPage()`, `renderSinglePlannerPageHtml()`, `renderStudentPreviewPage()`, `renderTajrobiReportPreview()`, `renderRiyaziReportPreview()`, `renderHumanitiesReportPreview()` |
-| Pagination | `splitTextAtWordBoundaries()`, `checkAndFixAllDomOverflow()`, greedy partition helpers |
+| Video classes report | `renderReportVideoClassesToggleHtml()`, `renderVideoClassesEditorHtml()`, `createEmptyVideoClass()`, `addVideoClassToReport()`, `removeVideoClassFromReport()`, `renderVideoClassesTableHtml()`, `renderVideoClassesPreviewPageHtml()`, `buildStreamReportPagesWithVideoClasses()`, `partitionVideoClassRows()`, `estimateVideoClassesTableHeight()` |
+| Pagination | `splitTextAtWordBoundaries()`, `checkAndFixAllDomOverflow()`, `checkAndFixReportDomOverflow()`, `partitionVideoClassRows()`, greedy partition helpers |
 | Print | `handlePrintPdf()` |
 | Storage | `saveCurrentToLocalStorage()`, `loadCurrentFromLocalStorage()`, `debouncedSaveToLocalStorage()`, `flushPendingSave()`, `flushCloudSync()`, `waitForInFlightCloudSync()`, `flushActiveStudentBeforeReset()` |
 | Import/export & reset | `handleImportJson()`, `handleExportJson()`, `handleNewPlan()`, `handleLoadSample()` |
@@ -425,10 +444,13 @@ Minimum verification for any change:
 2. `npm start` and open `http://localhost:3000`.
 3. Log in (or verify the auth gate still renders if credentials are unavailable).
 4. Exercise the affected editor tab(s) and confirm the live preview updates.
-5. Check print preview at A4 landscape; confirm no clipped/overflowing pages and hidden chrome.
-6. Reload and confirm the draft restores from `localStorage`.
-7. If cloud code changed, verify save/open/switch flows and the sync-status dot.
-8. If the service worker changed, bump `CACHE_NAME` and verify offline reload.
-9. Run `node --check scripts/serve.mjs` and `node --check sw.js` for standalone syntax checks.
+5. On a phone-sized viewport, focus an editor field and open the keyboard; the navy header must
+   collapse and the focused field must stay fully visible above the keyboard. Close the keyboard
+   and confirm the header returns.
+6. Check print preview at A4 landscape; confirm no clipped/overflowing pages and hidden chrome.
+7. Reload and confirm the draft restores from `localStorage`.
+8. If cloud code changed, verify save/open/switch flows and the sync-status dot.
+9. If the service worker changed, bump `CACHE_NAME` and verify offline reload.
+10. Run `node --check scripts/serve.mjs` and `node --check sw.js` for standalone syntax checks.
 
 If a task introduces a typecheck/lint/test command, update this section and `AGENTS.md`.
