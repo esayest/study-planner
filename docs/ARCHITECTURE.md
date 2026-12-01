@@ -174,7 +174,11 @@ Key rules:
   on seeds one blank row when the array is empty; toggling off preserves existing rows. With
   Farhangian off the table attaches to the bottom of the final base report page; with Farhangian
   on it starts on a new page. Overflow is split by `partitionVideoClassRows()` and
-  `checkAndFixReportDomOverflow()`.
+  `checkAndFixReportDomOverflow()`. When enabled, the page 4 editor selector also shows a
+  `کلاس‌ها` tab; selecting it hides the grade tables and shows only this editor table.
+- **Farhangian toggle default:** `report.showFarhangian` defaults to `false` for new plans and
+  payloads that omit it; saved drafts with an explicit `true` keep the Farhangian table on, and
+  the admin sample state sets it explicitly.
 - **Planner day keys:** `sat`…`fri`, and `sat_2`…`fri_2` for days 8–14. `getOrderedDays()`
   computes the visible sequence from `startDay` + `dayCount`.
 - **Theme:** `meta.theme` selects the navy or pink palette through `getThemeConfig()`.
@@ -423,6 +427,9 @@ See `AGENTS.md` → **Large File Protocol**.
 | Auth/cloud | `initSupabaseClient()`, `initAuthSystem()`, `loadWorkspaceForCurrentUser()`, `fetchStudentsList()`, `openStudentById()`, `createNewCloudStudent()`, `deleteCloudStudent()`, `callManageCounselors()`, `normalizeStudentNameKey()`, `findDuplicateStudentByName()`, `updateActiveStudentBarUI()` |
 | PWA | `initPWA()` |
 | UI helpers | `showToast()`, `showConfirmModal()`, `sanitizeHtml()`, `toPersianDigits()`, `setZoom()` |
+
+`renderStreamReportSetupHtml()` builds the page 4 grade selector for all three streams and adds
+the optional `کلاس‌ها` tab when video classes are enabled.
 
 ---
 

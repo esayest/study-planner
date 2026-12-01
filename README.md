@@ -1,9 +1,9 @@
 # سامانه هوشمند برنامه‌ریزی تحصیلی آکادمی دکتر فروتن کیا
-### Dr. Forootan Kia Study Planner — نسخه ۱.۱.۳۷ (Web & PWA Edition)
+### Dr. Forootan Kia Study Planner — نسخه ۱.۱.۴۱ (Web & PWA Edition)
 
 [![Live Web App](https://img.shields.io/badge/Web%20App-Online%20Platform-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](https://esayest.github.io/study-planner/)
 [![PWA Ready](https://img.shields.io/badge/PWA-Installable%20%26%20Offline-059669?style=for-the-badge&logo=pwa&logoColor=white)](https://esayest.github.io/study-planner/)
-[![Version](https://img.shields.io/badge/Version-1.1.37-blueviolet?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/Version-1.1.41-blueviolet?style=for-the-badge)](package.json)
 [![Database](https://img.shields.io/badge/Database-Supabase%20Cloud-3ecf8e?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber?style=for-the-badge)](LICENSE)
 

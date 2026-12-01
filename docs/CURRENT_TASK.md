@@ -16,9 +16,9 @@
 
 ## Status: IDLE
 
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-01
 
-Task 023 completed. No active task. Do not edit application files until a new task with an
+Task 027 completed. No active task. Do not edit application files until a new task with an
 explicit Allowed files list is authorized.
 
 ---
@@ -54,6 +54,10 @@ Rules:
 - **Task 021** — Released v1.1.36: updated `package.json`, `package-lock.json`, `README.md`, `AUTHOR.md`, `APP_VERSION`/`#app-version-badge` in `index.html`, regenerated `index-mobile-standalone.html`, and set `CACHE_NAME` to `study-planner-pwa-v1.1.36`; committed and pushed to `origin/main`.
 - **Task 022** — Removed the amber `اسکرول افقی جدول` hint pill from `renderStreamReportSetupHtml()` in `index.html` (shared by the Tajrobi, Riyazi, and Ensani report setups), regenerated `index-mobile-standalone.html`, and bumped `CACHE_NAME` to `study-planner-pwa-v1.1.37`; the planner's `اسکرول افقی پارت‌ها` pill is unchanged.
 - **Task 023** — Released v1.1.37: updated `package.json`, `package-lock.json`, `README.md`, `AUTHOR.md`, `APP_VERSION`/`#app-version-badge` in `index.html`, regenerated `index-mobile-standalone.html`, and kept `CACHE_NAME` at `study-planner-pwa-v1.1.37`; committed and pushed the release together with the Task 022 pill removal to `origin/main`.
+- **Task 024** — Added the conditional `کلاس‌ها` tab to the page 4 report table selector in `index.html` and `index-mobile-standalone.html`: it appears only while `report.showVideoClasses` is on, hides the grade / `همه` tables when selected, and falls back to `grade10` when the toggle is turned off; `docs/ARCHITECTURE.md` updated and `CACHE_NAME` bumped to `study-planner-pwa-v1.1.38`.
+- **Task 025** — Moved the conditional `کلاس‌ها` tab immediately before `همه` in `renderStreamReportSetupHtml()` in `index.html` and `index-mobile-standalone.html`; behavior is unchanged and `CACHE_NAME` was bumped to `study-planner-pwa-v1.1.39`.
+- **Task 026** — Changed `getInitialState().report.showFarhangian` to `false` in `index.html` and `index-mobile-standalone.html` so new plans start with the Farhangian table off; drafts with an explicit `true` and the admin sample remain unchanged, `docs/ARCHITECTURE.md` updated, and `CACHE_NAME` bumped to `study-planner-pwa-v1.1.40`.
+- **Task 027** — Released v1.1.41: updated `package.json`, `package-lock.json`, `README.md`, `AUTHOR.md`, `APP_VERSION`/`#app-version-badge` in both HTML files, and the `sw.js` header/`CACHE_NAME`; committed the release together with the Task 024–026 changes and pushed to `origin/main`.
 ---
 
 ## How to use this file

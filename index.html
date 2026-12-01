@@ -2060,7 +2060,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         <div>
           <div class="flex items-center gap-1.5 sm:gap-2">
             <h1 class="text-sm sm:text-base font-bold text-white tracking-wide">سامانه برنامه‌ریزی</h1>
-            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">۱.۱.۳۷</span>
+            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">۱.۱.۴۱</span>
           </div>
           <p class="text-[10px] sm:text-xs text-slate-400 font-medium hidden sm:block">آکادمی مشاوره دکتر فروتن کیا</p>
         </div>
@@ -2560,7 +2560,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '1.1.37';
+  const APP_VERSION = '1.1.41';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {
@@ -4022,7 +4022,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         blocks: blocks,
       },
       report: {
-        showFarhangian: true,
+        showFarhangian: false,
         showVideoClasses: false,
         videoClasses: [],
         humanitiesProgress: getInitialHumanitiesProgress(),
@@ -8865,6 +8865,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       farhangian: 'فرهنگیان',
       all: 'همه',
     };
+    const videoClassesEnabled = showVideoClasses === undefined ? isVideoClassesEnabled(appState) : Boolean(showVideoClasses);
 
     const items = [
       ...grades.map(g => ({
@@ -8878,6 +8879,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         label: shortLabels.farhangian,
         fullLabel: 'کنکور فرهنگیان (۴ درس)',
         activeCls: 'bg-emerald-600 text-white shadow-xs',
+      }] : []),
+      ...(videoClassesEnabled ? [{
+        key: 'classes',
+        label: 'کلاس‌ها',
+        fullLabel: 'پیشروی کلاس‌ها و منابع',
+        activeCls: 'bg-indigo-600 text-white shadow-xs',
       }] : []),
       {
         key: 'all',
@@ -8906,7 +8913,6 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       `;
     }).join('');
 
-    const videoClassesEnabled = showVideoClasses === undefined ? isVideoClassesEnabled(appState) : Boolean(showVideoClasses);
     return `
       <div class="space-y-2 sm:space-y-3">
         <!-- نوار فشرده انتخاب پایه و تنظیمات کارنامه (بهینه‌شده برای موبایل و دسکتاپ) -->
@@ -8923,7 +8929,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         </div>
 
         <!-- جدول ویرایش پایه انتخابی -->
-        ${tablesHtml}
+        ${activeGrade === 'classes' && videoClassesEnabled ? '' : tablesHtml}
 
         <!-- ویرایشگر اختیاری پیشروی کلاس‌ها -->
         ${renderVideoClassesEditorHtml()}
@@ -8934,6 +8940,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   function renderTajrobiReportEditorHtml() {
     const showFarhangian = isFarhangianEnabled(appState);
     if (!showFarhangian && tajrobiEditorActiveGrade === 'farhangian') {
+      tajrobiEditorActiveGrade = 'grade10';
+    }
+    if (!isVideoClassesEnabled(appState) && tajrobiEditorActiveGrade === 'classes') {
       tajrobiEditorActiveGrade = 'grade10';
     }
     let tablesHtml = '';
@@ -9083,6 +9092,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   function renderRiyaziReportEditorHtml() {
     const showFarhangian = isFarhangianEnabled(appState);
     if (!showFarhangian && riyaziEditorActiveGrade === 'farhangian') {
+      riyaziEditorActiveGrade = 'grade10';
+    }
+    if (!isVideoClassesEnabled(appState) && riyaziEditorActiveGrade === 'classes') {
       riyaziEditorActiveGrade = 'grade10';
     }
     let tablesHtml = '';
@@ -9296,6 +9308,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (!showFarhangian && humanitiesEditorActiveGrade === 'farhangian') {
       humanitiesEditorActiveGrade = 'grade10';
     }
+    if (!isVideoClassesEnabled(appState) && humanitiesEditorActiveGrade === 'classes') {
+      humanitiesEditorActiveGrade = 'grade10';
+    }
     let tablesHtml = '';
     if (humanitiesEditorActiveGrade === 'all') {
       tablesHtml = `
@@ -9360,6 +9375,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         }
         if (enabled && appState.report.videoClasses.length === 0) {
           appState.report.videoClasses.push(createEmptyVideoClass());
+        }
+        if (!enabled) {
+          if (humanitiesEditorActiveGrade === 'classes') humanitiesEditorActiveGrade = 'grade10';
+          if (tajrobiEditorActiveGrade === 'classes') tajrobiEditorActiveGrade = 'grade10';
+          if (riyaziEditorActiveGrade === 'classes') riyaziEditorActiveGrade = 'grade10';
         }
         resetReportBudgets();
         renderEditorPanel();
