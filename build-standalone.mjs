@@ -14,6 +14,7 @@ const outputFile = path.resolve(process.cwd(), getFlagValue('--output', 'index-m
 const inputDir = path.dirname(inputFile);
 
 const MIME_BY_EXT = {
+  '.woff2': 'font/woff2',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -180,10 +181,50 @@ function main() {
     return fullMatch.replace(hrefMatch[0], () => `href="${dataUri}"`);
   });
 
-  // 3. Apply mobile file:// / content:// compatibility hardening
+  // 3. Re-inline local font/logo references so the standalone file stays fully self-contained
+  //    (index.html loads these from assets/ to keep the HTML small)
+  const INLINEABLE_EXT = /\.(?:woff2|png|jpe?g|webp|svg)$/i;
+
+  const inlineLocalAsset = (ref, label) => {
+    const assetPath = path.resolve(inputDir, ref);
+    if (!fs.existsSync(assetPath)) {
+      console.error(`[ABORTED] Missing required asset: ${ref}`);
+      process.exit(1);
+    }
+    const mime = MIME_BY_EXT[path.extname(assetPath).toLowerCase()] || 'application/octet-stream';
+    const b64 = fs.readFileSync(assetPath).toString('base64');
+    console.log(`[INLINED ${label}] ${ref} (${(b64.length / 1024).toFixed(1)} KB)`);
+    return `data:${mime};base64,${b64}`;
+  };
+
+  html = html.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (fullMatch, _quote, ref) => {
+    if (isRemoteOrData(ref) || !INLINEABLE_EXT.test(ref)) return fullMatch;
+    return `url('${inlineLocalAsset(ref, 'FONT')}')`;
+  });
+
+  const inlinedFontCount = (html.match(/data:font\/woff2;base64,/g) || []).length;
+  if (inlinedFontCount !== 8) {
+    console.error(`[ABORTED] Expected 8 inlined @font-face payloads, found ${inlinedFontCount}.`);
+    process.exit(1);
+  }
+
+  html = html.replace(
+    /(const DARK_LOGO_SRC = ")([^"]+)(";)/,
+    (fullMatch, before, ref, after) => {
+      if (isRemoteOrData(ref)) return fullMatch;
+      return before + inlineLocalAsset(ref, 'LOGO') + after;
+    }
+  );
+
+  if (!/const DARK_LOGO_SRC = "data:image\//.test(html)) {
+    console.error('[ABORTED] Could not inline the dark logo into DARK_LOGO_SRC.');
+    process.exit(1);
+  }
+
+  // 4. Apply mobile file:// / content:// compatibility hardening
   html = applyStandaloneHardening(html);
 
-  // 4. Verify embedded app bundle syntax
+  // 5. Verify embedded app bundle syntax
   const bundleMatch = html.match(/<script id="custom-app-bundle">([\s\S]*?)<\/script>/);
   if (!bundleMatch) {
     console.error('[ABORTED] Could not locate <script id="custom-app-bundle">.');

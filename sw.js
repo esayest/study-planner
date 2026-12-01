@@ -5,7 +5,7 @@
  * نسخه: 1.1.41
  */
 
-const CACHE_NAME = 'study-planner-pwa-v1.1.41';
+const CACHE_NAME = 'study-planner-pwa-v1.1.46';
 
 // فایل‌های حیاتی مورد نیاز برنامه در حالت آفلاین
 const CORE_ASSETS = [
@@ -18,7 +18,18 @@ const CORE_ASSETS = [
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-512.png',
   './assets/icons/apple-touch-icon.png',
-  './assets/icons/favicon-32.png'
+  './assets/icons/favicon-32.png',
+  // فونت‌های دانا و پیدا (از assets بارگذاری می‌شوند تا حجم index.html کاهش یابد)
+  './assets/fonts/dana-regular.woff2',
+  './assets/fonts/dana-medium.woff2',
+  './assets/fonts/dana-demibold.woff2',
+  './assets/fonts/dana-bold.woff2',
+  './assets/fonts/PeydaWeb-Regular.woff2',
+  './assets/fonts/PeydaWeb-Medium.woff2',
+  './assets/fonts/PeydaWeb-SemiBold.woff2',
+  './assets/fonts/PeydaWeb-Bold.woff2',
+  // آرم تیره صفحه جلد گزارش
+  './assets/academy-logo-dark-transparent.png'
 ];
 
 // فایل‌های کمکی و اختیاری (شکست کش این موارد مانع کارکرد هسته نمی‌شود)

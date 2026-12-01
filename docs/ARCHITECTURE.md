@@ -3,24 +3,32 @@
 Architecture reference for agents working in this repository. Read this together with
 `docs/CURRENT_TASK.md` before changing code.
 
+**Current release:** `1.1.41` · **Schema:** `2` · **Service-worker cache:**
+`study-planner-pwa-v1.1.43`.
+
 ---
 
 ## 1. What this project is
 
-A Persian (RTL) study-planner web application for **Dr. Forootan Kia Academy**. Counselors
-fill in student information and study schedules, then print or save a **4-page A4 landscape
-(297mm × 210mm) booklet** as vector PDF via the browser print dialog.
+A Persian (RTL) study-planner web application for **Dr. Forootan Kia Academy**. Counselors fill
+in student information and study schedules, then print or save a **4-page A4 landscape
+(297mm × 210mm) booklet** as vector PDF via the browser print dialog. Content that exceeds a
+base page is continued onto automatically generated continuation pages.
 
 Core properties:
 
-- **Vanilla JavaScript (ES6+)** — no React/Vue/Angular, no bundler, no build step.
-- **Static hosting** — the app is plain HTML/CSS/JS served as-is (GitHub Pages in production).
+- **Vanilla JavaScript (ES6+)** — no React/Vue/Angular, no bundler, no build step in the
+  browser.
+- **Static hosting** — plain HTML/CSS/JS served as-is (GitHub Pages in production).
 - **Offline-first PWA** — installable, service-worker cached, self-hosted fonts and libraries.
-- **Persian/RTL** — all UI copy is Persian; layout, typography, and digit conversion are RTL-aware.
+- **Persian/RTL** — all UI copy is Persian; layout, typography, and digit conversion are
+  RTL-aware.
 - **Cloud sync** — Supabase Auth + Postgres, with `localStorage` as the local cache/draft layer.
 
-There is no backend code in this repository. The only server-side pieces are Supabase
-(hosted) and a tiny zero-dependency Node static file server for local development.
+There is no backend code in this repository. The only server-side pieces are Supabase (hosted)
+and a tiny zero-dependency Node static file server for local development. A Node helper
+(`build-standalone.mjs`) generates the mobile single-file build, but the web app itself has no
+build step.
 
 ---
 
@@ -29,13 +37,14 @@ There is no backend code in this repository. The only server-side pieces are Sup
 ```text
 ┌──────────────────────────── Browser ────────────────────────────┐
 │  index.html                                                     │
-│   ├─ CSS (fonts, A4 page geometry, print rules, responsive UI)   │
+│   ├─ CSS (8 inline fonts, A4 geometry, print rules, responsive) │
 │   ├─ Markup (auth overlay, header, editor panel, preview panel)  │
 │   └─ Inline app bundle (all application logic)                   │
 │        ├─ js/tailwindcss.js   (self-hosted Tailwind runtime)     │
 │        └─ js/supabase.min.js  (Supabase JS client, UMD)          │
 │                                                                  │
 │  localStorage: draft, active student, dirty flag, profile cache  │
+│  sessionStorage: auth persistence mode, last mobile view         │
 │  Service worker (sw.js): app-shell + asset cache                 │
 └───────────────┬──────────────────────────────┬───────────────────┘
                 │                              │
@@ -44,12 +53,16 @@ There is no backend code in this repository. The only server-side pieces are Sup
      username → <user>@forootan.local   profiles, students
                 │
                 ▼
-     Supabase Edge Function: manage-counselors (admin only)
+     Supabase Edge Functions: manage-counselors (admin), legacy-login
 ```
 
 Local development: `scripts/serve.mjs` serves the repository over HTTP on `127.0.0.1:3000`.
 Production: `.github/workflows/deploy-pages.yml` publishes the repository root to GitHub Pages
 on pushes to `main`.
+
+Optional build-time helper: `node build-standalone.mjs` reads `index.html` and writes
+`index-mobile-standalone.html` with the libraries, icons, and mobile WebView hardening embedded.
+It is not run by npm scripts or CI.
 
 ---
 
@@ -57,23 +70,34 @@ on pushes to `main`.
 
 | Path | Role |
 | :--- | :--- |
-| `index.html` | **Main application.** ~1.1 MB single file: CSS (including ~900 KB of base64 `@font-face` blocks), markup, and the entire inline app bundle. |
-| `index-mobile-standalone.html` | **Separate mobile build.** ~1.8 MB self-contained file with libraries embedded. It does **not** share code with `index.html`; changes must be mirrored deliberately. |
-| `sw.js` | Service worker: pre-cache, navigation network-first, static assets cache-first + revalidate. |
-| `manifest.json` | PWA manifest (name, icons, RTL, standalone display). |
+| `index.html` | **Main application.** ~663,000 bytes / ~14,700 lines: CSS (8 `@font-face` rules loading
+   `assets/fonts/*.woff2` instead of base64 payloads), markup, and the entire inline app bundle. |
+| `index-mobile-standalone.html` | **Generated mobile build.** ~1,744,000 bytes / ~14,850 lines, self-contained with
+   Tailwind/Supabase/icons/fonts/logo embedded from `assets/`. Produced from `index.html` by
+   `build-standalone.mjs`; checked in and not regenerated automatically. |
+| `build-standalone.mjs` | Zero-dependency Node generator for the mobile build (inline libraries/icons,
+   re-inline `assets/fonts/*.woff2` and the dark logo into base64, remove manifest link,
+   mobile hardening, bundle syntax check). |
+| `sw.js` | Service worker: pre-cache (now includes the 8 fonts and the dark logo),
+   navigation network-first, static assets cache-first + revalidate. |
+| `manifest.json` | PWA manifest (name, icons, RTL, standalone display, theme color). |
 | `js/tailwindcss.js` | Self-hosted Tailwind runtime used by `index.html`. Do not edit. |
 | `js/supabase.min.js` | Self-hosted Supabase JS client used by `index.html`. Do not edit. |
-| `scripts/serve.mjs` | Zero-dependency static server (`npm start` / `npm run dev`). |
+| `scripts/serve.mjs` | Zero-dependency static server (`npm start` / `npm run dev` / `npm run serve`). |
 | `scripts/check.mjs` | Zero-dependency syntax validator (`npm run check`) for JSON, JS/MJS, and inline scripts in `index.html`. |
-| `assets/fonts/` | Dana, Peyda, Estedad WOFF2 source files. Currently **not** loaded at runtime: `index.html` embeds Dana/Peyda as base64 and `sw.js` does not pre-cache this folder. |
+| `assets/fonts/` | Dana, Peyda, Estedad WOFF2 source files. Loaded at runtime by `index.html`'s `@font-face`
+   rules (Dana/Peyda regular→bold weights); `sw.js` pre-caches the 8 used faces plus
+   `academy-logo-dark-transparent.png`. Estedad and italic Dana faces remain unused/uncached. |
 | `assets/icons/` | PWA icons and favicons. |
-| `assets/*.png` | Academy logos (light/dark, transparent variants). |
+| `assets/*.png` | Academy logos (light/dark, transparent variants) and the app icon. |
 | `.github/workflows/deploy-pages.yml` | GitHub Pages deployment. |
+| `package.json` / `package-lock.json` | Name, version, ESM mode, and the four local scripts; no dependencies. |
 | `README.md` | User-facing Persian documentation and feature list. |
 | `AUTHOR.md` | Authorship and rights document. |
 | `AGENTS.md` | Agent guardrails (workflow rules and required verification). |
 | `docs/ARCHITECTURE.md` | This document. |
-| `docs/CURRENT_TASK.md` | The single active task and its allowed file list. |
+| `docs/CURRENT_TASK.md` | The single active task and its allowed file list, plus completed-task history. |
+| `LICENSE` | MIT license. |
 
 ---
 
@@ -87,30 +111,39 @@ The file is intentionally monolithic. In order:
    viewport-height variable (`updateAppViewportHeight()`), the mobile on-screen keyboard
    detection (`syncMobileKeyboardState()` / `ensureFocusedFieldVisible()`), and the DevTools
    keyboard-shortcut guard live at the top of `<script id="custom-app-bundle">`, not in `<head>`.
-   While an editable field is focused and the visual viewport shrinks (keyboard open) on a
+   While an editable field is focused and the visual viewport shrinks by more than ~140 px on a
    mobile layout, `body.keyboard-open` hides `#app-header` and the focused field is scrolled
-   into `#editor-content-panel`.
-2. **CSS block** (`<style id="custom-app-styles">`) — 12 base64 `@font-face` blocks (Dana
-   400–900 and Peyda 400–900, ~900 KB of the ~1.1 MB file), typography scale, A4 page geometry,
-   planner table layout, editor/preview chrome, auth screen, responsive breakpoints, and
-   `@media print`. `index.html` does not load from `assets/fonts/`.
+   into `#editor-content-panel`. Mobile layout is `innerWidth < 1024` (`isMobileLayout()`);
+   `maxMobileViewportHeight` is reset on orientation change.
+2. **CSS block** (`<style id="custom-app-styles">`) — **8** `@font-face` rules that load Dana
+   400/500/600/700 and Peyda 400/500/600/700 from `assets/fonts/*.woff2` (~55 KB style block;
+   the fonts are files, not payloads), typography scale, A4 page geometry, planner table layout,
+   editor/preview chrome, auth screen, responsive breakpoints, and `@media print`.
+   The A4 page is `297mm × 210mm`; `@page` is `A4 landscape` with `margin: 0`.
 3. **Markup**
    - `#auth-login-overlay` — full-screen login gate.
-   - `#app-header` — branding, version badge, cloud status, new plan, JSON import/export,
-     PWA install, print button, mobile editor/preview toggle.
+   - `#app-header` — branding, version badge, cloud status, admin counselors button, new plan,
+     admin sample data, JSON import/export, PWA install, print button, and (below `lg`) the
+     mobile editor/preview toggle bar.
    - `#main-app-container`
      - `#editor-panel-wrapper` — four editor tabs (`cover`, `planner`, `student`, `report`),
-       active-student/sync bar, and `#editor-content-panel` (rendered dynamically).
-     - `#preview-panel-wrapper` — zoom/navigation toolbar and `#pdf-pages-wrapper`
-       (the live A4 preview).
-   - `#students-manager-modal`, `#admin-counselors-modal`, `#toast-container`.
+       active-student/sync bar, editor fullscreen control, and `#editor-content-panel`
+       (rendered dynamically).
+     - `#preview-panel-wrapper` — zoom toolbar (`#preview-toolbar`: zoom in/out, percentage,
+       auto-fit) and `#pdf-pages-wrapper` (the live A4 preview).
+   - `#students-manager-modal` — cloud-facing student list, search, filter, create/save/delete.
+   - `#admin-counselors-modal` — admin-only counselor management.
+   - `#toast-container`.
 4. **`<script id="custom-app-bundle">`** — all application logic, wrapped in an IIFE with
-   `'use strict'`. It starts with `updateAppViewportHeight()` and the DevTools `keydown` guard,
+   `'use strict'`. It starts with the viewport helpers and the DevTools `keydown` guard,
    embeds `EMBEDDED_DARK_LOGO` as a base64 PNG, and exposes a debug/test surface on
-   `window.StudyPlannerApp`. Roughly in order: helpers and constants → Persian digit/date
-   utilities → schema and migrations → sample data → storage → editor renderers →
-   clipboard/undo/fullscreen → preview renderers → pagination and overflow correction → print
-   pipeline → PWA → Supabase/auth → init.
+   `window.StudyPlannerApp` (`getState`, `setState`, `renderAll`, `validateState`,
+   `normalizeState`, `migrateState`, `fieldMaxLengths`, `patchPreviewPage`, `switchTab`,
+   `flushPendingSave`, storage/overflow helpers, and the schema version). Roughly in order:
+   helpers and constants → layout/viewport → Persian digit/date utilities → schema and
+   migrations → sample data → storage → editor renderers → clipboard/undo/fullscreen →
+   preview renderers → pagination and overflow correction → print pipeline → PWA →
+   Supabase/auth → init.
 
 When navigating, search for function names (section 12) rather than relying on line numbers.
 
@@ -126,7 +159,7 @@ The single source of truth is the module-scoped `appState` object. Shape:
     id: "plan_<timestamp>",
     schemaVersion: 2,
     updatedAt: "ISO-8601",
-    academicYear: "۱۴۰۵ - ۱۴۰۶",
+    academicYear: getDefaultAcademicYear(), // e.g. "۱۴۰۵ - ۱۴۰۶"
     theme: "navy" | "pink"
   },
   student: {
@@ -158,32 +191,47 @@ The single source of truth is the module-scoped `appState` object. Shape:
 
 Key rules:
 
-- **Schema versioning:** `CURRENT_SCHEMA_VERSION` is `2` and the `MIGRATIONS` map contains a
-  `1 → 2` migration that adds `report.showVideoClasses: false` and `report.videoClasses: []`.
+- **Schema versioning:** `CURRENT_SCHEMA_VERSION` is `2`. `MIGRATIONS` contains a `0 → 1`
+  normalization step (legacy student names, hidden days, Persian/legacy subject keys) and a
+  `1 → 2` step that adds `report.showVideoClasses: false` and `report.videoClasses: []`.
   `migrateState()` upgrades older payloads; `normalizeState()` validates/normalizes and fills
   defaults. Any state shape change requires a new schema version + migration, and must keep old
   JSON imports working.
 - **Field of study drives page 4:** `student.fieldOfStudy` selects the report model
   (`tajrobiProgress`, `riyaziProgress`, or `humanitiesProgress`). Subject catalogs are constants
   (`TAJROBI_SUBJECTS`, `RIYAZI_SUBJECTS`, `HUMANITIES_SUBJECTS`) and progress rows use the shared
-  shape `{ status, r1, r2, r3 }`.
+  shape `{ status, r1, r2, r3 }` (`PROGRESS_ROW_FIELDS`). Other fields fall back to
+  `renderGeneralReportEditorHtml()` / `renderGeneralReportPreview()`.
 - **Optional Video Classes table:** `report.showVideoClasses` (default `false`) controls the
   `پیشروی کلاس‌ها و منابع` table for Tajrobi, Riyazi, and Ensani reports. Rows use
   `{ id, subject, source, progress }`, are capped at `MAX_VIDEO_CLASSES` (30), and are
-  normalized/truncated with `FIELD_MAX_LENGTHS.report.videoClass*`. Toggling the editor control
-  on seeds one blank row when the array is empty; toggling off preserves existing rows. With
-  Farhangian off the table attaches to the bottom of the final base report page; with Farhangian
-  on it starts on a new page. Overflow is split by `partitionVideoClassRows()` and
-  `checkAndFixReportDomOverflow()`. When enabled, the page 4 editor selector also shows a
-  `کلاس‌ها` tab; selecting it hides the grade tables and shows only this editor table.
-- **Farhangian toggle default:** `report.showFarhangian` defaults to `false` for new plans and
-  payloads that omit it; saved drafts with an explicit `true` keep the Farhangian table on, and
-  the admin sample state sets it explicitly.
-- **Planner day keys:** `sat`…`fri`, and `sat_2`…`fri_2` for days 8–14. `getOrderedDays()`
-  computes the visible sequence from `startDay` + `dayCount`.
+  normalized/truncated with `FIELD_MAX_LENGTHS.report.videoClass*` (120 / 180 / 600). Toggling
+  the editor control on seeds one blank row when the array is empty; toggling off preserves
+  existing rows and resets a selected `classes` tab to `grade10`. When enabled, the page 4
+  editor selector shows a `کلاس‌ها` tab immediately before `همه`; selecting it hides the grade
+  tables and shows only this editor table. In preview, the table tries to attach to the bottom
+  of the final base report page when Farhangian is off and space permits; otherwise it starts
+  on a new page. Overflow is split by `partitionVideoClassRows()` and
+  `checkAndFixReportDomOverflow()`, and rendered by `renderVideoClassesPreviewPageHtml()`.
+- **Farhangian toggle default:** `report.showFarhangian` defaults to `false` for new plans;
+  normalization honors an explicit `showFarhangian` (or legacy `hasFarhangian`) and otherwise
+  uses that default. Saved drafts with `true` keep the Farhangian table on, and the admin sample
+  state sets it explicitly. `isFarhangianEnabled()` treats only an explicit `false` as off.
+- **Planner day keys:** `sat`…`fri`, and `sat_2`…`fri_2` for days 8–14
+  (`ALL_PLANNER_DAY_KEYS`). `getOrderedDays()` computes the visible sequence from `startDay` +
+  `dayCount`. `setPlannerStartDay()` rotates only the day labels: it keeps each study part's
+  cell in its existing row position across the 14 day slots, leaves `planner.hiddenDays`
+  untouched, and clears measured-height caches/budgets.
 - **Theme:** `meta.theme` selects the navy or pink palette through `getThemeConfig()`.
 - **Defaults:** `getInitialState()` for a blank plan; `getSampleState()` for the admin-only
   sample data button.
+- **Field limits:** `FIELD_MAX_LENGTHS` is the single source of truth for caps;
+  `truncateWithWarning()` reports truncations. Some report fields are deliberately `Infinity`
+  (book name/topics/notes and progress cells); do not assume every field has a cap.
+- **JSON import hardening:** `handleImportJson()` enforces a 2 MB file / 2,000,000-character
+  limit, strips `__proto__` / `constructor` / `prototype` keys during `JSON.parse`, unwraps
+  array/legacy payloads with `extractImportPayload()`, and normalizes through
+  `normalizeState()`.
 
 ---
 
@@ -200,10 +248,13 @@ reserve `renderAll()` for full state replacements (load, import, reset, theme sw
 | `cover` (page 1) | `renderCoverEditorHtml()` |
 | `planner` (page 2) | `renderPlannerEditorHtml()` + part/day header helpers |
 | `student` (page 3) | `renderStudentEditorHtml()` |
-| `report` (page 4) | `renderReportEditorHtml()` → field-specific report editors |
+| `report` (page 4) | `renderReportEditorHtml()` → `renderTajrobiReportEditorHtml()`, `renderRiyaziReportEditorHtml()`, `renderHumanitiesReportEditorHtml()`, or `renderGeneralReportEditorHtml()` |
 
-`switchTab()` toggles the tab buttons and calls `renderEditorPanel()`.
-`renderAll()` refreshes both the editor and the preview.
+`switchTab()` toggles the tab buttons and calls `renderEditorPanel()`. `renderAll()` refreshes
+both the editor and the preview. The report tab is built around a compact `report-setup-bar`:
+grade/view tabs (`دهم`, `یازدهم`, `دوازدهم`, optional `فرهنگیان`, optional `کلاس‌ها`, `همه`)
+plus the Farhangian and video-classes toggles. `renderStreamReportSetupHtml()` is shared by the
+three stream editors and decides whether the `کلاس‌ها` tab is present.
 
 ### Preview (right panel)
 
@@ -211,29 +262,33 @@ reserve `renderAll()` for full state replacements (load, import, reset, theme sw
 
 1. `renderCoverPreviewPage()` — page 1.
 2. `renderPlannerPreviewPage()` — page 2; splits days into multiple pages when needed via
-   `renderSinglePlannerPageHtml()`.
+   `partitionPlannerDays()` / `renderSinglePlannerPageHtml()`.
 3. `renderStudentPreviewPage()` — page 3; notes are split at word boundaries
    (`splitTextAtWordBoundaries`) and continued onto extra pages.
-4. Report preview — dispatches by field:
+4. Report preview — `renderReportPreviewPage()` dispatches by field:
    - `renderTajrobiReportPreview()`
    - `renderRiyaziReportPreview()`
    - `renderHumanitiesReportPreview()`
    - `renderGeneralReportPreview()` for other fields.
-   Large subject matrices are split with greedy partitioning and continuation pages.
+   Large subject matrices are split with greedy partitioning and continuation pages;
+   `buildStreamReportPagesWithVideoClasses()` adds the optional video-classes table/pages.
 
 ### Incremental preview updates
 
 Live edits call `requestPagePatch('cover' | 'planner' | 'student' | 'report')` instead of
 re-rendering every page. Requests are collected in a `Set` and flushed once per frame via
 `requestAnimationFrame` (16 ms `setTimeout` fallback); `patchPreviewPage(pageKey)` re-renders
-only the matching `.page-*` block and re-runs that page's overflow correction. When the preview
-is not visible (mobile editor view or PC editor fullscreen), the patch is deferred with
-`previewIsDirty` and applied when the preview is shown again. An empty or not-yet-rendered
-container falls back to `renderPreviewPages()`.
+only the matching `.page-*` block (`.page-cover`, `.page-planner`, `.page-student`,
+`.page-report`) and re-runs the relevant overflow correction (planner, student, or report; the
+cover has none). When the preview is not visible
+(mobile editor view or PC editor fullscreen), the patch is deferred with `previewIsDirty` and
+applied when the preview is shown again. An empty or not-yet-rendered container falls back to
+`renderPreviewPages()`.
 
 Overflow handling: `checkAndFixAllDomOverflow()` detects content that exceeds an A4 page,
 triggers re-pagination, and is also run after fonts load and on resize. Row heights are measured
-and cached (`STORAGE_KEY_MEASURED_HEIGHTS`) to keep the editor and preview tables aligned.
+and cached (`STORAGE_KEY_MEASURED_HEIGHTS`) to keep the editor and preview tables aligned; the
+cache is cleared when state structures that affect row heights change.
 
 ### Print / PDF
 
@@ -242,12 +297,13 @@ and cached (`STORAGE_KEY_MEASURED_HEIGHTS`) to keep the editor and preview table
 1. Calls `flushPendingSave()`, validates with `validateState()` (aborting on errors, warning on
    warnings), and temporarily sets `document.title` to `<studentName> <latinWeek>` so the PDF
    filename is suggested from the student and week.
-2. Adds `body.is-printing`, forces the desktop preview layout, calls `renderPreviewPages()`,
-   waits 350 ms, then runs `checkAndFixAllDomOverflow()`.
+2. Adds `body.is-printing` and `html.is-printing` (overriding the PC editor-fullscreen layout
+   and showing the preview), calls `renderPreviewPages()`, waits 350 ms, then runs
+   `checkAndFixAllDomOverflow()`.
 3. Calls `window.print()`; the `@media print` rules hide all chrome (`.no-print`) and output
    exactly `297mm × 210mm` pages with zero margins.
-4. Cleans up on `afterprint` (plus pointer/keydown interaction detection and a safety fallback),
-   restoring zoom, mobile view, and `document.title`.
+4. Cleans up on `afterprint` (plus pointer/keydown interaction detection and a 60 s safety
+   fallback), restoring zoom, mobile view, and `document.title`.
 
 Text remains selectable/searchable in the PDF because printing is pure CSS, not canvas.
 
@@ -257,19 +313,24 @@ Text remains selectable/searchable in the PDF because printing is pure CSS, not 
 
 ### Local storage
 
-Keys are scoped by the authenticated Supabase user id where relevant:
+Keys marked `<uid>` are scoped by the authenticated Supabase user id (`getScopedStorageKey()`
+appends `_<uid>` when logged in; unscoped fallbacks are used when there is no session). Global
+keys such as the height cache and corrupt-JSON backup are never scoped.
 
 | Key | Purpose |
 | :--- | :--- |
 | `forootan_kia_current_plan_<uid>` | Full `appState` draft (JSON). |
 | `forootan_kia_active_student_<uid>` | Currently open `students.id`. |
 | `forootan_kia_active_student_name_<uid>` | Original `full_name` of the opened student; detects a renamed active student. |
+| `forootan_kia_active_student_counselor_<uid>` | Counselor id associated with the opened student (filter/ownership context). |
 | `forootan_kia_dirty_cloud_<uid>` | `"1"` when local edits await cloud sync. |
 | `forootan_kia_profile_<uid>` | Cached `profiles` row. |
 | `forootan_kia_measured_heights_v3` | Table row-height measurement cache. |
 | `forootan_kia_corrupt_backup_<timestamp>` | Emergency raw backup of unparsable JSON. |
-| `forootan_auth_persist_mode` | `"local"` or `"session"` auth persistence. |
-| `forootan_kia_mobile_view` | `sessionStorage`: last mobile view (`editor` / `preview`). |
+
+Session storage keys: `forootan_kia_mobile_view` (last mobile view: `editor` / `preview`) and
+`forootan_auth_persist_mode` (`"local"` or `"session"`; written to `sessionStorage` and read from
+either store).
 
 Cross-tab sync: a `window` `storage` listener keeps `activeStudentId`, `activeStudentOriginalName`,
 `activeStudentCounselorId`, `pendingCloudSync`, and the draft aligned across open tabs.
@@ -280,8 +341,8 @@ Write path:
   cloud writes.
 - `saveCurrentToLocalStorage()` — handles quota errors by pruning caches/backups and warns once.
 - `loadCurrentFromLocalStorage()` — on parse failure, backs up the raw string and returns `null`.
-- `flushPendingSave()` / `flushCloudSync()` — flush before switching students, printing, or
-  importing JSON.
+- `flushPendingSave()` / `flushCloudSync()` / `flushCloudSyncKeepalive()` — flush before
+  switching students, printing, importing JSON, or leaving the page.
 - `flushActiveStudentBeforeReset()` — used by `handleNewPlan()` / `handleLoadSample()`: clears
   debounce timers, flushes pending/in-flight cloud edits, and aborts the reset with a toast when
   saving fails or the browser is offline. A pending rename (`nameChanged`) never blocks the reset.
@@ -292,13 +353,19 @@ Write path:
   overwritten. `#btn-save-student-cloud` switches to `ذخیره جدید` and calls
   `createNewCloudStudent({ fromCurrentState: true })` to insert a new student (with a
   `showConfirmModal()` warning when the new name already belongs to another student of the user).
+- **Guarded cloud actions:** create/save/open/delete flows block double-clicks and offline
+  calls, and `openStudentById()` / JSON import flush or confirm before discarding unsaved local
+  edits. `saveCurrentPlanAsStudent()` reuses the active row unless the active student was
+  renamed.
 
 ### Supabase
 
 - Client: `initSupabaseClient()` using `SUPABASE_URL` + publishable key defined in `index.html`.
   The key is a public anon/publishable key; access control must be enforced by RLS.
 - Auth: username is converted to `<username>@forootan.local`; passwords shorter than 6 chars are
-  deterministically derived for legacy accounts. Session storage can be local or per-tab.
+  deterministically derived for legacy accounts (`deriveSupabasePassword()` /
+  `sha256HexFallback()`). Session storage can be local or per-tab
+  (`createSwitchableAuthStorage()` / `AUTH_PERSIST_MODE_KEY`).
 - Tables used:
   - `profiles` — `id`, `username`, `display_name`, `role` (`admin` | `counselor`).
   - `students` — `id`, `counselor_id`, `full_name`, `field_of_study`, `weeks_passed`,
@@ -316,24 +383,36 @@ Write path:
 - Sync status dot in `#active-student-bar` (`updateActiveStudentBarUI()`): slate gray = unsaved /
   no active cloud student / renamed active student, blinking amber (`sync-dot-saving`) = saving or
   pending sync, emerald green = synced.
+- Student management UI: `openStudentsModal()` / `renderStudentsModalList()` /
+  `populateStudentsCounselorFilter()`; admin counselor UI:
+  `openAdminCounselorsModal()` / `renderAdminCounselorsList()` / `refreshAdminCounselorsList()`.
 
 Cloud functions to know: `fetchStudentsList()`, `openStudentById()`, `createNewCloudStudent()`,
-`deleteCloudStudent()`, `syncImportedJsonWithServer()`, `loadWorkspaceForCurrentUser()`,
-`flushCloudSync()`, `waitForInFlightCloudSync()`, `flushActiveStudentBeforeReset()`.
+`deleteCloudStudent()`, `saveCurrentPlanAsStudent()`, `syncImportedJsonWithServer()`,
+`loadWorkspaceForCurrentUser()`, `flushCloudSync()`, `waitForInFlightCloudSync()`,
+`flushActiveStudentBeforeReset()`.
 
 ---
 
 ## 8. PWA and offline behavior
 
-- `sw.js` pre-caches the app shell, libraries, icons, and manifest (`CORE_ASSETS`).
-  `assets/fonts/` is not cached because fonts are currently base64-inlined in `index.html`;
-  `index-mobile-standalone.html` is in `OPTIONAL_ASSETS` and its caching failure must not break
-  installation.
-- `manifest.json` and the CSS support `window-controls-overlay` for the desktop title bar.
-- Navigation requests: network-first with cache fallback.
-- Other same-origin GETs: cache-first, then background revalidation (stale-while-revalidate).
+- `sw.js` pre-caches the app shell, libraries, icons, manifest, the eight Dana/Peyda font faces,
+   and the dark logo (`CORE_ASSETS`: `./`, `./index.html`, `./manifest.json`, the two `js/`
+   libraries, the PWA/favicon icons, `./assets/fonts/*.woff2`, and
+   `./assets/academy-logo-dark-transparent.png`).
+   `index-mobile-standalone.html` is in `OPTIONAL_ASSETS` and its caching failure must not break
+   installation.
+- `manifest.json` declares an RTL Persian standalone PWA (`display: standalone`,
+  `display_override: standalone/minimal-ui`) with maskable icons and theme/background colors.
+- Navigation requests: network-first with cache fallback; the root and `index.html` both refresh
+  the cached shell. Static same-origin GETs: cache-first, then background revalidation
+  (stale-while-revalidate). Cross-origin and non-GET requests are not intercepted.
+- Install/activate: `skipWaiting()` on install, old caches deleted and `clients.claim()` on
+  activate.
 - `initPWA()` registers the worker on HTTPS/localhost and wires the install prompt.
-- **Cache busting:** update `CACHE_NAME` in `sw.js` whenever cached assets change.
+- **Cache busting:** update `CACHE_NAME` in `sw.js` whenever cached assets change. Cache names
+  can advance between npm releases (e.g. v1.1.38–v1.1.40 during the v1.1.41 work); align
+  `CACHE_NAME` with the package version at release time.
 
 ---
 
@@ -348,42 +427,66 @@ npm run serve      # default port 3000
 
 - `npm run check` validates `package.json` and `manifest.json` with `JSON.parse`, runs
   `node --check` on `sw.js`, `scripts/serve.mjs`, and `scripts/check.mjs`, and compiles every
-  inline script in `index.html` with `node:vm` (including `custom-app-bundle`). It exits `0` on
-  success and `1` on failure.
+  inline script in `index.html` with `node:vm` (currently 2 scripts, including
+  `custom-app-bundle`, which must exist and be non-empty). It exits `0` on success and `1` on
+  failure.
 - `package.json` sets `"type": "module"`, so `sw.js` must stay strict-mode/ESM-clean (no
   CommonJS syntax) for the `node --check sw.js` step inside `npm run check` to pass.
-- Server binds `127.0.0.1` by default (`HOST` env var to override), supports `--port`/`PORT`,
-  serves only GET/HEAD, blocks dotfiles and path traversal, and sends `Cache-Control: no-cache`.
+- Server binds `127.0.0.1` by default (`HOST` env var to override), supports `--port` /
+  `-p`/`-l` / `PORT`, serves only GET/HEAD, blocks dotfiles and path traversal, and sends
+  `Cache-Control: no-cache`.
 - There are **no dependencies** and no `node_modules` requirement.
+- Optional mobile build helper: `node build-standalone.mjs [--input index.html]
+  [--output index-mobile-standalone.html]`.
 - Deployment: push to `main`; the workflow uploads the repository root to GitHub Pages.
   Only changes under the workflow's `paths` filter trigger a deploy (`index.html`,
   `manifest.json`, `sw.js`, `assets/**`, `js/**`, the workflow itself). Note that `docs/`,
-  `scripts/`, and `index-mobile-standalone.html` are **not** in that filter.
+  `scripts/`, `build-standalone.mjs`, and `index-mobile-standalone.html` are **not** in that
+  filter.
 
 ---
 
 ## 10. Mobile standalone variant
 
-`index-mobile-standalone.html` is an independent, fully bundled build (Tailwind and Supabase are
-embedded, not loaded from `js/`). It has its own copy of the app logic and its own `APP_VERSION`.
-It is not generated from `index.html` by any build step in this repository. Treat changes to
-shared behavior as two separate edits, and verify both files if the task requires parity.
+`index-mobile-standalone.html` is a fully bundled build generated from `index.html` by
+`build-standalone.mjs`. It is checked in and has its own copy of the app logic and its own
+`APP_VERSION`; there is no automatic build step in npm scripts or CI.
 
-Its inline `<script id="custom-app-bundle">` mirrors `index.html` closely, including Supabase
-sync, row-position-preserving `setPlannerStartDay()` (changing `startDay` rotates only the day
-labels, keeps every `planner.blocks` study part in its existing row position across all 14 day
-slots, and leaves `planner.hiddenDays` untouched), `flushActiveStudentBeforeReset()`, and the
-optional video classes report table (`showVideoClasses`, `videoClasses`, editor toggle, and the
-Page 4/Page 5 preview renderers).
-**`npm run check` validates `index.html` only — not
-`index-mobile-standalone.html`** — so standalone edits need a separate syntax check and an exact
-diff against `index.html`.
+What the generator does:
+
+1. Inlines every local `<script src="…">` (Tailwind and Supabase) into the HTML.
+2. Removes the external `manifest.json` link and inlines local icon `<link>` tags as base64
+   data URIs.
+3. Re-inlines `assets/fonts/*.woff2` and `assets/academy-logo-dark-transparent.png` as base64
+   data URIs (the `@font-face` `src:` values and `DARK_LOGO_SRC`) so the standalone file stays
+   fully self-contained under `file://` / `content://`. Aborts if any of these assets is missing.
+4. Applies mobile WebView hardening:
+   - `createSwitchableAuthStorage()` gains an in-memory `Map` fallback for restricted
+     `file://` / `content://` environments where `localStorage` access throws.
+   - The startup `sessionStorage` read for the last mobile view is wrapped in `try/catch`.
+5. Verifies the embedded `<script id="custom-app-bundle">` parses (`new Function`) before
+   writing the output. It aborts on a missing or invalid bundle.
+
+At v1.1.41 the checked-in standalone file is byte-identical to the generator output (verified by
+building to a temporary path and hashing). When a task covers parity:
+
+- Edit `index.html` first, then run `node build-standalone.mjs` to regenerate the standalone
+  file, and confirm the diff is limited to the intended change.
+- `npm run check` validates `index.html` only, **not** the standalone file, so use the generator
+  (which syntax-checks the bundle) plus a diff/hash comparison.
+
+The standalone build mirrors `index.html` closely, including Supabase sync, row-position-
+preserving `setPlannerStartDay()`, `flushActiveStudentBeforeReset()`, and the optional video
+classes report table (`showVideoClasses`, `videoClasses`, editor toggle, and the Page 4/Page 5
+preview renderers).
 
 ---
 
 ## 11. Invariants and conventions
 
-1. **No framework, no build step, no new dependencies** unless the task explicitly allows it.
+1. **No framework, no runtime build step, no new dependencies** unless the task explicitly
+   allows it. The optional `build-standalone.mjs` generator only produces the mobile single-file
+   build; the web app still ships as static HTML/CSS/JS.
 2. **No external CDNs.** Fonts and libraries are self-hosted for offline use.
 3. **Preserve print fidelity.** Any layout change must keep A4 landscape geometry, zero print
    margins, fixed table layout, and vector text. Test with the browser print preview.
@@ -393,8 +496,9 @@ diff against `index.html`.
    extend `MIGRATIONS` instead of breaking shapes.
 6. **Escape user content.** Dynamic HTML uses `sanitizeHtml()`; keep that discipline.
 7. **Keep version strings in sync** when releasing: `package.json` `version`,
-   `package-lock.json` `version`, `APP_VERSION` in both HTML files, the static
-   `#app-version-badge` text, `CACHE_NAME` in `sw.js`, and the README version badge.
+   `package-lock.json` root `version`, `APP_VERSION` in both HTML files, the static
+   `#app-version-badge` text in both files, `sw.js` header version + `CACHE_NAME`, the README
+   title/badge, and the AUTHOR version.
 8. **Do not edit vendored files** (`js/tailwindcss.js`, `js/supabase.min.js`).
 9. **Do not add secrets.** Only the Supabase publishable key belongs in client code; service-role
    keys must never appear in the repository.
@@ -404,32 +508,39 @@ diff against `index.html`.
     inputs instead of ad-hoc slicing.
 12. **Keep the "Anti-Chunky" typography rule.** CSS forces `.font-black` and `.font-extrabold`
     to `700 !important`.
+13. **Do not hand-edit generated output.** When the standalone file is in scope, regenerate it
+    from `index.html`; manual edits drift from the generator.
 
 ---
 
 ## 12. Function map (quick navigation)
 
-`index.html` (~1.1 MB) and `index-mobile-standalone.html` (~1.8 MB) are too large to read in
+`index.html` (~1.01 MiB) and `index-mobile-standalone.html` (~1.66 MiB) are too large to read in
 full. Use this map to grep for a function name, then read a small line range around the match.
 See `AGENTS.md` → **Large File Protocol**.
 
 | Area | Key functions |
 | :--- | :--- |
 | Init / API | `initApp()`, `bindGlobalEvents()`, `startApplication()`, `renderAll()`, `window.StudyPlannerApp` |
-| State | `getInitialState()`, `normalizeState()`, `migrateState()`, `getSampleState()`, `validateState()` |
+| Layout / viewport | `isMobileLayout()`, `isPcLayout()`, `updateAppViewportHeight()`, `syncMobileKeyboardState()`, `ensureFocusedFieldVisible()`, `scheduleEnsureFocusedFieldVisible()`, `setMobileView()`, `setPcEditorFullscreen()` |
+| State | `getInitialState()`, `normalizeState()`, `migrateState()`, `getSampleState()`, `validateState()`, `extractImportPayload()` |
 | Editor | `switchTab()`, `renderEditorPanel()`, `renderCoverEditorHtml()`, `renderPlannerEditorHtml()`, `renderStudentEditorHtml()`, `renderReportEditorHtml()`, `setPlannerRowCount()`, `setPlannerDayCount()`, `setPlannerStartDay()`, `setPlannerNightRoutine()`, `toggleDayVisibility()` |
-| Preview | `renderPreviewPages()`, `requestPagePatch()`, `patchPreviewPage()`, `renderCoverPreviewPage()`, `renderPlannerPreviewPage()`, `renderSinglePlannerPageHtml()`, `renderStudentPreviewPage()`, `renderTajrobiReportPreview()`, `renderRiyaziReportPreview()`, `renderHumanitiesReportPreview()` |
-| Video classes report | `renderReportVideoClassesToggleHtml()`, `renderVideoClassesEditorHtml()`, `createEmptyVideoClass()`, `addVideoClassToReport()`, `removeVideoClassFromReport()`, `renderVideoClassesTableHtml()`, `renderVideoClassesPreviewPageHtml()`, `buildStreamReportPagesWithVideoClasses()`, `partitionVideoClassRows()`, `estimateVideoClassesTableHeight()` |
-| Pagination | `splitTextAtWordBoundaries()`, `checkAndFixAllDomOverflow()`, `checkAndFixReportDomOverflow()`, `partitionVideoClassRows()`, greedy partition helpers |
+| Report editors | `renderTajrobiReportEditorHtml()`, `renderRiyaziReportEditorHtml()`, `renderHumanitiesReportEditorHtml()`, `renderGeneralReportEditorHtml()`, `renderStreamReportSetupHtml()`, `renderReportFarhangianToggleHtml()`, `renderReportVideoClassesToggleHtml()`, `isFarhangianEnabled()`, `isVideoClassesEnabled()` |
+| Planner tools | `startCopySinglePart()`, `copySelectedParts()`, `pasteSelectedPartsAt()`, `undoPastedContent()`, `togglePartSelection()`, `toggleDaySelection()`, `togglePartColumnSelection()`, `renderPlannerClipboardBarHtml()`, `resetPlannerCopying()` |
+| Preview | `renderPreviewPages()`, `requestPagePatch()`, `patchPreviewPage()`, `renderCoverPreviewPage()`, `renderPlannerPreviewPage()`, `renderSinglePlannerPageHtml()`, `renderStudentPreviewPage()`, `renderReportPreviewPage()`, `renderTajrobiReportPreview()`, `renderRiyaziReportPreview()`, `renderHumanitiesReportPreview()`, `renderGeneralReportPreview()` |
+| Video classes report | `renderVideoClassesEditorHtml()`, `createEmptyVideoClass()`, `addVideoClassToReport()`, `removeVideoClassFromReport()`, `renderVideoClassesTableHtml()`, `renderVideoClassesPreviewPageHtml()`, `buildStreamReportPagesWithVideoClasses()`, `partitionVideoClassRows()`, `estimateVideoClassesTableHeight()` |
+| Pagination | `splitTextAtWordBoundaries()`, `checkAndFixAllDomOverflow()`, `checkAndFixPlannerDomOverflow()`, `checkAndFixStudentDomOverflow()`, `checkAndFixReportDomOverflow()`, `partitionPlannerDays()`, `partitionStudentNotes()`, `partitionStreamReport()`, `partitionHumanitiesReport()` |
 | Print | `handlePrintPdf()` |
-| Storage | `saveCurrentToLocalStorage()`, `loadCurrentFromLocalStorage()`, `debouncedSaveToLocalStorage()`, `flushPendingSave()`, `flushCloudSync()`, `waitForInFlightCloudSync()`, `flushActiveStudentBeforeReset()` |
+| Storage | `saveCurrentToLocalStorage()`, `loadCurrentFromLocalStorage()`, `debouncedSaveToLocalStorage()`, `flushPendingSave()`, `flushCloudSync()`, `flushCloudSyncKeepalive()`, `waitForInFlightCloudSync()`, `flushActiveStudentBeforeReset()` |
 | Import/export & reset | `handleImportJson()`, `handleExportJson()`, `handleNewPlan()`, `handleLoadSample()` |
-| Auth/cloud | `initSupabaseClient()`, `initAuthSystem()`, `loadWorkspaceForCurrentUser()`, `fetchStudentsList()`, `openStudentById()`, `createNewCloudStudent()`, `deleteCloudStudent()`, `callManageCounselors()`, `normalizeStudentNameKey()`, `findDuplicateStudentByName()`, `updateActiveStudentBarUI()` |
+| Auth/cloud | `initSupabaseClient()`, `initAuthSystem()`, `loadWorkspaceForCurrentUser()`, `fetchStudentsList()`, `openStudentById()`, `createNewCloudStudent()`, `deleteCloudStudent()`, `saveCurrentPlanAsStudent()`, `syncImportedJsonWithServer()`, `callManageCounselors()`, `normalizeStudentNameKey()`, `findDuplicateStudentByName()`, `updateActiveStudentBarUI()` |
+| Students/admin UI | `openStudentsModal()`, `renderStudentsModalList()`, `populateStudentsCounselorFilter()`, `openAdminCounselorsModal()`, `renderAdminCounselorsList()`, `refreshAdminCounselorsList()` |
+| Zoom / view | `setZoom()`, `updateZoom()`, `zoomAtPoint()`, `zoomCenter()`, `getAutoFitZoom()`, `setupPinchZoom()` |
 | PWA | `initPWA()` |
-| UI helpers | `showToast()`, `showConfirmModal()`, `sanitizeHtml()`, `toPersianDigits()`, `setZoom()` |
+| UI helpers | `showToast()`, `showConfirmModal()`, `sanitizeHtml()`, `toPersianDigits()`, `truncateWithWarning()` |
 
 `renderStreamReportSetupHtml()` builds the page 4 grade selector for all three streams and adds
-the optional `کلاس‌ها` tab when video classes are enabled.
+the optional `کلاس‌ها` tab (immediately before `همه`) when video classes are enabled.
 
 ---
 
@@ -447,7 +558,7 @@ inline bundle and the entire app will stop working.
 
 Minimum verification for any change:
 
-1. `npm run check` and confirm exit code `0`.
+1. `npm run check` and confirm exit code `0` (2 inline scripts + `custom-app-bundle` present).
 2. `npm start` and open `http://localhost:3000`.
 3. Log in (or verify the auth gate still renders if credentials are unavailable).
 4. Exercise the affected editor tab(s) and confirm the live preview updates.
@@ -456,8 +567,24 @@ Minimum verification for any change:
    and confirm the header returns.
 6. Check print preview at A4 landscape; confirm no clipped/overflowing pages and hidden chrome.
 7. Reload and confirm the draft restores from `localStorage`.
-8. If cloud code changed, verify save/open/switch flows and the sync-status dot.
+8. If cloud code changed, verify save/open/switch/rename/delete flows and the sync-status dot.
 9. If the service worker changed, bump `CACHE_NAME` and verify offline reload.
-10. Run `node --check scripts/serve.mjs` and `node --check sw.js` for standalone syntax checks.
+10. If the standalone file changed, rebuild to a temp path with `node build-standalone.mjs
+    --output <temp>` and diff it against the checked-in file.
 
-If a task introduces a typecheck/lint/test command, update this section and `AGENTS.md`.
+---
+
+## 14. Recent release history
+
+- **v1.1.41** (2026-12-01) — release of Tasks 024–027: conditional `کلاس‌ها` tab on page 4
+  (placed immediately before `همه`), `report.showFarhangian` defaulting to `false`, version
+  bump across both HTML files/README/AUTHOR/sw.js.
+- **v1.1.37** (2026-11-30) — release of Tasks 022–023: removed the amber horizontal-scroll hint
+  pill from the stream report setup (the planner hint pill remains).
+- **v1.1.36** (2026-11-30) — release of Tasks 018–021: row-position-preserving
+  `setPlannerStartDay()`, optional video classes progress table, mobile keyboard handling, and
+  the version bump.
+
+Between releases, `CACHE_NAME` advanced per task during the v1.1.41 work
+(`study-planner-pwa-v1.1.38`, `…v1.1.39`, `…v1.1.40`) while the package version stayed at
+1.1.37; the release commit set both to 1.1.41.
