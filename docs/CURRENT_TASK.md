@@ -11,9 +11,9 @@
 ## Status: IDLE
 
 **Last updated:** 2026-12-02
-**Current release:** `1.1.41` (schema v4, `CACHE_NAME` `study-planner-pwa-v1.1.57`)
+**Current release:** `1.1.41` (schema v5, `CACHE_NAME` `study-planner-pwa-v1.1.58`)
 
-Task 044 completed (mobile toast notifications lifted clear of floating bottom pill). No active task. Do not edit application files until a new task with an explicit Allowed files list is authorized.
+Task 045 completed (added dedicated `علوم و معارف اسلامی` report section with 14 subjects per grade). No active task. Do not edit application files until a new task with an explicit Allowed files list is authorized.
 
 ## How to use this file
 
@@ -130,4 +130,5 @@ verification checklist.
 - **Task 042** — Reverted `#btn-print-pdf` in `index.html` back to the labeled `چاپ / PDF` button (`h-8 sm:h-auto px-2.5 sm:px-4`) on phone widths while keeping the bolder `#btn-mobile-header-menu` dots and `#btn-mobile-new-plan`, regenerated `index-mobile-standalone.html` via `node build-standalone.mjs`, bumped `CACHE_NAME` to `study-planner-pwa-v1.1.55` in `sw.js`, and updated `AGENTS.md` / `docs/ARCHITECTURE.md`. `npm run check` and standalone SHA-256 parity pass.
 - **Task 043** — Added a tiny developer copyright footer (`© ۲۰۲۶ محمد شکیبا`) at the bottom of `#mobile-header-menu-panel` in `index.html`, regenerated `index-mobile-standalone.html` via `node build-standalone.mjs`, bumped `CACHE_NAME` to `study-planner-pwa-v1.1.56` in `sw.js`, and updated `AGENTS.md` / `docs/ARCHITECTURE.md`. `npm run check` and standalone SHA-256 parity pass.
 - **Task 044** — Raised `#toast-container` under `@media (max-width: 1023px)` when `body:not(.auth-locked):not(.keyboard-open)` (`bottom: calc(4.25rem + env(safe-area-inset-bottom, 0.875rem)) !important;`) in `index.html` so toast notifications clear `#mobile-view-toggle-bar` and `#preview-toolbar`, while preserving login, keyboard-open, and desktop (`>= 1024px`) toast placement. Regenerated `index-mobile-standalone.html` via `node build-standalone.mjs`, bumped `CACHE_NAME` to `study-planner-pwa-v1.1.57` in `sw.js`, and updated `AGENTS.md` / `docs/ARCHITECTURE.md`. `npm run check` and standalone SHA-256 parity pass.
+- **Task 045** — Added the `علوم و معارف اسلامی` page 4 report matrix (`MAAREF_SUBJECTS` with 14 subjects per grade using `جغرافیا` and Persian numerals `۱۰/۱۱/۱۲`, `report.maarefProgress`, schema v5 with `4 -> 5` migration, `.btn-maaref-grade-tab` / `.maaref-editor-table` / `.maaref-progress-input`, `isMaarefField()`, `renderMaarefReportEditorHtml()`, `renderMaarefReportPreview()`, `partitionMaarefReport()`, `estimateMaarefGradeHeight()`) in `index.html` with Farhangian table/toggle and `جدول پیشروی کلاس‌ها` (`مثال: علوم و فنون` placeholder) support, regenerated `index-mobile-standalone.html` via `node build-standalone.mjs`, bumped `CACHE_NAME` to `study-planner-pwa-v1.1.58` in `sw.js`, and updated `AGENTS.md` / `docs/ARCHITECTURE.md`. `npm run check`, standalone SHA-256 parity, and Node VM state/migration/rendering checks pass; browser preview check skipped per user cancellation.
 

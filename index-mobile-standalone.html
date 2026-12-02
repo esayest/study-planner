@@ -871,6 +871,7 @@ body, input, textarea, select, button, table, .a4-page {
 
 /* سنتر نوری و تراز افقی تب‌های فشرده پایه در گزارش */
 .btn-humanities-grade-tab,
+.btn-maaref-grade-tab,
 .btn-tajrobi-grade-tab,
 .btn-riyazi-grade-tab,
 .btn-tizhooshan-grade-tab {
@@ -885,9 +886,10 @@ body, input, textarea, select, button, table, .a4-page {
 }
 
 /* ==========================================================================
-   جداول ویرایشگر گزارش وضعیت تحصیلی (انسانی، تجربی، ریاضی و تیزهوشان)
+   جداول ویرایشگر گزارش وضعیت تحصیلی (انسانی، معارف، تجربی، ریاضی و تیزهوشان)
    ========================================================================== */
 .humanities-editor-table,
+.maaref-editor-table,
 .tajrobi-editor-table,
 .riyazi-editor-table,
 .tizhooshan-editor-table {
@@ -897,6 +899,7 @@ body, input, textarea, select, button, table, .a4-page {
 }
 
 .humanities-editor-table.is-farhangian,
+.maaref-editor-table.is-farhangian,
 .tajrobi-editor-table.is-farhangian,
 .riyazi-editor-table.is-farhangian {
   min-width: 540px !important;
@@ -904,6 +907,8 @@ body, input, textarea, select, button, table, .a4-page {
 
 .humanities-editor-table th,
 .humanities-editor-table td,
+.maaref-editor-table th,
+.maaref-editor-table td,
 .tajrobi-editor-table th,
 .tajrobi-editor-table td,
 .riyazi-editor-table th,
@@ -916,6 +921,8 @@ body, input, textarea, select, button, table, .a4-page {
 
 .humanities-editor-table th:first-child,
 .humanities-editor-table td:first-child,
+.maaref-editor-table th:first-child,
+.maaref-editor-table td:first-child,
 .tajrobi-editor-table th:first-child,
 .tajrobi-editor-table td:first-child,
 .riyazi-editor-table th:first-child,
@@ -929,6 +936,8 @@ body, input, textarea, select, button, table, .a4-page {
 
 .humanities-editor-table th:not(:first-child),
 .humanities-editor-table td:not(:first-child),
+.maaref-editor-table th:not(:first-child),
+.maaref-editor-table td:not(:first-child),
 .tajrobi-editor-table th:not(:first-child),
 .tajrobi-editor-table td:not(:first-child),
 .riyazi-editor-table th:not(:first-child),
@@ -941,6 +950,8 @@ body, input, textarea, select, button, table, .a4-page {
 
 .humanities-editor-table.is-farhangian th:not(:first-child),
 .humanities-editor-table.is-farhangian td:not(:first-child),
+.maaref-editor-table.is-farhangian th:not(:first-child),
+.maaref-editor-table.is-farhangian td:not(:first-child),
 .tajrobi-editor-table.is-farhangian th:not(:first-child),
 .tajrobi-editor-table.is-farhangian td:not(:first-child),
 .riyazi-editor-table.is-farhangian th:not(:first-child),
@@ -949,6 +960,7 @@ body, input, textarea, select, button, table, .a4-page {
 }
 
 .humanities-progress-input,
+.maaref-progress-input,
 .tajrobi-progress-input,
 .riyazi-progress-input,
 .tizhooshan-progress-input {
@@ -1462,6 +1474,7 @@ body {
     max-width: none !important;
   }
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-humanities-grade-tab,
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-maaref-grade-tab,
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-tajrobi-grade-tab,
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-riyazi-grade-tab,
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-tizhooshan-grade-tab {
@@ -1475,6 +1488,7 @@ body {
     padding: 0 !important;
   }
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.humanities-editor-table),
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.maaref-editor-table),
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.tajrobi-editor-table),
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.riyazi-editor-table),
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.tizhooshan-editor-table) {
@@ -2354,8 +2368,6 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
           </button>
 
-          <div class="h-5 sm:h-6 w-px bg-slate-700 mx-0.5 sm:mx-1 hidden md:block"></div>
-
           <!-- دکمه نصب اپلیکیشن PWA -->
           <button type="button" id="btn-pwa-install" class="hidden p-1.5 sm:px-3 sm:py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold transition items-center justify-center gap-1.5 shadow-xs shrink-0" title="نصب اپلیکیشن روی دستگاه (PWA)" aria-label="نصب اپلیکیشن">
             <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 7v7m-2.5-2.5L12 14l2.5-2.5M12 18.5h.01"/></svg>
@@ -2373,6 +2385,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         <button type="button" id="btn-print-pdf" class="h-8 sm:h-auto px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold transition flex items-center justify-center gap-1.5 sm:gap-2 shadow-xs shrink-0 cursor-pointer" title="چاپ فیزیکی یا ذخیره فایل PDF استاندارد" aria-label="چاپ و ذخیره فایل PDF">
           <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-950" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
           <span class="text-[11px] sm:text-xs">چاپ / PDF</span>
+        </button>
+
+        <div id="header-logout-divider" class="h-5 sm:h-6 w-px bg-slate-700 mx-0.5 sm:mx-1 hidden lg:block"></div>
+
+        <!-- خروج از حساب کاربری (فقط دسکتاپ، سمت چپ دکمه چاپ) -->
+        <button type="button" id="btn-logout" class="hidden lg:inline-flex p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-rose-950/80 text-rose-300 hover:text-rose-200 transition border border-slate-700 hover:border-rose-500/40 shrink-0 cursor-pointer items-center justify-center" title="خروج از حساب کاربری" aria-label="خروج از حساب کاربری">
+          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
         </button>
 
         <!-- منوی ابزارهای بیشتر (فقط موبایل) -->
@@ -2406,6 +2425,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
               <button type="button" role="menuitem" id="mobile-menu-load-sample" data-mobile-menu-action="btn-load-sample" class="hidden w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 text-amber-300 font-bold text-xs items-center gap-2.5 transition cursor-pointer">
                 <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
                 <span>داده‌های نمونه</span>
+              </button>
+            </div>
+            <div class="border-t border-slate-800 mt-1 pt-1">
+              <button type="button" role="menuitem" id="mobile-menu-logout" data-mobile-menu-action="btn-logout" class="w-full px-3 py-2.5 rounded-xl hover:bg-rose-950/60 active:bg-rose-950/80 text-rose-300 font-bold text-xs flex items-center gap-2.5 transition cursor-pointer">
+                <svg class="w-4 h-4 text-rose-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                <span>خروج از حساب کاربری</span>
               </button>
             </div>
             <div class="mt-1 pt-1.5 pb-1 px-3 border-t border-slate-800/80 text-[10px] text-slate-500 text-center select-none">
@@ -3600,6 +3625,89 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     return field === 'تیزهوشان' || field.includes('تیزهوشان') || /سمپاد/i.test(field);
   }
 
+  // ماتریس دروس رشته علوم و معارف اسلامی (صفحه ۴)
+  const MAAREF_SUBJECTS = {
+    grade10: [
+      { id: 'fonoun', name: 'فنون ۱۰' },
+      { id: 'arabi', name: 'عربی ۱۰' },
+      { id: 'jameeh', name: 'جامعه ۱۰' },
+      { id: 'tarikh', name: 'تاریخ ۱۰' },
+      { id: 'joghrafa', name: 'جغرافیا ۱۰' },
+      { id: 'mantegh', name: 'منطق' },
+      { id: 'eghtesad', name: 'اقتصاد' },
+      { id: 'riyazi', name: 'ریاضی ۱۰' },
+      { id: 'zaban', name: 'زبان ۱۰' },
+      { id: 'ahkam', name: 'احکام ۱۰' },
+      { id: 'osool', name: 'اصول و عقاید ۱۰' },
+      { id: 'oloom_qurani', name: 'علوم قرآنی ۱۰' },
+      { id: 'akhlagh', name: 'اخلاق ۱۰' },
+      { id: 'farsi', name: 'فارسی ۱۰' },
+    ],
+    grade11: [
+      { id: 'fonoun', name: 'فنون ۱۱' },
+      { id: 'arabi', name: 'عربی ۱۱' },
+      { id: 'jameeh', name: 'جامعه ۱۱' },
+      { id: 'tarikh', name: 'تاریخ ۱۱' },
+      { id: 'joghrafa', name: 'جغرافیا ۱۱' },
+      { id: 'falsafeh', name: 'فلسفه ۱۱' },
+      { id: 'ravanshenasi', name: 'روانشناسی' },
+      { id: 'riyazi', name: 'ریاضی ۱۱' },
+      { id: 'zaban', name: 'زبان ۱۱' },
+      { id: 'ahkam', name: 'احکام ۱۱' },
+      { id: 'osool', name: 'اصول و عقاید ۱۱' },
+      { id: 'oloom_qurani', name: 'علوم قرآنی ۱۱' },
+      { id: 'akhlagh', name: 'اخلاق ۱۱' },
+      { id: 'farsi', name: 'فارسی ۱۱' },
+    ],
+    grade12: [
+      { id: 'fonoun', name: 'فنون ۱۲' },
+      { id: 'arabi', name: 'عربی ۱۲' },
+      { id: 'jameeh', name: 'جامعه ۱۲' },
+      { id: 'tarikh', name: 'تاریخ ۱۲' },
+      { id: 'joghrafa', name: 'جغرافیا ۱۲' },
+      { id: 'falsafeh', name: 'فلسفه ۱۲' },
+      { id: 'salamat', name: 'سلامت' },
+      { id: 'riyazi', name: 'ریاضی ۱۲' },
+      { id: 'zaban', name: 'زبان ۱۲' },
+      { id: 'ahkam', name: 'احکام ۱۲' },
+      { id: 'osool', name: 'اصول و عقاید ۱۲' },
+      { id: 'oloom_qurani', name: 'علوم قرآنی ۱۲' },
+      { id: 'akhlagh', name: 'اخلاق ۱۲' },
+      { id: 'farsi', name: 'فارسی ۱۲' },
+    ],
+    farhangian: [
+      { id: 'hoosh', name: 'هوش' },
+      { id: 'maharat', name: 'مهارت' },
+      { id: 'dini10', name: 'دینی دهم' },
+      { id: 'dini11', name: 'دینی یازدهم' },
+    ],
+  };
+
+  function createInitialProgressMatrix(subjectsMap) {
+    const progress = {};
+    Object.keys(subjectsMap).forEach(gradeKey => {
+      progress[gradeKey] = {};
+      subjectsMap[gradeKey].forEach(subj => {
+        progress[gradeKey][subj.id] = {
+          status: '',
+          r1: '',
+          r2: '',
+          r3: '',
+        };
+      });
+    });
+    return progress;
+  }
+
+  function getInitialMaarefProgress() {
+    return createInitialProgressMatrix(MAAREF_SUBJECTS);
+  }
+
+  function isMaarefField(state) {
+    const field = (state && state.student && state.student.fieldOfStudy) ? String(state.student.fieldOfStudy).trim() : '';
+    return field === 'علوم و معارف اسلامی' || field.includes('معارف');
+  }
+
   function getOrderedDays(startDayKey = 'sat', dayCount = 7) {
     const key = startDayKey || 'sat';
     const count = Math.max(2, Math.min(14, parseInt(dayCount, 10) || 7));
@@ -4231,6 +4339,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       videoClasses: Array.isArray(r.videoClasses) ? r.videoClasses : defaults.report.videoClasses,
       books,
       humanitiesProgress: isPlainObject(r.humanitiesProgress) ? r.humanitiesProgress : defaults.report.humanitiesProgress,
+      maarefProgress: isPlainObject(r.maarefProgress) ? r.maarefProgress : defaults.report.maarefProgress,
       tajrobiProgress: isPlainObject(r.tajrobiProgress) ? r.tajrobiProgress : defaults.report.tajrobiProgress,
       riyaziProgress: isPlainObject(r.riyaziProgress) ? r.riyaziProgress : defaults.report.riyaziProgress,
       tizhooshanProgress: isPlainObject(r.tizhooshanProgress) ? r.tizhooshanProgress : defaults.report.tizhooshanProgress,
@@ -4292,7 +4401,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     return data;
   }
 
-  const CURRENT_SCHEMA_VERSION = 4;
+  const CURRENT_SCHEMA_VERSION = 5;
 
   const MIGRATIONS = {
     // ارتقای داده‌های نسخه‌های قدیمی (بدون schemaVersion یا نسخه ۰) به نسخه ۱
@@ -4425,6 +4534,16 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       }
       return next;
     },
+    // ارتقای داده‌های نسخه ۴ به نسخه ۵: افزودن ماتریس دروس علوم و معارف اسلامی
+    4: (data) => {
+      const next = isPlainObject(data) ? JSON.parse(JSON.stringify(data)) : {};
+      next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 5 } : { schemaVersion: 5 };
+      next.report = isPlainObject(next.report) ? next.report : {};
+      if (!isPlainObject(next.report.maarefProgress)) {
+        next.report.maarefProgress = getInitialMaarefProgress();
+      }
+      return next;
+    },
   };
 
   function migrateState(raw) {
@@ -4493,6 +4612,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         showVideoClasses: false,
         videoClasses: [],
         humanitiesProgress: getInitialHumanitiesProgress(),
+        maarefProgress: getInitialMaarefProgress(),
         tajrobiProgress: getInitialTajrobiProgress(),
         riyaziProgress: getInitialRiyaziProgress(),
         tizhooshanProgress: getInitialTizhooshanProgress(),
@@ -4741,6 +4861,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         "report": {
             "showFarhangian": true,
             "humanitiesProgress": getInitialHumanitiesProgress(),
+            "maarefProgress": getInitialMaarefProgress(),
             "tajrobiProgress": getInitialTajrobiProgress(),
             "riyaziProgress": getInitialRiyaziProgress(),
             "tizhooshanProgress": getInitialTizhooshanProgress(),
@@ -5097,49 +5218,64 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           }, 400);
         }
       };
-      const url = `${SUPABASE_URL}/rest/v1/students?id=eq.${encodeURIComponent(syncStudentId)}`;
-      fetch(url, {
+      const url = `${SUPABASE_URL}/rest/v1/students?id=eq.${encodeURIComponent(syncStudentId)}&select=id,full_name,updated_at`;
+      isCloudSyncInFlight = true;
+      updateActiveStudentBarUI();
+      const keepalivePromise = fetch(url, {
         method: 'PATCH',
         keepalive: true,
         headers: {
           'Content-Type': 'application/json',
           'apikey': SUPABASE_PUBLISHABLE_KEY,
           'Authorization': `Bearer ${currentAuthSession.access_token}`,
-          'Prefer': 'return=minimal',
+          'Prefer': 'return=representation',
         },
         body: bodyStr,
-      }).then((res) => {
+      }).then(async (res) => {
         if (keepaliveInFlightVersion === syncVersion) {
           keepaliveInFlightVersion = -1;
         }
         if (res && res.ok) {
-          const idx = studentsListCache.findIndex(item => item.id === syncStudentId);
-          if (idx >= 0) {
-            studentsListCache[idx] = {
-              ...studentsListCache[idx],
-              full_name: payload.full_name,
-              field_of_study: payload.field_of_study,
-              weeks_passed: payload.weeks_passed,
-              school_name: payload.school_name,
-              updated_at: payload.updated_at,
-            };
+          const rows = await res.json().catch(() => null);
+          if (Array.isArray(rows) && rows.length > 0) {
+            const updatedRow = rows[0];
+            const idx = studentsListCache.findIndex(item => item.id === syncStudentId);
+            if (idx >= 0) {
+              studentsListCache[idx] = {
+                ...studentsListCache[idx],
+                full_name: updatedRow.full_name || payload.full_name,
+                field_of_study: payload.field_of_study,
+                weeks_passed: payload.weeks_passed,
+                school_name: payload.school_name,
+                updated_at: updatedRow.updated_at || payload.updated_at,
+              };
+            }
+            if (activeStudentId === syncStudentId && (updatedRow.full_name || payload.full_name)) {
+              activeStudentOriginalName = updatedRow.full_name || payload.full_name;
+              persistActiveStudentOriginalName(activeStudentOriginalName);
+            }
+            if (activeStudentId === syncStudentId && localEditVersion === syncVersion) {
+              setCloudDirtyFlag(false);
+            }
+            return { ok: true, data: updatedRow };
           }
-          if (activeStudentId === syncStudentId && payload.full_name) {
-            activeStudentOriginalName = payload.full_name;
-            persistActiveStudentOriginalName(activeStudentOriginalName);
-          }
-          if (activeStudentId === syncStudentId && localEditVersion === syncVersion) {
-            setCloudDirtyFlag(false);
-          }
-          return;
         }
         scheduleRetryIfVisible();
+        return { ok: false };
       }).catch(() => {
         if (keepaliveInFlightVersion === syncVersion) {
           keepaliveInFlightVersion = -1;
         }
         scheduleRetryIfVisible();
+        return { ok: false };
+      }).finally(() => {
+        if (cloudSyncInFlightPromise === keepalivePromise) {
+          isCloudSyncInFlight = false;
+          cloudSyncInFlightPromise = null;
+          updateActiveStudentBarUI();
+        }
       });
+      cloudSyncInFlightPromise = keepalivePromise;
 
       return { sent: true, reason: 'dispatched' };
     } catch (err) {
@@ -5338,6 +5474,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     [
       [report.humanitiesProgress, HUMANITIES_SUBJECTS],
+      [report.maarefProgress, MAAREF_SUBJECTS],
       [report.tajrobiProgress, TAJROBI_SUBJECTS],
       [report.riyaziProgress, RIYAZI_SUBJECTS],
       [report.tizhooshanProgress, TIZHOOSHAN_SUBJECTS],
@@ -5506,6 +5643,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   let videoClassIdCounter = 0;
   let videoClassesPageBudget = 560;
   let forceVideoClassesNewPage = false;
+  let attachedVideoBudgetShrink = 0;
 
   function generateUniqueVideoClassId() {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -5545,6 +5683,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   function resetVideoClassesLayoutState() {
     videoClassesPageBudget = 560;
     forceVideoClassesNewPage = false;
+    attachedVideoBudgetShrink = 0;
   }
 
   // ==========================================
@@ -5648,7 +5787,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       if (h.style) h.style.removeProperty('display');
     });
 
-    const reportTable = document.querySelector('.humanities-editor-table, .tajrobi-editor-table, .riyazi-editor-table, .tizhooshan-editor-table');
+    const reportTable = document.querySelector('.humanities-editor-table, .maaref-editor-table, .tajrobi-editor-table, .riyazi-editor-table, .tizhooshan-editor-table');
     const reportScroll = reportTable ? reportTable.parentElement : null;
     document.querySelectorAll('.report-scroll-hint').forEach(h => {
       if (!reportScroll || reportScroll.clientWidth <= 0) return;
@@ -5663,6 +5802,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     syncAllTajrobiRowHeights();
     syncAllRiyaziRowHeights();
     syncAllHumanitiesRowHeights();
+    syncAllMaarefRowHeights();
     syncAllTizhooshanRowHeights();
     updateHorizontalScrollHints();
   }
@@ -5971,6 +6111,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       HUMANITIES_SUBJECTS,
       truncations
     );
+    report.maarefProgress = normalizeProgressMatrix(
+      report.maarefProgress,
+      getInitialMaarefProgress(),
+      MAAREF_SUBJECTS,
+      truncations
+    );
     report.tajrobiProgress = normalizeProgressMatrix(
       report.tajrobiProgress,
       getInitialTajrobiProgress(),
@@ -6126,6 +6272,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   function bindGlobalEvents() {
     document.getElementById('btn-new-plan')?.addEventListener('click', handleNewPlan);
+    document.getElementById('btn-logout')?.addEventListener('click', handleLogout);
     document.getElementById('btn-load-sample')?.addEventListener('click', handleLoadSample);
     document.getElementById('btn-export-json')?.addEventListener('click', handleExportJson);
     document.getElementById('btn-import-json')?.addEventListener('click', () => {
@@ -9308,7 +9455,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const canAddRow = rows.length < MAX_VIDEO_CLASSES;
     const subjectPlaceholder = isTizhooshanField(appState)
       ? 'مثال: ریاضی نهم'
-      : (isHumanitiesField(appState)
+      : ((isHumanitiesField(appState) || isMaarefField(appState))
         ? 'مثال: علوم و فنون'
         : (isRiyaziField(appState) ? 'مثال: هندسه' : 'مثال: زیست‌شناسی'));
 
@@ -9870,6 +10017,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (isTizhooshanField(appState)) {
       return renderTizhooshanReportEditorHtml();
     }
+    if (isMaarefField(appState)) {
+      return renderMaarefReportEditorHtml();
+    }
     if (isHumanitiesField(appState)) {
       return renderHumanitiesReportEditorHtml();
     }
@@ -10031,6 +10181,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         appState.report.showFarhangian = enabled;
         if (!enabled) {
           if (humanitiesEditorActiveGrade === 'farhangian') humanitiesEditorActiveGrade = 'grade10';
+          if (maarefEditorActiveGrade === 'farhangian') maarefEditorActiveGrade = 'grade10';
           if (tajrobiEditorActiveGrade === 'farhangian') tajrobiEditorActiveGrade = 'grade10';
           if (riyaziEditorActiveGrade === 'farhangian') riyaziEditorActiveGrade = 'grade10';
         }
@@ -10055,6 +10206,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         }
         if (!enabled) {
           if (humanitiesEditorActiveGrade === 'classes') humanitiesEditorActiveGrade = 'grade10';
+          if (maarefEditorActiveGrade === 'classes') maarefEditorActiveGrade = 'grade10';
           if (tajrobiEditorActiveGrade === 'classes') tajrobiEditorActiveGrade = 'grade10';
           if (riyaziEditorActiveGrade === 'classes') riyaziEditorActiveGrade = 'grade10';
           if (tizhooshanEditorActiveGrade === 'classes') tizhooshanEditorActiveGrade = 'tahsili';
@@ -10112,6 +10264,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     if (isTizhooshanField(appState)) {
       bindTizhooshanReportEditorEvents();
+    } else if (isMaarefField(appState)) {
+      bindMaarefReportEditorEvents();
     } else if (isHumanitiesField(appState)) {
       bindHumanitiesReportEditorEvents();
     } else if (isTajrobiField(appState)) {
@@ -10223,6 +10377,156 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     });
   }
 
+  // ==================== ویرایشگر گزارش وضعیت علوم و معارف اسلامی ====================
+  let maarefEditorActiveGrade = 'grade10';
+
+  function renderMaarefGradeEditorTable(gradeKey, title, badgeColor) {
+    const subjects = MAAREF_SUBJECTS[gradeKey] || [];
+    const progress = (appState.report && appState.report.maarefProgress) || {};
+    const gradeData = progress[gradeKey] || {};
+    const isFarhangian = gradeKey === 'farhangian';
+    const farhangianClass = isFarhangian ? 'is-farhangian' : '';
+    const colCount = Math.max(1, subjects.length);
+    const tableMinW = isFarhangian ? 'min-w-[540px]' : 'min-w-[1300px]';
+
+    return `
+      <div class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
+        <div class="px-2.5 py-1.5 sm:px-3 sm:py-2 bg-indigo-950 text-white flex items-center justify-between text-xs font-bold border-b border-indigo-900">
+          <div class="flex items-center gap-2">
+            <span class="${badgeColor} w-2 h-2 rounded-full shadow-2xs"></span>
+            <span class="text-white text-xs font-bold">${title}</span>
+            <span class="text-indigo-200 text-[10.5px] font-normal">(${toPersianDigits(subjects.length)} درس)</span>
+          </div>
+        </div>
+        <div class="overflow-x-auto overscroll-x-contain">
+          <table style="--report-subject-cols: ${colCount};" class="maaref-editor-table ${farhangianClass} w-full ${tableMinW} text-center text-xs divide-y divide-slate-200">
+            <thead class="bg-slate-50 text-slate-800 font-bold">
+              <tr class="divide-x divide-x-reverse divide-slate-200">
+                <th class="sticky right-0 z-10 py-2 px-2 w-24 min-w-[84px] bg-slate-100 text-slate-900 text-right pr-3 text-xs whitespace-nowrap font-bold shadow-[-1px_0_0_0_#e2e8f0]">مرحله / درس</th>
+                ${subjects.map(s => `<th class="py-2 px-1 text-[11px] font-bold text-indigo-950 whitespace-nowrap min-w-[80px] sm:min-w-[86px]">${s.name}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 font-medium">
+              ${PROGRESS_ROWS.map(row => `
+                <tr class="hover:bg-indigo-50/20 transition-colors divide-x divide-x-reverse divide-slate-200">
+                  <td class="sticky right-0 z-10 py-1.5 px-2 min-w-[84px] font-bold text-slate-700 bg-slate-50 text-right pr-3 text-[11px] whitespace-nowrap align-middle shadow-[-1px_0_0_0_#e2e8f0]">${row.label}:</td>
+                  ${subjects.map(s => {
+                    const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
+                    return `
+                      <td class="p-1 min-w-[80px] sm:min-w-[86px] align-middle">
+                        <textarea rows="1" style="text-align: center !important;" class="maaref-progress-input w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 resize-none overflow-hidden leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" placeholder="-">${sanitizeHtml(val)}</textarea>
+                      </td>
+                    `;
+                  }).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderMaarefReportEditorHtml() {
+    const showFarhangian = isFarhangianEnabled(appState);
+    if (!showFarhangian && maarefEditorActiveGrade === 'farhangian') {
+      maarefEditorActiveGrade = 'grade10';
+    }
+    if (!isVideoClassesEnabled(appState) && maarefEditorActiveGrade === 'classes') {
+      maarefEditorActiveGrade = 'grade10';
+    }
+    const gradeSections = [
+      { key: 'grade10', title: 'پایه دهم', badge: 'bg-amber-400' },
+      { key: 'grade11', title: 'پایه یازدهم', badge: 'bg-purple-400' },
+      { key: 'grade12', title: 'پایه دوازدهم', badge: 'bg-sky-400' },
+      ...(showFarhangian ? [{ key: 'farhangian', title: 'کنکور فرهنگیان', badge: 'bg-emerald-400' }] : []),
+    ];
+    let tablesHtml = '';
+    if (maarefEditorActiveGrade === 'all') {
+      tablesHtml = `
+        <div class="space-y-2.5 sm:space-y-3.5">
+          ${gradeSections.map(g => renderMaarefGradeEditorTable(g.key, g.title, g.badge)).join('')}
+        </div>
+      `;
+    } else {
+      const selected = gradeSections.find(g => g.key === maarefEditorActiveGrade) || gradeSections[0];
+      tablesHtml = renderMaarefGradeEditorTable(selected.key, selected.title, selected.badge);
+    }
+
+    return renderStreamReportSetupHtml({
+      tabClass: 'btn-maaref-grade-tab',
+      activeGrade: maarefEditorActiveGrade,
+      showFarhangian,
+      showVideoClasses: isVideoClassesEnabled(appState),
+      grades: [
+        { key: 'grade10', label: 'پایه دهم (۱۴ درس)' },
+        { key: 'grade11', label: 'پایه یازدهم (۱۴ درس)' },
+        { key: 'grade12', label: 'پایه دوازدهم (۱۴ درس)' },
+      ],
+      tablesHtml,
+    });
+  }
+
+  function syncMaarefRowHeight(tr) {
+    if (!tr) return;
+    const inputs = Array.from(tr.querySelectorAll('.maaref-progress-input'));
+    if (inputs.length === 0) return;
+    inputs.forEach(el => { el.style.height = 'auto'; });
+    let maxH = 32;
+    inputs.forEach(el => {
+      if (el.value && el.value.trim() !== '') {
+        if (el.scrollHeight > maxH) {
+          maxH = el.scrollHeight;
+        }
+      }
+    });
+    inputs.forEach(el => {
+      el.style.height = maxH + 'px';
+    });
+  }
+
+  function syncAllMaarefRowHeights() {
+    document.querySelectorAll('.maaref-editor-table tbody tr').forEach(tr => {
+      syncMaarefRowHeight(tr);
+    });
+  }
+
+  function bindMaarefReportEditorEvents() {
+    document.querySelectorAll('.btn-maaref-grade-tab').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const grade = e.currentTarget.getAttribute('data-grade');
+        if (grade) {
+          maarefEditorActiveGrade = grade;
+          renderEditorPanel();
+        }
+      });
+    });
+
+    syncAllMaarefRowHeights();
+
+    document.querySelectorAll('.maaref-progress-input').forEach(input => {
+      input.addEventListener('input', (e) => {
+        syncMaarefRowHeight(e.target.closest('tr'));
+        resetReportBudgets();
+        const grade = e.target.getAttribute('data-grade');
+        const subject = e.target.getAttribute('data-subject');
+        const row = e.target.getAttribute('data-row');
+        if (!appState.report.maarefProgress) {
+          appState.report.maarefProgress = getInitialMaarefProgress();
+        }
+        if (!appState.report.maarefProgress[grade]) {
+          appState.report.maarefProgress[grade] = {};
+        }
+        if (!appState.report.maarefProgress[grade][subject]) {
+          appState.report.maarefProgress[grade][subject] = { status: '', r1: '', r2: '', r3: '' };
+        }
+        appState.report.maarefProgress[grade][subject][row] = e.target.value;
+        requestPagePatch('report');
+        debouncedSaveToLocalStorage(appState);
+      });
+    });
+  }
+
   // ===============================================================
   // ۶. رندر پیش‌نمایش ۴ صفحه A4
   // ===============================================================
@@ -10284,9 +10588,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     let anyMeasurementChanged = false;
     let anyOverflowDetected = false;
     const splitBeforeDays = new Set(accumulatedSplits || []);
+    const overflowingPagesInfo = [];
 
     // ۱. اندازه‌گیری دقیق ارتفاع تمام سطرها مستقیماً بر اساس رندر واقعی مرورگر و ثبت در کش (بدون حدس و دستکاری با perRowInc)
-    plannerPages.forEach(page => {
+    plannerPages.forEach((page, pageIndex) => {
       const rows = page.querySelectorAll('tbody tr[data-day]');
       rows.forEach(tr => {
         const dKey = tr.getAttribute('data-day');
@@ -10339,7 +10644,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           const lastTr = pageRows[pageRows.length - 1];
           const lastDayKey = lastTr.getAttribute('data-day');
           if (lastDayKey) {
-            splitBeforeDays.add(lastDayKey);
+            overflowingPagesInfo.push({
+              pageIndex,
+              currentKeys: pageRows.map(tr => tr.getAttribute('data-day')).filter(Boolean),
+              lastDayKey,
+            });
           }
         }
       }
@@ -10372,7 +10681,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       }
     }
 
-    if (anyMeasurementChanged || splitBeforeDays.size > 0 || canPullBackAnyDay) {
+    if (anyMeasurementChanged || anyOverflowDetected || splitBeforeDays.size > 0 || canPullBackAnyDay) {
       try {
         localStorage.setItem(STORAGE_KEY_MEASURED_HEIGHTS, JSON.stringify(cachedMeasuredHeights));
       } catch (e) {}
@@ -10383,13 +10692,37 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       const hiddenDays = Array.isArray(appState.planner && appState.planner.hiddenDays) ? appState.planner.hiddenDays : [];
       const visibleDays = orderedDays.filter(d => !hiddenDays.includes(d.key));
       const daysToRender = visibleDays.length > 0 ? visibleDays : orderedDays;
-      const partitions = partitionPlannerDays(
+      let partitions = partitionPlannerDays(
         daysToRender,
         appState.planner,
         rowCount,
         splitBeforeDays.size > 0 ? splitBeforeDays : null,
         effectiveBodyBudget
       );
+
+      if (overflowingPagesInfo.length > 0) {
+        let addedManualSplit = false;
+        overflowingPagesInfo.forEach(info => {
+          const newPageDays = partitions[info.pageIndex] || [];
+          const newKeys = newPageDays.map(d => d.key);
+          const didNotShedRow =
+            newKeys.length >= info.currentKeys.length &&
+            info.currentKeys.every((k, idx) => newKeys[idx] === k);
+          if (didNotShedRow && info.lastDayKey && !splitBeforeDays.has(info.lastDayKey)) {
+            splitBeforeDays.add(info.lastDayKey);
+            addedManualSplit = true;
+          }
+        });
+        if (addedManualSplit) {
+          partitions = partitionPlannerDays(
+            daysToRender,
+            appState.planner,
+            rowCount,
+            splitBeforeDays,
+            effectiveBodyBudget
+          );
+        }
+      }
 
       const currentDayDistribution = plannerPages.map(p => 
         Array.from(p.querySelectorAll('tbody tr[data-day]')).map(tr => tr.getAttribute('data-day')).join(',')
@@ -10623,6 +10956,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       const progress = (state.report && state.report.tizhooshanProgress) || getInitialTizhooshanProgress();
       return partitionTizhooshanReport(progress, humanitiesPageBudget);
     }
+    if (isMaarefField(state)) {
+      const progress = (state.report && state.report.maarefProgress) || getInitialMaarefProgress();
+      return partitionStreamReport(progress, estimateMaarefGradeHeight, humanitiesPageBudget, includeFarhangian);
+    }
     if (isHumanitiesField(state)) {
       const progress = (state.report && state.report.humanitiesProgress) || getInitialHumanitiesProgress();
       return partitionStreamReport(progress, estimateHumanitiesGradeHeight, humanitiesPageBudget, includeFarhangian);
@@ -10660,13 +10997,26 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     let videoLayoutChanged = false;
 
     if (isVideoClassesEnabled(appState)) {
-      reportPages.forEach(page => {
+      reportPages.forEach((page, pageIdx) => {
         if (page.scrollHeight <= 794) return;
         const videoTable = page.querySelector('.video-classes-table');
         if (!videoTable) return;
         const isAttached = videoTable.getAttribute('data-video-attached') === 'true';
         if (isAttached) {
-          if (!forceVideoClassesNewPage) {
+          const videoBlock = page.querySelector('.video-classes-block');
+          const videoBlockH = videoBlock ? (videoBlock.offsetHeight + 12) : 0;
+          const pageMeta = isHum ? streamPages[pageIdx] : null;
+          const blockCount = pageMeta ? (pageMeta.grades.length + (pageMeta.hasFarhangian ? 1 : 0)) : 0;
+          // اگر جداول دروس به تنهایی در صفحه سرریز دارند، ابتدا اجازه بده جدول دروس به صفحه ۴.۲ منتقل شود تا جدول کلاس‌ها نیز همراه آن در ۴.۲ قرار بگیرد
+          if (videoBlockH > 0 && (page.scrollHeight - videoBlockH) > 794 && blockCount > 1) {
+            return;
+          }
+          const overflow = page.scrollHeight - 794;
+          const nextShrink = attachedVideoBudgetShrink + Math.max(30, overflow + 16);
+          if (nextShrink <= 640 && !forceVideoClassesNewPage) {
+            attachedVideoBudgetShrink = nextShrink;
+            videoLayoutChanged = true;
+          } else if (!forceVideoClassesNewPage) {
             forceVideoClassesNewPage = true;
             videoLayoutChanged = true;
           }
@@ -10695,11 +11045,18 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         const blockCount = pageMeta ? (pageMeta.grades.length + (pageMeta.hasFarhangian ? 1 : 0)) : 0;
         const currentBudget = getHumanitiesPageBudget(i);
         if (page.scrollHeight > 794 && blockCount > 1) {
-          const overflow = page.scrollHeight - 794;
+          const videoBlock = page.querySelector('.video-classes-block');
+          const videoBlockH = (videoBlock && page.querySelector('.video-classes-table[data-video-attached="true"]'))
+            ? (videoBlock.offsetHeight + 12)
+            : 0;
+          const effectiveScrollH = videoBlockH > 0 ? Math.max(795, page.scrollHeight - videoBlockH) : page.scrollHeight;
+          const overflow = effectiveScrollH - 794;
           const baseBudget = Math.min(currentBudget, pageMeta.estHeight);
           const nextBudget = Math.max(100, baseBudget - Math.max(30, overflow + 20));
           if (nextBudget < currentBudget) {
             setHumanitiesPageBudget(i, nextBudget);
+            attachedVideoBudgetShrink = 0;
+            forceVideoClassesNewPage = false;
             anyBudgetChanged = true;
           }
         }
@@ -11916,13 +12273,15 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const rows = getVideoClassesRows(state);
     if (rows.length === 0) return pages;
 
-    const showFarhangian = isFarhangianEnabled(state);
     const budget = Math.max(120, videoClassesPageBudget);
     let remainingRows = rows;
 
-    if (!showFarhangian && !forceVideoClassesNewPage && pages.length > 0) {
-      const lastPage = pages[pages.length - 1];
-      const available = Math.max(0, 640 - (Number(lastPage.estHeight) || 0) - 16);
+    // الحاق جدول پیشروی کلاس‌ها به آخرین صفحه گزارش (۴ یا ۴.۲) در صورت وجود فضای کافی، حتی زمانی که جدول فرهنگیان فعال است
+    if (!forceVideoClassesNewPage && pages.length > 0) {
+      const lastPageIdx = pages.length - 1;
+      const lastPage = pages[lastPageIdx];
+      const lastPageBudget = getHumanitiesPageBudget(lastPageIdx);
+      const available = Math.max(0, lastPageBudget - (Number(lastPage.estHeight) || 0) - 16 - attachedVideoBudgetShrink);
       if (available >= estimateVideoClassesTableHeight(rows.slice(0, 1))) {
         const attachedChunks = partitionVideoClassRows(rows, available, budget);
         if (attachedChunks.length > 0) {
@@ -11934,7 +12293,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
 
     const remainingChunks = partitionVideoClassRows(remainingRows, budget, budget);
-    const firstVideoPageNumber = 4 + pages.length;
+    const firstVideoPageNumber = 4;
+    const totalVideoPages = remainingChunks.length;
     remainingChunks.forEach((chunk, idx) => {
       pages.push({
         grades: [],
@@ -11945,6 +12305,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         videoOnly: true,
         pageNumber: firstVideoPageNumber,
         videoPart: idx + 1,
+        totalVideoPages,
       });
     });
 
@@ -11989,14 +12350,19 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     `;
   }
 
-  function renderVideoClassesPreviewPageHtml(pageCfg, cfg, themeName, state) {
+  function renderVideoClassesPreviewPageHtml(pageCfg, cfg, themeName, state, pageIdx, totalReportPages) {
     const student = (state && state.student) || {};
     const fullName = getStudentFullName(student) || '-';
-    const pageNumber = Number(pageCfg && pageCfg.pageNumber) || 5;
-    const videoPart = Number(pageCfg && pageCfg.videoPart) || 1;
-    const pageId = videoPart > 1 ? ('pdf-page-' + pageNumber + '-part-' + videoPart) : ('pdf-page-' + pageNumber);
-    const badgeText = videoPart > 1 ? toPersianDigits(pageNumber + '.' + videoPart) : toPersianDigits(pageNumber);
-    const badgeDir = videoPart > 1 ? 'dir="ltr"' : '';
+    const pageNum = (typeof pageIdx === 'number' ? pageIdx : 0) + 1;
+    const totalPages = (typeof totalReportPages === 'number' && totalReportPages > 0)
+      ? totalReportPages
+      : Math.max(2, pageNum);
+    const pageId = pageNum === 1 ? 'pdf-page-4' : ('pdf-page-4-part-' + pageNum);
+    const badgeText = totalPages > 1 ? toPersianDigits('4.' + pageNum) : '۴';
+    const badgeDir = totalPages > 1 ? 'dir="ltr"' : '';
+    const titleText = totalPages > 1
+      ? ('گزارش وضعیت مطالعه (بخش ' + toPersianDigits(pageNum) + ' از ' + toPersianDigits(totalPages) + ')')
+      : 'گزارش وضعیت مطالعه';
     const rows = (pageCfg && pageCfg.videoRows) || [];
 
     return `
@@ -12007,7 +12373,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             <div class="flex items-center gap-2.5">
               <div class="page-badge-num w-7 h-7 rounded-lg ${cfg.pageBadge} flex items-center justify-center font-bold text-xs shadow-2xs" ${badgeDir}>${badgeText}</div>
               <div>
-                <h2 class="text-base font-bold ${cfg.pageTitleText} leading-tight">پیشروی کلاس‌ها و منابع</h2>
+                <h2 class="text-base font-bold ${cfg.pageTitleText} leading-tight">${titleText}</h2>
               </div>
             </div>
             <div class="flex items-center gap-2 text-xs">
@@ -12151,11 +12517,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const cfg = getThemeConfig(themeName);
     const basePages = partitionTajrobiReport(progress, humanitiesPageBudget, isFarhangianEnabled(state));
     const pages = buildStreamReportPagesWithVideoClasses(state, basePages);
-    const totalPages = basePages.length;
+    const totalPages = pages.length;
 
     return pages.map((pageCfg, idx) => {
       if (pageCfg.videoOnly) {
-        return renderVideoClassesPreviewPageHtml(pageCfg, cfg, themeName, state);
+        return renderVideoClassesPreviewPageHtml(pageCfg, cfg, themeName, state, idx, totalPages);
       }
       const pageNum = idx + 1;
       const pageId = idx === 0 ? 'pdf-page-4' : ('pdf-page-4-part-' + pageNum);
@@ -12339,11 +12705,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const cfg = getThemeConfig(themeName);
     const basePages = partitionRiyaziReport(progress, humanitiesPageBudget, isFarhangianEnabled(state));
     const pages = buildStreamReportPagesWithVideoClasses(state, basePages);
-    const totalPages = basePages.length;
+    const totalPages = pages.length;
 
     return pages.map((pageCfg, idx) => {
       if (pageCfg.videoOnly) {
-        return renderVideoClassesPreviewPageHtml(pageCfg, cfg, themeName, state);
+        return renderVideoClassesPreviewPageHtml(pageCfg, cfg, themeName, state, idx, totalPages);
       }
       const pageNum = idx + 1;
       const pageId = idx === 0 ? 'pdf-page-4' : ('pdf-page-4-part-' + pageNum);
@@ -12472,11 +12838,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const cfg = getThemeConfig(themeName);
     const basePages = partitionTizhooshanReport(progress, humanitiesPageBudget);
     const pages = buildStreamReportPagesWithVideoClasses(state, basePages);
-    const totalPages = basePages.length;
+    const totalPages = pages.length;
 
     return pages.map((pageCfg, idx) => {
       if (pageCfg.videoOnly) {
-        return renderVideoClassesPreviewPageHtml(pageCfg, cfg, themeName, state);
+        return renderVideoClassesPreviewPageHtml(pageCfg, cfg, themeName, state, idx, totalPages);
       }
       const pageNum = idx + 1;
       const pageId = idx === 0 ? 'pdf-page-4' : ('pdf-page-4-part-' + pageNum);
@@ -12522,6 +12888,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   function renderReportPreviewPage(state) {
     if (isTizhooshanField(state)) {
       return renderTizhooshanReportPreview(state);
+    }
+    if (isMaarefField(state)) {
+      return renderMaarefReportPreview(state);
     }
     if (isHumanitiesField(state)) {
       return renderHumanitiesReportPreview(state);
@@ -12726,11 +13095,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const cfg = getThemeConfig(themeName);
     const basePages = partitionHumanitiesReport(progress, humanitiesPageBudget, isFarhangianEnabled(state));
     const pages = buildStreamReportPagesWithVideoClasses(state, basePages);
-    const totalPages = basePages.length;
+    const totalPages = pages.length;
 
     return pages.map((pageCfg, idx) => {
       if (pageCfg.videoOnly) {
-        return renderVideoClassesPreviewPageHtml(pageCfg, cfg, themeName, state);
+        return renderVideoClassesPreviewPageHtml(pageCfg, cfg, themeName, state, idx, totalPages);
       }
       const pageNum = idx + 1;
       const pageId = idx === 0 ? 'pdf-page-4' : ('pdf-page-4-part-' + pageNum);
@@ -12773,7 +13142,247 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }).join('\n');
   }
 
+  // ==================== پیش‌نمایش و رندر گزارش علوم و معارف اسلامی ====================
+  function estimateMaarefGradeHeight(progress, g) {
+    return estimateStreamGradeHeight(progress, MAAREF_SUBJECTS, g, 8) + 8;
+  }
+
+  function partitionMaarefReport(progress, maxPageBudget = 640, includeFarhangian = true) {
+    return partitionStreamReport(progress, estimateMaarefGradeHeight, maxPageBudget, includeFarhangian)
+      .map(({ grades, hasFarhangian, estHeight }) => ({ grades, hasFarhangian, estHeight }));
+  }
+
+  function shouldSplitMaarefReport(progress, includeFarhangian = true) {
+    const pages = partitionMaarefReport(progress, humanitiesPageBudget, includeFarhangian);
+    return pages.length > 1;
+  }
+
+  function renderMaarefGradeSection(gradeKey, progress, cfg) {
+    const gradeStyles = {
+      grade10: {
+        thead: cfg.humanitiesG10Thead,
+        thText: cfg.humanitiesG10ThText,
+        title: 'پایه دهم',
+        statusRow: cfg.humanitiesStatusRow,
+        statusHeader: cfg.humanitiesStatusHeader,
+        statusCell: cfg.humanitiesStatusCell,
+      },
+      grade11: {
+        thead: cfg.humanitiesG11Thead,
+        thText: cfg.humanitiesG11ThText,
+        title: 'پایه یازدهم',
+        statusRow: 'bg-purple-50/40',
+        statusHeader: 'bg-purple-100/85 text-purple-950',
+        statusCell: 'text-purple-950',
+      },
+      grade12: {
+        thead: cfg.humanitiesG12Thead,
+        thText: cfg.humanitiesG12ThText,
+        title: 'پایه دوازدهم',
+        statusRow: cfg.humanitiesG12StatusRow,
+        statusHeader: cfg.humanitiesG12StatusHeader,
+        statusCell: cfg.humanitiesG12StatusCell,
+      },
+    };
+    const style = gradeStyles[gradeKey] || gradeStyles.grade10;
+    const subjects = MAAREF_SUBJECTS[gradeKey] || [];
+    const gradeData = (progress && progress[gradeKey]) || {};
+
+    return `
+      <table class="w-full table-fixed border-collapse text-center">
+        <thead>
+          <tr class="${style.thead}">
+            <th class="py-1.5 px-1 w-[9%] text-center ${style.thText} font-bold whitespace-nowrap text-[10.5px]">${style.title}</th>
+            ${subjects.map(s => `
+              <th class="py-1.5 px-0.5 w-[6.5%] ${style.thText} font-bold text-[9.5px] leading-tight whitespace-normal break-words align-middle">${s.name}</th>
+            `).join('')}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200">
+          ${PROGRESS_ROWS.map((row, rIdx) => {
+            const isStatus = row.key === 'status';
+            const rowBg = isStatus ? style.statusRow : (rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/65');
+            const headerBg = isStatus ? style.statusHeader : 'bg-slate-100/90 text-slate-700';
+            return `
+              <tr class="${rowBg} divide-x divide-x-reverse divide-slate-200 text-[10.5px] leading-snug">
+                <td class="py-1.5 px-1 w-[9%] font-bold ${headerBg}">${row.label}</td>
+                ${subjects.map(s => {
+                  const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
+                  const hasVal = Boolean(val !== '' && String(val).trim() !== '');
+                  const cellCls = hasVal ? (style.statusCell + ' bg-amber-50/60 text-[10.5px]') : 'text-slate-300 font-normal';
+                  return `<td class="py-1.5 px-0.5 w-[6.5%] font-bold text-center break-words whitespace-normal align-middle ${cellCls}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
+                }).join('')}
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function renderMaarefTable1Html(progress, cfg, gradesToRender = ['grade10', 'grade11', 'grade12']) {
+    if (!gradesToRender || gradesToRender.length === 0) return '';
+    return `
+      <!-- جدول پیشروی علوم و معارف اسلامی -->
+      <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs mb-3.5 divide-y divide-slate-200">
+        ${gradesToRender.map(g => renderMaarefGradeSection(g, progress, cfg)).join('')}
+      </div>
+    `;
+  }
+
+  function renderMaarefReportPreview(state) {
+    const student = state.student || {};
+    const fullName = getStudentFullName(student) || '-';
+    const progress = (state.report && state.report.maarefProgress) || getInitialMaarefProgress();
+    const themeName = (state.meta && state.meta.theme === 'pink') ? 'pink' : 'navy';
+    const cfg = getThemeConfig(themeName);
+    const basePages = partitionMaarefReport(progress, humanitiesPageBudget, isFarhangianEnabled(state));
+    const pages = buildStreamReportPagesWithVideoClasses(state, basePages);
+    const totalPages = pages.length;
+
+    return pages.map((pageCfg, idx) => {
+      if (pageCfg.videoOnly) {
+        return renderVideoClassesPreviewPageHtml(pageCfg, cfg, themeName, state, idx, totalPages);
+      }
+      const pageNum = idx + 1;
+      const pageId = idx === 0 ? 'pdf-page-4' : ('pdf-page-4-part-' + pageNum);
+      const badgeText = totalPages > 1 ? toPersianDigits('4.' + pageNum) : '۴';
+      const badgeDir = totalPages > 1 ? 'dir="ltr"' : '';
+      const titleText = totalPages > 1
+        ? ('گزارش وضعیت مطالعه (بخش ' + toPersianDigits(pageNum) + ' از ' + toPersianDigits(totalPages) + ')')
+        : 'گزارش وضعیت مطالعه';
+
+      const table1Html = renderMaarefTable1Html(progress, cfg, pageCfg.grades);
+      const isStandaloneFarhangian = pageCfg.grades.length === 0;
+      const farhangianHtml = pageCfg.hasFarhangian ? renderHumanitiesFarhangianTableHtml(progress, cfg, isStandaloneFarhangian) : '';
+      const videoClassesHtml = (pageCfg.videoRows && pageCfg.videoRows.length)
+        ? renderVideoClassesTableHtml(pageCfg.videoRows, cfg, true)
+        : '';
+
+      return `
+        <div class="a4-page page-report theme-${themeName} flex flex-col justify-start bg-white text-slate-900 relative" id="${pageId}">
+          <div>
+            <!-- سربرگ رسمی و شکیل صفحه ۴ -->
+            <div class="flex items-center justify-between ${cfg.pageHeaderBorder} pb-2 mb-3">
+              <div class="flex items-center gap-2.5">
+                <div class="page-badge-num w-7 h-7 rounded-lg ${cfg.pageBadge} flex items-center justify-center font-bold text-xs shadow-2xs" ${badgeDir}>${badgeText}</div>
+                <div>
+                  <h2 class="text-base font-bold ${cfg.pageTitleText} leading-tight">${titleText}</h2>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="page-header-meta-pill text-[10.5px] font-bold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
+                <span class="page-header-meta-pill text-[9.5px] font-bold bg-amber-50 text-amber-900 border border-amber-200 px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
+              </div>
+            </div>
+
+            ${table1Html}
+            ${farhangianHtml}
+            ${videoClassesHtml}
+          </div>
+        </div>
+      `;
+    }).join('\n');
+  }
+
   // ==================== عملیات ذخیره، نمونه و خروجی‌ها ====================
+  // پرچم جلوگیری از اجرای هم‌زمان خروج از حساب
+  let isLoggingOut = false;
+
+  function handleLogout() {
+    if (isLoggingOut) return;
+    setMobileHeaderMenuOpen(false);
+    const displayName = (currentUserProfile && (currentUserProfile.display_name || currentUserProfile.username)) || '';
+    const hasUnsavedChanges = Boolean(
+      activeStudentId && (pendingCloudSync || isCloudSyncInFlight || hasActiveStudentNameChanged())
+    );
+
+    showConfirmModal({
+      title: 'خروج از حساب کاربری',
+      message: displayName
+        ? ['آیا از خروج از حساب کاربری ', { strong: `«${displayName}»` }, ' اطمینان دارید؟']
+        : 'آیا از خروج از حساب کاربری خود اطمینان دارید؟',
+      subMessage: hasUnsavedChanges
+        ? 'پیش از خروج، آخرین تغییرات ذخیره‌شده به سرور ارسال خواهد شد.'
+        : 'برای دسترسی مجدد به سامانه نیاز به وارد کردن نام کاربری و رمز عبور خواهید داشت.',
+      subMessageType: hasUnsavedChanges ? 'warning' : 'info',
+      confirmText: 'خروج از حساب',
+      cancelText: 'انصراف',
+      type: 'danger',
+      icon: '🚪',
+      onConfirm: async () => {
+        if (isLoggingOut) return;
+        isLoggingOut = true;
+        try {
+          cancelPendingSave();
+          saveCurrentToLocalStorage(appState);
+
+          if (
+            currentAuthSession &&
+            activeStudentId &&
+            (pendingCloudSync || isCloudSyncInFlight || cloudSyncInFlightPromise) &&
+            !hasActiveStudentNameChanged() &&
+            !(typeof navigator !== 'undefined' && navigator.onLine === false)
+          ) {
+            try {
+              await flushCloudSync({ silent: true });
+              await waitForInFlightCloudSync();
+            } catch (syncErr) {
+              console.warn('[Logout Sync]', syncErr);
+            }
+          }
+
+          try {
+            sessionStorage.removeItem(AUTH_PERSIST_MODE_KEY);
+            localStorage.removeItem(AUTH_PERSIST_MODE_KEY);
+          } catch (e) {}
+
+          const sb = initSupabaseClient();
+          if (sb && sb.auth) {
+            const { error } = await sb.auth.signOut();
+            if (error) {
+              console.warn('[Logout] signOut error, falling back to local sign-out:', error);
+            }
+          }
+
+          if (currentAuthSession) {
+            currentAuthSession = null;
+            currentUserProfile = null;
+            activeStudentId = null;
+            activeStudentCounselorId = null;
+            activeStudentOriginalName = null;
+            lastKeepaliveEditVersion = -1;
+            keepaliveInFlightVersion = -1;
+            studentsListCache = [];
+            isStudentsListLoading = false;
+            adminCounselorsCache = [];
+            isAdminCounselorsLoading = false;
+            adminCounselorsError = '';
+            isAdminCreatePanelOpen = false;
+            lastStudentsFetchSucceeded = false;
+            pendingCloudSync = false;
+            isCreatingCloudStudent = false;
+            isOpeningCloudStudent = false;
+            openStudentRequestSeq++;
+            cancelPendingSave();
+            appState = getInitialState();
+            const pdfWrapper = document.getElementById('pdf-pages-wrapper');
+            if (pdfWrapper) pdfWrapper.innerHTML = '';
+            const editorPanel = document.getElementById('editor-content-panel');
+            if (editorPanel) editorPanel.innerHTML = '';
+            applyLockedUI();
+          }
+          showToast('با موفقیت از حساب کاربری خارج شدید.', 'info');
+        } catch (err) {
+          console.error('[Logout Error]', err);
+          showToast('خطا در خروج از حساب کاربری: ' + (err.message || err), 'error');
+        } finally {
+          isLoggingOut = false;
+        }
+      },
+    });
+  }
+
   // پرچم جلوگیری از اجرای هم‌زمان بازنشانی برنامه
   let isResettingPlan = false;
 
@@ -13556,28 +14165,26 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   // ==================== احراز هویت سرورمحور و همگام‌سازی Supabase ====================
   function createSwitchableAuthStorage() {
-    const memoryFallback = new Map();
     return {
       getItem(key) {
         try {
           const mode = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(AUTH_PERSIST_MODE_KEY)) ||
             (typeof localStorage !== 'undefined' && localStorage.getItem(AUTH_PERSIST_MODE_KEY));
           if (mode === 'session' && typeof sessionStorage !== 'undefined') {
-            const v = sessionStorage.getItem(key);
-            if (v !== null && v !== undefined) return v;
-          } else {
-            const fromLocal = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
-            if (fromLocal !== null && fromLocal !== undefined) return fromLocal;
-            const fromSession = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(key) : null;
-            if (fromSession !== null && fromSession !== undefined) return fromSession;
+            return sessionStorage.getItem(key);
           }
-        } catch (e) {}
-        return memoryFallback.has(key) ? memoryFallback.get(key) : null;
+          const fromLocal = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+          if (fromLocal !== null && fromLocal !== undefined) return fromLocal;
+          return typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(key) : null;
+        } catch (e) {
+          return null;
+        }
       },
       setItem(key, value) {
-        memoryFallback.set(key, String(value));
         try {
-          const mode = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(AUTH_PERSIST_MODE_KEY)) || 'local';
+          const mode = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(AUTH_PERSIST_MODE_KEY)) ||
+            (typeof localStorage !== 'undefined' && localStorage.getItem(AUTH_PERSIST_MODE_KEY)) ||
+            'local';
           if (mode === 'session') {
             if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(key, value);
             if (typeof localStorage !== 'undefined') localStorage.removeItem(key);
@@ -13588,7 +14195,6 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         } catch (e) {}
       },
       removeItem(key) {
-        memoryFallback.delete(key);
         try { if (typeof localStorage !== 'undefined') localStorage.removeItem(key); } catch (e) {}
         try { if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(key); } catch (e) {}
       }
@@ -14084,7 +14690,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const countBadge = document.getElementById('students-count-badge');
     const counselorSelect = document.getElementById('students-counselor-filter');
     const rawQ = searchInput ? searchInput.value : '';
-    const q = normalizePersianText(rawQ).toLowerCase();
+    const q = toLatinDigits(normalizePersianText(rawQ)).toLowerCase();
     const filterCounselorId = (counselorSelect && !counselorSelect.classList.contains('hidden')) ? (counselorSelect.value || '') : '';
 
     if (clearSearchBtn) {
@@ -14108,10 +14714,16 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const filtered = studentsListCache.filter(item => {
       if (filterCounselorId && item.counselor_id !== filterCounselorId) return false;
       if (!q) return true;
-      const haystack = normalizePersianText([
+      const formattedWeek = (item.weeks_passed && String(item.weeks_passed).trim())
+        ? formatWeekDisplay(item.weeks_passed)
+        : '';
+      const haystack = toLatinDigits(normalizePersianText([
         item.full_name,
         item.weeks_passed,
-      ].filter(Boolean).join(' ')).toLowerCase();
+        formattedWeek,
+        item.field_of_study,
+        item.school_name,
+      ].filter(Boolean).join(' '))).toLowerCase();
       return haystack.includes(q);
     });
 
@@ -15362,7 +15974,14 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
         try {
           const persistMode = (rememberMe && !rememberMe.checked) ? 'session' : 'local';
-          try { sessionStorage.setItem(AUTH_PERSIST_MODE_KEY, persistMode); } catch (errStorage) {}
+          try {
+            sessionStorage.setItem(AUTH_PERSIST_MODE_KEY, persistMode);
+            if (persistMode === 'local') {
+              localStorage.setItem(AUTH_PERSIST_MODE_KEY, 'local');
+            } else {
+              localStorage.removeItem(AUTH_PERSIST_MODE_KEY);
+            }
+          } catch (errStorage) {}
 
           const email = resolveUserLoginEmail(usernameVal);
           const authPassword = await deriveSupabasePassword(passwordVal);

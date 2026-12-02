@@ -3,8 +3,8 @@
 Architecture reference for agents working in this repository. Read this together with
 `docs/CURRENT_TASK.md` before changing code.
 
-**Current release:** `1.1.41` · **Schema:** `4` · **Service-worker cache:**
-`study-planner-pwa-v1.1.57`.
+**Current release:** `1.1.41` · **Schema:** `5` · **Service-worker cache:**
+`study-planner-pwa-v1.1.58`.
 
 ---
 
@@ -193,6 +193,7 @@ The single source of truth is the module-scoped `appState` object. Shape:
     showVideoClasses: true | false,
     videoClasses: [ { id, subject, source, progress } ],
     humanitiesProgress: { grade10, grade11, grade12, farhangian },
+    maarefProgress:     { grade10, grade11, grade12, farhangian },
     tajrobiProgress:    { grade10, grade11, grade12, farhangian },
     riyaziProgress:     { grade10, grade11, grade12, farhangian },
     tizhooshanProgress: { tahsili, tahlili },
@@ -203,25 +204,29 @@ The single source of truth is the module-scoped `appState` object. Shape:
 
 Key rules:
 
-- **Schema versioning:** `CURRENT_SCHEMA_VERSION` is `4`. `MIGRATIONS` contains a `0 → 1`
+- **Schema versioning:** `CURRENT_SCHEMA_VERSION` is `5`. `MIGRATIONS` contains a `0 → 1`
   normalization step (legacy student names, hidden days, Persian/legacy subject keys), a
   `1 → 2` step that adds `report.showVideoClasses: false` and `report.videoClasses: []`, a
-  `2 → 3` step that adds `report.tizhooshanProgress`, and a `3 → 4` step that splits legacy
-  `tizhooshanProgress.main` into `tahsili` and `tahlili`.
+  `2 → 3` step that adds `report.tizhooshanProgress`, a `3 → 4` step that splits legacy
+  `tizhooshanProgress.main` into `tahsili` and `tahlili`, and a `4 → 5` step that adds
+  `report.maarefProgress`.
   `migrateState()` upgrades older payloads; `normalizeState()` validates/normalizes and fills
   defaults. Any state shape change requires a new schema version + migration, and must keep old
   JSON imports working.
 - **Field of study drives page 4:** `student.fieldOfStudy` selects the report model
-  (`tajrobiProgress`, `riyaziProgress`, `humanitiesProgress`, or `tizhooshanProgress`). Subject
-  catalogs are constants (`TAJROBI_SUBJECTS`, `RIYAZI_SUBJECTS`, `HUMANITIES_SUBJECTS`,
-  `TIZHOOSHAN_SUBJECTS`) and progress rows use the shared shape `{ status, r1, r2, r3 }`
-  (`PROGRESS_ROW_FIELDS`). Tizhooshan (`تیزهوشان`) renders two tables — «استعداد تحصیلی»
-  (8 subjects, `tahsili`) and «استعداد تحلیلی» (4 هوش subjects, `tahlili`) — with no Farhangian
-  table or toggle (`isFarhangianEnabled()` always returns `false` for Tizhooshan) while
-  supporting the optional video-classes table (with placeholder `مثال: ریاضی نهم`). Other fields
-  fall back to `renderGeneralReportEditorHtml()` / `renderGeneralReportPreview()`.
+  (`tajrobiProgress`, `riyaziProgress`, `humanitiesProgress`, `maarefProgress`, or
+  `tizhooshanProgress`). Subject catalogs are constants (`TAJROBI_SUBJECTS`, `RIYAZI_SUBJECTS`,
+  `HUMANITIES_SUBJECTS`, `MAAREF_SUBJECTS`, `TIZHOOSHAN_SUBJECTS`) and progress rows use the
+  shared shape `{ status, r1, r2, r3 }` (`PROGRESS_ROW_FIELDS`). Maaref (`علوم و معارف اسلامی`)
+  renders 14 subjects per grade (`grade10`, `grade11`, `grade12`), supports the Farhangian
+  table/toggle (`farhangian`) and optional video-classes table (with placeholder `مثال: علوم و فنون`).
+  Tizhooshan (`تیزهوشان`) renders two tables — «استعداد تحصیلی» (8 subjects, `tahsili`) and
+  «استعداد تحلیلی» (4 هوش subjects, `tahlili`) — with no Farhangian table or toggle
+  (`isFarhangianEnabled()` always returns `false` for Tizhooshan) while supporting the optional
+  video-classes table (with placeholder `مثال: ریاضی نهم`). Other fields fall back to
+  `renderGeneralReportEditorHtml()` / `renderGeneralReportPreview()`.
 - **Optional Video Classes table:** `report.showVideoClasses` (default `false`) controls the
-  `پیشروی کلاس‌ها و منابع` table for Tajrobi, Riyazi, and Ensani reports. Rows use
+  `پیشروی کلاس‌ها و منابع` table for Tajrobi, Riyazi, Ensani, Maaref, and Tizhooshan reports. Rows use
   `{ id, subject, source, progress }`, are capped at `MAX_VIDEO_CLASSES` (30), and are
   normalized/truncated with `FIELD_MAX_LENGTHS.report.videoClass*` (120 / 180 / 600). Toggling
   the editor control on seeds one blank row when the array is empty; toggling off preserves
@@ -266,12 +271,12 @@ reserve `renderAll()` for full state replacements (load, import, reset, theme sw
 | `cover` (page 1) | `renderCoverEditorHtml()` |
 | `planner` (page 2) | `renderPlannerEditorHtml()` + part/day header helpers |
 | `student` (page 3) | `renderStudentEditorHtml()` |
-| `report` (page 4) | `renderReportEditorHtml()` → `renderTajrobiReportEditorHtml()`, `renderRiyaziReportEditorHtml()`, `renderHumanitiesReportEditorHtml()`, `renderTizhooshanReportEditorHtml()`, or `renderGeneralReportEditorHtml()` |
+| `report` (page 4) | `renderReportEditorHtml()` → `renderTajrobiReportEditorHtml()`, `renderRiyaziReportEditorHtml()`, `renderHumanitiesReportEditorHtml()`, `renderMaarefReportEditorHtml()`, `renderTizhooshanReportEditorHtml()`, or `renderGeneralReportEditorHtml()` |
 
 `switchTab()` toggles the tab buttons and calls `renderEditorPanel()`. `renderAll()` refreshes
 both the editor and the preview. The report tab is built around a compact `report-setup-bar`:
 grade/view tabs (`دهم`, `یازدهم`, `دوازدهم`, optional `فرهنگیان`, optional `کلاس‌ها`, `همه` for
-the three high-school streams; `استعداد تحصیلی`, `استعداد تحلیلی`, optional `کلاس‌ها`, `همه`
+the four high-school streams; `استعداد تحصیلی`, `استعداد تحلیلی`, optional `کلاس‌ها`, `همه`
 for Tizhooshan) plus the Farhangian (omitted for Tizhooshan) and video-classes toggles.
 `renderStreamReportSetupHtml()` is shared by the stream editors and decides whether the
 `فرهنگیان`, `کلاس‌ها`, and `همه` tabs are present.
@@ -289,6 +294,7 @@ for Tizhooshan) plus the Farhangian (omitted for Tizhooshan) and video-classes t
    - `renderTajrobiReportPreview()`
    - `renderRiyaziReportPreview()`
    - `renderHumanitiesReportPreview()`
+   - `renderMaarefReportPreview()`
    - `renderTizhooshanReportPreview()`
    - `renderGeneralReportPreview()` for other fields.
    Large subject matrices are split with greedy partitioning and continuation pages;
@@ -546,11 +552,11 @@ See `AGENTS.md` → **Large File Protocol**.
 | Layout / viewport | `isMobileLayout()`, `isPcLayout()`, `updateAppViewportHeight()`, `syncMobileKeyboardState()`, `ensureFocusedFieldVisible()`, `scheduleEnsureFocusedFieldVisible()`, `setMobileHeaderMenuOpen()`, `setMobileView()`, `setPcEditorFullscreen()` |
 | State | `getInitialState()`, `normalizeState()`, `migrateState()`, `getSampleState()`, `validateState()`, `extractImportPayload()` |
 | Editor | `switchTab()`, `renderEditorPanel()`, `renderCoverEditorHtml()`, `renderPlannerEditorHtml()`, `renderStudentEditorHtml()`, `renderReportEditorHtml()`, `setPlannerRowCount()`, `setPlannerDayCount()`, `setPlannerStartDay()`, `setPlannerNightRoutine()`, `toggleDayVisibility()` |
-| Report editors | `renderTajrobiReportEditorHtml()`, `renderRiyaziReportEditorHtml()`, `renderHumanitiesReportEditorHtml()`, `renderTizhooshanReportEditorHtml()`, `renderGeneralReportEditorHtml()`, `renderStreamReportSetupHtml()`, `renderReportFarhangianToggleHtml()`, `renderReportVideoClassesToggleHtml()`, `isFarhangianEnabled()`, `isVideoClassesEnabled()` |
+| Report editors | `renderTajrobiReportEditorHtml()`, `renderRiyaziReportEditorHtml()`, `renderHumanitiesReportEditorHtml()`, `renderMaarefReportEditorHtml()`, `renderTizhooshanReportEditorHtml()`, `renderGeneralReportEditorHtml()`, `renderStreamReportSetupHtml()`, `renderReportFarhangianToggleHtml()`, `renderReportVideoClassesToggleHtml()`, `isFarhangianEnabled()`, `isVideoClassesEnabled()` |
 | Planner tools | `startCopySinglePart()`, `copySelectedParts()`, `pasteSelectedPartsAt()`, `undoPastedContent()`, `togglePartSelection()`, `toggleDaySelection()`, `togglePartColumnSelection()`, `renderPlannerClipboardBarHtml()`, `resetPlannerCopying()` |
-| Preview | `renderPreviewPages()`, `requestPagePatch()`, `patchPreviewPage()`, `renderCoverPreviewPage()`, `renderPlannerPreviewPage()`, `renderSinglePlannerPageHtml()`, `renderStudentPreviewPage()`, `renderReportPreviewPage()`, `renderTajrobiReportPreview()`, `renderRiyaziReportPreview()`, `renderHumanitiesReportPreview()`, `renderTizhooshanReportPreview()`, `renderGeneralReportPreview()` |
+| Preview | `renderPreviewPages()`, `requestPagePatch()`, `patchPreviewPage()`, `renderCoverPreviewPage()`, `renderPlannerPreviewPage()`, `renderSinglePlannerPageHtml()`, `renderStudentPreviewPage()`, `renderReportPreviewPage()`, `renderTajrobiReportPreview()`, `renderRiyaziReportPreview()`, `renderHumanitiesReportPreview()`, `renderMaarefReportPreview()`, `renderTizhooshanReportPreview()`, `renderGeneralReportPreview()` |
 | Video classes report | `renderVideoClassesEditorHtml()`, `createEmptyVideoClass()`, `addVideoClassToReport()`, `removeVideoClassFromReport()`, `renderVideoClassesTableHtml()`, `renderVideoClassesPreviewPageHtml()`, `buildStreamReportPagesWithVideoClasses()`, `partitionVideoClassRows()`, `estimateVideoClassesTableHeight()` |
-| Pagination | `splitTextAtWordBoundaries()`, `checkAndFixAllDomOverflow()`, `checkAndFixPlannerDomOverflow()`, `checkAndFixStudentDomOverflow()`, `checkAndFixReportDomOverflow()`, `partitionPlannerDays()`, `partitionStudentNotes()`, `partitionStreamReport()`, `partitionHumanitiesReport()` |
+| Pagination | `splitTextAtWordBoundaries()`, `checkAndFixAllDomOverflow()`, `checkAndFixPlannerDomOverflow()`, `checkAndFixStudentDomOverflow()`, `checkAndFixReportDomOverflow()`, `partitionPlannerDays()`, `partitionStudentNotes()`, `partitionStreamReport()`, `partitionHumanitiesReport()`, `partitionMaarefReport()` |
 | Print | `handlePrintPdf()` |
 | Storage | `saveCurrentToLocalStorage()`, `loadCurrentFromLocalStorage()`, `debouncedSaveToLocalStorage()`, `flushPendingSave()`, `flushCloudSync()`, `flushCloudSyncKeepalive()`, `waitForInFlightCloudSync()`, `flushActiveStudentBeforeReset()` |
 | Import/export & reset | `handleImportJson()`, `handleExportJson()`, `handleNewPlan()`, `handleLoadSample()` |
@@ -560,7 +566,7 @@ See `AGENTS.md` → **Large File Protocol**.
 | PWA | `initPWA()` |
 | UI helpers | `showToast()`, `showConfirmModal()`, `sanitizeHtml()`, `toPersianDigits()`, `truncateWithWarning()` |
 
-`renderStreamReportSetupHtml()` builds the page 4 grade selector for all three streams and adds
+`renderStreamReportSetupHtml()` builds the page 4 grade selector for all four high-school streams and adds
 the optional `کلاس‌ها` tab (immediately before `همه`) when video classes are enabled.
 
 ---
