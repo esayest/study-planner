@@ -3,8 +3,8 @@
 Architecture reference for agents working in this repository. Read this together with
 `docs/CURRENT_TASK.md` before changing code.
 
-**Current release:** `1.2.0` · **Schema:** `5` · **Service-worker cache:**
-`study-planner-pwa-v1.2.0`.
+**Current release:** `1.2.1` · **Schema:** `5` · **Service-worker cache:**
+`study-planner-pwa-v1.2.1`.
 
 ---
 
@@ -615,6 +615,7 @@ explicitly asks for a browser check):
 
 ## 14. Recent release history
 
+- **v1.2.1** (2026-12-02) — release including Task 052 autumn cover folio redesign and unified `1.2.1` version/cache sync.
 - **v1.2.0** (2026-12-02) — release including Task 050 audit fixes and unified `1.2.0` version/cache sync.
 - **v1.1.62** (2026-12-02) — release of Tasks 029–049: mobile keyboard & UI declutter,
   Tizhooshan & Maaref report matrices, selectable `autumn` theme with landscape cover artwork and

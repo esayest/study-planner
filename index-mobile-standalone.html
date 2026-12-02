@@ -1066,26 +1066,14 @@ body, input, textarea, select, button, table, .a4-page {
 
 .cover-autumn-folio {
   position: relative;
-  background-color: #fbf4e4;
-  background-image:
-    radial-gradient(circle at 82% 14%, rgba(255, 252, 245, 0.94) 0%, rgba(249, 239, 217, 0.94) 56%, rgba(240, 224, 193, 0.95) 100%),
-    repeating-linear-gradient(0deg, rgba(114, 68, 32, 0.02) 0px, rgba(114, 68, 32, 0.02) 1px, transparent 1px, transparent 4px);
-  border: 1.5px solid rgba(133, 83, 44, 0.72);
+  background-color: #fcf9f2;
+  border: 1px solid rgba(116, 84, 54, 0.34);
+  border-radius: 3px;
   box-shadow:
-    0 18px 40px rgba(45, 20, 8, 0.30),
-    0 4px 12px rgba(45, 20, 8, 0.16),
-    inset 0 0 26px rgba(176, 126, 68, 0.14);
+    0 14px 30px -10px rgba(38, 20, 8, 0.28),
+    0 2px 6px rgba(38, 20, 8, 0.10);
   -webkit-print-color-adjust: exact !important;
   print-color-adjust: exact !important;
-}
-
-.cover-autumn-folio-inner {
-  border: 1px solid rgba(154, 102, 54, 0.42);
-  pointer-events: none;
-}
-
-.cover-autumn-divider-line {
-  background: linear-gradient(90deg, transparent 0%, rgba(154, 102, 54, 0.55) 28%, rgba(179, 59, 32, 0.7) 50%, rgba(154, 102, 54, 0.55) 72%, transparent 100%);
 }
 
 /* دکمه‌های انتخاب تم رنگی قالب */
@@ -2407,7 +2395,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 sm:gap-2">
             <h1 class="text-sm sm:text-base font-bold text-white tracking-wide truncate">سامانه برنامه‌ریزی</h1>
-            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۱.۲.۰</span>
+            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۱.۲.۱</span>
           </div>
           <p class="text-[10px] sm:text-xs text-slate-400 font-medium hidden sm:block">آکادمی مشاوره دکتر فروتن کیا</p>
         </div>
@@ -3057,7 +3045,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '1.2.0';
+  const APP_VERSION = '1.2.1';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {
@@ -4023,22 +4011,22 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       coverTitle: pick(
         'text-amber-400 drop-shadow-xs',
         'text-[#fce7f3] drop-shadow-[0_2px_12px_rgba(244,114,182,0.45)]',
-        'text-[#4a2511]'
+        'text-[#2b1a0e]'
       ),
       coverSubtitle: pick(
         'text-sky-300',
         'text-[#f472b6]',
-        'text-[#9e321a]'
+        'text-[#9b3b21]'
       ),
       coverDivider: pick(
         'bg-amber-400',
         'bg-gradient-to-r from-pink-400 via-rose-300 to-pink-500',
-        'cover-autumn-divider-line'
+        'bg-[#e5dac6]'
       ),
       coverPill: pick(
         'border-amber-400/50 bg-amber-400/15 text-amber-300',
         'border-pink-400/50 bg-pink-500/20 text-pink-200',
-        'border-[#c7ad87] bg-[#f4e8cf] text-[#592b16]'
+        'text-[#6f5a46]'
       ),
       coverCardBg: pick(
         'bg-[#121f3f] border border-amber-400/40 shadow-xl',
@@ -4048,22 +4036,22 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       coverCardSubtitle: pick(
         'text-amber-300',
         'text-[#f9a8d4]',
-        'text-[#8a341c]'
+        'text-[#8a5136]'
       ),
       coverCardDiamond: pick(
         'text-amber-400',
         'text-[#fb7185]',
-        'text-[#b33b20]'
+        'text-[#9b3b21]'
       ),
       coverCardBrand: pick(
         'text-sky-300',
         'text-[#f472b6]',
-        'text-[#446282]'
+        'text-[#6f5a46]'
       ),
       coverNameBorder: pick(
         'border-amber-400',
         'border-[#fb7185]',
-        'border-[#a93b1f]'
+        'border-[#d6c7af]'
       ),
       coverBottomBar: pick(
         'background: #1e70bf; background: linear-gradient(90deg, #1e70bf, #f59e0b, #1e70bf);',
@@ -4074,27 +4062,27 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       coverFieldCard: pick(
         'bg-emerald-950/70 border-emerald-500/50 text-emerald-300',
         'bg-[#500724]/80 border-rose-400/50 text-rose-300',
-        'bg-[#eff3e8]/95 border-[#b8c79d] text-[#485c2d]'
+        'border-[#ece2d0] text-[#7c6650]'
       ),
-      coverFieldText: pick('text-emerald-100', 'text-rose-100', 'text-[#2c3a1a]'),
+      coverFieldText: pick('text-emerald-100', 'text-rose-100', 'text-[#2b1d12]'),
       coverCounselorCard: pick(
         'bg-amber-950/70 border-amber-500/50 text-amber-300',
         'bg-[#4c0519]/80 border-pink-400/50 text-pink-300',
-        'bg-[#faeee8]/95 border-[#dfb09d] text-[#94351c]'
+        'border-[#ece2d0] text-[#7c6650]'
       ),
-      coverCounselorText: pick('text-amber-100', 'text-pink-100', 'text-[#541b0c]'),
+      coverCounselorText: pick('text-amber-100', 'text-pink-100', 'text-[#2b1d12]'),
       coverTimeframeCard: pick(
         'bg-sky-950/70 border-sky-500/50 text-sky-300',
         'bg-[#480c27]/85 border-pink-400/45 text-pink-300',
-        'bg-[#edf2f7]/95 border-[#a9bfd4] text-[#3b5573]'
+        'border-[#ece2d0] text-[#7c6650]'
       ),
-      coverTimeframeText: pick('text-sky-100', 'text-pink-100', 'text-[#1f3247]'),
+      coverTimeframeText: pick('text-sky-100', 'text-pink-100', 'text-[#2b1d12]'),
       coverSchoolCard: pick(
         'bg-purple-950/70 border-purple-500/50 text-purple-300',
         'bg-[#380e28]/90 border-pink-400/45 text-pink-300',
-        'bg-[#f7ecf0]/95 border-[#d7b1be] text-[#7d3b50]'
+        'border-[#ece2d0] text-[#7c6650]'
       ),
-      coverSchoolText: pick('text-purple-100', 'text-pink-100', 'text-[#471c2b]'),
+      coverSchoolText: pick('text-purple-100', 'text-pink-100', 'text-[#2b1d12]'),
 
       // Page 2 (Planner Table & Header Pills)
       plannerHeaderPills: isAutumn
@@ -11606,6 +11594,22 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const cfg = getThemeConfig(themeName);
 
     if (themeName === 'autumn') {
+      const autumnMetaRows = [
+        { label: 'رشته تحصیلی', value: toPersianDigits(student.fieldOfStudy) || '-', textClass: cfg.coverFieldText },
+        { label: 'مشاور', value: student.counselorName || '-', textClass: cfg.coverCounselorText },
+        { label: 'بازه زمانی', value: toPersianDigits(student.timeframe) || '-', textClass: cfg.coverTimeframeText },
+        { label: 'نام مدرسه', value: student.schoolName ? toPersianDigits(student.schoolName) : '-', textClass: cfg.coverSchoolText },
+      ];
+      const autumnMetaHtml = autumnMetaRows.map((row, idx) => {
+        const safeValue = sanitizeHtml(row.value) || '-';
+        const rowBorderClass = idx === 0 ? 'py-2' : (idx === autumnMetaRows.length - 1 ? 'pt-2 pb-0.5 border-t border-[#ece2d0]' : 'py-2 border-t border-[#ece2d0]');
+        return `
+                  <div class="flex items-baseline justify-between gap-4 ${rowBorderClass}">
+                    <dt class="text-[#7c6650] font-medium shrink-0">${row.label}</dt>
+                    <dd class="${row.textClass} font-bold text-left min-w-0 truncate" title="${safeValue}">${safeValue}</dd>
+                  </div>`;
+      }).join('');
+
       return `
         <div class="a4-page page-cover theme-autumn flex flex-col justify-between ${cfg.coverBg} relative overflow-hidden" id="pdf-page-1">
           <!-- تصویر زمینه نقاشی پاییزی -->
@@ -11614,87 +11618,45 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           <!-- قاب حاشیه‌ای بسیار ظریف پیرامون صفحه -->
           <div class="absolute inset-3 border border-[#fdf6e7]/45 rounded-xl pointer-events-none z-10"></div>
 
-          <!-- چیدمان یکپارچه و فشرده کل اطلاعات در سمت راست تصویر -->
-          <div class="relative z-10 flex-1 flex items-center justify-start px-3">
-            <div class="w-[44%] max-w-[445px]">
-              <div class="${cfg.coverCardBg} rounded-xl p-5 relative overflow-hidden">
-                <!-- کادر درونی کلاسیک کاغذی با خطوط دوگانه و گوشه‌های زینتی -->
-                <div class="cover-autumn-folio-inner absolute inset-[6px] rounded-[9px]"></div>
-                <span class="absolute top-2.5 right-2.5 text-[9px] text-[#9a6636]/70 leading-none pointer-events-none">✦</span>
-                <span class="absolute top-2.5 left-2.5 text-[9px] text-[#9a6636]/70 leading-none pointer-events-none">✦</span>
-                <span class="absolute bottom-2.5 right-2.5 text-[9px] text-[#9a6636]/70 leading-none pointer-events-none">✦</span>
-                <span class="absolute bottom-2.5 left-2.5 text-[9px] text-[#9a6636]/70 leading-none pointer-events-none">✦</span>
+          <!-- چیدمان یکپارچه و مینیمال اطلاعات روی جلد -->
+          <div class="relative z-10 flex-1 flex items-center justify-start px-4">
+            <div class="w-[42%] max-w-[428px]">
+              <div class="${cfg.coverCardBg} px-6 py-5">
+                <!-- لوگوی آکادمی -->
+                <div class="flex items-center justify-center pb-3.5 border-b border-[#e5dac6]">
+                  <img
+                    src="${LIGHT_LOGO_SRC}"
+                    alt="آکادمی مشاوره دکتر فروتن کیا"
+                    class="h-12 w-auto object-contain"
+                  />
+                </div>
 
-                <div class="relative z-10">
-                  <!-- لوگوی آکادمی در بالای برگ کاغذی -->
-                  <div class="flex items-center justify-center pb-2.5">
-                    <img
-                      src="${LIGHT_LOGO_SRC}"
-                      alt="آکادمی مشاوره دکتر فروتن کیا"
-                      class="h-14 w-auto object-contain"
-                    />
-                  </div>
-
-                  <!-- خط جداکننده هنری -->
-                  <div class="flex items-center gap-2 my-1">
-                    <div class="h-px flex-1 ${cfg.coverDivider}"></div>
-                    <span class="text-[9px] ${cfg.coverCardDiamond} leading-none">◆</span>
-                    <div class="h-px flex-1 ${cfg.coverDivider}"></div>
-                  </div>
-
-                  <!-- عنوان اصلی، شماره هفته و سال تحصیلی یکپارچه -->
-                  <div class="text-center py-2">
-                    <span class="font-peyda text-[10.5px] font-bold ${cfg.coverCardSubtitle} tracking-wide block mb-0.5">
-                      دفترچه اختصاصی برنامه‌ریزی
-                    </span>
-                    <h1 class="font-peyda text-[26px] font-bold ${cfg.coverTitle} leading-tight">
-                      برنامه مطالعاتی
-                    </h1>
-                    <div class="cover-academic-pill inline-flex items-center justify-center gap-2 px-3 py-1 rounded-full border ${cfg.coverPill} text-[10.5px] font-bold mt-2 shadow-2xs">
-                      <span class="${cfg.coverSubtitle} font-bold">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
-                      <span class="text-[#b08756]">•</span>
-                      <span class="text-[#6d4829] font-normal">سال تحصیلی:</span>
-                      <span class="text-[#3b1d0d] font-bold tracking-wide">${sanitizeHtml(toPersianDigits(state.meta.academicYear))}</span>
-                    </div>
-                  </div>
-
-                  <!-- باکس نام دانش‌آموز با حس کلاسیک کارت کتابخانه -->
-                  <div class="border-r-4 ${cfg.coverNameBorder} bg-[#f5ead4]/85 border border-[#dec7a1] rounded-lg px-3.5 py-2 my-2 shadow-2xs">
-                    <span class="text-[10px] font-bold text-[#7c5333] block mb-0.5">دانش‌آموز:</span>
-                    <div class="font-peyda text-xl font-bold text-[#3b1d0d] text-right truncate" title="${sanitizeHtml(fullName) || 'نام و نام خانوادگی'}">
-                      ${sanitizeHtml(fullName) || 'نام و نام خانوادگی'}
-                    </div>
-                  </div>
-
-                  <!-- جدول فشرده ۲×۲ مشخصات با رنگ‌های متنوع پاییزی -->
-                  <div class="grid grid-cols-2 gap-2 pt-1.5 text-xs">
-                    <div class="${cfg.coverFieldCard} px-2.5 py-2 rounded-lg border shadow-2xs">
-                      <span class="block text-[9.5px] font-bold mb-0.5">رشته تحصیلی:</span>
-                      <strong class="${cfg.coverFieldText} font-bold block text-[11px] truncate" title="${sanitizeHtml(toPersianDigits(student.fieldOfStudy)) || '-'}">${sanitizeHtml(toPersianDigits(student.fieldOfStudy)) || '-'}</strong>
-                    </div>
-                    <div class="${cfg.coverCounselorCard} px-2.5 py-2 rounded-lg border shadow-2xs">
-                      <span class="block text-[9.5px] font-bold mb-0.5">مشاور:</span>
-                      <strong class="${cfg.coverCounselorText} font-bold block text-[11px] truncate" title="${sanitizeHtml(student.counselorName || '-')}">${sanitizeHtml(student.counselorName || '-')}</strong>
-                    </div>
-                    <div class="${cfg.coverTimeframeCard} px-2.5 py-2 rounded-lg border shadow-2xs">
-                      <span class="block text-[9.5px] font-bold mb-0.5">بازه زمانی:</span>
-                      <strong class="${cfg.coverTimeframeText} font-bold block text-[11px] truncate" title="${sanitizeHtml(toPersianDigits(student.timeframe)) || '-'}">${sanitizeHtml(toPersianDigits(student.timeframe)) || '-'}</strong>
-                    </div>
-                    <div class="${cfg.coverSchoolCard} px-2.5 py-2 rounded-lg border shadow-2xs">
-                      <span class="block text-[9.5px] font-bold mb-0.5">نام مدرسه:</span>
-                      <strong class="${cfg.coverSchoolText} font-bold block text-[11px] truncate" title="${student.schoolName ? sanitizeHtml(toPersianDigits(student.schoolName)) : '-'}">${student.schoolName ? sanitizeHtml(toPersianDigits(student.schoolName)) : '-'}</strong>
-                    </div>
-                  </div>
-
-                  <!-- امضای کلاسیک پایین صفحه جلد -->
-                  <div class="pt-2.5 mt-2.5 border-t border-[#d8be98]/70 flex items-center justify-between text-[9.5px]">
-                    <span class="text-[#7c5333] font-bold flex items-center gap-1">
-                      <span class="${cfg.coverCardDiamond} text-[8px]">◆</span>
-                      آکادمی مشاوره دکتر فروتن کیا
-                    </span>
-                    <span class="${cfg.coverCardBrand} font-mono font-bold tracking-wider">DR. FOROUTAN KIA</span>
+                <!-- عنوان دفترچه، هفته و سال تحصیلی -->
+                <div class="text-center py-4">
+                  <span class="font-peyda text-[10.5px] font-medium ${cfg.coverCardSubtitle} block mb-1">
+                    دفترچه اختصاصی برنامه‌ریزی
+                  </span>
+                  <h1 class="font-peyda text-[25px] font-bold ${cfg.coverTitle} leading-tight">
+                    برنامه مطالعاتی
+                  </h1>
+                  <div class="mt-2 text-[11px] font-medium ${cfg.coverPill} flex items-center justify-center gap-2">
+                    <span class="${cfg.coverSubtitle} font-bold">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
+                    <span class="text-[#cbbda5]" aria-hidden="true">|</span>
+                    <span>سال تحصیلی ${sanitizeHtml(toPersianDigits(state.meta.academicYear))}</span>
                   </div>
                 </div>
+
+                <!-- نام دانش‌آموز -->
+                <div class="border-t border-b ${cfg.coverNameBorder} py-2.5">
+                  <span class="text-[10px] font-medium text-[#7c6650] block mb-0.5">دانش‌آموز</span>
+                  <div class="font-peyda text-[19px] font-bold text-[#24160c] text-right truncate leading-snug" title="${sanitizeHtml(fullName) || 'نام و نام خانوادگی'}">
+                    ${sanitizeHtml(fullName) || 'نام و نام خانوادگی'}
+                  </div>
+                </div>
+
+                <!-- فهرست خط‌کشی‌شده مشخصات -->
+                <dl class="text-[11px]">${autumnMetaHtml}
+                </dl>
               </div>
             </div>
           </div>
