@@ -10,10 +10,10 @@
 
 ## Status: IDLE
 
-**Last updated:** 2026-12-01
-**Current release:** `1.1.41` (schema v2, `CACHE_NAME` `study-planner-pwa-v1.1.46`)
+**Last updated:** 2026-12-02
+**Current release:** `1.1.41` (schema v2, `CACHE_NAME` `study-planner-pwa-v1.1.47`)
 
-Task 033 completed (externalized fonts + dark logo). No active task. Do not edit application files until a new task with an explicit Allowed files list is authorized.
+Task 034 completed (mobile keyboard viewport & overlay fix). No active task. Do not edit application files until a new task with an explicit Allowed files list is authorized.
 
 ## How to use this file
 
@@ -120,4 +120,5 @@ verification checklist.
 - **Task 030** — Changed the «تعداد پارت» and «روز شروع» setup dots in `renderPlannerEditorHtml()` (`index.html`) from `bg-indigo-600` / `bg-emerald-600` to `bg-blue-600`, matching «تعداد روز»; regenerated `index-mobile-standalone.html` via `node build-standalone.mjs` (temp build diff limited to the two class changes) and bumped `CACHE_NAME` to `study-planner-pwa-v1.1.43`. `npm run check` passes; manual page 2 inspection remains blocked by the Supabase login gate.
 - **Task 031** — Made the `نام درس` example in `renderVideoClassesEditorHtml()` stream-aware: Ensani shows `مثال: علوم و فنون`, Riyazi shows `مثال: هندسه`, and Tajrobi keeps `مثال: زیست‌شناسی`; regenerated `index-mobile-standalone.html` via `node build-standalone.mjs` (temp build diff limited to the placeholder lines) and bumped `CACHE_NAME` to `study-planner-pwa-v1.1.44`. `npm run check` passes; manual report-setup inspection remains blocked by the Supabase login gate.
 - **Task 032** — Removed the `X ردیف` counter from the PDF-preview video-classes title strip in `renderVideoClassesTableHtml()` (`index.html`) and changed the strip title from `text-[11px]` to standard `text-sm` (14px bold); the editor-side counter and preview page header are unchanged. Regenerated `index-mobile-standalone.html` via `node build-standalone.mjs` (temp build diff limited to one insertion and one deletion) and bumped `CACHE_NAME` to `study-planner-pwa-v1.1.45`. `npm run check` passes; manual preview inspection remains blocked by the Supabase login gate.
+- **Task 034** — Fixed the mobile on-screen keyboard navy background overlap/space issue on both the login page and in-app inputs in `index.html` and regenerated `index-mobile-standalone.html`: added `interactive-widget=resizes-content` to the viewport meta, locked `html` screen overflow and reset stray root scroll, tracked `--app-offset-top` alongside `--app-height` in `updateAppViewportHeight()`, removed `backdrop-blur-2xl`/`backdrop-blur-md`/`backdrop-blur-sm` compositing on mobile full-screen/fixed chrome (`#auth-login-overlay`, `#app-header`, modals), tightened `body.auth-locked.keyboard-open` spacing (hiding `#auth-logo-badge` while typing), added `mobile-view-editor` white body fallback in mobile editor mode, extended `ensureFocusedFieldVisible()` to `#auth-login-overlay` and modal panels, and refined `syncMobileKeyboardState()`. `CACHE_NAME` bumped to `study-planner-pwa-v1.1.47`; `AGENTS.md` and `docs/ARCHITECTURE.md` updated. `npm run check`, standalone hash parity, and mobile viewport login/keyboard smoke checks (`390x844 <-> 390x430`) pass; authenticated in-app mobile keyboard checks remain blocked by the Supabase login gate.
 

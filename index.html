@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="author" content="Mohammad Shakiba">
   <title>برنامه‌ریزی تحصیلی</title>
   
@@ -974,13 +974,20 @@ input, select, textarea, button {
 
 :root {
   --app-height: 100dvh;
+  --app-offset-top: 0px;
 }
 
 /* Lock app shell to viewport on screen (supporting dynamic viewport height, iOS -webkit-fill-available & safe areas) */
 html {
   height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
   -webkit-text-size-adjust: 100% !important;
   text-size-adjust: 100% !important;
+}
+
+html.auth-locked-light {
+  background-color: #f1f5f9 !important;
 }
 
 body {
@@ -988,18 +995,19 @@ body {
   height: 100vh;
   height: 100svh;
   height: 100dvh;
-  height: var(--app-height, 100dvh) !important;
-  max-height: var(--app-height, 100dvh) !important;
+  height: calc(var(--app-height, 100dvh) + var(--app-offset-top, 0px)) !important;
+  max-height: calc(var(--app-height, 100dvh) + var(--app-offset-top, 0px)) !important;
   min-height: 0 !important;
   overflow: hidden !important;
+  overscroll-behavior: none !important;
   position: relative !important;
 }
 
 @supports (-webkit-touch-callout: none) {
   body {
     height: -webkit-fill-available;
-    height: var(--app-height, -webkit-fill-available) !important;
-    max-height: var(--app-height, -webkit-fill-available) !important;
+    height: calc(var(--app-height, -webkit-fill-available) + var(--app-offset-top, 0px)) !important;
+    max-height: calc(var(--app-height, -webkit-fill-available) + var(--app-offset-top, 0px)) !important;
   }
 }
 
@@ -1061,7 +1069,16 @@ body {
 }
 
 @media (max-width: 1023px) {
+  body.mobile-view-editor:not(.auth-locked):not(.is-printing) {
+    background-color: #ffffff !important;
+  }
+  input, textarea, select {
+    scroll-margin-block: 16px;
+  }
   #app-header {
+    background-color: #020617 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
     padding-top: max(0.5rem, env(safe-area-inset-top, 0.5rem)) !important;
     padding-left: max(0.75rem, env(safe-area-inset-left, 0.75rem)) !important;
     padding-right: max(0.75rem, env(safe-area-inset-right, 0.75rem)) !important;
@@ -1071,7 +1088,10 @@ body {
     display: none !important;
   }
   body.keyboard-open #main-app-container {
-    padding-top: env(safe-area-inset-top, 0px) !important;
+    padding-top: max(env(safe-area-inset-top, 0px), var(--app-offset-top, 0px)) !important;
+  }
+  body.keyboard-open #editor-content-panel {
+    padding-bottom: 3rem !important;
   }
   #main-app-container {
     flex: 1 1 0% !important;
@@ -1604,11 +1624,12 @@ body.auth-locked #main-app-container {
 
 /* ==================== استایل‌های حالت روشن (Light Mode) صفحه ورود ==================== */
 @media (prefers-color-scheme: light) {
+  html:has(body.auth-locked),
   body.auth-locked {
     background-color: #f1f5f9 !important;
   }
   #auth-login-overlay {
-    background-color: rgba(241, 245, 249, 0.94) !important;
+    background-color: #f1f5f9 !important;
     background-image: 
       radial-gradient(at 10% 10%, rgba(219, 234, 254, 0.7) 0px, transparent 55%),
       radial-gradient(at 90% 10%, rgba(254, 243, 199, 0.6) 0px, transparent 50%),
@@ -1718,7 +1739,7 @@ body.auth-locked.auth-light {
   background-color: #f1f5f9 !important;
 }
 #auth-login-overlay.auth-light {
-  background-color: rgba(241, 245, 249, 0.94) !important;
+  background-color: #f1f5f9 !important;
   background-image: 
     radial-gradient(at 10% 10%, rgba(219, 234, 254, 0.7) 0px, transparent 55%),
     radial-gradient(at 90% 10%, rgba(254, 243, 199, 0.6) 0px, transparent 50%),
@@ -1850,12 +1871,29 @@ body.auth-locked.auth-light {
 #admin-counselors-modal {
   padding: max(0.875rem, env(safe-area-inset-top, 0.875rem)) 0.75rem max(1rem, env(safe-area-inset-bottom, 1rem)) 0.75rem !important;
   height: 100% !important;
-  height: var(--app-height, 100dvh) !important;
-  max-height: var(--app-height, 100dvh) !important;
+  height: calc(var(--app-height, 100dvh) + var(--app-offset-top, 0px)) !important;
+  max-height: calc(var(--app-height, 100dvh) + var(--app-offset-top, 0px)) !important;
   align-items: center !important;
   justify-content: center !important;
   overflow: hidden !important;
   overscroll-behavior: contain !important;
+}
+
+@media (max-width: 1023px) {
+  #students-manager-modal,
+  #admin-counselors-modal {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  body.keyboard-open #students-manager-modal,
+  body.keyboard-open #admin-counselors-modal {
+    padding-top: max(0.5rem, env(safe-area-inset-top, 0.5rem)) !important;
+    padding-bottom: 0.5rem !important;
+  }
+  body.keyboard-open #students-manager-modal > .modal-sheet-card,
+  body.keyboard-open #admin-counselors-modal > .modal-sheet-card {
+    max-height: calc(var(--app-height, 100dvh) - 1rem) !important;
+  }
 }
 
 #students-manager-modal > .modal-sheet-card,
@@ -1927,11 +1965,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   height: 100vh !important;
   height: 100svh !important;
   height: 100dvh !important;
-  height: var(--app-height, 100dvh) !important;
-  max-height: var(--app-height, 100dvh) !important;
+  height: calc(var(--app-height, 100dvh) + var(--app-offset-top, 0px)) !important;
+  max-height: calc(var(--app-height, 100dvh) + var(--app-offset-top, 0px)) !important;
   overflow-y: auto !important;
   overscroll-behavior: contain !important;
   -webkit-overflow-scrolling: touch;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   display: flex !important;
   flex-direction: column !important;
   align-items: center !important;
@@ -1941,6 +1981,29 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   padding-left: max(1rem, env(safe-area-inset-left, 1rem)) !important;
   padding-right: max(1rem, env(safe-area-inset-right, 1rem)) !important;
   box-sizing: border-box !important;
+}
+
+@media (max-width: 1023px) {
+  body.auth-locked.keyboard-open #auth-login-overlay:not(.hidden) {
+    padding-top: max(0.5rem, env(safe-area-inset-top, 0.5rem)) !important;
+    padding-bottom: 0.75rem !important;
+  }
+  body.auth-locked.keyboard-open #auth-card {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    padding: 1rem 1.25rem !important;
+  }
+  body.auth-locked.keyboard-open #auth-logo-badge {
+    display: none !important;
+  }
+  body.auth-locked.keyboard-open #auth-card .mb-6 {
+    margin-bottom: 0.75rem !important;
+    padding-top: 0.25rem !important;
+  }
+  body.auth-locked.keyboard-open #auth-footer-divider {
+    margin-top: 0.875rem !important;
+    padding-top: 0.75rem !important;
+  }
 }
 
 #auth-card {
@@ -1969,8 +2032,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 <body class="auth-locked bg-slate-900 text-slate-800 antialiased overflow-hidden flex flex-col selection:bg-amber-500 selection:text-white">
 
   <!-- ==================== صفحه ورود اختصاصی آکادمی (SHA-256 Auth) ==================== -->
-  <div id="auth-login-overlay" class="fixed inset-0 z-[99999] bg-slate-950/95 backdrop-blur-2xl flex items-center justify-center p-4 overflow-y-auto selection:bg-amber-500 selection:text-white" dir="rtl">
-    <div class="relative w-full max-w-md bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl text-white overflow-hidden transition-all duration-300" id="auth-card">
+  <div id="auth-login-overlay" class="fixed inset-0 z-[99999] bg-slate-950 flex items-center justify-center p-4 overflow-y-auto selection:bg-amber-500 selection:text-white" dir="rtl">
+    <div class="relative w-full max-w-md bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl text-white overflow-hidden transition-colors duration-300" id="auth-card">
       <!-- نوار طلایی-آبی دکوراتیو بالا -->
       <div id="auth-card-topbar" class="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-blue-600 via-amber-400 to-blue-600"></div>
 
@@ -2360,9 +2423,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   // اندازه‌گیری بلادرنگ ارتفاع بصری ویوپورت جهت جلوگیری از برش صفحه توسط نوار آدرس پایینی مرورگرهای موبایل
   let lastAppViewportHeight = 0;
+  let lastAppOffsetTop = 0;
+  let lastMobileViewportWidth = 0;
   let maxMobileViewportHeight = 0;
   let mobileKeyboardOpen = false;
   let ensureFieldVisibleTimer = null;
+  let keyboardFocusOutTimer = null;
 
   function isMobileLayout() {
     return typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
@@ -2378,22 +2444,37 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       type !== 'submit' && type !== 'reset' && type !== 'range' && type !== 'hidden' && type !== 'image';
   }
 
-  // اطمینان از اینکه فیلد فعال پس از باز شدن کیبورد داخل ناحیه اسکرول ویرایشگر دیده می‌شود
+  // اطمینان از اینکه فیلد فعال پس از باز شدن کیبورد داخل ناحیه اسکرول فرم دیده می‌شود
   function ensureFocusedFieldVisible() {
     if (typeof document === 'undefined' || !isMobileLayout()) return;
     if (document.body && document.body.classList.contains('is-printing')) return;
     const field = document.activeElement;
     if (!isEditableField(field)) return;
-    const scrollPanel = typeof field.closest === 'function' ? field.closest('#editor-content-panel') : null;
+    const scrollPanel = typeof field.closest === 'function'
+      ? (
+          field.closest('#editor-content-panel') ||
+          field.closest('#auth-login-overlay') ||
+          field.closest('#admin-create-counselor-panel') ||
+          field.closest('#students-modal-list') ||
+          field.closest('#admin-counselors-list')
+        )
+      : null;
     if (!scrollPanel || scrollPanel.scrollHeight <= scrollPanel.clientHeight) return;
+    const vv = window.visualViewport;
+    const vvOffsetTop = vv && typeof vv.offsetTop === 'number' ? Math.max(0, vv.offsetTop) : 0;
+    const vvHeight = vv && typeof vv.height === 'number' ? vv.height : window.innerHeight;
     const panelRect = scrollPanel.getBoundingClientRect();
     const fieldRect = field.getBoundingClientRect();
+    const visibleTop = Math.max(panelRect.top, vvOffsetTop);
+    const visibleBottom = Math.min(panelRect.bottom, vvOffsetTop + vvHeight);
     const margin = 16;
     let nextScrollTop = scrollPanel.scrollTop;
-    if (fieldRect.top < panelRect.top + margin) {
-      nextScrollTop += fieldRect.top - panelRect.top - margin;
-    } else if (fieldRect.bottom > panelRect.bottom - margin) {
-      nextScrollTop += fieldRect.bottom - panelRect.bottom + margin;
+    if (fieldRect.top < visibleTop + margin) {
+      nextScrollTop += fieldRect.top - (visibleTop + margin);
+    } else if (fieldRect.bottom > visibleBottom - margin) {
+      const delta = fieldRect.bottom - (visibleBottom - margin);
+      const maxDelta = Math.max(0, fieldRect.top - (visibleTop + margin));
+      nextScrollTop += Math.min(delta, maxDelta);
     }
     const clampedScrollTop = Math.max(0, Math.round(nextScrollTop));
     if (clampedScrollTop !== scrollPanel.scrollTop) {
@@ -2415,7 +2496,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (typeof document === 'undefined' || !document.body) return;
     const vv = window.visualViewport;
     const layoutHeight = typeof window.innerHeight === 'number' ? window.innerHeight : 0;
+    const currentWidth = typeof window.innerWidth === 'number' ? window.innerWidth : 0;
     const visualHeight = vv && typeof vv.height === 'number' ? vv.height : layoutHeight;
+    if (lastMobileViewportWidth > 0 && Math.abs(currentWidth - lastMobileViewportWidth) > 40) {
+      maxMobileViewportHeight = 0;
+    }
+    lastMobileViewportWidth = currentWidth;
     const editableFocused = isEditableField(document.activeElement);
     if (isMobileLayout() && !editableFocused) {
       const candidateHeight = Math.max(layoutHeight, visualHeight);
@@ -2426,42 +2512,75 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const referenceHeight = Math.max(layoutHeight, maxMobileViewportHeight);
     const keyboardOpen = isMobileLayout() &&
       editableFocused &&
-      (referenceHeight - visualHeight) > 140;
+      (referenceHeight - visualHeight) > 120;
     if (keyboardOpen !== mobileKeyboardOpen) {
       mobileKeyboardOpen = keyboardOpen;
       document.body.classList.toggle('keyboard-open', keyboardOpen);
+      if (keyboardOpen) {
+        scheduleEnsureFocusedFieldVisible(60);
+      }
     }
   }
 
   function updateAppViewportHeight() {
     if (typeof window === 'undefined') return;
-    const vh = (window.visualViewport && typeof window.visualViewport.height === 'number')
-      ? Math.round(window.visualViewport.height)
+    const vv = window.visualViewport;
+    const vh = (vv && typeof vv.height === 'number')
+      ? Math.round(vv.height)
       : window.innerHeight;
-    if (vh > 0 && typeof document !== 'undefined' && document.documentElement) {
-      document.documentElement.style.setProperty('--app-height', `${vh}px`);
+    const offsetTop = (vv && typeof vv.offsetTop === 'number')
+      ? Math.max(0, Math.round(vv.offsetTop))
+      : 0;
+    if (typeof document !== 'undefined' && document.documentElement) {
+      if (vh > 0) {
+        document.documentElement.style.setProperty('--app-height', `${vh}px`);
+      }
+      document.documentElement.style.setProperty('--app-offset-top', `${offsetTop}px`);
+      if (
+        isMobileLayout() &&
+        !(document.body && document.body.classList.contains('is-printing')) &&
+        (window.scrollY !== 0 || window.scrollX !== 0 ||
+          document.documentElement.scrollTop !== 0 || document.documentElement.scrollLeft !== 0)
+      ) {
+        window.scrollTo(0, 0);
+      }
       const previousHeight = lastAppViewportHeight;
+      const previousOffsetTop = lastAppOffsetTop;
       if (Math.abs(vh - previousHeight) > 2) {
         lastAppViewportHeight = vh;
-        syncMobileKeyboardState();
-        // فقط هنگام کوچک شدن محسوس ویوپورت (باز شدن کیبورد) اسکرول اصلاح می‌شود
-        if (previousHeight > 0 && (previousHeight - vh) > 140) {
-          scheduleEnsureFocusedFieldVisible(280);
-        }
+      }
+      if (Math.abs(offsetTop - previousOffsetTop) > 2) {
+        lastAppOffsetTop = offsetTop;
+      }
+      syncMobileKeyboardState();
+      // فقط هنگام کوچک شدن محسوس ویوپورت یا جابجایی ناشی از کیبورد اسکرول اصلاح می‌شود
+      if (
+        (previousHeight > 0 && (previousHeight - vh) > 120) ||
+        (offsetTop > 0 && Math.abs(offsetTop - previousOffsetTop) > 2 && isEditableField(document.activeElement))
+      ) {
+        scheduleEnsureFocusedFieldVisible(220);
       }
     }
   }
 
   function handleEditableFocusIn(event) {
     if (!isMobileLayout() || !isEditableField(event.target)) return;
-    syncMobileKeyboardState();
-    scheduleEnsureFocusedFieldVisible(320);
+    if (keyboardFocusOutTimer) {
+      window.clearTimeout(keyboardFocusOutTimer);
+      keyboardFocusOutTimer = null;
+    }
+    updateAppViewportHeight();
+    scheduleEnsureFocusedFieldVisible(280);
   }
 
   function handleEditableFocusOut(event) {
     if (!isEditableField(event.target)) return;
     if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') {
-      window.setTimeout(syncMobileKeyboardState, 180);
+      if (keyboardFocusOutTimer) window.clearTimeout(keyboardFocusOutTimer);
+      keyboardFocusOutTimer = window.setTimeout(() => {
+        keyboardFocusOutTimer = null;
+        updateAppViewportHeight();
+      }, 180);
     }
   }
 
@@ -5305,6 +5424,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (!editor || !preview) return;
 
     const isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
+    if (document.body) {
+      document.body.classList.toggle('mobile-view-editor', isMobile && view === 'editor');
+    }
 
     if (isMobile) {
       if (view === 'editor') {
@@ -5690,6 +5812,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         }
         const isDesktop = typeof window.innerWidth === 'number' && window.innerWidth >= 1024;
         if (isDesktop) {
+          if (document.body) {
+            document.body.classList.remove('mobile-view-editor');
+          }
           const editor = document.getElementById('editor-panel-wrapper');
           const preview = document.getElementById('preview-panel-wrapper');
           if (editor) editor.style.display = '';
@@ -14394,6 +14519,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       } else {
         document.body.classList.remove('auth-light');
       }
+      if (document.documentElement) {
+        document.documentElement.classList.toggle('auth-locked-light', isLocked && !!isClientLight);
+      }
 
       if (metaThemeColor) {
         metaThemeColor.setAttribute('content', (isLocked && isClientLight) ? '#f1f5f9' : '#0f172a');
@@ -14419,6 +14547,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       overlay.style.setProperty('display', 'none', 'important');
     }
     syncAuthColorScheme();
+    syncMobileKeyboardState();
 
     startApplication();
     await loadWorkspaceForCurrentUser(hasPreexistingLocalDraft);
@@ -14431,12 +14560,15 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     closeStudentsModal();
     closeAdminCounselorsModal();
     document.body.classList.add('auth-locked');
+    document.body.classList.remove('mobile-view-editor');
     const overlay = document.getElementById('auth-login-overlay');
     if (overlay) {
       overlay.classList.remove('hidden');
       overlay.style.removeProperty('display');
+      overlay.scrollTop = 0;
     }
     syncAuthColorScheme();
+    syncMobileKeyboardState();
     updateHeaderAccountUI();
 
     const passInput = document.getElementById('auth-password');

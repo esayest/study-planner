@@ -4,7 +4,7 @@ Architecture reference for agents working in this repository. Read this together
 `docs/CURRENT_TASK.md` before changing code.
 
 **Current release:** `1.1.41` · **Schema:** `2` · **Service-worker cache:**
-`study-planner-pwa-v1.1.43`.
+`study-planner-pwa-v1.1.47`.
 
 ---
 
@@ -105,16 +105,19 @@ It is not run by npm scripts or CI.
 
 The file is intentionally monolithic. In order:
 
-1. **`<head>` bootstrap** — meta tags, manifest link, `js/tailwindcss.js`, `js/supabase.min.js`,
-   and a small inline script that configures the Tailwind runtime via `tailwind.config`
-   (`window.tailwind.config`): Dana/Peyda font families and the `academy` palette. The
-   viewport-height variable (`updateAppViewportHeight()`), the mobile on-screen keyboard
-   detection (`syncMobileKeyboardState()` / `ensureFocusedFieldVisible()`), and the DevTools
+1. **`<head>` bootstrap** — meta tags (including `interactive-widget=resizes-content`), manifest
+   link, `js/tailwindcss.js`, `js/supabase.min.js`, and a small inline script that configures the
+   Tailwind runtime via `tailwind.config` (`window.tailwind.config`): Dana/Peyda font families and
+   the `academy` palette. The viewport-height/offset variables (`--app-height`, `--app-offset-top`
+   via `updateAppViewportHeight()`), the mobile on-screen keyboard detection
+   (`syncMobileKeyboardState()` / `ensureFocusedFieldVisible()`), and the DevTools
    keyboard-shortcut guard live at the top of `<script id="custom-app-bundle">`, not in `<head>`.
-   While an editable field is focused and the visual viewport shrinks by more than ~140 px on a
-   mobile layout, `body.keyboard-open` hides `#app-header` and the focused field is scrolled
-   into `#editor-content-panel`. Mobile layout is `innerWidth < 1024` (`isMobileLayout()`);
-   `maxMobileViewportHeight` is reset on orientation change.
+   While an editable field is focused and the visual viewport shrinks by more than 120 px on a
+   mobile layout, `body.keyboard-open` hides `#app-header`, compacts `#auth-login-overlay` /
+   modals (with mobile `backdrop-filter` disabled on full-screen/fixed overlays), and scrolls the
+   focused field into view inside `#editor-content-panel`, `#auth-login-overlay`, or modal lists.
+   Mobile layout is `innerWidth < 1024` (`isMobileLayout()`); `maxMobileViewportHeight` resets on
+   orientation or large width changes, and stray root scroll is reset on mobile.
 2. **CSS block** (`<style id="custom-app-styles">`) — **8** `@font-face` rules that load Dana
    400/500/600/700 and Peyda 400/500/600/700 from `assets/fonts/*.woff2` (~55 KB style block;
    the fonts are files, not payloads), typography scale, A4 page geometry, planner table layout,
