@@ -48,7 +48,9 @@ function applyStandaloneHardening(html) {
     "      },",
     "      setItem(key, value) {",
     "        try {",
-    "          const mode = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(AUTH_PERSIST_MODE_KEY)) || 'local';",
+    "          const mode = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(AUTH_PERSIST_MODE_KEY)) ||",
+    "            (typeof localStorage !== 'undefined' && localStorage.getItem(AUTH_PERSIST_MODE_KEY)) ||",
+    "            'local';",
     "          if (mode === 'session') {",
     "            if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(key, value);",
     "            if (typeof localStorage !== 'undefined') localStorage.removeItem(key);",
@@ -89,7 +91,9 @@ function applyStandaloneHardening(html) {
     "      setItem(key, value) {",
     "        memoryFallback.set(key, String(value));",
     "        try {",
-    "          const mode = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(AUTH_PERSIST_MODE_KEY)) || 'local';",
+    "          const mode = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(AUTH_PERSIST_MODE_KEY)) ||",
+    "            (typeof localStorage !== 'undefined' && localStorage.getItem(AUTH_PERSIST_MODE_KEY)) ||",
+    "            'local';",
     "          if (mode === 'session') {",
     "            if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(key, value);",
     "            if (typeof localStorage !== 'undefined') localStorage.removeItem(key);",
@@ -108,10 +112,12 @@ function applyStandaloneHardening(html) {
     "  }",
   ].join('\n');
 
-  if (html.includes(authStorageFind)) {
-    html = html.replace(authStorageFind, () => authStorageReplace);
-    console.log('[HARDENED] Added in-memory fallback to auth storage.');
+  if (!html.includes(authStorageFind)) {
+    console.error('[ABORTED] Could not locate createSwitchableAuthStorage() for standalone hardening.');
+    process.exit(1);
   }
+  html = html.replace(authStorageFind, () => authStorageReplace);
+  console.log('[HARDENED] Added in-memory fallback to auth storage.');
 
   // 2. Guard sessionStorage read in initApp against SecurityError on opaque mobile origins
   const mobileViewFind =
@@ -119,10 +125,12 @@ function applyStandaloneHardening(html) {
   const mobileViewReplace =
     "        const savedMobileView = (() => { try { return (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(STORAGE_KEY_MOBILE_VIEW)) || 'editor'; } catch (e) { return 'editor'; } })();";
 
-  if (html.includes(mobileViewFind)) {
-    html = html.replace(mobileViewFind, () => mobileViewReplace);
-    console.log('[HARDENED] Guarded sessionStorage read on mobile startup.');
+  if (!html.includes(mobileViewFind)) {
+    console.error('[ABORTED] Could not locate mobile view sessionStorage read for standalone hardening.');
+    process.exit(1);
   }
+  html = html.replace(mobileViewFind, () => mobileViewReplace);
+  console.log('[HARDENED] Guarded sessionStorage read on mobile startup.');
 
   return html;
 }

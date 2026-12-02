@@ -1708,16 +1708,8 @@ body.is-printing #pdf-pages-wrapper {
     background: linear-gradient(90deg, #f43f5e, #fb7185, #f472b6) !important;
   }
 
-  .page-cover.theme-autumn::after,
-  .theme-autumn .page-cover::after {
-    background: #b33b20 !important;
-    background: linear-gradient(90deg, #446282 0%, #b33b20 35%, #c98929 68%, #556b38 100%) !important;
-  }
-
   .page-cover.theme-autumn .cover-bottom-bar,
-  .theme-autumn .cover-bottom-bar,
-  .page-cover.theme-autumn::after,
-  .theme-autumn .page-cover::after {
+  .theme-autumn .cover-bottom-bar {
     background: #b33b20 !important;
     background: linear-gradient(90deg, #446282 0%, #b33b20 35%, #c98929 68%, #556b38 100%) !important;
   }
@@ -2313,7 +2305,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 sm:gap-2">
             <h1 class="text-sm sm:text-base font-bold text-white tracking-wide truncate">سامانه برنامه‌ریزی</h1>
-            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۱.۱.۶۲</span>
+            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۱.۲.۰</span>
           </div>
           <p class="text-[10px] sm:text-xs text-slate-400 font-medium hidden sm:block">آکادمی مشاوره دکتر فروتن کیا</p>
         </div>
@@ -2963,7 +2955,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '1.1.62';
+  const APP_VERSION = '1.2.0';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {
@@ -5678,6 +5670,27 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             });
           }
         }
+      });
+    }
+
+    if (Array.isArray(report.videoClasses)) {
+      const videoClassLimits = [
+        ['subject', FIELD_MAX_LENGTHS.report.videoClassSubject, FIELD_LENGTH_LABELS.videoClassSubject],
+        ['source', FIELD_MAX_LENGTHS.report.videoClassSource, FIELD_LENGTH_LABELS.videoClassSource],
+        ['progress', FIELD_MAX_LENGTHS.report.videoClassProgress, FIELD_LENGTH_LABELS.videoClassProgress],
+      ];
+      report.videoClasses.forEach(vc => {
+        if (!isPlainObject(vc)) return;
+        videoClassLimits.forEach(([prop, maxLen, label]) => {
+          const val = vc[prop];
+          if (val !== undefined && val !== null && String(val).length > maxLen) {
+            lengthIssues.push({
+              label,
+              maxLen,
+              actualLen: String(val).length,
+            });
+          }
+        });
       });
     }
 
@@ -13619,23 +13632,65 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   // پرچم جلوگیری از اجرای هم‌زمان خروج از حساب
   let isLoggingOut = false;
 
+  function resetWorkspaceOnSignOut() {
+    currentAuthSession = null;
+    currentUserProfile = null;
+    activeStudentId = null;
+    activeStudentCounselorId = null;
+    activeStudentOriginalName = null;
+    lastKeepaliveEditVersion = -1;
+    keepaliveInFlightVersion = -1;
+    studentsListCache = [];
+    isStudentsListLoading = false;
+    adminCounselorsCache = [];
+    isAdminCounselorsLoading = false;
+    adminCounselorsError = '';
+    isAdminCreatePanelOpen = false;
+    lastStudentsFetchSucceeded = false;
+    pendingCloudSync = false;
+    isCreatingCloudStudent = false;
+    isOpeningCloudStudent = false;
+    openStudentRequestSeq++;
+    cancelPendingSave();
+    if (patchRafId) {
+      if (typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(patchRafId);
+      } else {
+        clearTimeout(patchRafId);
+      }
+      patchRafId = null;
+    }
+    pendingPatchPages.clear();
+    previewIsDirty = false;
+    activeTab = 'cover';
+    renderedTab = null;
+    updateEditorTabButtons('cover');
+    isZoomManuallyLocked = false;
+    humanitiesEditorActiveGrade = 'grade10';
+    maarefEditorActiveGrade = 'grade10';
+    tajrobiEditorActiveGrade = 'grade10';
+    riyaziEditorActiveGrade = 'grade10';
+    tizhooshanEditorActiveGrade = 'tahsili';
+    appState = getInitialState();
+    const pdfWrapper = document.getElementById('pdf-pages-wrapper');
+    if (pdfWrapper) pdfWrapper.innerHTML = '';
+    const editorPanel = document.getElementById('editor-content-panel');
+    if (editorPanel) editorPanel.innerHTML = '';
+    applyLockedUI();
+  }
+
   function handleLogout() {
     if (isLoggingOut) return;
     setMobileHeaderMenuOpen(false);
     const displayName = (currentUserProfile && (currentUserProfile.display_name || currentUserProfile.username)) || '';
-    const hasUnsavedChanges = Boolean(
-      activeStudentId && (pendingCloudSync || isCloudSyncInFlight || hasActiveStudentNameChanged())
-    );
 
     showConfirmModal({
       title: 'خروج از حساب کاربری',
       message: displayName
         ? ['آیا از خروج از حساب کاربری ', { strong: `«${displayName}»` }, ' اطمینان دارید؟']
         : 'آیا از خروج از حساب کاربری خود اطمینان دارید؟',
-      subMessage: hasUnsavedChanges
-        ? 'پیش از خروج، آخرین تغییرات ذخیره‌شده به سرور ارسال خواهد شد.'
-        : 'برای دسترسی مجدد به سامانه نیاز به وارد کردن نام کاربری و رمز عبور خواهید داشت.',
-      subMessageType: hasUnsavedChanges ? 'warning' : 'info',
+      subMessage: 'برای دسترسی مجدد به سامانه نیاز به وارد کردن نام کاربری و رمز عبور خواهید داشت.',
+      subMessageType: 'info',
       confirmText: 'خروج از حساب',
       cancelText: 'انصراف',
       type: 'danger',
@@ -13676,31 +13731,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           }
 
           if (currentAuthSession) {
-            currentAuthSession = null;
-            currentUserProfile = null;
-            activeStudentId = null;
-            activeStudentCounselorId = null;
-            activeStudentOriginalName = null;
-            lastKeepaliveEditVersion = -1;
-            keepaliveInFlightVersion = -1;
-            studentsListCache = [];
-            isStudentsListLoading = false;
-            adminCounselorsCache = [];
-            isAdminCounselorsLoading = false;
-            adminCounselorsError = '';
-            isAdminCreatePanelOpen = false;
-            lastStudentsFetchSucceeded = false;
-            pendingCloudSync = false;
-            isCreatingCloudStudent = false;
-            isOpeningCloudStudent = false;
-            openStudentRequestSeq++;
-            cancelPendingSave();
-            appState = getInitialState();
-            const pdfWrapper = document.getElementById('pdf-pages-wrapper');
-            if (pdfWrapper) pdfWrapper.innerHTML = '';
-            const editorPanel = document.getElementById('editor-content-panel');
-            if (editorPanel) editorPanel.innerHTML = '';
-            applyLockedUI();
+            resetWorkspaceOnSignOut();
           }
           showToast('با موفقیت از حساب کاربری خارج شدید.', 'info');
         } catch (err) {
@@ -16420,31 +16451,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         if (event === 'SIGNED_OUT') {
           // فقط در صورتی که کاربری واقعاً در حال حاضر نشست معتبر داشته باشد عملیات خروج انجام شود
           if (!currentAuthSession) return;
-          currentAuthSession = null;
-          currentUserProfile = null;
-          activeStudentId = null;
-          activeStudentCounselorId = null;
-          activeStudentOriginalName = null;
-          lastKeepaliveEditVersion = -1;
-          keepaliveInFlightVersion = -1;
-          studentsListCache = [];
-          isStudentsListLoading = false;
-          adminCounselorsCache = [];
-          isAdminCounselorsLoading = false;
-          adminCounselorsError = '';
-          isAdminCreatePanelOpen = false;
-          lastStudentsFetchSucceeded = false;
-          pendingCloudSync = false;
-          isCreatingCloudStudent = false;
-          isOpeningCloudStudent = false;
-          openStudentRequestSeq++;
-          cancelPendingSave();
-          appState = getInitialState();
-          const pdfWrapper = document.getElementById('pdf-pages-wrapper');
-          if (pdfWrapper) pdfWrapper.innerHTML = '';
-          const editorPanel = document.getElementById('editor-content-panel');
-          if (editorPanel) editorPanel.innerHTML = '';
-          applyLockedUI();
+          resetWorkspaceOnSignOut();
         } else if (event === 'TOKEN_REFRESHED' && session) {
           currentAuthSession = session;
         }
