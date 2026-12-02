@@ -11,9 +11,9 @@
 ## Status: IDLE
 
 **Last updated:** 2026-12-02
-**Current release:** `1.1.41` (schema v4, `CACHE_NAME` `study-planner-pwa-v1.1.56`)
+**Current release:** `1.1.41` (schema v4, `CACHE_NAME` `study-planner-pwa-v1.1.57`)
 
-Task 043 completed (developer copyright footer added to mobile overflow menu). No active task. Do not edit application files until a new task with an explicit Allowed files list is authorized.
+Task 044 completed (mobile toast notifications lifted clear of floating bottom pill). No active task. Do not edit application files until a new task with an explicit Allowed files list is authorized.
 
 ## How to use this file
 
@@ -129,4 +129,5 @@ verification checklist.
 - **Task 041** — Made `#btn-print-pdf` on phone widths (`< 640px`) an icon-only yellow `w-8 h-8` square matching `#btn-mobile-new-plan` (`w-8 h-8`) and `#btn-mobile-header-menu` (`w-8 h-8`) while preserving `sm:`+ / desktop `#btn-print-pdf`, and replaced the thin stroked dots in `#btn-mobile-header-menu` with bolder filled circles (`r="2"`) in `index.html`. Regenerated `index-mobile-standalone.html` via `node build-standalone.mjs`, bumped `CACHE_NAME` to `study-planner-pwa-v1.1.54` in `sw.js`, and updated `AGENTS.md` / `docs/ARCHITECTURE.md`. `npm run check` and standalone SHA-256 parity pass.
 - **Task 042** — Reverted `#btn-print-pdf` in `index.html` back to the labeled `چاپ / PDF` button (`h-8 sm:h-auto px-2.5 sm:px-4`) on phone widths while keeping the bolder `#btn-mobile-header-menu` dots and `#btn-mobile-new-plan`, regenerated `index-mobile-standalone.html` via `node build-standalone.mjs`, bumped `CACHE_NAME` to `study-planner-pwa-v1.1.55` in `sw.js`, and updated `AGENTS.md` / `docs/ARCHITECTURE.md`. `npm run check` and standalone SHA-256 parity pass.
 - **Task 043** — Added a tiny developer copyright footer (`© ۲۰۲۶ محمد شکیبا`) at the bottom of `#mobile-header-menu-panel` in `index.html`, regenerated `index-mobile-standalone.html` via `node build-standalone.mjs`, bumped `CACHE_NAME` to `study-planner-pwa-v1.1.56` in `sw.js`, and updated `AGENTS.md` / `docs/ARCHITECTURE.md`. `npm run check` and standalone SHA-256 parity pass.
+- **Task 044** — Raised `#toast-container` under `@media (max-width: 1023px)` when `body:not(.auth-locked):not(.keyboard-open)` (`bottom: calc(4.25rem + env(safe-area-inset-bottom, 0.875rem)) !important;`) in `index.html` so toast notifications clear `#mobile-view-toggle-bar` and `#preview-toolbar`, while preserving login, keyboard-open, and desktop (`>= 1024px`) toast placement. Regenerated `index-mobile-standalone.html` via `node build-standalone.mjs`, bumped `CACHE_NAME` to `study-planner-pwa-v1.1.57` in `sw.js`, and updated `AGENTS.md` / `docs/ARCHITECTURE.md`. `npm run check` and standalone SHA-256 parity pass.
 

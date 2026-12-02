@@ -1281,6 +1281,9 @@ body {
   #preview-toolbar {
     bottom: max(0.875rem, env(safe-area-inset-bottom, 0.875rem)) !important;
   }
+  body:not(.auth-locked):not(.keyboard-open) #toast-container {
+    bottom: calc(4.25rem + env(safe-area-inset-bottom, 0.875rem)) !important;
+  }
   #pdf-preview-scroll {
     flex: 1 1 0% !important;
     min-height: 0 !important;

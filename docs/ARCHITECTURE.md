@@ -4,7 +4,7 @@ Architecture reference for agents working in this repository. Read this together
 `docs/CURRENT_TASK.md` before changing code.
 
 **Current release:** `1.1.41` · **Schema:** `4` · **Service-worker cache:**
-`study-planner-pwa-v1.1.56`.
+`study-planner-pwa-v1.1.57`.
 
 ---
 
