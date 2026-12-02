@@ -4,7 +4,7 @@ Architecture reference for agents working in this repository. Read this together
 `docs/CURRENT_TASK.md` before changing code.
 
 **Current release:** `1.1.41` · **Schema:** `4` · **Service-worker cache:**
-`study-planner-pwa-v1.1.51`.
+`study-planner-pwa-v1.1.56`.
 
 ---
 
@@ -137,10 +137,11 @@ The file is intentionally monolithic. In order:
        `>= 1024px`, single vertical scroll container on `< 1024px`) wrapping `#active-student-bar`
        and `#editor-content-panel` (rendered dynamically).
      - `#preview-panel-wrapper` — zoom toolbar (`#preview-toolbar`: zoom in/out, percentage,
-       auto-fit; positioned above `#mobile-view-toggle-bar` below `lg`) and `#pdf-pages-wrapper`
-       (the live A4 preview).
+       auto-fit, plus mobile `#btn-preview-back-editor` below `lg` to combine navigation and zoom
+       into one bottom pill) and `#pdf-pages-wrapper` (the live A4 preview).
      - `#mobile-view-toggle-bar` (`lg:hidden`) — floating bottom switcher pill (`ویرایش` /
-       `پیش‌نمایش PDF`).
+       `پیش‌نمایش PDF`) shown in mobile editor mode (`body.mobile-view-editor`) and hidden in
+       mobile preview mode (`body.mobile-view-preview`).
    - `#students-manager-modal` — cloud-facing student list, search, filter, create/save/delete.
    - `#admin-counselors-modal` — admin-only counselor management.
    - `#toast-container`.

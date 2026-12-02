@@ -3,7 +3,7 @@
 ## Current baseline
 - **Release:** `1.1.41` (`package.json`, `APP_VERSION` in both HTML files, `sw.js` header).
 - **Schema:** `CURRENT_SCHEMA_VERSION = 4`.
-- **Service-worker cache:** `study-planner-pwa-v1.1.51` in `sw.js`.
+- **Service-worker cache:** `study-planner-pwa-v1.1.56` in `sw.js`.
 - **App shell:** `index.html` (~663,000 bytes / ~14,700 lines; eight `@font-face` rules load
    `assets/fonts/*.woff2` instead of base64 payloads); generated mobile build
    `index-mobile-standalone.html` (~1,744,000 bytes / ~14,850 lines).

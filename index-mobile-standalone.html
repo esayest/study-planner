@@ -1275,21 +1275,24 @@ body {
     padding-right: max(0.75rem, env(safe-area-inset-right, 0.75rem)) !important;
     pointer-events: none !important;
   }
+  body.mobile-view-preview #mobile-view-toggle-bar {
+    display: none !important;
+  }
   #preview-toolbar {
-    bottom: calc(4.375rem + env(safe-area-inset-bottom, 0.875rem)) !important;
+    bottom: max(0.875rem, env(safe-area-inset-bottom, 0.875rem)) !important;
   }
   #pdf-preview-scroll {
     flex: 1 1 0% !important;
     min-height: 0 !important;
     overflow-x: auto !important;
     overflow-y: auto !important;
-    padding: 0.75rem 0.5rem calc(8.5rem + env(safe-area-inset-bottom, 24px)) 0.5rem !important;
+    padding: 0.75rem 0.5rem calc(6rem + env(safe-area-inset-bottom, 24px)) 0.5rem !important;
     touch-action: pan-x pan-y;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
   }
   #pdf-preview-container {
-    margin: 0 auto calc(8.5rem + env(safe-area-inset-bottom, 24px)) auto !important;
+    margin: 0 auto calc(6rem + env(safe-area-inset-bottom, 24px)) auto !important;
   }
   .a4-page {
     margin-bottom: 1.25rem !important;
@@ -1314,7 +1317,9 @@ body {
   }
   #mobile-view-toggle-bar,
   #mobile-header-menu-wrapper,
-  #btn-mobile-new-plan {
+  #btn-mobile-new-plan,
+  #btn-preview-back-editor,
+  #preview-toolbar-editor-divider {
     display: none !important;
   }
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #app-header {
@@ -2356,8 +2361,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         </div>
 
         <!-- برنامه جدید (فقط موبایل، سمت راست دکمه چاپ) -->
-        <button type="button" id="btn-mobile-new-plan" class="lg:hidden h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-bold transition inline-flex items-center justify-center gap-1 sm:gap-1.5 border border-slate-700 shrink-0 cursor-pointer" title="ایجاد برنامه خام جدید" aria-label="برنامه جدید">
-          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        <button type="button" id="btn-mobile-new-plan" class="lg:hidden w-8 h-8 p-0 sm:w-auto sm:h-9 sm:px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-bold transition inline-flex items-center justify-center gap-1 sm:gap-1.5 border border-slate-700 shrink-0 cursor-pointer" title="ایجاد برنامه خام جدید" aria-label="برنامه جدید">
+          <svg class="w-4 h-4 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/></svg>
           <span class="hidden sm:inline text-xs">برنامه جدید</span>
         </button>
 
@@ -2369,8 +2374,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
         <!-- منوی ابزارهای بیشتر (فقط موبایل) -->
         <div id="mobile-header-menu-wrapper" class="lg:hidden relative shrink-0">
-          <button type="button" id="btn-mobile-header-menu" class="w-9 h-8 sm:h-9 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 flex items-center justify-center transition relative cursor-pointer" title="ابزارهای بیشتر" aria-label="ابزارهای بیشتر" aria-expanded="false" aria-haspopup="menu">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 5h.01M12 12h.01M12 19h.01"/></svg>
+          <button type="button" id="btn-mobile-header-menu" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 flex items-center justify-center transition relative cursor-pointer" title="ابزارهای بیشتر" aria-label="ابزارهای بیشتر" aria-expanded="false" aria-haspopup="menu">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="18.5" r="2"/></svg>
             <span id="mobile-menu-pwa-dot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-sky-400 ring-2 ring-slate-950"></span>
           </button>
           <div id="mobile-header-menu-panel" role="menu" aria-labelledby="btn-mobile-header-menu" class="hidden absolute left-0 top-full mt-2 w-56 rounded-2xl bg-slate-900 border border-slate-700/90 shadow-2xl p-1.5 z-[60] text-right">
@@ -2399,6 +2404,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                 <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
                 <span>داده‌های نمونه</span>
               </button>
+            </div>
+            <div class="mt-1 pt-1.5 pb-1 px-3 border-t border-slate-800/80 text-[10px] text-slate-500 text-center select-none">
+              © ۲۰۲۶ محمد شکیبا
             </div>
           </div>
         </div>
@@ -2487,18 +2495,23 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         </div>
       </div>
 
-      <!-- پیل شناور کنترل زوم در پایین پیش‌نمایش -->
+      <!-- پیل شناور کنترل زوم (و بازگشت به ویرایش در موبایل) در پایین پیش‌نمایش -->
       <div id="preview-toolbar" data-zoom-pill="floating" class="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-3 no-print" style="bottom: max(1rem, env(safe-area-inset-bottom, 1rem));">
-        <div dir="rtl" class="pointer-events-auto inline-flex items-center gap-1.5 px-2 py-1.5 rounded-full bg-slate-950/85 backdrop-blur-xl border border-slate-700/80 shadow-[0_12px_32px_-4px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.06)_inset] text-white select-none">
-          <button type="button" id="btn-zoom-in" class="w-8 h-8 rounded-full bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-200 hover:text-white border border-slate-700/60 transition cursor-pointer" title="بزرگ‌نمایی" aria-label="بزرگ‌نمایی">
+        <div dir="rtl" class="pointer-events-auto inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1.5 rounded-full bg-slate-950/85 backdrop-blur-xl border border-slate-700/80 shadow-[0_12px_32px_-4px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.06)_inset] text-white select-none max-w-full">
+          <button type="button" id="btn-preview-back-editor" class="lg:hidden h-8 px-2.5 sm:px-3 rounded-full bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-bold text-[11px] flex items-center justify-center gap-1 shadow-xs transition cursor-pointer whitespace-nowrap shrink-0" title="بازگشت به ویرایش" aria-label="بازگشت به ویرایش">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+            <span>ویرایش</span>
+          </button>
+          <span id="preview-toolbar-editor-divider" class="lg:hidden w-px h-4 bg-slate-700/80 mx-0.5 shrink-0" aria-hidden="true"></span>
+          <button type="button" id="btn-zoom-in" class="w-8 h-8 rounded-full bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-200 hover:text-white border border-slate-700/60 transition cursor-pointer shrink-0" title="بزرگ‌نمایی" aria-label="بزرگ‌نمایی">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 5v14m7-7H5"/></svg>
           </button>
-          <span id="zoom-percentage" class="min-w-[3.25rem] px-1 text-center font-bold text-amber-400 text-xs tracking-wide">۶۸٪</span>
-          <button type="button" id="btn-zoom-out" class="w-8 h-8 rounded-full bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-200 hover:text-white border border-slate-700/60 transition cursor-pointer" title="کوچک‌نمایی" aria-label="کوچک‌نمایی">
+          <span id="zoom-percentage" class="min-w-[2.6rem] sm:min-w-[3.25rem] px-0.5 sm:px-1 text-center font-bold text-amber-400 text-xs tracking-wide shrink-0">۶۸٪</span>
+          <button type="button" id="btn-zoom-out" class="w-8 h-8 rounded-full bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-200 hover:text-white border border-slate-700/60 transition cursor-pointer shrink-0" title="کوچک‌نمایی" aria-label="کوچک‌نمایی">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 12h14"/></svg>
           </button>
           <span class="w-px h-4 bg-slate-700/80 mx-0.5 shrink-0" aria-hidden="true"></span>
-          <button type="button" id="btn-zoom-reset" class="h-8 px-3 rounded-full bg-amber-400/15 hover:bg-amber-400/25 active:scale-95 text-amber-300 hover:text-amber-200 border border-amber-400/35 text-[11px] font-bold transition gap-1.5 cursor-pointer whitespace-nowrap" title="اندازه استاندارد" aria-label="تطبیق با صفحه">
+          <button type="button" id="btn-zoom-reset" class="h-8 px-2.5 sm:px-3 rounded-full bg-amber-400/15 hover:bg-amber-400/25 active:scale-95 text-amber-300 hover:text-amber-200 border border-amber-400/35 text-[11px] font-bold transition gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap shrink-0" title="اندازه استاندارد" aria-label="تطبیق با صفحه">
             <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V5a1 1 0 011-1h3m8 0h3a1 1 0 011 1v3m0 8v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3"/></svg>
             <span>تطبیق</span>
           </button>
@@ -2509,7 +2522,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     <!-- ==================== نوار سوییچ شناور نمایش در موبایل (فقط موبایل، در کامپیوتر کاملاً مخفی) ==================== -->
     <div id="mobile-view-toggle-bar" class="lg:hidden no-print">
-      <div dir="rtl" class="pointer-events-auto inline-flex items-center gap-1 p-1 rounded-full bg-slate-950/95 border border-slate-700/80 shadow-[0_12px_32px_-4px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.06)_inset] text-white select-none">
+      <div dir="rtl" class="pointer-events-auto inline-flex items-center gap-1 p-1 rounded-full bg-slate-950/85 backdrop-blur-xl border border-slate-700/80 shadow-[0_12px_32px_-4px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.06)_inset] text-white select-none">
         <button type="button" id="mobile-tab-editor" class="h-9 px-3.5 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
           <span>ویرایش</span>
@@ -5761,6 +5774,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
     if (document.body) {
       document.body.classList.toggle('mobile-view-editor', isMobile && view === 'editor');
+      document.body.classList.toggle('mobile-view-preview', isMobile && view === 'preview');
     }
 
     if (isMobile) {
@@ -6139,6 +6153,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     // سوییچ حالت در موبایل
     document.getElementById('mobile-tab-editor')?.addEventListener('click', () => setMobileView('editor'));
     document.getElementById('mobile-tab-preview')?.addEventListener('click', () => setMobileView('preview'));
+    document.getElementById('btn-preview-back-editor')?.addEventListener('click', () => setMobileView('editor'));
 
     // منوی سه‌نقطه ابزارهای بیشتر در موبایل و دکمه برنامه جدید موبایل
     document.getElementById('btn-mobile-new-plan')?.addEventListener('click', () => {
@@ -6187,7 +6202,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         if (isDesktop) {
           setMobileHeaderMenuOpen(false);
           if (document.body) {
-            document.body.classList.remove('mobile-view-editor');
+            document.body.classList.remove('mobile-view-editor', 'mobile-view-preview');
           }
           const editor = document.getElementById('editor-panel-wrapper');
           const preview = document.getElementById('preview-panel-wrapper');
@@ -15265,7 +15280,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     closeStudentsModal();
     closeAdminCounselorsModal();
     document.body.classList.add('auth-locked');
-    document.body.classList.remove('mobile-view-editor');
+    document.body.classList.remove('mobile-view-editor', 'mobile-view-preview');
     const overlay = document.getElementById('auth-login-overlay');
     if (overlay) {
       overlay.classList.remove('hidden');
