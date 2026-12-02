@@ -2,8 +2,8 @@
 
 ## Current baseline
 - **Release:** `1.1.41` (`package.json`, `APP_VERSION` in both HTML files, `sw.js` header).
-- **Schema:** `CURRENT_SCHEMA_VERSION = 2`.
-- **Service-worker cache:** `study-planner-pwa-v1.1.47` in `sw.js`.
+- **Schema:** `CURRENT_SCHEMA_VERSION = 4`.
+- **Service-worker cache:** `study-planner-pwa-v1.1.51` in `sw.js`.
 - **App shell:** `index.html` (~663,000 bytes / ~14,700 lines; eight `@font-face` rules load
    `assets/fonts/*.woff2` instead of base64 payloads); generated mobile build
    `index-mobile-standalone.html` (~1,744,000 bytes / ~14,850 lines).
@@ -118,13 +118,22 @@ them. Verify with the checks that actually exist:
 
 - `package.json` sets `"type": "module"`, so `sw.js` must stay strict-mode/ESM-clean (no
   CommonJS syntax) for the `node --check sw.js` step inside `npm run check` to pass.
+
+**Browser checks (only when needed):** Do not launch `npm start` or a browser by default on
+every task. Run browser verification only when:
+- the task touches layout/CSS, A4 print geometry, responsive/mobile viewport or keyboard
+  behavior, auth/login UI, or service-worker offline behavior, **or**
+- `docs/CURRENT_TASK.md` or the user explicitly asks for a browser check.
+
+When a browser check is needed (and credentials are available if gated behind login):
 - `npm start`, then open `http://localhost:3000` and exercise the affected flow.
 - Check the browser console for errors; confirm the live preview updates.
-- Open print preview and confirm A4 landscape output, no clipped pages, no UI chrome.
-- Reload and confirm the draft restores from `localStorage`.
+- If print/layout changed, open print preview and confirm A4 landscape output, no clipped pages,
+  and no UI chrome.
+- If persistence/migrations changed, reload and confirm the draft restores from `localStorage`.
 - If cloud code changed, verify save/open/switch/rename/delete flows and the sync-status dot.
 - If the service worker changed, bump `CACHE_NAME` and verify an offline reload.
-- If shared behavior changed, verify `index-mobile-standalone.html` separately.
+- If shared mobile behavior changed, verify `index-mobile-standalone.html` separately.
 
 Fix any errors introduced by your changes before stopping.
 

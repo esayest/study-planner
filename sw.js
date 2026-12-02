@@ -5,7 +5,7 @@
  * نسخه: 1.1.41
  */
 
-const CACHE_NAME = 'study-planner-pwa-v1.1.47';
+const CACHE_NAME = 'study-planner-pwa-v1.1.51';
 
 // فایل‌های حیاتی مورد نیاز برنامه در حالت آفلاین
 const CORE_ASSETS = [

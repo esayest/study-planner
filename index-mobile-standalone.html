@@ -734,11 +734,13 @@ body, input, textarea, select, button, table, .a4-page {
   display: none !important;
 }
 #btn-new-plan svg,
-#btn-load-sample svg {
+#btn-load-sample svg,
+#btn-mobile-new-plan svg {
   flex-shrink: 0 !important;
 }
 #btn-new-plan span,
-#btn-load-sample span {
+#btn-load-sample span,
+#btn-mobile-new-plan span {
   position: relative !important;
   top: 0 !important;
   line-height: 1 !important;
@@ -870,7 +872,8 @@ body, input, textarea, select, button, table, .a4-page {
 /* سنتر نوری و تراز افقی تب‌های فشرده پایه در گزارش */
 .btn-humanities-grade-tab,
 .btn-tajrobi-grade-tab,
-.btn-riyazi-grade-tab {
+.btn-riyazi-grade-tab,
+.btn-tizhooshan-grade-tab {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -882,11 +885,12 @@ body, input, textarea, select, button, table, .a4-page {
 }
 
 /* ==========================================================================
-   جداول ویرایشگر گزارش وضعیت تحصیلی (انسانی، تجربی و ریاضی)
+   جداول ویرایشگر گزارش وضعیت تحصیلی (انسانی، تجربی، ریاضی و تیزهوشان)
    ========================================================================== */
 .humanities-editor-table,
 .tajrobi-editor-table,
-.riyazi-editor-table {
+.riyazi-editor-table,
+.tizhooshan-editor-table {
   min-width: calc(96px + var(--report-subject-cols, 11) * 86px) !important;
   width: 100% !important;
   table-layout: fixed !important;
@@ -903,7 +907,9 @@ body, input, textarea, select, button, table, .a4-page {
 .tajrobi-editor-table th,
 .tajrobi-editor-table td,
 .riyazi-editor-table th,
-.riyazi-editor-table td {
+.riyazi-editor-table td,
+.tizhooshan-editor-table th,
+.tizhooshan-editor-table td {
   vertical-align: middle !important;
   box-sizing: border-box !important;
 }
@@ -913,7 +919,9 @@ body, input, textarea, select, button, table, .a4-page {
 .tajrobi-editor-table th:first-child,
 .tajrobi-editor-table td:first-child,
 .riyazi-editor-table th:first-child,
-.riyazi-editor-table td:first-child {
+.riyazi-editor-table td:first-child,
+.tizhooshan-editor-table th:first-child,
+.tizhooshan-editor-table td:first-child {
   width: 96px !important;
   min-width: 96px !important;
   max-width: 96px !important;
@@ -924,7 +932,9 @@ body, input, textarea, select, button, table, .a4-page {
 .tajrobi-editor-table th:not(:first-child),
 .tajrobi-editor-table td:not(:first-child),
 .riyazi-editor-table th:not(:first-child),
-.riyazi-editor-table td:not(:first-child) {
+.riyazi-editor-table td:not(:first-child),
+.tizhooshan-editor-table th:not(:first-child),
+.tizhooshan-editor-table td:not(:first-child) {
   min-width: 86px !important;
   width: calc((100% - 96px) / var(--report-subject-cols, 11)) !important;
 }
@@ -940,7 +950,8 @@ body, input, textarea, select, button, table, .a4-page {
 
 .humanities-progress-input,
 .tajrobi-progress-input,
-.riyazi-progress-input {
+.riyazi-progress-input,
+.tizhooshan-progress-input {
   display: block !important;
   width: 100% !important;
   text-align: center !important;
@@ -1185,13 +1196,18 @@ body {
     padding-left: max(0.75rem, env(safe-area-inset-left, 0.75rem)) !important;
     padding-right: max(0.75rem, env(safe-area-inset-right, 0.75rem)) !important;
   }
-  /* هنگام باز شدن کیبورد مجازی، هدر تیره برنامه فضای فرم را نگیرد */
-  body.keyboard-open #app-header {
+  #header-secondary-actions {
+    display: none !important;
+  }
+  /* هنگام باز شدن کیبورد مجازی، هدر تیره برنامه و سوییچر شناور پایین فضای فرم را نگیرند */
+  body.keyboard-open #app-header,
+  body.keyboard-open #mobile-view-toggle-bar {
     display: none !important;
   }
   body.keyboard-open #main-app-container {
     padding-top: max(env(safe-area-inset-top, 0px), var(--app-offset-top, 0px)) !important;
   }
+  body.keyboard-open #editor-scroll-body,
   body.keyboard-open #editor-content-panel {
     padding-bottom: 3rem !important;
   }
@@ -1209,30 +1225,71 @@ body {
     max-height: 100% !important;
     overflow: hidden !important;
   }
-  #editor-content-panel {
+  #editor-nav-tabs,
+  .editor-nav-tabs-container {
+    background-color: #f8fafc !important;
+    padding: 0.4375rem 0.625rem !important;
+    min-height: 0 !important;
+  }
+  #editor-scroll-body {
+    display: flex !important;
+    flex-direction: column !important;
     flex: 1 1 0% !important;
     min-height: 0 !important;
     overflow-y: auto !important;
+    overflow-x: hidden !important;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
-    padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 24px)) !important;
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom, 24px)) !important;
+  }
+  #active-student-bar {
+    margin: 0.75rem 1rem 0 1rem !important;
+    padding: 0.5rem 0.75rem !important;
+    border-radius: 0.875rem !important;
+    border: 1px solid #e2e8f0 !important;
+    background-color: #f8fafc !important;
+    flex-shrink: 0 !important;
+  }
+  #editor-content-panel {
+    flex: 0 0 auto !important;
+    min-height: auto !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    overflow-y: visible !important;
+    padding-top: 0.75rem !important;
+    padding-bottom: 0 !important;
   }
   #editor-fullscreen-divider,
   #btn-editor-fullscreen {
     display: none !important;
+  }
+  #mobile-view-toggle-bar {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: max(0.875rem, env(safe-area-inset-bottom, 0.875rem)) !important;
+    z-index: 40 !important;
+    display: flex !important;
+    justify-content: center !important;
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0.75rem)) !important;
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0.75rem)) !important;
+    pointer-events: none !important;
+  }
+  #preview-toolbar {
+    bottom: calc(4.375rem + env(safe-area-inset-bottom, 0.875rem)) !important;
   }
   #pdf-preview-scroll {
     flex: 1 1 0% !important;
     min-height: 0 !important;
     overflow-x: auto !important;
     overflow-y: auto !important;
-    padding: 0.75rem 0.5rem calc(7rem + env(safe-area-inset-bottom, 24px)) 0.5rem !important;
+    padding: 0.75rem 0.5rem calc(8.5rem + env(safe-area-inset-bottom, 24px)) 0.5rem !important;
     touch-action: pan-x pan-y;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
   }
   #pdf-preview-container {
-    margin: 0 auto calc(7rem + env(safe-area-inset-bottom, 24px)) auto !important;
+    margin: 0 auto calc(8.5rem + env(safe-area-inset-bottom, 24px)) auto !important;
   }
   .a4-page {
     margin-bottom: 1.25rem !important;
@@ -1242,7 +1299,24 @@ body {
   }
 }
 
+@media (max-width: 639px) {
+  #editor-nav-tabs .editor-tab-btn {
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
+    padding: 7px 6px !important;
+    font-size: 0.72rem !important;
+  }
+}
+
 @media screen and (min-width: 1024px) {
+  #editor-scroll-body {
+    display: contents !important;
+  }
+  #mobile-view-toggle-bar,
+  #mobile-header-menu-wrapper,
+  #btn-mobile-new-plan {
+    display: none !important;
+  }
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #app-header {
     display: none !important;
   }
@@ -1381,7 +1455,8 @@ body {
   }
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-humanities-grade-tab,
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-tajrobi-grade-tab,
-  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-riyazi-grade-tab {
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-riyazi-grade-tab,
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-tizhooshan-grade-tab {
     flex: 0 0 auto !important;
     min-width: 4.25rem !important;
     padding-left: 0.75rem !important;
@@ -1393,7 +1468,8 @@ body {
   }
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.humanities-editor-table),
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.tajrobi-editor-table),
-  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.riyazi-editor-table) {
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.riyazi-editor-table),
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.tizhooshan-editor-table) {
     width: 100% !important;
     max-width: 88rem !important;
     margin-left: auto !important;
@@ -1405,6 +1481,9 @@ body {
 }
 
 @media screen and (min-width: 640px) and (max-width: 1023px) {
+  #active-student-bar {
+    margin: 0.875rem 1.25rem 0 1.25rem !important;
+  }
   .planner-setup-bar,
   .report-setup-bar {
     width: 100%;
@@ -1715,7 +1794,9 @@ body.is-printing #pdf-pages-wrapper {
   animation: authShake 0.4s ease-in-out;
 }
 body.auth-locked #app-header,
-body.auth-locked #main-app-container {
+body.auth-locked #main-app-container,
+body.auth-locked #mobile-view-toggle-bar,
+body.auth-locked #mobile-header-menu-panel {
   display: none !important;
 }
 @media print {
@@ -2217,81 +2298,112 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
 
   <!-- ==================== هدر اصلی سامانه ==================== -->
-  <header id="app-header" class="bg-slate-950/90 backdrop-blur-md border-b border-slate-800 text-white shrink-0 z-50 px-3 sm:px-4 py-2 sm:py-2.5 shadow-lg no-print">
+  <header id="app-header" class="relative bg-slate-950/90 backdrop-blur-md border-b border-slate-800 text-white shrink-0 z-50 px-3 sm:px-4 py-2 sm:py-2.5 shadow-lg no-print">
     <div class="max-w-[1920px] mx-auto flex items-center justify-between gap-2 sm:gap-4">
       
       <!-- عنوان برنامه و آکادمی -->
-      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-        <div>
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div class="min-w-0">
           <div class="flex items-center gap-1.5 sm:gap-2">
-            <h1 class="text-sm sm:text-base font-bold text-white tracking-wide">سامانه برنامه‌ریزی</h1>
-            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">۱.۱.۴۱</span>
+            <h1 class="text-sm sm:text-base font-bold text-white tracking-wide truncate">سامانه برنامه‌ریزی</h1>
+            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۱.۱.۴۱</span>
           </div>
           <p class="text-[10px] sm:text-xs text-slate-400 font-medium hidden sm:block">آکادمی مشاوره دکتر فروتن کیا</p>
         </div>
       </div>
 
       <!-- ابزارهای سریع عملیاتی -->
-      <div class="flex items-center gap-1.5 sm:gap-2 text-xs overflow-x-auto no-scrollbar py-0.5 min-w-0">
-        <!-- مدیریت مشاوران (فقط مدیر ارشد) -->
-        <button type="button" id="btn-admin-counselors" class="hidden px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-purple-700 hover:bg-purple-600 text-white font-bold transition items-center gap-1 sm:gap-1.5 border border-purple-400/50 shrink-0" title="مدیریت حساب‌های مشاوران">
-          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-          <span class="hidden sm:inline">مشاوران</span>
-        </button>
+      <div class="flex items-center gap-1.5 sm:gap-2 text-xs lg:overflow-x-auto no-scrollbar py-0.5 shrink-0 lg:min-w-0">
+        <!-- ابزارهای فرعی (در دسکتاپ خطی، در موبایل داخل منوی سه‌نقطه) -->
+        <div id="header-secondary-actions" class="hidden lg:flex items-center gap-2 shrink-0">
+          <!-- مدیریت مشاوران (فقط مدیر ارشد) -->
+          <button type="button" id="btn-admin-counselors" class="hidden px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-purple-700 hover:bg-purple-600 text-white font-bold transition items-center gap-1 sm:gap-1.5 border border-purple-400/50 shrink-0" title="مدیریت حساب‌های مشاوران">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            <span class="hidden sm:inline">مشاوران</span>
+          </button>
 
-        <!-- پلن جدید -->
-        <button type="button" id="btn-new-plan" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold transition flex items-center gap-1 sm:gap-1.5 border border-slate-700 shrink-0" title="ایجاد برنامه خام جدید">
-          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-          <span class="hidden sm:inline">برنامه جدید</span>
-        </button>
+          <!-- پلن جدید -->
+          <button type="button" id="btn-new-plan" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold transition flex items-center gap-1 sm:gap-1.5 border border-slate-700 shrink-0" title="ایجاد برنامه خام جدید">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            <span class="hidden sm:inline">برنامه جدید</span>
+          </button>
 
-        <!-- بارگذاری نمونه (فقط مدیر ارشد) -->
-        <button type="button" id="btn-load-sample" style="display: none !important;" class="hidden px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold transition items-center gap-1 sm:gap-1.5 border border-slate-700 shrink-0" title="بارگذاری اطلاعات نمونه آزمایشی">
-          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
-          <span class="hidden sm:inline">داده‌های نمونه</span>
-        </button>
+          <!-- بارگذاری نمونه (فقط مدیر ارشد) -->
+          <button type="button" id="btn-load-sample" style="display: none !important;" class="hidden px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold transition items-center gap-1 sm:gap-1.5 border border-slate-700 shrink-0" title="بارگذاری اطلاعات نمونه آزمایشی">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+            <span class="hidden sm:inline">داده‌های نمونه</span>
+          </button>
 
+          <div class="h-5 sm:h-6 w-px bg-slate-700 mx-0.5 sm:mx-1 hidden md:block"></div>
 
+          <!-- برون‌بری JSON -->
+          <button type="button" id="btn-export-json" class="p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition border border-slate-700 shrink-0" title="خروجی فایل JSON">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          </button>
 
-        <div class="h-5 sm:h-6 w-px bg-slate-700 mx-0.5 sm:mx-1 hidden md:block"></div>
+          <!-- درون‌ریزی JSON -->
+          <button type="button" id="btn-import-json" class="p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition border border-slate-700 shrink-0" title="ورود فایل JSON">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          </button>
 
-        <!-- برون‌بری JSON -->
-        <button type="button" id="btn-export-json" class="p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition border border-slate-700 shrink-0" title="خروجی فایل JSON">
-          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-        </button>
+          <div class="h-5 sm:h-6 w-px bg-slate-700 mx-0.5 sm:mx-1 hidden md:block"></div>
 
-        <!-- درون‌ریزی JSON -->
-        <button type="button" id="btn-import-json" class="p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition border border-slate-700 shrink-0" title="ورود فایل JSON">
-          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-        </button>
+          <!-- دکمه نصب اپلیکیشن PWA -->
+          <button type="button" id="btn-pwa-install" class="hidden p-1.5 sm:px-3 sm:py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold transition items-center justify-center gap-1.5 shadow-xs shrink-0" title="نصب اپلیکیشن روی دستگاه (PWA)" aria-label="نصب اپلیکیشن">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 7v7m-2.5-2.5L12 14l2.5-2.5M12 18.5h.01"/></svg>
+            <span class="hidden sm:inline text-xs">نصب برنامه</span>
+          </button>
+        </div>
 
-        <div class="h-5 sm:h-6 w-px bg-slate-700 mx-0.5 sm:mx-1 hidden md:block"></div>
-
-        <!-- دکمه نصب اپلیکیشن PWA -->
-        <button type="button" id="btn-pwa-install" class="hidden p-1.5 sm:px-3 sm:py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold transition items-center justify-center gap-1.5 shadow-xs shrink-0" title="نصب اپلیکیشن روی دستگاه (PWA)" aria-label="نصب اپلیکیشن">
-          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 7v7m-2.5-2.5L12 14l2.5-2.5M12 18.5h.01"/></svg>
-          <span class="hidden sm:inline text-xs">نصب برنامه</span>
+        <!-- برنامه جدید (فقط موبایل، سمت راست دکمه چاپ) -->
+        <button type="button" id="btn-mobile-new-plan" class="lg:hidden h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-bold transition inline-flex items-center justify-center gap-1 sm:gap-1.5 border border-slate-700 shrink-0 cursor-pointer" title="ایجاد برنامه خام جدید" aria-label="برنامه جدید">
+          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+          <span class="hidden sm:inline text-xs">برنامه جدید</span>
         </button>
 
         <!-- دکمه چاپ و ذخیره PDF -->
-        <button type="button" id="btn-print-pdf" class="p-1.5 sm:px-4 sm:py-2 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold transition flex items-center justify-center gap-1.5 sm:gap-2 shadow-xs shrink-0" title="چاپ فیزیکی یا ذخیره فایل PDF استاندارد" aria-label="چاپ و ذخیره فایل PDF">
+        <button type="button" id="btn-print-pdf" class="h-8 sm:h-auto px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold transition flex items-center justify-center gap-1.5 sm:gap-2 shadow-xs shrink-0 cursor-pointer" title="چاپ فیزیکی یا ذخیره فایل PDF استاندارد" aria-label="چاپ و ذخیره فایل PDF">
           <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-950" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-          <span class="hidden sm:inline text-xs">چاپ / PDF</span>
+          <span class="text-[11px] sm:text-xs">چاپ / PDF</span>
         </button>
 
-      </div>
-    </div>
+        <!-- منوی ابزارهای بیشتر (فقط موبایل) -->
+        <div id="mobile-header-menu-wrapper" class="lg:hidden relative shrink-0">
+          <button type="button" id="btn-mobile-header-menu" class="w-9 h-8 sm:h-9 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 flex items-center justify-center transition relative cursor-pointer" title="ابزارهای بیشتر" aria-label="ابزارهای بیشتر" aria-expanded="false" aria-haspopup="menu">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 5h.01M12 12h.01M12 19h.01"/></svg>
+            <span id="mobile-menu-pwa-dot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-sky-400 ring-2 ring-slate-950"></span>
+          </button>
+          <div id="mobile-header-menu-panel" role="menu" aria-labelledby="btn-mobile-header-menu" class="hidden absolute left-0 top-full mt-2 w-56 rounded-2xl bg-slate-900 border border-slate-700/90 shadow-2xl p-1.5 z-[60] text-right">
+            <div class="px-3 py-2 mb-1 border-b border-slate-800 sm:hidden">
+              <div class="text-[11px] font-bold text-white">سامانه برنامه‌ریزی</div>
+              <div class="text-[10px] text-slate-400">آکادمی مشاوره دکتر فروتن کیا</div>
+            </div>
+            <button type="button" role="menuitem" data-mobile-menu-action="btn-export-json" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 active:bg-slate-800 text-slate-200 font-bold text-xs flex items-center gap-2.5 transition cursor-pointer">
+              <svg class="w-4 h-4 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              <span>خروجی فایل JSON</span>
+            </button>
+            <button type="button" role="menuitem" data-mobile-menu-action="btn-import-json" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 active:bg-slate-800 text-slate-200 font-bold text-xs flex items-center gap-2.5 transition cursor-pointer">
+              <svg class="w-4 h-4 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+              <span>ورود فایل JSON</span>
+            </button>
+            <button type="button" role="menuitem" id="mobile-menu-pwa-install" data-mobile-menu-action="btn-pwa-install" class="hidden w-full px-3 py-2.5 rounded-xl bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 font-bold text-xs items-center gap-2.5 transition cursor-pointer mt-0.5">
+              <svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 7v7m-2.5-2.5L12 14l2.5-2.5M12 18.5h.01"/></svg>
+              <span>نصب اپلیکیشن (PWA)</span>
+            </button>
+            <div id="mobile-menu-admin-section" class="hidden border-t border-slate-800 mt-1 pt-1 space-y-0.5">
+              <button type="button" role="menuitem" id="mobile-menu-admin-counselors" data-mobile-menu-action="btn-admin-counselors" class="hidden w-full px-3 py-2.5 rounded-xl hover:bg-purple-900/50 text-purple-200 font-bold text-xs items-center gap-2.5 transition cursor-pointer">
+                <svg class="w-4 h-4 text-purple-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                <span>مدیریت مشاوران</span>
+              </button>
+              <button type="button" role="menuitem" id="mobile-menu-load-sample" data-mobile-menu-action="btn-load-sample" class="hidden w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 text-amber-300 font-bold text-xs items-center gap-2.5 transition cursor-pointer">
+                <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                <span>داده‌های نمونه</span>
+              </button>
+            </div>
+          </div>
+        </div>
 
-    <!-- ==================== نوار سوییچ نمایش در موبایل (فقط موبایل، در کامپیوتر کاملاً مخفی) ==================== -->
-    <div id="mobile-view-toggle-bar" class="lg:hidden border-t border-slate-800/80 pt-2 mt-2 flex items-center justify-center gap-2 max-w-[1920px] mx-auto">
-      <button type="button" id="mobile-tab-editor" class="flex-1 py-2 px-3 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition">
-        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-        <span>تنظیمات و ویرایش</span>
-      </button>
-      <button type="button" id="mobile-tab-preview" class="flex-1 py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 transition">
-        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-        <span>پیش‌نمایش PDF</span>
-      </button>
+      </div>
     </div>
   </header>
 
@@ -2303,17 +2415,21 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       
       <!-- تب‌های ناوبری ویرایشگر -->
       <div id="editor-nav-tabs" class="editor-nav-tabs-container bg-slate-100 p-2 border-b border-slate-200 flex items-center gap-1 overflow-x-auto no-scrollbar text-xs font-bold shrink-0 min-h-[48px]">
-        <button type="button" class="editor-tab-btn flex-1 min-w-[70px] py-2 px-2 xl:px-2.5 rounded-lg bg-blue-600 text-white shadow-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap shrink-0 sm:shrink" data-tab="cover">
-          <span>صفحه ۱: جلد</span>
+        <button type="button" class="editor-tab-btn flex-1 min-w-0 sm:min-w-[70px] py-2 px-1.5 sm:px-2 xl:px-2.5 rounded-lg bg-blue-600 text-white shadow-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap shrink-0 sm:shrink" data-tab="cover">
+          <span class="sm:hidden">۱. جلد</span>
+          <span class="hidden sm:inline">صفحه ۱: جلد</span>
         </button>
-        <button type="button" class="editor-tab-btn flex-1 min-w-[70px] py-2 px-2 xl:px-2.5 rounded-lg text-slate-600 hover:bg-slate-200 flex items-center justify-center gap-1.5 transition whitespace-nowrap shrink-0 sm:shrink" data-tab="planner">
-          <span>صفحه ۲: برنامه</span>
+        <button type="button" class="editor-tab-btn flex-1 min-w-0 sm:min-w-[70px] py-2 px-1.5 sm:px-2 xl:px-2.5 rounded-lg text-slate-600 hover:bg-slate-200 flex items-center justify-center gap-1.5 transition whitespace-nowrap shrink-0 sm:shrink" data-tab="planner">
+          <span class="sm:hidden">۲. برنامه</span>
+          <span class="hidden sm:inline">صفحه ۲: برنامه</span>
         </button>
-        <button type="button" class="editor-tab-btn flex-1 min-w-[70px] py-2 px-2 xl:px-2.5 rounded-lg text-slate-600 hover:bg-slate-200 flex items-center justify-center gap-1.5 transition whitespace-nowrap shrink-0 sm:shrink" data-tab="student">
-          <span>صفحه ۳: مشخصات</span>
+        <button type="button" class="editor-tab-btn flex-1 min-w-0 sm:min-w-[70px] py-2 px-1.5 sm:px-2 xl:px-2.5 rounded-lg text-slate-600 hover:bg-slate-200 flex items-center justify-center gap-1.5 transition whitespace-nowrap shrink-0 sm:shrink" data-tab="student">
+          <span class="sm:hidden">۳. مشخصات</span>
+          <span class="hidden sm:inline">صفحه ۳: مشخصات</span>
         </button>
-        <button type="button" class="editor-tab-btn flex-1 min-w-[70px] py-2 px-2 xl:px-2.5 rounded-lg text-slate-600 hover:bg-slate-200 flex items-center justify-center gap-1.5 transition whitespace-nowrap shrink-0 sm:shrink" data-tab="report">
-          <span>صفحه ۴: گزارش</span>
+        <button type="button" class="editor-tab-btn flex-1 min-w-0 sm:min-w-[70px] py-2 px-1.5 sm:px-2 xl:px-2.5 rounded-lg text-slate-600 hover:bg-slate-200 flex items-center justify-center gap-1.5 transition whitespace-nowrap shrink-0 sm:shrink" data-tab="report">
+          <span class="sm:hidden">۴. گزارش</span>
+          <span class="hidden sm:inline">صفحه ۴: گزارش</span>
         </button>
         <div id="editor-fullscreen-divider" class="hidden lg:block w-px h-5 bg-slate-300 mx-0.5 shrink-0" aria-hidden="true"></div>
         <button
@@ -2334,24 +2450,27 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         </button>
       </div>
 
-      <!-- نوار وضعیت دانش‌آموز فعال و همگام‌سازی ابری -->
-      <div id="active-student-bar" class="bg-slate-50 border-b border-slate-200 px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] shrink-0">
-        <div class="active-student-bar-inner w-full flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0 transition-colors duration-300" id="cloud-sync-dot" title="ذخیره نشده"></span>
-            <strong id="active-student-name-label" class="text-slate-900 font-bold truncate">دانش‌آموز بدون نام</strong>
-            <span id="cloud-sync-status-label" class="hidden"></span>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" id="btn-save-student-cloud" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition shadow-2xs cursor-pointer">ذخیره</button>
-            <button type="button" id="btn-switch-student" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold transition cursor-pointer">دانش‌آموزان</button>
+      <!-- ناحیه اسکرول موبایل (در دسکتاپ با display: contents بدون تغییر چیدمان) -->
+      <div id="editor-scroll-body" class="lg:contents">
+        <!-- نوار وضعیت دانش‌آموز فعال و همگام‌سازی ابری -->
+        <div id="active-student-bar" class="bg-slate-50 border-b border-slate-200 px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] shrink-0">
+          <div class="active-student-bar-inner w-full flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0 transition-colors duration-300" id="cloud-sync-dot" title="ذخیره نشده"></span>
+              <strong id="active-student-name-label" class="text-slate-900 font-bold truncate">دانش‌آموز بدون نام</strong>
+              <span id="cloud-sync-status-label" class="hidden"></span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="btn-save-student-cloud" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition shadow-2xs cursor-pointer">ذخیره</button>
+              <button type="button" id="btn-switch-student" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold transition cursor-pointer">دانش‌آموزان</button>
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- محتوای فرم پویا -->
-      <div id="editor-content-panel" class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 pb-28 sm:pb-16 space-y-6">
-        <!-- رندر خودکار توسط جاوااسکریپت -->
+        <!-- محتوای فرم پویا -->
+        <div id="editor-content-panel" class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 pb-28 sm:pb-16 space-y-6">
+          <!-- رندر خودکار توسط جاوااسکریپت -->
+        </div>
       </div>
 
     </section>
@@ -2387,6 +2506,20 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       </div>
 
     </section>
+
+    <!-- ==================== نوار سوییچ شناور نمایش در موبایل (فقط موبایل، در کامپیوتر کاملاً مخفی) ==================== -->
+    <div id="mobile-view-toggle-bar" class="lg:hidden no-print">
+      <div dir="rtl" class="pointer-events-auto inline-flex items-center gap-1 p-1 rounded-full bg-slate-950/95 border border-slate-700/80 shadow-[0_12px_32px_-4px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.06)_inset] text-white select-none">
+        <button type="button" id="mobile-tab-editor" class="h-9 px-3.5 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+          <span>ویرایش</span>
+        </button>
+        <button type="button" id="mobile-tab-preview" class="h-9 px-3.5 rounded-full text-slate-300 hover:text-white hover:bg-slate-800/80 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+          <span>پیش‌نمایش PDF</span>
+        </button>
+      </div>
+    </div>
 
   </main>
 
@@ -2546,15 +2679,27 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       type !== 'submit' && type !== 'reset' && type !== 'range' && type !== 'hidden' && type !== 'image';
   }
 
+  function setMobileHeaderMenuOpen(open) {
+    if (typeof document === 'undefined') return;
+    const panel = document.getElementById('mobile-header-menu-panel');
+    const btn = document.getElementById('btn-mobile-header-menu');
+    const next = Boolean(open);
+    if (panel) panel.classList.toggle('hidden', !next);
+    if (btn) btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+  }
+
   // اطمینان از اینکه فیلد فعال پس از باز شدن کیبورد داخل ناحیه اسکرول فرم دیده می‌شود
   function ensureFocusedFieldVisible() {
     if (typeof document === 'undefined' || !isMobileLayout()) return;
     if (document.body && document.body.classList.contains('is-printing')) return;
     const field = document.activeElement;
     if (!isEditableField(field)) return;
+    const editorPanel = typeof field.closest === 'function' ? field.closest('#editor-content-panel') : null;
+    const editorScrollBody = editorPanel ? document.getElementById('editor-scroll-body') : null;
     const scrollPanel = typeof field.closest === 'function'
       ? (
-          field.closest('#editor-content-panel') ||
+          (editorScrollBody && editorScrollBody.scrollHeight > editorScrollBody.clientHeight ? editorScrollBody : null) ||
+          editorPanel ||
           field.closest('#auth-login-overlay') ||
           field.closest('#admin-create-counselor-panel') ||
           field.closest('#students-modal-list') ||
@@ -2619,6 +2764,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       mobileKeyboardOpen = keyboardOpen;
       document.body.classList.toggle('keyboard-open', keyboardOpen);
       if (keyboardOpen) {
+        setMobileHeaderMenuOpen(false);
         scheduleEnsureFocusedFieldVisible(60);
       }
     }
@@ -2667,6 +2813,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   function handleEditableFocusIn(event) {
     if (!isMobileLayout() || !isEditableField(event.target)) return;
+    setMobileHeaderMenuOpen(false);
     if (keyboardFocusOutTimer) {
       window.clearTimeout(keyboardFocusOutTimer);
       keyboardFocusOutTimer = null;
@@ -3396,6 +3543,47 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     return field === 'ادبیات و علوم انسانی' || field.includes('انسانی');
   }
 
+  // ماتریس دروس رشته تیزهوشان (صفحه ۴)
+  const TIZHOOSHAN_SUBJECTS = {
+    tahsili: [
+      { id: 'riyazi', name: 'ریاضی' },
+      { id: 'oloom', name: 'علوم' },
+      { id: 'motaleat', name: 'مطالعات' },
+      { id: 'farsi', name: 'فارسی' },
+      { id: 'arabi', name: 'عربی' },
+      { id: 'zaban', name: 'زبان' },
+      { id: 'payamha', name: 'پیامها' },
+      { id: 'quran', name: 'قرآن' },
+    ],
+    tahlili: [
+      { id: 'hoosh_kalami', name: 'هوش کلامی' },
+      { id: 'hoosh_manteghi', name: 'هوش منطقی' },
+      { id: 'hoosh_tasviri', name: 'هوش تصویری' },
+      { id: 'hoosh_riyazi', name: 'هوش ریاضی' },
+    ],
+  };
+
+  function getInitialTizhooshanProgress() {
+    const progress = {};
+    Object.keys(TIZHOOSHAN_SUBJECTS).forEach(gradeKey => {
+      progress[gradeKey] = {};
+      TIZHOOSHAN_SUBJECTS[gradeKey].forEach(subj => {
+        progress[gradeKey][subj.id] = {
+          status: '',
+          r1: '',
+          r2: '',
+          r3: '',
+        };
+      });
+    });
+    return progress;
+  }
+
+  function isTizhooshanField(state) {
+    const field = (state && state.student && state.student.fieldOfStudy) ? String(state.student.fieldOfStudy).trim() : '';
+    return field === 'تیزهوشان' || field.includes('تیزهوشان') || /سمپاد/i.test(field);
+  }
+
   function getOrderedDays(startDayKey = 'sat', dayCount = 7) {
     const key = startDayKey || 'sat';
     const count = Math.max(2, Math.min(14, parseInt(dayCount, 10) || 7));
@@ -4029,6 +4217,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       humanitiesProgress: isPlainObject(r.humanitiesProgress) ? r.humanitiesProgress : defaults.report.humanitiesProgress,
       tajrobiProgress: isPlainObject(r.tajrobiProgress) ? r.tajrobiProgress : defaults.report.tajrobiProgress,
       riyaziProgress: isPlainObject(r.riyaziProgress) ? r.riyaziProgress : defaults.report.riyaziProgress,
+      tizhooshanProgress: isPlainObject(r.tizhooshanProgress) ? r.tizhooshanProgress : defaults.report.tizhooshanProgress,
     };
   }
 
@@ -4087,7 +4276,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     return data;
   }
 
-  const CURRENT_SCHEMA_VERSION = 2;
+  const CURRENT_SCHEMA_VERSION = 4;
 
   const MIGRATIONS = {
     // ارتقای داده‌های نسخه‌های قدیمی (بدون schemaVersion یا نسخه ۰) به نسخه ۱
@@ -4180,6 +4369,46 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       }
       return next;
     },
+    // ارتقای داده‌های نسخه ۲ به نسخه ۳: افزودن ماتریس دروس تیزهوشان
+    2: (data) => {
+      const next = isPlainObject(data) ? JSON.parse(JSON.stringify(data)) : {};
+      next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 3 } : { schemaVersion: 3 };
+      next.report = isPlainObject(next.report) ? next.report : {};
+      if (!isPlainObject(next.report.tizhooshanProgress)) {
+        next.report.tizhooshanProgress = getInitialTizhooshanProgress();
+      }
+      return next;
+    },
+    // ارتقای داده‌های نسخه ۳ به نسخه ۴: تفکیک ماتریس تیزهوشان به «استعداد تحصیلی» و «استعداد تحلیلی»
+    3: (data) => {
+      const next = isPlainObject(data) ? JSON.parse(JSON.stringify(data)) : {};
+      next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 4 } : { schemaVersion: 4 };
+      next.report = isPlainObject(next.report) ? next.report : {};
+      const tp = next.report.tizhooshanProgress;
+      if (isPlainObject(tp) && isPlainObject(tp.main)) {
+        const migrated = getInitialTizhooshanProgress();
+        Object.keys(TIZHOOSHAN_SUBJECTS).forEach((groupKey) => {
+          const existingGroup = isPlainObject(tp[groupKey]) ? tp[groupKey] : {};
+          TIZHOOSHAN_SUBJECTS[groupKey].forEach((subj) => {
+            const src = isPlainObject(existingGroup[subj.id]) && hasProgressData(existingGroup[subj.id])
+              ? existingGroup[subj.id]
+              : (isPlainObject(tp.main[subj.id]) ? tp.main[subj.id] : existingGroup[subj.id]);
+            if (isPlainObject(src)) {
+              migrated[groupKey][subj.id] = {
+                status: (src.status !== undefined && src.status !== null) ? String(src.status) : '',
+                r1: (src.r1 !== undefined && src.r1 !== null) ? String(src.r1) : '',
+                r2: (src.r2 !== undefined && src.r2 !== null) ? String(src.r2) : '',
+                r3: (src.r3 !== undefined && src.r3 !== null) ? String(src.r3) : '',
+              };
+            }
+          });
+        });
+        next.report.tizhooshanProgress = migrated;
+      } else if (!isPlainObject(tp)) {
+        next.report.tizhooshanProgress = getInitialTizhooshanProgress();
+      }
+      return next;
+    },
   };
 
   function migrateState(raw) {
@@ -4250,6 +4479,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         humanitiesProgress: getInitialHumanitiesProgress(),
         tajrobiProgress: getInitialTajrobiProgress(),
         riyaziProgress: getInitialRiyaziProgress(),
+        tizhooshanProgress: getInitialTizhooshanProgress(),
         books: [
           {
             id: 'b1',
@@ -4497,6 +4727,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             "humanitiesProgress": getInitialHumanitiesProgress(),
             "tajrobiProgress": getInitialTajrobiProgress(),
             "riyaziProgress": getInitialRiyaziProgress(),
+            "tizhooshanProgress": getInitialTizhooshanProgress(),
             "books": [
                 {
                     "id": "b1",
@@ -5093,9 +5324,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       [report.humanitiesProgress, HUMANITIES_SUBJECTS],
       [report.tajrobiProgress, TAJROBI_SUBJECTS],
       [report.riyaziProgress, RIYAZI_SUBJECTS],
+      [report.tizhooshanProgress, TIZHOOSHAN_SUBJECTS],
     ].forEach(([matrix, subjectsMap]) => {
       if (!isPlainObject(matrix)) return;
-      PROGRESS_GRADE_KEYS.forEach(gradeKey => {
+      Object.keys(subjectsMap).forEach(gradeKey => {
         const gradeObj = matrix[gradeKey];
         if (!isPlainObject(gradeObj)) return;
         const subjects = subjectsMap[gradeKey] || [];
@@ -5400,7 +5632,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       if (h.style) h.style.removeProperty('display');
     });
 
-    const reportTable = document.querySelector('.humanities-editor-table, .tajrobi-editor-table, .riyazi-editor-table');
+    const reportTable = document.querySelector('.humanities-editor-table, .tajrobi-editor-table, .riyazi-editor-table, .tizhooshan-editor-table');
     const reportScroll = reportTable ? reportTable.parentElement : null;
     document.querySelectorAll('.report-scroll-hint').forEach(h => {
       if (!reportScroll || reportScroll.clientWidth <= 0) return;
@@ -5415,6 +5647,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     syncAllTajrobiRowHeights();
     syncAllRiyaziRowHeights();
     syncAllHumanitiesRowHeights();
+    syncAllTizhooshanRowHeights();
     updateHorizontalScrollHints();
   }
 
@@ -5536,8 +5769,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         preview.style.display = 'none';
 
         if (tabEditor && tabPreview) {
-          tabEditor.className = 'flex-1 py-2 px-3 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition';
-          tabPreview.className = 'flex-1 py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 transition';
+          tabEditor.className = 'h-9 px-3.5 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap';
+          tabPreview.className = 'h-9 px-3.5 rounded-full text-slate-300 hover:text-white hover:bg-slate-800/80 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap';
         }
 
         if (typeof requestAnimationFrame === 'function') {
@@ -5550,8 +5783,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         preview.style.display = 'flex';
 
         if (tabEditor && tabPreview) {
-          tabEditor.className = 'flex-1 py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 transition';
-          tabPreview.className = 'flex-1 py-2 px-3 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition';
+          tabEditor.className = 'h-9 px-3.5 rounded-full text-slate-300 hover:text-white hover:bg-slate-800/80 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap';
+          tabPreview.className = 'h-9 px-3.5 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap';
         }
 
         if (previewIsDirty || pendingPatchPages.size > 0) {
@@ -5604,7 +5837,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       return defaultMatrix;
     }
     const clonedMatrix = {};
-    PROGRESS_GRADE_KEYS.forEach(gradeKey => {
+    Object.keys(subjectsMap).forEach(gradeKey => {
       const gradeObj = rawMatrix[gradeKey];
       const subjects = subjectsMap[gradeKey] || [];
       const clonedGrade = {};
@@ -5731,6 +5964,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       report.riyaziProgress,
       getInitialRiyaziProgress(),
       RIYAZI_SUBJECTS,
+      truncations
+    );
+    report.tizhooshanProgress = normalizeProgressMatrix(
+      report.tizhooshanProgress,
+      getInitialTizhooshanProgress(),
+      TIZHOOSHAN_SUBJECTS,
       truncations
     );
 
@@ -5901,6 +6140,38 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     document.getElementById('mobile-tab-editor')?.addEventListener('click', () => setMobileView('editor'));
     document.getElementById('mobile-tab-preview')?.addEventListener('click', () => setMobileView('preview'));
 
+    // منوی سه‌نقطه ابزارهای بیشتر در موبایل و دکمه برنامه جدید موبایل
+    document.getElementById('btn-mobile-new-plan')?.addEventListener('click', () => {
+      setMobileHeaderMenuOpen(false);
+      handleNewPlan();
+    });
+    document.getElementById('btn-mobile-header-menu')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const panel = document.getElementById('mobile-header-menu-panel');
+      const isOpen = Boolean(panel && !panel.classList.contains('hidden'));
+      setMobileHeaderMenuOpen(!isOpen);
+    });
+    document.getElementById('mobile-header-menu-panel')?.addEventListener('click', (e) => {
+      const actionBtn = e.target && typeof e.target.closest === 'function'
+        ? e.target.closest('[data-mobile-menu-action]')
+        : null;
+      if (!actionBtn) return;
+      const targetId = actionBtn.getAttribute('data-mobile-menu-action');
+      setMobileHeaderMenuOpen(false);
+      if (targetId) {
+        document.getElementById(targetId)?.click();
+      }
+    });
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('click', (e) => {
+        const wrapper = document.getElementById('mobile-header-menu-wrapper');
+        if (!wrapper) return;
+        if (!e.target || !wrapper.contains(e.target)) {
+          setMobileHeaderMenuOpen(false);
+        }
+      });
+    }
+
     // دکمه تمام‌صفحه بخش تنظیمات در نمای دسکتاپ
     document.getElementById('btn-editor-fullscreen')?.addEventListener('click', () => {
       setPcEditorFullscreen(!pcEditorFullscreen);
@@ -5914,6 +6185,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         }
         const isDesktop = typeof window.innerWidth === 'number' && window.innerWidth >= 1024;
         if (isDesktop) {
+          setMobileHeaderMenuOpen(false);
           if (document.body) {
             document.body.classList.remove('mobile-view-editor');
           }
@@ -5958,6 +6230,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         window.visualViewport.addEventListener('scroll', updateAppViewportHeight, { passive: true });
       }
       window.addEventListener('beforeprint', () => {
+        setMobileHeaderMenuOpen(false);
         if (typeof document !== 'undefined' && document.body && document.body.classList.contains('is-printing')) {
           return;
         }
@@ -6192,6 +6465,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         }
 
         if (e.key === 'Escape') {
+          const mobileMenuPanel = document.getElementById('mobile-header-menu-panel');
+          if (mobileMenuPanel && !mobileMenuPanel.classList.contains('hidden')) {
+            e.preventDefault();
+            setMobileHeaderMenuOpen(false);
+            return;
+          }
+
           if (hasTopOverlayModal) return;
 
           if (isAdminModalOpen) {
@@ -6739,6 +7019,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   function renderEditorPanel(preserveScroll = true) {
     const panel = document.getElementById('editor-content-panel');
     if (!panel) return;
+    const scrollTarget = (isMobileLayout() && document.getElementById('editor-scroll-body')) || panel;
 
     // ثبت دقیق موقعیت اسکرول‌های عمودی و افقی پنل و کانتینرهای درونی جدول پیش از بازسازی DOM
     const sameTab = (renderedTab === activeTab);
@@ -6749,8 +7030,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const innerScrolls = [];
 
     if (shouldPreserve) {
-      prevPanelScrollTop = panel.scrollTop;
-      prevPanelScrollLeft = panel.scrollLeft;
+      prevPanelScrollTop = scrollTarget.scrollTop;
+      prevPanelScrollLeft = scrollTarget.scrollLeft;
 
       const scrollables = panel.querySelectorAll('.overflow-x-auto, .overflow-y-auto, .overflow-auto');
       scrollables.forEach((el, idx) => {
@@ -6789,8 +7070,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     // بازگردانی بی‌درنگ موقعیت اسکرول‌ها پس از درج HTML جدید
     if (shouldPreserve) {
-      panel.scrollTop = prevPanelScrollTop;
-      panel.scrollLeft = prevPanelScrollLeft;
+      scrollTarget.scrollTop = prevPanelScrollTop;
+      scrollTarget.scrollLeft = prevPanelScrollLeft;
 
       const restoreInner = () => {
         if (innerScrolls.length > 0) {
@@ -6807,11 +7088,14 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       restoreInner();
       if (typeof requestAnimationFrame === 'function') {
         requestAnimationFrame(() => {
-          panel.scrollTop = prevPanelScrollTop;
-          panel.scrollLeft = prevPanelScrollLeft;
+          scrollTarget.scrollTop = prevPanelScrollTop;
+          scrollTarget.scrollLeft = prevPanelScrollLeft;
           restoreInner();
         });
       }
+    } else if (scrollTarget !== panel) {
+      scrollTarget.scrollTop = 0;
+      scrollTarget.scrollLeft = 0;
     }
   }
 
@@ -8968,6 +9252,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function isFarhangianEnabled(state) {
+    if (isTizhooshanField(state)) return false;
     return !(state && state.report && state.report.showFarhangian === false);
   }
 
@@ -9003,9 +9288,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (!isVideoClassesEnabled(appState)) return '';
     const rows = (appState.report && Array.isArray(appState.report.videoClasses)) ? appState.report.videoClasses : [];
     const canAddRow = rows.length < MAX_VIDEO_CLASSES;
-    const subjectPlaceholder = isHumanitiesField(appState)
-      ? 'مثال: علوم و فنون'
-      : (isRiyaziField(appState) ? 'مثال: هندسه' : 'مثال: زیست‌شناسی');
+    const subjectPlaceholder = isTizhooshanField(appState)
+      ? 'مثال: ریاضی نهم'
+      : (isHumanitiesField(appState)
+        ? 'مثال: علوم و فنون'
+        : (isRiyaziField(appState) ? 'مثال: هندسه' : 'مثال: زیست‌شناسی'));
 
     return `
       <div class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
@@ -9082,8 +9369,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     `;
   }
 
-  function renderStreamReportSetupHtml({ tabClass, activeGrade, showFarhangian, showVideoClasses, grades, tablesHtml }) {
+  function renderStreamReportSetupHtml({ tabClass, activeGrade, showFarhangian, allowFarhangian = true, includeAllTab = true, showVideoClasses, grades, tablesHtml }) {
     const shortLabels = {
+      tahsili: 'استعداد تحصیلی',
+      tahlili: 'استعداد تحلیلی',
       grade10: 'دهم',
       grade11: 'یازدهم',
       grade12: 'دوازدهم',
@@ -9091,6 +9380,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       all: 'همه',
     };
     const videoClassesEnabled = showVideoClasses === undefined ? isVideoClassesEnabled(appState) : Boolean(showVideoClasses);
+    const farhangianEnabled = allowFarhangian && Boolean(showFarhangian);
 
     const items = [
       ...grades.map(g => ({
@@ -9099,7 +9389,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         fullLabel: g.label,
         activeCls: 'bg-indigo-600 text-white shadow-xs',
       })),
-      ...(showFarhangian ? [{
+      ...(farhangianEnabled ? [{
         key: 'farhangian',
         label: shortLabels.farhangian,
         fullLabel: 'کنکور فرهنگیان (۴ درس)',
@@ -9111,12 +9401,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         fullLabel: 'پیشروی کلاس‌ها و منابع',
         activeCls: 'bg-indigo-600 text-white shadow-xs',
       }] : []),
-      {
+      ...(includeAllTab ? [{
         key: 'all',
         label: shortLabels.all,
         fullLabel: 'نمای یکپارچه (همه پایه‌ها)',
         activeCls: 'bg-purple-700 text-white shadow-xs',
-      },
+      }] : []),
     ];
 
     const buttonsHtml = items.map(item => {
@@ -9127,7 +9417,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       return `
         <button
           type="button"
-          class="${tabClass} justify-center text-center min-h-[32px] px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-bold transition active:scale-95 cursor-pointer whitespace-nowrap ${stateCls}"
+          class="${tabClass} flex-1 justify-center text-center min-h-[32px] px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-bold transition active:scale-95 cursor-pointer whitespace-nowrap ${stateCls}"
           data-grade="${item.key}"
           title="${sanitizeHtml(item.fullLabel)}"
           aria-label="${sanitizeHtml(item.fullLabel)}"
@@ -9142,12 +9432,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       <div class="space-y-2 sm:space-y-3">
         <!-- نوار فشرده انتخاب پایه و تنظیمات کارنامه (بهینه‌شده برای موبایل و دسکتاپ) -->
         <div class="report-setup-bar bg-slate-50/90 p-1.5 sm:p-2 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col gap-1.5">
-          <div class="report-grade-tabs flex items-center gap-1 bg-slate-200/65 p-1 rounded-lg overflow-x-auto no-scrollbar" role="group" aria-label="انتخاب پایه یا نمای جدول">
+          <div class="report-grade-tabs w-full flex items-center gap-1 bg-slate-200/65 p-1 rounded-lg overflow-x-auto no-scrollbar" role="group" aria-label="انتخاب پایه یا نمای جدول">
             ${buttonsHtml}
           </div>
           <div class="report-setup-meta flex items-center justify-between gap-2 px-0.5 flex-wrap">
             <div class="flex items-center gap-1.5 flex-wrap">
-              ${renderReportFarhangianToggleHtml(showFarhangian)}
+              ${allowFarhangian ? renderReportFarhangianToggleHtml(showFarhangian) : ''}
               ${renderReportVideoClassesToggleHtml(videoClassesEnabled)}
             </div>
           </div>
@@ -9417,7 +9707,151 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
 
+  // ==================== ویرایشگر گزارش وضعیت تیزهوشان ====================
+  let tizhooshanEditorActiveGrade = 'tahsili';
+
+  function renderTizhooshanGradeEditorTable(gradeKey, title, badgeColor) {
+    const subjects = TIZHOOSHAN_SUBJECTS[gradeKey] || [];
+    const progress = (appState.report && appState.report.tizhooshanProgress) || {};
+    const gradeData = progress[gradeKey] || {};
+    const colCount = Math.max(1, subjects.length);
+    const tableMinW = gradeKey === 'tahlili' ? 'min-w-[540px]' : 'min-w-[880px]';
+
+    return `
+      <div class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
+        <div class="px-2.5 py-1.5 sm:px-3 sm:py-2 bg-indigo-950 text-white flex items-center justify-between text-xs font-bold border-b border-indigo-900">
+          <div class="flex items-center gap-2">
+            <span class="${badgeColor} w-2 h-2 rounded-full shadow-2xs"></span>
+            <span class="text-white text-xs font-bold">${title}</span>
+            <span class="text-indigo-200 text-[10.5px] font-normal">(${toPersianDigits(subjects.length)} درس)</span>
+          </div>
+        </div>
+        <div class="overflow-x-auto overscroll-x-contain">
+          <table style="--report-subject-cols: ${colCount};" class="tizhooshan-editor-table w-full ${tableMinW} text-center text-xs divide-y divide-slate-200">
+            <thead class="bg-slate-50 text-slate-800 font-bold">
+              <tr class="divide-x divide-x-reverse divide-slate-200">
+                <th class="sticky right-0 z-10 py-2 px-2 w-24 min-w-[84px] bg-slate-100 text-slate-900 text-right pr-3 text-xs whitespace-nowrap font-bold shadow-[-1px_0_0_0_#e2e8f0]">مرحله / درس</th>
+                ${subjects.map(s => `<th class="py-2 px-1 text-[11px] font-bold text-indigo-950 whitespace-nowrap min-w-[80px] sm:min-w-[88px]">${s.name}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 font-medium">
+              ${PROGRESS_ROWS.map(row => `
+                <tr class="hover:bg-indigo-50/20 transition-colors divide-x divide-x-reverse divide-slate-200">
+                  <td class="sticky right-0 z-10 py-1.5 px-2 min-w-[84px] font-bold text-slate-700 bg-slate-50 text-right pr-3 text-[11px] whitespace-nowrap align-middle shadow-[-1px_0_0_0_#e2e8f0]">${row.label}:</td>
+                  ${subjects.map(s => {
+                    const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
+                    return `
+                      <td class="p-1 min-w-[80px] sm:min-w-[88px] align-middle">
+                        <textarea rows="1" style="text-align: center !important;" class="tizhooshan-progress-input w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 resize-none overflow-hidden leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" placeholder="-">${sanitizeHtml(val)}</textarea>
+                      </td>
+                    `;
+                  }).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderTizhooshanReportEditorHtml() {
+    if (!isVideoClassesEnabled(appState) && tizhooshanEditorActiveGrade === 'classes') {
+      tizhooshanEditorActiveGrade = 'tahsili';
+    }
+    let tablesHtml = '';
+    if (tizhooshanEditorActiveGrade === 'all') {
+      tablesHtml = `
+        <div class="space-y-2.5 sm:space-y-3.5">
+          ${renderTizhooshanGradeEditorTable('tahsili', 'استعداد تحصیلی', 'bg-amber-400')}
+          ${renderTizhooshanGradeEditorTable('tahlili', 'استعداد تحلیلی', 'bg-purple-400')}
+        </div>
+      `;
+    } else if (tizhooshanEditorActiveGrade === 'tahlili') {
+      tablesHtml = renderTizhooshanGradeEditorTable('tahlili', 'استعداد تحلیلی', 'bg-purple-400');
+    } else {
+      tablesHtml = renderTizhooshanGradeEditorTable('tahsili', 'استعداد تحصیلی', 'bg-amber-400');
+    }
+
+    return renderStreamReportSetupHtml({
+      tabClass: 'btn-tizhooshan-grade-tab',
+      activeGrade: tizhooshanEditorActiveGrade,
+      showFarhangian: false,
+      allowFarhangian: false,
+      includeAllTab: true,
+      showVideoClasses: isVideoClassesEnabled(appState),
+      grades: [
+        { key: 'tahsili', label: 'استعداد تحصیلی (۸ درس)' },
+        { key: 'tahlili', label: 'استعداد تحلیلی (۴ درس)' },
+      ],
+      tablesHtml,
+    });
+  }
+
+  function syncTizhooshanRowHeight(tr) {
+    if (!tr) return;
+    const inputs = Array.from(tr.querySelectorAll('.tizhooshan-progress-input'));
+    if (inputs.length === 0) return;
+    inputs.forEach(el => { el.style.height = 'auto'; });
+    let maxH = 32;
+    inputs.forEach(el => {
+      if (el.value && el.value.trim() !== '') {
+        if (el.scrollHeight > maxH) {
+          maxH = el.scrollHeight;
+        }
+      }
+    });
+    inputs.forEach(el => {
+      el.style.height = maxH + 'px';
+    });
+  }
+
+  function syncAllTizhooshanRowHeights() {
+    document.querySelectorAll('.tizhooshan-editor-table tbody tr').forEach(tr => {
+      syncTizhooshanRowHeight(tr);
+    });
+  }
+
+  function bindTizhooshanReportEditorEvents() {
+    document.querySelectorAll('.btn-tizhooshan-grade-tab').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const grade = e.currentTarget.getAttribute('data-grade');
+        if (grade) {
+          tizhooshanEditorActiveGrade = grade;
+          renderEditorPanel();
+        }
+      });
+    });
+
+    syncAllTizhooshanRowHeights();
+
+    document.querySelectorAll('.tizhooshan-progress-input').forEach(input => {
+      input.addEventListener('input', (e) => {
+        syncTizhooshanRowHeight(e.target.closest('tr'));
+        resetReportBudgets();
+        const grade = e.target.getAttribute('data-grade');
+        const subject = e.target.getAttribute('data-subject');
+        const row = e.target.getAttribute('data-row');
+        if (!appState.report.tizhooshanProgress) {
+          appState.report.tizhooshanProgress = getInitialTizhooshanProgress();
+        }
+        if (!appState.report.tizhooshanProgress[grade]) {
+          appState.report.tizhooshanProgress[grade] = {};
+        }
+        if (!appState.report.tizhooshanProgress[grade][subject]) {
+          appState.report.tizhooshanProgress[grade][subject] = { status: '', r1: '', r2: '', r3: '' };
+        }
+        appState.report.tizhooshanProgress[grade][subject][row] = e.target.value;
+        requestPagePatch('report');
+        debouncedSaveToLocalStorage(appState);
+      });
+    });
+  }
+
   function renderReportEditorHtml() {
+    if (isTizhooshanField(appState)) {
+      return renderTizhooshanReportEditorHtml();
+    }
     if (isHumanitiesField(appState)) {
       return renderHumanitiesReportEditorHtml();
     }
@@ -9605,6 +10039,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           if (humanitiesEditorActiveGrade === 'classes') humanitiesEditorActiveGrade = 'grade10';
           if (tajrobiEditorActiveGrade === 'classes') tajrobiEditorActiveGrade = 'grade10';
           if (riyaziEditorActiveGrade === 'classes') riyaziEditorActiveGrade = 'grade10';
+          if (tizhooshanEditorActiveGrade === 'classes') tizhooshanEditorActiveGrade = 'tahsili';
         }
         resetReportBudgets();
         renderEditorPanel();
@@ -9657,7 +10092,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       });
     });
 
-    if (isHumanitiesField(appState)) {
+    if (isTizhooshanField(appState)) {
+      bindTizhooshanReportEditorEvents();
+    } else if (isHumanitiesField(appState)) {
       bindHumanitiesReportEditorEvents();
     } else if (isTajrobiField(appState)) {
       bindTajrobiReportEditorEvents();
@@ -10164,6 +10601,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   function getActiveStreamReportPages(state) {
     const includeFarhangian = isFarhangianEnabled(state);
+    if (isTizhooshanField(state)) {
+      const progress = (state.report && state.report.tizhooshanProgress) || getInitialTizhooshanProgress();
+      return partitionTizhooshanReport(progress, humanitiesPageBudget);
+    }
     if (isHumanitiesField(state)) {
       const progress = (state.report && state.report.humanitiesProgress) || getInitialHumanitiesProgress();
       return partitionStreamReport(progress, estimateHumanitiesGradeHeight, humanitiesPageBudget, includeFarhangian);
@@ -11339,7 +11780,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     return h;
   }
 
-  function partitionStreamReport(progress, estimateGradeFn, maxPageBudget = 640, includeFarhangian = true) {
+  function partitionStreamReport(progress, estimateGradeFn, maxPageBudget = 640, includeFarhangian = true, gradeKeys = ['grade10', 'grade11', 'grade12']) {
     const resolveStreamBudget = (pIdx) => {
       if (typeof maxPageBudget === 'function') return maxPageBudget(pIdx);
       if (maxPageBudget === humanitiesPageBudget) return getHumanitiesPageBudget(pIdx);
@@ -11347,7 +11788,6 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     };
     const table1Overhead = 14;
     const hFar = includeFarhangian ? estimateFarhangianHeight(progress) : 0;
-    const gradeKeys = ['grade10', 'grade11', 'grade12'];
     const gradeHeights = {};
     gradeKeys.forEach(g => {
       gradeHeights[g] = estimateGradeFn(progress, g);
@@ -11931,7 +12371,140 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }).join('');
   }
 
+  // ==================== پیش‌نمایش و رندر گزارش تیزهوشان ====================
+  function estimateTizhooshanGradeHeight(progress, g) {
+    return estimateStreamGradeHeight(
+      progress,
+      TIZHOOSHAN_SUBJECTS,
+      g,
+      (grade) => (grade === 'tahlili' ? 22 : 12)
+    );
+  }
+
+  function partitionTizhooshanReport(progress, maxPageBudget = 640) {
+    return partitionStreamReport(progress, estimateTizhooshanGradeHeight, maxPageBudget, false, ['tahsili', 'tahlili'])
+      .map(({ grades, hasFarhangian, estHeight }) => ({ grades, hasFarhangian, estHeight }));
+  }
+
+  function renderTizhooshanGradeSection(gradeKey, progress, cfg) {
+    const isTahlili = gradeKey === 'tahlili';
+    const theadClass = isTahlili ? cfg.humanitiesG11Thead : cfg.humanitiesG10Thead;
+    const thTextClass = isTahlili ? cfg.humanitiesG11ThText : cfg.humanitiesG10ThText;
+    const title = isTahlili ? 'استعداد تحلیلی' : 'استعداد تحصیلی';
+    const getStatusRowBg = (isStatus, rIdx) => isStatus
+      ? (isTahlili ? 'bg-purple-50/40' : cfg.humanitiesStatusRow)
+      : (rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/65');
+    const getHeaderBg = (isStatus) => isStatus
+      ? (isTahlili ? 'bg-purple-100/85 text-purple-950' : cfg.humanitiesStatusHeader)
+      : 'bg-slate-100/90 text-slate-700';
+    const getCellTextClass = (hasVal) => hasVal
+      ? ((isTahlili ? 'text-purple-950' : cfg.humanitiesStatusCell) + ' bg-amber-50/60 text-[11.5px]')
+      : 'text-slate-300 font-normal';
+    const colWidth = isTahlili ? 'w-[22%]' : 'w-[11%]'; // ۴ درس تحلیلی (۲۲٪×۴=۸۸٪) / ۸ درس تحصیلی (۱۱٪×۸=۸۸٪) + ۱۲٪ عنوان
+
+    const subjects = TIZHOOSHAN_SUBJECTS[gradeKey] || [];
+    const gradeData = (progress && progress[gradeKey]) || {};
+
+    return `
+      <table class="w-full table-fixed border-collapse text-center">
+        <thead>
+          <tr class="${theadClass}">
+            <th class="py-1.5 px-1 w-[12%] text-center ${thTextClass} font-bold whitespace-nowrap text-[11px]">${title}</th>
+            ${subjects.map(s => `
+              <th class="py-1.5 px-0.5 ${colWidth} ${thTextClass} font-bold whitespace-nowrap text-[11px]">${s.name}</th>
+            `).join('')}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200">
+          ${PROGRESS_ROWS.map((row, rIdx) => {
+            const isStatus = row.key === 'status';
+            const rowBg = getStatusRowBg(isStatus, rIdx);
+            const headerBg = getHeaderBg(isStatus);
+            return `
+              <tr class="${rowBg} divide-x divide-x-reverse divide-slate-200 text-[11px] leading-snug">
+                <td class="py-1.5 px-1 w-[12%] font-bold ${headerBg}">${row.label}</td>
+                ${subjects.map(s => {
+                  const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
+                  const hasVal = Boolean(val !== '' && String(val).trim() !== '');
+                  return `<td class="py-1.5 px-1 ${colWidth} font-bold text-center break-words whitespace-normal align-middle ${getCellTextClass(hasVal)}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
+                }).join('')}
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function renderTizhooshanTable1Html(progress, cfg, gradesToRender = ['tahsili', 'tahlili']) {
+    if (!gradesToRender || gradesToRender.length === 0) return '';
+    return gradesToRender.map(g => `
+      <!-- جدول پیشروی تیزهوشان: ${g} -->
+      <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs mb-3.5">
+        ${renderTizhooshanGradeSection(g, progress, cfg)}
+      </div>
+    `).join('');
+  }
+
+  function renderTizhooshanReportPreview(state) {
+    const student = state.student || {};
+    const fullName = getStudentFullName(student) || '-';
+    const progress = (state.report && state.report.tizhooshanProgress) || getInitialTizhooshanProgress();
+    const themeName = (state.meta && state.meta.theme === 'pink') ? 'pink' : 'navy';
+    const cfg = getThemeConfig(themeName);
+    const basePages = partitionTizhooshanReport(progress, humanitiesPageBudget);
+    const pages = buildStreamReportPagesWithVideoClasses(state, basePages);
+    const totalPages = basePages.length;
+
+    return pages.map((pageCfg, idx) => {
+      if (pageCfg.videoOnly) {
+        return renderVideoClassesPreviewPageHtml(pageCfg, cfg, themeName, state);
+      }
+      const pageNum = idx + 1;
+      const pageId = idx === 0 ? 'pdf-page-4' : ('pdf-page-4-part-' + pageNum);
+      const badgeText = totalPages > 1 ? toPersianDigits('4.' + pageNum) : '۴';
+      const badgeDir = totalPages > 1 ? 'dir="ltr"' : '';
+      const titleText = totalPages > 1
+        ? ('گزارش وضعیت مطالعه (بخش ' + toPersianDigits(pageNum) + ' از ' + toPersianDigits(totalPages) + ')')
+        : 'گزارش وضعیت مطالعه';
+
+      const table1Html = renderTizhooshanTable1Html(progress, cfg, pageCfg.grades);
+      const videoClassesHtml = (pageCfg.videoRows && pageCfg.videoRows.length)
+        ? renderVideoClassesTableHtml(pageCfg.videoRows, cfg, true)
+        : '';
+
+      return `
+        <div class="a4-page page-report theme-${themeName} flex flex-col justify-start bg-white text-slate-900 relative" id="${pageId}">
+          <div>
+            <!-- سربرگ رسمی و شکیل صفحه ۴ -->
+            <div class="flex items-center justify-between ${cfg.pageHeaderBorder} pb-2 mb-3">
+              <div class="flex items-center gap-2.5">
+                <div class="page-badge-num w-7 h-7 rounded-lg ${cfg.pageBadge} flex items-center justify-center font-bold text-xs shadow-2xs" ${badgeDir}>${badgeText}</div>
+                <div>
+                  <h2 class="text-base font-bold ${cfg.pageTitleText} leading-tight">${titleText}</h2>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="page-header-meta-pill text-[10.5px] font-bold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
+                <span class="page-header-meta-pill text-[9.5px] font-bold bg-amber-50 text-amber-900 border border-amber-200 px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
+              </div>
+            </div>
+
+            <!-- محتوای جداول صفحه ۴ -->
+            <div>
+              ${table1Html}
+              ${videoClassesHtml}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
   function renderReportPreviewPage(state) {
+    if (isTizhooshanField(state)) {
+      return renderTizhooshanReportPreview(state);
+    }
     if (isHumanitiesField(state)) {
       return renderHumanitiesReportPreview(state);
     }
@@ -12915,10 +13488,20 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     let deferredPrompt = null;
     const pwaInstallBtn = document.getElementById('btn-pwa-install');
+    const mobilePwaInstallBtn = document.getElementById('mobile-menu-pwa-install');
+    const mobilePwaDot = document.getElementById('mobile-menu-pwa-dot');
     const setPwaInstallVisible = (visible) => {
-      if (!pwaInstallBtn) return;
-      pwaInstallBtn.classList.toggle('hidden', !visible);
-      pwaInstallBtn.classList.toggle('flex', Boolean(visible));
+      if (pwaInstallBtn) {
+        pwaInstallBtn.classList.toggle('hidden', !visible);
+        pwaInstallBtn.classList.toggle('flex', Boolean(visible));
+      }
+      if (mobilePwaInstallBtn) {
+        mobilePwaInstallBtn.classList.toggle('hidden', !visible);
+        mobilePwaInstallBtn.classList.toggle('flex', Boolean(visible));
+      }
+      if (mobilePwaDot) {
+        mobilePwaDot.classList.toggle('hidden', !visible);
+      }
     };
 
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -13100,6 +13683,20 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           sampleBtn.style.display = isAdmin ? 'inline-flex' : 'none';
         }
       }
+    }
+    const mobileAdminSection = document.getElementById('mobile-menu-admin-section');
+    if (mobileAdminSection) {
+      mobileAdminSection.classList.toggle('hidden', !isAdmin);
+    }
+    const mobileAdminBtn = document.getElementById('mobile-menu-admin-counselors');
+    if (mobileAdminBtn) {
+      mobileAdminBtn.classList.toggle('hidden', !isAdmin);
+      mobileAdminBtn.classList.toggle('flex', isAdmin);
+    }
+    const mobileSampleBtn = document.getElementById('mobile-menu-load-sample');
+    if (mobileSampleBtn) {
+      mobileSampleBtn.classList.toggle('hidden', !isAdmin);
+      mobileSampleBtn.classList.toggle('flex', isAdmin);
     }
   }
 
@@ -14661,6 +15258,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function applyLockedUI() {
+    setMobileHeaderMenuOpen(false);
     if (pcEditorFullscreen) {
       setPcEditorFullscreen(false, { silent: true });
     }

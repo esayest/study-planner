@@ -3,8 +3,8 @@
 Architecture reference for agents working in this repository. Read this together with
 `docs/CURRENT_TASK.md` before changing code.
 
-**Current release:** `1.1.41` · **Schema:** `2` · **Service-worker cache:**
-`study-planner-pwa-v1.1.47`.
+**Current release:** `1.1.41` · **Schema:** `4` · **Service-worker cache:**
+`study-planner-pwa-v1.1.51`.
 
 ---
 
@@ -113,9 +113,10 @@ The file is intentionally monolithic. In order:
    (`syncMobileKeyboardState()` / `ensureFocusedFieldVisible()`), and the DevTools
    keyboard-shortcut guard live at the top of `<script id="custom-app-bundle">`, not in `<head>`.
    While an editable field is focused and the visual viewport shrinks by more than 120 px on a
-   mobile layout, `body.keyboard-open` hides `#app-header`, compacts `#auth-login-overlay` /
-   modals (with mobile `backdrop-filter` disabled on full-screen/fixed overlays), and scrolls the
-   focused field into view inside `#editor-content-panel`, `#auth-login-overlay`, or modal lists.
+   mobile layout, `body.keyboard-open` hides `#app-header` and the floating `#mobile-view-toggle-bar`,
+   compacts `#auth-login-overlay` / modals (with mobile `backdrop-filter` disabled on
+   full-screen/fixed overlays), and scrolls the focused field into view inside `#editor-scroll-body`
+   (or `#editor-content-panel`), `#auth-login-overlay`, or modal lists.
    Mobile layout is `innerWidth < 1024` (`isMobileLayout()`); `maxMobileViewportHeight` resets on
    orientation or large width changes, and stray root scroll is reset on mobile.
 2. **CSS block** (`<style id="custom-app-styles">`) — **8** `@font-face` rules that load Dana
@@ -125,15 +126,21 @@ The file is intentionally monolithic. In order:
    The A4 page is `297mm × 210mm`; `@page` is `A4 landscape` with `margin: 0`.
 3. **Markup**
    - `#auth-login-overlay` — full-screen login gate.
-   - `#app-header` — branding, version badge, cloud status, admin counselors button, new plan,
-     admin sample data, JSON import/export, PWA install, print button, and (below `lg`) the
-     mobile editor/preview toggle bar.
+   - `#app-header` — branding, version badge, mobile New Plan button (`#btn-mobile-new-plan`,
+     `lg:hidden`, placed to the right of print in RTL), print button, desktop
+     `#header-secondary-actions` (admin counselors, new plan, admin sample data, JSON
+     import/export, PWA install), and (below `lg`) the `#mobile-header-menu-wrapper` overflow menu
+     (`⋯`).
    - `#main-app-container`
-     - `#editor-panel-wrapper` — four editor tabs (`cover`, `planner`, `student`, `report`),
-       active-student/sync bar, editor fullscreen control, and `#editor-content-panel`
-       (rendered dynamically).
+     - `#editor-panel-wrapper` — four editor tabs (`#editor-nav-tabs` with compact mobile labels
+       below `sm`), editor fullscreen control, and `#editor-scroll-body` (`display: contents` on
+       `>= 1024px`, single vertical scroll container on `< 1024px`) wrapping `#active-student-bar`
+       and `#editor-content-panel` (rendered dynamically).
      - `#preview-panel-wrapper` — zoom toolbar (`#preview-toolbar`: zoom in/out, percentage,
-       auto-fit) and `#pdf-pages-wrapper` (the live A4 preview).
+       auto-fit; positioned above `#mobile-view-toggle-bar` below `lg`) and `#pdf-pages-wrapper`
+       (the live A4 preview).
+     - `#mobile-view-toggle-bar` (`lg:hidden`) — floating bottom switcher pill (`ویرایش` /
+       `پیش‌نمایش PDF`).
    - `#students-manager-modal` — cloud-facing student list, search, filter, create/save/delete.
    - `#admin-counselors-modal` — admin-only counselor management.
    - `#toast-container`.
@@ -187,6 +194,7 @@ The single source of truth is the module-scoped `appState` object. Shape:
     humanitiesProgress: { grade10, grade11, grade12, farhangian },
     tajrobiProgress:    { grade10, grade11, grade12, farhangian },
     riyaziProgress:     { grade10, grade11, grade12, farhangian },
+    tizhooshanProgress: { tahsili, tahlili },
     books: [ { id, name, topicsCovered, notes } ]
   }
 }
@@ -194,17 +202,23 @@ The single source of truth is the module-scoped `appState` object. Shape:
 
 Key rules:
 
-- **Schema versioning:** `CURRENT_SCHEMA_VERSION` is `2`. `MIGRATIONS` contains a `0 → 1`
-  normalization step (legacy student names, hidden days, Persian/legacy subject keys) and a
-  `1 → 2` step that adds `report.showVideoClasses: false` and `report.videoClasses: []`.
+- **Schema versioning:** `CURRENT_SCHEMA_VERSION` is `4`. `MIGRATIONS` contains a `0 → 1`
+  normalization step (legacy student names, hidden days, Persian/legacy subject keys), a
+  `1 → 2` step that adds `report.showVideoClasses: false` and `report.videoClasses: []`, a
+  `2 → 3` step that adds `report.tizhooshanProgress`, and a `3 → 4` step that splits legacy
+  `tizhooshanProgress.main` into `tahsili` and `tahlili`.
   `migrateState()` upgrades older payloads; `normalizeState()` validates/normalizes and fills
   defaults. Any state shape change requires a new schema version + migration, and must keep old
   JSON imports working.
 - **Field of study drives page 4:** `student.fieldOfStudy` selects the report model
-  (`tajrobiProgress`, `riyaziProgress`, or `humanitiesProgress`). Subject catalogs are constants
-  (`TAJROBI_SUBJECTS`, `RIYAZI_SUBJECTS`, `HUMANITIES_SUBJECTS`) and progress rows use the shared
-  shape `{ status, r1, r2, r3 }` (`PROGRESS_ROW_FIELDS`). Other fields fall back to
-  `renderGeneralReportEditorHtml()` / `renderGeneralReportPreview()`.
+  (`tajrobiProgress`, `riyaziProgress`, `humanitiesProgress`, or `tizhooshanProgress`). Subject
+  catalogs are constants (`TAJROBI_SUBJECTS`, `RIYAZI_SUBJECTS`, `HUMANITIES_SUBJECTS`,
+  `TIZHOOSHAN_SUBJECTS`) and progress rows use the shared shape `{ status, r1, r2, r3 }`
+  (`PROGRESS_ROW_FIELDS`). Tizhooshan (`تیزهوشان`) renders two tables — «استعداد تحصیلی»
+  (8 subjects, `tahsili`) and «استعداد تحلیلی» (4 هوش subjects, `tahlili`) — with no Farhangian
+  table or toggle (`isFarhangianEnabled()` always returns `false` for Tizhooshan) while
+  supporting the optional video-classes table (with placeholder `مثال: ریاضی نهم`). Other fields
+  fall back to `renderGeneralReportEditorHtml()` / `renderGeneralReportPreview()`.
 - **Optional Video Classes table:** `report.showVideoClasses` (default `false`) controls the
   `پیشروی کلاس‌ها و منابع` table for Tajrobi, Riyazi, and Ensani reports. Rows use
   `{ id, subject, source, progress }`, are capped at `MAX_VIDEO_CLASSES` (30), and are
@@ -251,13 +265,15 @@ reserve `renderAll()` for full state replacements (load, import, reset, theme sw
 | `cover` (page 1) | `renderCoverEditorHtml()` |
 | `planner` (page 2) | `renderPlannerEditorHtml()` + part/day header helpers |
 | `student` (page 3) | `renderStudentEditorHtml()` |
-| `report` (page 4) | `renderReportEditorHtml()` → `renderTajrobiReportEditorHtml()`, `renderRiyaziReportEditorHtml()`, `renderHumanitiesReportEditorHtml()`, or `renderGeneralReportEditorHtml()` |
+| `report` (page 4) | `renderReportEditorHtml()` → `renderTajrobiReportEditorHtml()`, `renderRiyaziReportEditorHtml()`, `renderHumanitiesReportEditorHtml()`, `renderTizhooshanReportEditorHtml()`, or `renderGeneralReportEditorHtml()` |
 
 `switchTab()` toggles the tab buttons and calls `renderEditorPanel()`. `renderAll()` refreshes
 both the editor and the preview. The report tab is built around a compact `report-setup-bar`:
-grade/view tabs (`دهم`, `یازدهم`, `دوازدهم`, optional `فرهنگیان`, optional `کلاس‌ها`, `همه`)
-plus the Farhangian and video-classes toggles. `renderStreamReportSetupHtml()` is shared by the
-three stream editors and decides whether the `کلاس‌ها` tab is present.
+grade/view tabs (`دهم`, `یازدهم`, `دوازدهم`, optional `فرهنگیان`, optional `کلاس‌ها`, `همه` for
+the three high-school streams; `استعداد تحصیلی`, `استعداد تحلیلی`, optional `کلاس‌ها`, `همه`
+for Tizhooshan) plus the Farhangian (omitted for Tizhooshan) and video-classes toggles.
+`renderStreamReportSetupHtml()` is shared by the stream editors and decides whether the
+`فرهنگیان`, `کلاس‌ها`, and `همه` tabs are present.
 
 ### Preview (right panel)
 
@@ -272,6 +288,7 @@ three stream editors and decides whether the `کلاس‌ها` tab is present.
    - `renderTajrobiReportPreview()`
    - `renderRiyaziReportPreview()`
    - `renderHumanitiesReportPreview()`
+   - `renderTizhooshanReportPreview()`
    - `renderGeneralReportPreview()` for other fields.
    Large subject matrices are split with greedy partitioning and continuation pages;
    `buildStreamReportPagesWithVideoClasses()` adds the optional video-classes table/pages.
@@ -525,12 +542,12 @@ See `AGENTS.md` → **Large File Protocol**.
 | Area | Key functions |
 | :--- | :--- |
 | Init / API | `initApp()`, `bindGlobalEvents()`, `startApplication()`, `renderAll()`, `window.StudyPlannerApp` |
-| Layout / viewport | `isMobileLayout()`, `isPcLayout()`, `updateAppViewportHeight()`, `syncMobileKeyboardState()`, `ensureFocusedFieldVisible()`, `scheduleEnsureFocusedFieldVisible()`, `setMobileView()`, `setPcEditorFullscreen()` |
+| Layout / viewport | `isMobileLayout()`, `isPcLayout()`, `updateAppViewportHeight()`, `syncMobileKeyboardState()`, `ensureFocusedFieldVisible()`, `scheduleEnsureFocusedFieldVisible()`, `setMobileHeaderMenuOpen()`, `setMobileView()`, `setPcEditorFullscreen()` |
 | State | `getInitialState()`, `normalizeState()`, `migrateState()`, `getSampleState()`, `validateState()`, `extractImportPayload()` |
 | Editor | `switchTab()`, `renderEditorPanel()`, `renderCoverEditorHtml()`, `renderPlannerEditorHtml()`, `renderStudentEditorHtml()`, `renderReportEditorHtml()`, `setPlannerRowCount()`, `setPlannerDayCount()`, `setPlannerStartDay()`, `setPlannerNightRoutine()`, `toggleDayVisibility()` |
-| Report editors | `renderTajrobiReportEditorHtml()`, `renderRiyaziReportEditorHtml()`, `renderHumanitiesReportEditorHtml()`, `renderGeneralReportEditorHtml()`, `renderStreamReportSetupHtml()`, `renderReportFarhangianToggleHtml()`, `renderReportVideoClassesToggleHtml()`, `isFarhangianEnabled()`, `isVideoClassesEnabled()` |
+| Report editors | `renderTajrobiReportEditorHtml()`, `renderRiyaziReportEditorHtml()`, `renderHumanitiesReportEditorHtml()`, `renderTizhooshanReportEditorHtml()`, `renderGeneralReportEditorHtml()`, `renderStreamReportSetupHtml()`, `renderReportFarhangianToggleHtml()`, `renderReportVideoClassesToggleHtml()`, `isFarhangianEnabled()`, `isVideoClassesEnabled()` |
 | Planner tools | `startCopySinglePart()`, `copySelectedParts()`, `pasteSelectedPartsAt()`, `undoPastedContent()`, `togglePartSelection()`, `toggleDaySelection()`, `togglePartColumnSelection()`, `renderPlannerClipboardBarHtml()`, `resetPlannerCopying()` |
-| Preview | `renderPreviewPages()`, `requestPagePatch()`, `patchPreviewPage()`, `renderCoverPreviewPage()`, `renderPlannerPreviewPage()`, `renderSinglePlannerPageHtml()`, `renderStudentPreviewPage()`, `renderReportPreviewPage()`, `renderTajrobiReportPreview()`, `renderRiyaziReportPreview()`, `renderHumanitiesReportPreview()`, `renderGeneralReportPreview()` |
+| Preview | `renderPreviewPages()`, `requestPagePatch()`, `patchPreviewPage()`, `renderCoverPreviewPage()`, `renderPlannerPreviewPage()`, `renderSinglePlannerPageHtml()`, `renderStudentPreviewPage()`, `renderReportPreviewPage()`, `renderTajrobiReportPreview()`, `renderRiyaziReportPreview()`, `renderHumanitiesReportPreview()`, `renderTizhooshanReportPreview()`, `renderGeneralReportPreview()` |
 | Video classes report | `renderVideoClassesEditorHtml()`, `createEmptyVideoClass()`, `addVideoClassToReport()`, `removeVideoClassFromReport()`, `renderVideoClassesTableHtml()`, `renderVideoClassesPreviewPageHtml()`, `buildStreamReportPagesWithVideoClasses()`, `partitionVideoClassRows()`, `estimateVideoClassesTableHeight()` |
 | Pagination | `splitTextAtWordBoundaries()`, `checkAndFixAllDomOverflow()`, `checkAndFixPlannerDomOverflow()`, `checkAndFixStudentDomOverflow()`, `checkAndFixReportDomOverflow()`, `partitionPlannerDays()`, `partitionStudentNotes()`, `partitionStreamReport()`, `partitionHumanitiesReport()` |
 | Print | `handlePrintPdf()` |
@@ -559,21 +576,27 @@ commands, because they do not exist. Never add TypeScript syntax (annotations, `
 `type`, `as`, generics) to these vanilla JavaScript files; the browser will fail to parse the
 inline bundle and the entire app will stop working.
 
-Minimum verification for any change:
+Required for every code change:
 
 1. `npm run check` and confirm exit code `0` (2 inline scripts + `custom-app-bundle` present).
-2. `npm start` and open `http://localhost:3000`.
-3. Log in (or verify the auth gate still renders if credentials are unavailable).
-4. Exercise the affected editor tab(s) and confirm the live preview updates.
-5. On a phone-sized viewport, focus an editor field and open the keyboard; the navy header must
-   collapse and the focused field must stay fully visible above the keyboard. Close the keyboard
-   and confirm the header returns.
-6. Check print preview at A4 landscape; confirm no clipped/overflowing pages and hidden chrome.
-7. Reload and confirm the draft restores from `localStorage`.
-8. If cloud code changed, verify save/open/switch/rename/delete flows and the sync-status dot.
-9. If the service worker changed, bump `CACHE_NAME` and verify offline reload.
-10. If the standalone file changed, rebuild to a temp path with `node build-standalone.mjs
-    --output <temp>` and diff it against the checked-in file.
+2. If `index-mobile-standalone.html` is in scope, rebuild to a temp path with
+   `node build-standalone.mjs --output <temp>` and diff/hash-compare against the checked-in file.
+
+Browser checks (**only when needed** — when changing layout/CSS, print geometry, mobile
+viewport/keyboard behavior, auth/login UI, or service-worker caching, or when the task/user
+explicitly asks for a browser check):
+
+3. `npm start` and open `http://localhost:3000`.
+4. Log in (or verify the auth gate still renders if credentials are unavailable).
+5. Exercise the affected editor tab(s) and confirm the live preview updates.
+6. On a phone-sized viewport (when mobile/keyboard layout changed), focus an editor field and
+   open the keyboard; the navy header must collapse and the focused field must stay fully visible
+   above the keyboard. Close the keyboard and confirm the header returns.
+7. If print/layout changed, check print preview at A4 landscape; confirm no clipped/overflowing
+   pages and hidden chrome.
+8. If persistence/migrations changed, reload and confirm the draft restores from `localStorage`.
+9. If cloud code changed, verify save/open/switch/rename/delete flows and the sync-status dot.
+10. If the service worker changed, bump `CACHE_NAME` and verify offline reload.
 
 ---
 
