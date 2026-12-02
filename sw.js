@@ -2,10 +2,10 @@
  * Service Worker for Study Planner PWA
  * آکادمی دکتر شهروز فروتن کیا
  * طراح و توسعه‌دهنده: محمد شکیبا (Mohammad Shakiba)
- * نسخه: 1.1.41
+ * نسخه: 1.1.62
  */
 
-const CACHE_NAME = 'study-planner-pwa-v1.1.58';
+const CACHE_NAME = 'study-planner-pwa-v1.1.62';
 
 // فایل‌های حیاتی مورد نیاز برنامه در حالت آفلاین
 const CORE_ASSETS = [
@@ -28,8 +28,10 @@ const CORE_ASSETS = [
   './assets/fonts/PeydaWeb-Medium.woff2',
   './assets/fonts/PeydaWeb-SemiBold.woff2',
   './assets/fonts/PeydaWeb-Bold.woff2',
-  // آرم تیره صفحه جلد گزارش
-  './assets/academy-logo-dark-transparent.png'
+  // آرم‌ها و تصویر جلد پاییزی
+  './assets/academy-logo-dark-transparent.png',
+  './assets/academy-logo-transparent.png',
+  './assets/cover-autumn-bg.jpg'
 ];
 
 // فایل‌های کمکی و اختیاری (شکست کش این موارد مانع کارکرد هسته نمی‌شود)

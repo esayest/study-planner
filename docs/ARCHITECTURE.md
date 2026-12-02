@@ -3,8 +3,8 @@
 Architecture reference for agents working in this repository. Read this together with
 `docs/CURRENT_TASK.md` before changing code.
 
-**Current release:** `1.1.41` · **Schema:** `5` · **Service-worker cache:**
-`study-planner-pwa-v1.1.58`.
+**Current release:** `1.1.62` · **Schema:** `5` · **Service-worker cache:**
+`study-planner-pwa-v1.1.62`.
 
 ---
 
@@ -87,9 +87,9 @@ It is not run by npm scripts or CI.
 | `scripts/check.mjs` | Zero-dependency syntax validator (`npm run check`) for JSON, JS/MJS, and inline scripts in `index.html`. |
 | `assets/fonts/` | Dana, Peyda, Estedad WOFF2 source files. Loaded at runtime by `index.html`'s `@font-face`
    rules (Dana/Peyda regular→bold weights); `sw.js` pre-caches the 8 used faces plus
-   `academy-logo-dark-transparent.png`. Estedad and italic Dana faces remain unused/uncached. |
+   `academy-logo-dark-transparent.png`, `academy-logo-transparent.png`, and `cover-autumn-bg.jpg`. Estedad and italic Dana faces remain unused/uncached. |
 | `assets/icons/` | PWA icons and favicons. |
-| `assets/*.png` | Academy logos (light/dark, transparent variants) and the app icon. |
+| `assets/*.png`, `assets/*.jpg` | Academy logos (light/dark, transparent variants), app icon, and `cover-autumn-bg.jpg` cover background painting. |
 | `.github/workflows/deploy-pages.yml` | GitHub Pages deployment. |
 | `package.json` / `package-lock.json` | Name, version, ESM mode, and the four local scripts; no dependencies. |
 | `README.md` | User-facing Persian documentation and feature list. |
@@ -147,7 +147,8 @@ The file is intentionally monolithic. In order:
    - `#toast-container`.
 4. **`<script id="custom-app-bundle">`** — all application logic, wrapped in an IIFE with
    `'use strict'`. It starts with the viewport helpers and the DevTools `keydown` guard,
-   embeds `EMBEDDED_DARK_LOGO` as a base64 PNG, and exposes a debug/test surface on
+   references `DARK_LOGO_SRC` / `LIGHT_LOGO_SRC` / `AUTUMN_COVER_BG_SRC` (inlined as base64 in
+   `index-mobile-standalone.html`), and exposes a debug/test surface on
    `window.StudyPlannerApp` (`getState`, `setState`, `renderAll`, `validateState`,
    `normalizeState`, `migrateState`, `fieldMaxLengths`, `patchPreviewPage`, `switchTab`,
    `flushPendingSave`, storage/overflow helpers, and the schema version). Roughly in order:
@@ -171,7 +172,7 @@ The single source of truth is the module-scoped `appState` object. Shape:
     schemaVersion: 2,
     updatedAt: "ISO-8601",
     academicYear: getDefaultAcademicYear(), // e.g. "۱۴۰۵ - ۱۴۰۶"
-    theme: "navy" | "pink"
+    theme: "navy" | "pink" | "autumn"
   },
   student: {
     fullName, firstName, lastName, schoolName, exams, phone,
@@ -245,7 +246,9 @@ Key rules:
   `dayCount`. `setPlannerStartDay()` rotates only the day labels: it keeps each study part's
   cell in its existing row position across the 14 day slots, leaves `planner.hiddenDays`
   untouched, and clears measured-height caches/budgets.
-- **Theme:** `meta.theme` selects the navy or pink palette through `getThemeConfig()`.
+- **Theme:** `meta.theme` selects the `navy`, `pink`, or `autumn` palette through
+  `normalizeThemeName()` and `getThemeConfig()`, with `getDayTheme(d, themeName)` applying
+  `AUTUMN_DAY_THEMES` on page 2 when `autumn` is active.
 - **Defaults:** `getInitialState()` for a blank plan; `getSampleState()` for the admin-only
   sample data button.
 - **Field limits:** `FIELD_MAX_LENGTHS` is the single source of truth for caps;
@@ -424,9 +427,10 @@ Cloud functions to know: `fetchStudentsList()`, `openStudentById()`, `createNewC
 ## 8. PWA and offline behavior
 
 - `sw.js` pre-caches the app shell, libraries, icons, manifest, the eight Dana/Peyda font faces,
-   and the dark logo (`CORE_ASSETS`: `./`, `./index.html`, `./manifest.json`, the two `js/`
-   libraries, the PWA/favicon icons, `./assets/fonts/*.woff2`, and
-   `./assets/academy-logo-dark-transparent.png`).
+   the light/dark academy logos, and the autumn cover painting (`CORE_ASSETS`: `./`, `./index.html`,
+   `./manifest.json`, the two `js/` libraries, the PWA/favicon icons, `./assets/fonts/*.woff2`,
+   `./assets/academy-logo-dark-transparent.png`, `./assets/academy-logo-transparent.png`, and
+   `./assets/cover-autumn-bg.jpg`).
    `index-mobile-standalone.html` is in `OPTIONAL_ASSETS` and its caching failure must not break
    installation.
 - `manifest.json` declares an RTL Persian standalone PWA (`display: standalone`,
@@ -484,9 +488,11 @@ What the generator does:
 1. Inlines every local `<script src="…">` (Tailwind and Supabase) into the HTML.
 2. Removes the external `manifest.json` link and inlines local icon `<link>` tags as base64
    data URIs.
-3. Re-inlines `assets/fonts/*.woff2` and `assets/academy-logo-dark-transparent.png` as base64
-   data URIs (the `@font-face` `src:` values and `DARK_LOGO_SRC`) so the standalone file stays
-   fully self-contained under `file://` / `content://`. Aborts if any of these assets is missing.
+3. Re-inlines `assets/fonts/*.woff2`, `assets/academy-logo-dark-transparent.png`,
+   `assets/academy-logo-transparent.png`, and `assets/cover-autumn-bg.jpg` as base64 data URIs
+   (the `@font-face` `src:` values plus `DARK_LOGO_SRC`, `LIGHT_LOGO_SRC`, and
+   `AUTUMN_COVER_BG_SRC`) so the standalone file stays fully self-contained under `file://` /
+   `content://`. Aborts if any of these assets is missing.
 4. Applies mobile WebView hardening:
    - `createSwitchableAuthStorage()` gains an in-memory `Map` fallback for restricted
      `file://` / `content://` environments where `localStorage` access throws.
@@ -609,6 +615,9 @@ explicitly asks for a browser check):
 
 ## 14. Recent release history
 
+- **v1.1.62** (2026-12-02) — release of Tasks 029–049: mobile keyboard & UI declutter,
+  Tizhooshan & Maaref report matrices, selectable `autumn` theme with landscape cover artwork and
+  right-side paper folio card, and unified `1.1.62` version/cache sync.
 - **v1.1.41** (2026-12-01) — release of Tasks 024–027: conditional `کلاس‌ها` tab on page 4
   (placed immediately before `همه`), `report.showFarhangian` defaulting to `false`, version
   bump across both HTML files/README/AUTHOR/sw.js.

@@ -208,17 +208,21 @@ function main() {
     process.exit(1);
   }
 
-  html = html.replace(
-    /(const DARK_LOGO_SRC = ")([^"]+)(";)/,
-    (fullMatch, before, ref, after) => {
+  const srcConstDefs = [
+    { name: 'DARK_LOGO_SRC', label: 'LOGO' },
+    { name: 'LIGHT_LOGO_SRC', label: 'LOGO' },
+    { name: 'AUTUMN_COVER_BG_SRC', label: 'COVER' },
+  ];
+  for (const { name, label } of srcConstDefs) {
+    const pattern = new RegExp(`(const ${name} = ")([^"]+)(";)`);
+    html = html.replace(pattern, (fullMatch, before, ref, after) => {
       if (isRemoteOrData(ref)) return fullMatch;
-      return before + inlineLocalAsset(ref, 'LOGO') + after;
+      return before + inlineLocalAsset(ref, label) + after;
+    });
+    if (!new RegExp(`const ${name} = "data:image\\/`).test(html)) {
+      console.error(`[ABORTED] Could not inline local asset into ${name}.`);
+      process.exit(1);
     }
-  );
-
-  if (!/const DARK_LOGO_SRC = "data:image\//.test(html)) {
-    console.error('[ABORTED] Could not inline the dark logo into DARK_LOGO_SRC.');
-    process.exit(1);
   }
 
   // 4. Apply mobile file:// / content:// compatibility hardening

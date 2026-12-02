@@ -925,6 +925,67 @@ body, input, textarea, select, button, table, .a4-page {
   background: linear-gradient(90deg, #f43f5e, #fb7185, #f472b6);
 }
 
+.page-cover.theme-autumn,
+.theme-autumn .page-cover {
+  background: #efe2c6;
+  color: #3b1d0d;
+}
+
+.page-cover.theme-autumn .cover-bottom-bar,
+.theme-autumn .cover-bottom-bar,
+.page-cover.theme-autumn::after,
+.theme-autumn .page-cover::after {
+  background: #b33b20;
+  background: linear-gradient(90deg, #446282 0%, #b33b20 35%, #c98929 68%, #556b38 100%);
+}
+
+.cover-autumn-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left center;
+  z-index: 0;
+  pointer-events: none;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.cover-autumn-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(270deg, rgba(61, 31, 14, 0.22) 0%, rgba(247, 236, 212, 0.14) 44%, rgba(255, 255, 255, 0) 68%);
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.cover-autumn-folio {
+  position: relative;
+  background-color: #fbf4e4;
+  background-image:
+    radial-gradient(circle at 82% 14%, rgba(255, 252, 245, 0.94) 0%, rgba(249, 239, 217, 0.94) 56%, rgba(240, 224, 193, 0.95) 100%),
+    repeating-linear-gradient(0deg, rgba(114, 68, 32, 0.02) 0px, rgba(114, 68, 32, 0.02) 1px, transparent 1px, transparent 4px);
+  border: 1.5px solid rgba(133, 83, 44, 0.72);
+  box-shadow:
+    0 18px 40px rgba(45, 20, 8, 0.30),
+    0 4px 12px rgba(45, 20, 8, 0.16),
+    inset 0 0 26px rgba(176, 126, 68, 0.14);
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.cover-autumn-folio-inner {
+  border: 1px solid rgba(154, 102, 54, 0.42);
+  pointer-events: none;
+}
+
+.cover-autumn-divider-line {
+  background: linear-gradient(90deg, transparent 0%, rgba(154, 102, 54, 0.55) 28%, rgba(179, 59, 32, 0.7) 50%, rgba(154, 102, 54, 0.55) 72%, transparent 100%);
+}
+
 /* دکمه‌های انتخاب تم رنگی قالب */
 .theme-picker-btn {
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -1619,6 +1680,12 @@ body.is-printing #pdf-pages-wrapper {
     background: linear-gradient(135deg, #270c1d 0%, #3a112a 50%, #1c0614 100%) !important;
   }
 
+  .page-cover.theme-autumn,
+  .theme-autumn .page-cover {
+    background: #efe2c6 !important;
+    color: #3b1d0d !important;
+  }
+
   .cover-bottom-bar {
     display: block !important;
     position: absolute !important;
@@ -1639,6 +1706,20 @@ body.is-printing #pdf-pages-wrapper {
   .theme-pink .page-cover::after {
     background: #fb7185 !important;
     background: linear-gradient(90deg, #f43f5e, #fb7185, #f472b6) !important;
+  }
+
+  .page-cover.theme-autumn::after,
+  .theme-autumn .page-cover::after {
+    background: #b33b20 !important;
+    background: linear-gradient(90deg, #446282 0%, #b33b20 35%, #c98929 68%, #556b38 100%) !important;
+  }
+
+  .page-cover.theme-autumn .cover-bottom-bar,
+  .theme-autumn .cover-bottom-bar,
+  .page-cover.theme-autumn::after,
+  .theme-autumn .page-cover::after {
+    background: #b33b20 !important;
+    background: linear-gradient(90deg, #446282 0%, #b33b20 35%, #c98929 68%, #556b38 100%) !important;
   }
 
   .page-planner {
@@ -1695,6 +1776,12 @@ body.is-printing #pdf-pages-wrapper {
   .theme-pink .page-cover::after {
     background: #fb7185 !important;
     background: linear-gradient(90deg, #f43f5e, #fb7185, #f472b6) !important;
+  }
+
+  .page-cover.theme-autumn::after,
+  .theme-autumn .page-cover::after {
+    background: #b33b20 !important;
+    background: linear-gradient(90deg, #446282 0%, #b33b20 35%, #c98929 68%, #556b38 100%) !important;
   }
 
   * {
@@ -2226,7 +2313,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 sm:gap-2">
             <h1 class="text-sm sm:text-base font-bold text-white tracking-wide truncate">سامانه برنامه‌ریزی</h1>
-            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۱.۱.۴۱</span>
+            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۱.۱.۶۲</span>
           </div>
           <p class="text-[10px] sm:text-xs text-slate-400 font-medium hidden sm:block">آکادمی مشاوره دکتر فروتن کیا</p>
         </div>
@@ -2814,8 +2901,16 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
     return '';
   }
-  // مسیر آرم تیره؛ نسخه استندالون در build-standalone.mjs دوباره به base64 تبدیل می‌شود.
+  // مسیر آرم تیره، آرم روشن و تصویر جلد پاییزی؛ نسخه استندالون در build-standalone.mjs به base64 تبدیل می‌شود.
   const DARK_LOGO_SRC = "assets/academy-logo-dark-transparent.png";
+  const LIGHT_LOGO_SRC = "assets/academy-logo-transparent.png";
+  const AUTUMN_COVER_BG_SRC = "assets/cover-autumn-bg.jpg";
+
+  function normalizeThemeName(theme) {
+    if (theme === 'pink') return 'pink';
+    if (theme === 'autumn') return 'autumn';
+    return 'navy';
+  }
 
   const PERSIAN_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
   const ARABIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
@@ -2868,7 +2963,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '1.1.41';
+  const APP_VERSION = '1.1.62';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {
@@ -3707,20 +3802,95 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     },
   };
 
+  const AUTUMN_DAY_THEMES = {
+    sat: {
+      key: 'sat',
+      label: 'شنبه',
+      badge: 'bg-[#446282] text-white font-bold shadow-xs',
+      rowBg: 'bg-[#eef3f8]/65',
+      cardBg: 'bg-[#fffdf8]/95 hover:bg-[#eef3f8]/65',
+      border: 'border-[#b5c7db]',
+      testBadge: 'bg-[#e3ecf5] text-[#22354a] border-[#9eb5cf]',
+      editorBadge: 'bg-[#446282] text-white font-bold',
+    },
+    sun: {
+      key: 'sun',
+      label: 'یکشنبه',
+      badge: 'bg-[#b33b20] text-white font-bold shadow-xs',
+      rowBg: 'bg-[#fdf1ed]/65',
+      cardBg: 'bg-[#fffdf8]/95 hover:bg-[#fdf1ed]/65',
+      border: 'border-[#e3b5a7]',
+      testBadge: 'bg-[#fae4dd] text-[#661d0d] border-[#db9d8b] font-bold',
+      editorBadge: 'bg-[#b33b20] text-white font-bold',
+    },
+    mon: {
+      key: 'mon',
+      label: 'دوشنبه',
+      badge: 'bg-[#536b36] text-white font-bold shadow-xs',
+      rowBg: 'bg-[#eff4e8]/65',
+      cardBg: 'bg-[#fffdf8]/95 hover:bg-[#eff4e8]/65',
+      border: 'border-[#bdcca6]',
+      testBadge: 'bg-[#e4edd7] text-[#2a3818] border-[#a4b886] font-bold',
+      editorBadge: 'bg-[#536b36] text-white font-bold',
+    },
+    tue: {
+      key: 'tue',
+      label: 'سه‌شنبه',
+      badge: 'bg-[#9c475c] text-white font-bold shadow-xs',
+      rowBg: 'bg-[#faf0f3]/65',
+      cardBg: 'bg-[#fffdf8]/95 hover:bg-[#faf0f3]/65',
+      border: 'border-[#deb4bf]',
+      testBadge: 'bg-[#f4e2e7] text-[#57202e] border-[#ce97a5] font-bold',
+      editorBadge: 'bg-[#9c475c] text-white font-bold',
+    },
+    wed: {
+      key: 'wed',
+      label: 'چهارشنبه',
+      badge: 'bg-[#a45322] text-white font-bold shadow-xs',
+      rowBg: 'bg-[#fcf2eb]/65',
+      cardBg: 'bg-[#fffdf8]/95 hover:bg-[#fcf2eb]/65',
+      border: 'border-[#e2bc9f]',
+      testBadge: 'bg-[#f7e6d9] text-[#5b290c] border-[#d4a07d] font-bold',
+      editorBadge: 'bg-[#a45322] text-white font-bold',
+    },
+    thu: {
+      key: 'thu',
+      label: 'پنج‌شنبه',
+      badge: 'bg-[#6b3d54] text-white font-bold shadow-xs',
+      rowBg: 'bg-[#f6eff3]/65',
+      cardBg: 'bg-[#fffdf8]/95 hover:bg-[#f6eff3]/65',
+      border: 'border-[#cfb4c1]',
+      testBadge: 'bg-[#ece0e7] text-[#3c1d2d] border-[#bb96a9] font-bold',
+      editorBadge: 'bg-[#6b3d54] text-white font-bold',
+    },
+    fri: {
+      key: 'fri',
+      label: 'جمعه',
+      badge: 'bg-[#b57916] text-white font-bold shadow-xs',
+      rowBg: 'bg-[#fcf5e5]/65',
+      cardBg: 'bg-[#fffdf8]/95 hover:bg-[#fcf5e5]/65',
+      border: 'border-[#e3c688]',
+      testBadge: 'bg-[#f8e9c6] text-[#5c3b06] border-[#d3ad5b] font-bold',
+      editorBadge: 'bg-[#b57916] text-white font-bold',
+    },
+  };
+
   // نگاشت خودکار تم‌های روزهای هفته دوم به همان رنگ‌های پایه
   ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'].forEach(k => {
     DAY_THEMES[k + '_2'] = DAY_THEMES[k];
+    AUTUMN_DAY_THEMES[k + '_2'] = AUTUMN_DAY_THEMES[k];
   });
 
-  function getDayTheme(keyOrDay) {
-    if (!keyOrDay) return DAY_THEMES.sat;
+  function getDayTheme(keyOrDay, themeName = 'navy') {
+    const palette = normalizeThemeName(themeName) === 'autumn' ? AUTUMN_DAY_THEMES : DAY_THEMES;
+    if (!keyOrDay) return palette.sat;
     if (typeof keyOrDay === 'object') {
       const k = keyOrDay.dayOfWeekKey || keyOrDay.key || 'sat';
       const baseKey = String(k).replace(/_2$/, '');
-      return DAY_THEMES[baseKey] || DAY_THEMES.sat;
+      return palette[baseKey] || palette.sat;
     }
     const baseKey = String(keyOrDay).replace(/_2$/, '');
-    return DAY_THEMES[baseKey] || DAY_THEMES.sat;
+    return palette[baseKey] || palette.sat;
   }
 
   const PART_HEADER_COLORS = [
@@ -3736,159 +3906,300 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   ];
 
   function getThemeConfig(theme) {
-    const isPink = theme === 'pink';
-    return {
-      name: isPink ? 'pink' : 'navy',
-      isPink: isPink,
-      // Page 1 (Cover)
-      coverBg: isPink
-        ? 'bg-gradient-to-br from-[#270c1d] via-[#3a112a] to-[#1c0614]'
-        : 'bg-gradient-to-br from-[#020617] via-[#0b1a3d] to-[#1c1236]',
-      coverBorder: isPink
-        ? 'border-pink-400/40 shadow-[0_0_25px_rgba(244,114,182,0.15)_inset]'
-        : 'border-amber-400/30',
-      coverTitle: isPink
-        ? 'text-[#fce7f3] drop-shadow-[0_2px_12px_rgba(244,114,182,0.45)]'
-        : 'text-amber-400 drop-shadow-xs',
-      coverSubtitle: isPink
-        ? 'text-[#f472b6]'
-        : 'text-sky-300',
-      coverDivider: isPink
-        ? 'bg-gradient-to-r from-pink-400 via-rose-300 to-pink-500'
-        : 'bg-amber-400',
-      coverPill: isPink
-        ? 'border-pink-400/50 bg-pink-500/20 text-pink-200'
-        : 'border-amber-400/50 bg-amber-400/15 text-amber-300',
-      coverCardBg: isPink
-        ? 'bg-[#3b1229]/90 border border-pink-400/40 shadow-2xl'
-        : 'bg-[#121f3f] border border-amber-400/40 shadow-xl',
-      coverCardSubtitle: isPink
-        ? 'text-[#f9a8d4]'
-        : 'text-amber-300',
-      coverCardDiamond: isPink
-        ? 'text-[#fb7185]'
-        : 'text-amber-400',
-      coverCardBrand: isPink
-        ? 'text-[#f472b6]'
-        : 'text-sky-300',
-      coverNameBorder: isPink
-        ? 'border-[#fb7185]'
-        : 'border-amber-400',
-      coverBottomBar: isPink
-        ? 'background: #fb7185; background: linear-gradient(90deg, #f43f5e, #fb7185, #f472b6);'
-        : 'background: #1e70bf; background: linear-gradient(90deg, #1e70bf, #f59e0b, #1e70bf);',
-      // Cover mini cards
-      coverFieldCard: isPink
-        ? 'bg-[#500724]/80 border-rose-400/50 text-rose-300'
-        : 'bg-emerald-950/70 border-emerald-500/50 text-emerald-300',
-      coverFieldText: isPink ? 'text-rose-100' : 'text-emerald-100',
-      coverCounselorCard: isPink
-        ? 'bg-[#4c0519]/80 border-pink-400/50 text-pink-300'
-        : 'bg-amber-950/70 border-amber-500/50 text-amber-300',
-      coverCounselorText: isPink ? 'text-pink-100' : 'text-amber-100',
-      coverTimeframeCard: isPink
-        ? 'bg-[#480c27]/85 border-pink-400/45 text-pink-300'
-        : 'bg-sky-950/70 border-sky-500/50 text-sky-300',
-      coverTimeframeText: isPink ? 'text-pink-100' : 'text-sky-100',
-      coverSchoolCard: isPink
-        ? 'bg-[#380e28]/90 border-pink-400/45 text-pink-300'
-        : 'bg-purple-950/70 border-purple-500/50 text-purple-300',
-      coverSchoolText: isPink ? 'text-pink-100' : 'text-purple-100',
+    const t = normalizeThemeName(theme);
+    const isPink = t === 'pink';
+    const isAutumn = t === 'autumn';
+    const pick = (navy, pink, autumn) => (isPink ? pink : (isAutumn ? autumn : navy));
 
-      // Page 2 (Planner Table)
-      plannerTheadRow: isPink
-        ? 'bg-[#4c0519] text-white font-bold text-center divide-x divide-x-reverse divide-[#831843]'
-        : 'bg-indigo-950 text-white font-bold text-center divide-x divide-x-reverse divide-indigo-800',
-      plannerDayColTh: isPink
-        ? 'py-2 bg-[#4c0519] text-white text-xs font-bold'
-        : 'py-2 bg-indigo-950 text-white text-xs font-bold',
-      plannerNormalTh: isPink
-        ? 'py-2 px-1 text-center bg-[#4c0519] text-white font-bold'
-        : 'py-2 px-1 text-center bg-indigo-950 text-white font-bold',
-      plannerNightTh: isPink
-        ? 'py-2 px-1 text-center bg-[#330411] text-white font-bold'
-        : 'py-2 px-1 text-center bg-[#131d3b] text-white font-bold',
-      plannerNightCard: isPink
-        ? 'bg-rose-50/80 border border-rose-300/90 shadow-2xs'
-        : 'bg-indigo-50/70 border border-indigo-300/90 shadow-2xs',
-      plannerNightTestBadge: isPink
-        ? 'bg-rose-100/90 text-rose-950 border border-rose-300 font-bold'
-        : 'bg-indigo-100/90 text-indigo-950 border border-indigo-300 font-bold',
+    return {
+      name: t,
+      isPink: isPink,
+      isAutumn: isAutumn,
+      // Page 1 (Cover)
+      coverBg: pick(
+        'bg-gradient-to-br from-[#020617] via-[#0b1a3d] to-[#1c1236]',
+        'bg-gradient-to-br from-[#270c1d] via-[#3a112a] to-[#1c0614]',
+        'bg-[#efe2c6]'
+      ),
+      coverBorder: pick(
+        'border-amber-400/30',
+        'border-pink-400/40 shadow-[0_0_25px_rgba(244,114,182,0.15)_inset]',
+        'border-[#8c5a32]/50'
+      ),
+      coverTitle: pick(
+        'text-amber-400 drop-shadow-xs',
+        'text-[#fce7f3] drop-shadow-[0_2px_12px_rgba(244,114,182,0.45)]',
+        'text-[#4a2511]'
+      ),
+      coverSubtitle: pick(
+        'text-sky-300',
+        'text-[#f472b6]',
+        'text-[#9e321a]'
+      ),
+      coverDivider: pick(
+        'bg-amber-400',
+        'bg-gradient-to-r from-pink-400 via-rose-300 to-pink-500',
+        'cover-autumn-divider-line'
+      ),
+      coverPill: pick(
+        'border-amber-400/50 bg-amber-400/15 text-amber-300',
+        'border-pink-400/50 bg-pink-500/20 text-pink-200',
+        'border-[#c7ad87] bg-[#f4e8cf] text-[#592b16]'
+      ),
+      coverCardBg: pick(
+        'bg-[#121f3f] border border-amber-400/40 shadow-xl',
+        'bg-[#3b1229]/90 border border-pink-400/40 shadow-2xl',
+        'cover-autumn-folio'
+      ),
+      coverCardSubtitle: pick(
+        'text-amber-300',
+        'text-[#f9a8d4]',
+        'text-[#8a341c]'
+      ),
+      coverCardDiamond: pick(
+        'text-amber-400',
+        'text-[#fb7185]',
+        'text-[#b33b20]'
+      ),
+      coverCardBrand: pick(
+        'text-sky-300',
+        'text-[#f472b6]',
+        'text-[#446282]'
+      ),
+      coverNameBorder: pick(
+        'border-amber-400',
+        'border-[#fb7185]',
+        'border-[#a93b1f]'
+      ),
+      coverBottomBar: pick(
+        'background: #1e70bf; background: linear-gradient(90deg, #1e70bf, #f59e0b, #1e70bf);',
+        'background: #fb7185; background: linear-gradient(90deg, #f43f5e, #fb7185, #f472b6);',
+        'background: #b33b20; background: linear-gradient(90deg, #446282 0%, #b33b20 35%, #c98929 68%, #556b38 100%);'
+      ),
+      // Cover mini cards
+      coverFieldCard: pick(
+        'bg-emerald-950/70 border-emerald-500/50 text-emerald-300',
+        'bg-[#500724]/80 border-rose-400/50 text-rose-300',
+        'bg-[#eff3e8]/95 border-[#b8c79d] text-[#485c2d]'
+      ),
+      coverFieldText: pick('text-emerald-100', 'text-rose-100', 'text-[#2c3a1a]'),
+      coverCounselorCard: pick(
+        'bg-amber-950/70 border-amber-500/50 text-amber-300',
+        'bg-[#4c0519]/80 border-pink-400/50 text-pink-300',
+        'bg-[#faeee8]/95 border-[#dfb09d] text-[#94351c]'
+      ),
+      coverCounselorText: pick('text-amber-100', 'text-pink-100', 'text-[#541b0c]'),
+      coverTimeframeCard: pick(
+        'bg-sky-950/70 border-sky-500/50 text-sky-300',
+        'bg-[#480c27]/85 border-pink-400/45 text-pink-300',
+        'bg-[#edf2f7]/95 border-[#a9bfd4] text-[#3b5573]'
+      ),
+      coverTimeframeText: pick('text-sky-100', 'text-pink-100', 'text-[#1f3247]'),
+      coverSchoolCard: pick(
+        'bg-purple-950/70 border-purple-500/50 text-purple-300',
+        'bg-[#380e28]/90 border-pink-400/45 text-pink-300',
+        'bg-[#f7ecf0]/95 border-[#d7b1be] text-[#7d3b50]'
+      ),
+      coverSchoolText: pick('text-purple-100', 'text-pink-100', 'text-[#471c2b]'),
+
+      // Page 2 (Planner Table & Header Pills)
+      plannerHeaderPills: isAutumn
+        ? {
+            student: { wrap: 'bg-[#eef3f8] border-[#b2c4d8] text-[#22354a]', label: 'text-[#425f80]' },
+            field: { wrap: 'bg-[#eff3e8] border-[#bcc9a2] text-[#2c3a1a]', label: 'text-[#4f6432]' },
+            timeframe: { wrap: 'bg-[#f8edf1] border-[#dab4c1] text-[#4a1e2e]', label: 'text-[#853f56]' },
+            counselor: { wrap: 'bg-[#fbf0ea] border-[#e2b6a1] text-[#541e0e]', label: 'text-[#9c3a1d]' },
+          }
+        : {
+            student: { wrap: 'bg-blue-50 border-blue-200 text-blue-950', label: 'text-blue-700' },
+            field: { wrap: 'bg-emerald-50 border-emerald-200 text-emerald-950', label: 'text-emerald-700' },
+            timeframe: { wrap: 'bg-purple-50 border-purple-200 text-purple-950', label: 'text-purple-700' },
+            counselor: { wrap: 'bg-amber-50 border-amber-200 text-amber-950', label: 'text-amber-800' },
+          },
+      plannerTheadRow: pick(
+        'bg-indigo-950 text-white font-bold text-center divide-x divide-x-reverse divide-indigo-800',
+        'bg-[#4c0519] text-white font-bold text-center divide-x divide-x-reverse divide-[#831843]',
+        'bg-[#592b16] text-[#fdf6e8] font-bold text-center divide-x divide-x-reverse divide-[#82462b]'
+      ),
+      plannerDayColTh: pick(
+        'py-2 bg-indigo-950 text-white text-xs font-bold',
+        'py-2 bg-[#4c0519] text-white text-xs font-bold',
+        'py-2 bg-[#592b16] text-[#fdf6e8] text-xs font-bold'
+      ),
+      plannerNormalTh: pick(
+        'py-2 px-1 text-center bg-indigo-950 text-white font-bold',
+        'py-2 px-1 text-center bg-[#4c0519] text-white font-bold',
+        'py-2 px-1 text-center bg-[#592b16] text-[#fdf6e8] font-bold'
+      ),
+      plannerNightTh: pick(
+        'py-2 px-1 text-center bg-[#131d3b] text-white font-bold',
+        'py-2 px-1 text-center bg-[#330411] text-white font-bold',
+        'py-2 px-1 text-center bg-[#2c3f52] text-[#f3f6fa] font-bold'
+      ),
+      plannerNightMoon: pick('text-amber-300', 'text-amber-300', 'text-[#f0c575]'),
+      plannerNightCard: pick(
+        'bg-indigo-50/70 border border-indigo-300/90 shadow-2xs',
+        'bg-rose-50/80 border border-rose-300/90 shadow-2xs',
+        'bg-[#eef3f8]/90 border border-[#9cb1c9] shadow-2xs'
+      ),
+      plannerNightTestBadge: pick(
+        'bg-indigo-100/90 text-indigo-950 border border-indigo-300 font-bold',
+        'bg-rose-100/90 text-rose-950 border border-rose-300 font-bold',
+        'bg-[#dde7f2] text-[#21354a] border border-[#9cb1c9] font-bold'
+      ),
+      plannerDayColCellBg: pick('bg-slate-100/90', 'bg-slate-100/90', 'bg-[#f7f0e2]/90'),
+      plannerTableDivide: pick('divide-slate-200', 'divide-slate-200', 'divide-[#e4d7c1]'),
 
       // Page 3 & Page 4 Headings
-      pageHeaderBorder: isPink
-        ? 'border-b-2 border-[#831843]'
-        : 'border-b-2 border-indigo-950',
-      pageBadge: isPink
-        ? 'bg-[#831843] text-white'
-        : 'bg-indigo-950 text-white',
-      pageTitleText: isPink
-        ? 'text-[#831843]'
-        : 'text-indigo-950',
-      pagePillText: isPink
-        ? 'text-[#831843]'
-        : 'text-indigo-950',
+      pageHeaderBorder: pick(
+        'border-b-2 border-indigo-950',
+        'border-b-2 border-[#831843]',
+        'border-b-2 border-[#6b341b]'
+      ),
+      pageBadge: pick(
+        'bg-indigo-950 text-white',
+        'bg-[#831843] text-white',
+        'bg-[#6b341b] text-[#fdf6e8]'
+      ),
+      pageTitleText: pick('text-indigo-950', 'text-[#831843]', 'text-[#4a2511]'),
+      pagePillText: pick('text-indigo-950', 'text-[#831843]', 'text-[#6b341b]'),
+      pageHeaderMetaPill: pick(
+        'text-slate-600 bg-slate-50 border-slate-200',
+        'text-slate-600 bg-slate-50 border-slate-200',
+        'text-[#573824] bg-[#faf3e6] border-[#dfcfb4]'
+      ),
+      pageHeaderWeekPill: pick(
+        'bg-amber-50 text-amber-900 border-amber-200',
+        'bg-amber-50 text-amber-900 border-amber-200',
+        'bg-[#faeee8] text-[#7a2c17] border-[#e2b4a3]'
+      ),
+
+      // Page 3 Dossier Cards
+      dossierCards: isAutumn
+        ? {
+            fullName: { wrap: 'border-[#a9bfd4] bg-[#eef3f8]/80', label: 'text-[#3b5573]', dot: 'bg-[#446282]', value: 'text-[#1f3247]' },
+            fieldOfStudy: { wrap: 'border-[#b8c79d] bg-[#eff3e8]/80', label: 'text-[#485c2d]', dot: 'bg-[#556b38]', value: 'text-[#2c3a1a]' },
+            schoolName: { wrap: 'border-[#cfb5c2] bg-[#f6eff3]/80', label: 'text-[#6b3d54]', dot: 'bg-[#6b3d54]', value: 'text-[#3d1e2e]' },
+            weeksPassed: { wrap: 'border-[#e3c685] bg-[#fdf6e6]/80', label: 'text-[#8f5b0d]', dot: 'bg-[#b87b14]', value: 'text-[#593806]' },
+            phone: { wrap: 'border-[#a7c5c2] bg-[#ebf3f2]/80', label: 'text-[#2f5d59]', dot: 'bg-[#3d6e6a]', value: 'text-[#1b3a37]' },
+            supervisorCounselor: { wrap: 'border-[#e0b99e] bg-[#fcf2eb]/80', label: 'text-[#8c4319]', dot: 'bg-[#a65523]', value: 'text-[#52240a]' },
+            counselorName: { wrap: 'border-[#dab2bd] bg-[#faf0f3]/80', label: 'text-[#82364a]', dot: 'bg-[#9d495d]', value: 'text-[#4d1b28]' },
+            exams: { wrap: 'border-[#e3b2a3] bg-[#fdf1ed]/80', label: 'text-[#962d16]', dot: 'bg-[#b33b20]', value: 'text-[#59180a]' },
+            timeframe: { wrap: 'border-[#adbcd1] bg-[#edf1f7]/80', label: 'text-[#3d526b]', dot: 'bg-[#4a607a]', value: 'text-[#1f2c3d]' },
+          }
+        : {
+            fullName: { wrap: 'border-sky-300 bg-sky-50/70', label: 'text-sky-800', dot: 'bg-sky-600', value: 'text-sky-950' },
+            fieldOfStudy: { wrap: 'border-emerald-300 bg-emerald-50/70', label: 'text-emerald-800', dot: 'bg-emerald-600', value: 'text-emerald-950' },
+            schoolName: { wrap: 'border-purple-300 bg-purple-50/70', label: 'text-purple-800', dot: 'bg-purple-600', value: 'text-purple-950' },
+            weeksPassed: { wrap: 'border-amber-300 bg-amber-50/70', label: 'text-amber-800', dot: 'bg-amber-600', value: 'text-amber-950' },
+            phone: { wrap: 'border-cyan-300 bg-cyan-50/70', label: 'text-cyan-800', dot: 'bg-cyan-600', value: 'text-cyan-950' },
+            supervisorCounselor: { wrap: 'border-indigo-300 bg-indigo-50/70', label: 'text-indigo-800', dot: 'bg-indigo-600', value: 'text-indigo-950' },
+            counselorName: { wrap: 'border-amber-300 bg-amber-50/70', label: 'text-amber-800', dot: 'bg-amber-600', value: 'text-amber-950' },
+            exams: { wrap: 'border-rose-300 bg-rose-50/70', label: 'text-rose-800', dot: 'bg-rose-600', value: 'text-rose-950' },
+            timeframe: { wrap: 'border-fuchsia-300 bg-fuchsia-50/70', label: 'text-fuchsia-800', dot: 'bg-fuchsia-600', value: 'text-fuchsia-950' },
+          },
 
       // Page 3 Counselor Notes
-      notesBoxBorder: isPink
-        ? 'border border-rose-200 rounded-xl p-3 bg-rose-50/25 shadow-2xs flex-1 min-h-0 flex flex-col justify-start'
-        : 'border border-indigo-200 rounded-xl p-3 bg-indigo-50/30 shadow-2xs flex-1 min-h-0 flex flex-col justify-start',
-      notesBoxBorderContinuation: isPink
-        ? 'border border-rose-200 rounded-xl p-3.5 bg-rose-50/25 shadow-2xs flex-1 min-h-0 flex flex-col justify-start'
-        : 'border border-indigo-200 rounded-xl p-3.5 bg-indigo-50/30 shadow-2xs flex-1 min-h-0 flex flex-col justify-start',
-      notesHeaderBorder: isPink
-        ? 'border-b border-rose-200'
-        : 'border-b border-indigo-200',
-      notesDiamond: isPink
-        ? 'bg-[#831843] text-pink-300'
-        : 'bg-indigo-950 text-amber-400',
-      noteCardBorder: isPink
-        ? 'border-rose-100 hover:border-rose-300'
-        : 'border-indigo-100 hover:border-indigo-300',
-      noteCardNum: isPink
-        ? 'bg-pink-50 border-pink-200 text-pink-900'
-        : 'bg-indigo-50 border-indigo-200 text-indigo-900',
+      notesBoxBorder: pick(
+        'border border-indigo-200 rounded-xl p-3 bg-indigo-50/30 shadow-2xs flex-1 min-h-0 flex flex-col justify-start',
+        'border border-rose-200 rounded-xl p-3 bg-rose-50/25 shadow-2xs flex-1 min-h-0 flex flex-col justify-start',
+        'border border-[#dcc8a8] rounded-xl p-3 bg-[#fbf6ec]/75 shadow-2xs flex-1 min-h-0 flex flex-col justify-start'
+      ),
+      notesBoxBorderContinuation: pick(
+        'border border-indigo-200 rounded-xl p-3.5 bg-indigo-50/30 shadow-2xs flex-1 min-h-0 flex flex-col justify-start',
+        'border border-rose-200 rounded-xl p-3.5 bg-rose-50/25 shadow-2xs flex-1 min-h-0 flex flex-col justify-start',
+        'border border-[#dcc8a8] rounded-xl p-3.5 bg-[#fbf6ec]/75 shadow-2xs flex-1 min-h-0 flex flex-col justify-start'
+      ),
+      notesHeaderBorder: pick('border-b border-indigo-200', 'border-b border-rose-200', 'border-b border-[#dcc8a8]'),
+      notesDiamond: pick('bg-indigo-950 text-amber-400', 'bg-[#831843] text-pink-300', 'bg-[#6b341b] text-[#f2c478]'),
+      noteCardBorder: pick(
+        'border-indigo-100 hover:border-indigo-300',
+        'border-rose-100 hover:border-rose-300',
+        'border-[#e1d1b5] hover:border-[#c9a97d]'
+      ),
+      noteCardBg: pick('bg-white', 'bg-white', 'bg-[#fffdf9]'),
+      noteCardNum: pick(
+        'bg-indigo-50 border-indigo-200 text-indigo-900',
+        'bg-pink-50 border-pink-200 text-pink-900',
+        'bg-[#f5ead8] border-[#d6bd99] text-[#592b16]'
+      ),
 
       // Page 4 Report
-      reportTableBorder: isPink
-        ? 'border border-[#831843]/70'
-        : 'border border-indigo-950/70',
-      reportThead: isPink
-        ? 'bg-[#831843] text-white font-bold divide-x divide-x-reverse divide-[#9d174d] text-[11px]'
-        : 'bg-indigo-950 text-white font-bold divide-x divide-x-reverse divide-indigo-800 text-[11px]',
-      reportTheadThText: isPink ? 'text-pink-100' : 'text-indigo-100',
-      reportBookName: isPink ? 'text-[#831843]' : 'text-indigo-950',
+      reportTableBorder: pick(
+        'border border-indigo-950/70',
+        'border border-[#831843]/70',
+        'border border-[#6b341b]/70'
+      ),
+      reportThead: pick(
+        'bg-indigo-950 text-white font-bold divide-x divide-x-reverse divide-indigo-800 text-[11px]',
+        'bg-[#831843] text-white font-bold divide-x divide-x-reverse divide-[#9d174d] text-[11px]',
+        'bg-[#6b341b] text-[#fdf6e8] font-bold divide-x divide-x-reverse divide-[#8c4b2d] text-[11px]'
+      ),
+      reportTheadThText: pick('text-indigo-100', 'text-pink-100', 'text-[#faece0]'),
+      reportBookName: pick('text-indigo-950', 'text-[#831843]', 'text-[#592b16]'),
+      reportRowAlt: pick('bg-slate-50/65', 'bg-slate-50/65', 'bg-[#faf5ea]/75'),
+      reportRowLabelBg: pick('bg-slate-100/90 text-slate-700', 'bg-slate-100/90 text-slate-700', 'bg-[#f4ecdc]/90 text-[#4f301d]'),
+      reportTableDivide: pick('divide-slate-200', 'divide-slate-200', 'divide-[#e4d8c2]'),
+      reportActiveCellBg: pick('bg-amber-50/60', 'bg-amber-50/60', 'bg-[#fdf5ea]/75'),
+      videoClassesTitleBar: pick(
+        'bg-indigo-50 text-indigo-950 border-indigo-200',
+        'bg-rose-50 text-rose-950 border-rose-200',
+        'bg-[#f8edf1] text-[#592032] border-[#deb6c3]'
+      ),
 
-      // Page 4 Humanities
-      humanitiesG10Thead: isPink
-        ? 'bg-[#831843] text-white font-bold divide-x divide-x-reverse divide-[#9d174d] text-[11px]'
-        : 'bg-indigo-950 text-white font-bold divide-x divide-x-reverse divide-indigo-800 text-[11px]',
-      humanitiesG10ThText: isPink ? 'text-pink-100' : 'text-indigo-100',
-      humanitiesG11Thead: isPink
-        ? 'bg-[#701a75] text-white font-bold divide-x divide-x-reverse divide-[#86198f] text-[11px]'
-        : 'bg-indigo-900 text-white font-bold divide-x divide-x-reverse divide-indigo-800 text-[11px]',
-      humanitiesG11ThText: isPink ? 'text-purple-100' : 'text-purple-100',
-      humanitiesG12Thead: isPink
-        ? 'bg-[#500724] text-white font-bold divide-x divide-x-reverse divide-[#831843] text-[11px]'
-        : 'bg-indigo-950 text-white font-bold divide-x divide-x-reverse divide-indigo-800 text-[11px]',
-      humanitiesG12ThText: isPink ? 'text-rose-100' : 'text-sky-100',
-      humanitiesStatusRow: isPink ? 'bg-rose-50/45' : 'bg-indigo-50/45',
-      humanitiesStatusHeader: isPink ? 'bg-rose-100/85 text-rose-950' : 'bg-indigo-100/85 text-indigo-950',
-      humanitiesStatusCell: isPink ? 'text-rose-950' : 'text-indigo-950',
-      humanitiesG12StatusRow: isPink ? 'bg-pink-50/45' : 'bg-sky-50/40',
-      humanitiesG12StatusHeader: isPink ? 'bg-pink-100/85 text-pink-950' : 'bg-sky-100/85 text-sky-950',
-      humanitiesG12StatusCell: isPink ? 'text-pink-950' : 'text-sky-950',
-      humanitiesFarhangianBorder: isPink ? 'border border-[#701a75]/70' : 'border border-emerald-950/70',
-      humanitiesFarhangianThead: isPink
-        ? 'bg-[#701a75] text-white font-bold divide-x divide-x-reverse divide-[#86198f] text-[11px]'
-        : 'bg-emerald-950 text-white font-bold divide-x divide-x-reverse divide-emerald-800 text-[11px]',
-      humanitiesFarhangianThText: isPink ? 'text-fuchsia-100' : 'text-emerald-100',
-      humanitiesFarhangianTbodyDivide: isPink ? 'divide-fuchsia-100' : 'divide-emerald-100',
-      humanitiesFarhangianRowDivide: isPink ? 'divide-fuchsia-100' : 'divide-emerald-100',
-      humanitiesFarhangianStatusRow: isPink ? 'bg-fuchsia-50/60' : 'bg-emerald-50/70',
-      humanitiesFarhangianRowAlt: isPink ? 'bg-fuchsia-50/25' : 'bg-emerald-50/30',
-      humanitiesFarhangianStatusHeader: isPink ? 'bg-fuchsia-100/90 text-fuchsia-950' : 'bg-emerald-100/90 text-emerald-950',
-      humanitiesFarhangianCellActive: isPink ? 'text-fuchsia-950 bg-fuchsia-100/70' : 'text-emerald-950 bg-emerald-100/70',
+      // Page 4 Stream Matrices (G10 / G11 / G12 / Farhangian)
+      humanitiesG10Thead: pick(
+        'bg-indigo-950 text-white font-bold divide-x divide-x-reverse divide-indigo-800 text-[11px]',
+        'bg-[#831843] text-white font-bold divide-x divide-x-reverse divide-[#9d174d] text-[11px]',
+        'bg-[#6b341b] text-[#fdf6e8] font-bold divide-x divide-x-reverse divide-[#8c4b2d] text-[11px]'
+      ),
+      humanitiesG10ThText: pick('text-indigo-100', 'text-pink-100', 'text-[#faece0]'),
+      humanitiesG11Thead: pick(
+        'bg-indigo-900 text-white font-bold divide-x divide-x-reverse divide-indigo-800 text-[11px]',
+        'bg-[#701a75] text-white font-bold divide-x divide-x-reverse divide-[#86198f] text-[11px]',
+        'bg-[#3c5775] text-[#f3f7fb] font-bold divide-x divide-x-reverse divide-[#547396] text-[11px]'
+      ),
+      humanitiesG11ThText: pick('text-purple-100', 'text-purple-100', 'text-[#eef4fa]'),
+      humanitiesG11StatusRow: pick('bg-purple-50/40', 'bg-purple-50/40', 'bg-[#eef3f8]/75'),
+      humanitiesG11StatusHeader: pick('bg-purple-100/85 text-purple-950', 'bg-purple-100/85 text-purple-950', 'bg-[#dce6f1] text-[#21354a]'),
+      humanitiesG11StatusCell: pick('text-purple-950', 'text-purple-950', 'text-[#21354a]'),
+      humanitiesG12Thead: pick(
+        'bg-indigo-950 text-white font-bold divide-x divide-x-reverse divide-indigo-800 text-[11px]',
+        'bg-[#500724] text-white font-bold divide-x divide-x-reverse divide-[#831843] text-[11px]',
+        'bg-[#8c2d19] text-[#fdf4f1] font-bold divide-x divide-x-reverse divide-[#aa432c] text-[11px]'
+      ),
+      humanitiesG12ThText: pick('text-sky-100', 'text-rose-100', 'text-[#fdece7]'),
+      humanitiesStatusRow: pick('bg-indigo-50/45', 'bg-rose-50/45', 'bg-[#faf0ea]/70'),
+      humanitiesStatusHeader: pick('bg-indigo-100/85 text-indigo-950', 'bg-rose-100/85 text-rose-950', 'bg-[#f2ded2] text-[#4f210e]'),
+      humanitiesStatusCell: pick('text-indigo-950', 'text-rose-950', 'text-[#4f210e]'),
+      humanitiesG12StatusRow: pick('bg-sky-50/40', 'bg-pink-50/45', 'bg-[#fbede9]/70'),
+      humanitiesG12StatusHeader: pick('bg-sky-100/85 text-sky-950', 'bg-pink-100/85 text-pink-950', 'bg-[#f5d8d0] text-[#54180b]'),
+      humanitiesG12StatusCell: pick('text-sky-950', 'text-pink-950', 'text-[#54180b]'),
+      humanitiesFarhangianBorder: pick(
+        'border border-emerald-950/70',
+        'border border-[#701a75]/70',
+        'border border-[#43572a]/75'
+      ),
+      humanitiesFarhangianThead: pick(
+        'bg-emerald-950 text-white font-bold divide-x divide-x-reverse divide-emerald-800 text-[11px]',
+        'bg-[#701a75] text-white font-bold divide-x divide-x-reverse divide-[#86198f] text-[11px]',
+        'bg-[#43572a] text-[#f3f7ed] font-bold divide-x divide-x-reverse divide-[#5b733c] text-[11px]'
+      ),
+      humanitiesFarhangianThText: pick('text-emerald-100', 'text-fuchsia-100', 'text-[#eff4e8]'),
+      humanitiesFarhangianTbodyDivide: pick('divide-emerald-100', 'divide-fuchsia-100', 'divide-[#dce6cf]'),
+      humanitiesFarhangianRowDivide: pick('divide-emerald-100', 'divide-fuchsia-100', 'divide-[#dce6cf]'),
+      humanitiesFarhangianStatusRow: pick('bg-emerald-50/70', 'bg-fuchsia-50/60', 'bg-[#eff4e8]/75'),
+      humanitiesFarhangianRowAlt: pick('bg-emerald-50/30', 'bg-fuchsia-50/25', 'bg-[#f7faf2]/50'),
+      humanitiesFarhangianStatusHeader: pick(
+        'bg-emerald-100/90 text-emerald-950',
+        'bg-fuchsia-100/90 text-fuchsia-950',
+        'bg-[#dfe8d2] text-[#283617]'
+      ),
+      humanitiesFarhangianCellActive: pick(
+        'text-emerald-950 bg-emerald-100/70',
+        'text-fuchsia-950 bg-fuchsia-100/70',
+        'text-[#283617] bg-[#e5edd9]/75'
+      ),
     };
   }
 
@@ -6037,7 +6348,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     // ۴. متادیتا
     const rawMeta = isPlainObject(migrated.meta) ? migrated.meta : (isPlainObject(payload.meta) ? payload.meta : {});
     const academicYear = rawMeta.academicYear || payload.academicYear || payload['سال_تحصیلی'] || defaults.meta.academicYear;
-    const theme = (rawMeta.theme === 'pink' || payload.theme === 'pink') ? 'pink' : 'navy';
+    const theme = normalizeThemeName(rawMeta.theme || payload.theme);
 
     const normalized = {
       meta: {
@@ -7164,40 +7475,54 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   // ==================== فرم صفحه ۱: جلد ====================
   function renderCoverEditorHtml() {
-    const currentTheme = (appState.meta && appState.meta.theme === 'pink') ? 'pink' : 'navy';
+    const currentTheme = normalizeThemeName(appState.meta && appState.meta.theme);
 
     return `
       <div class="space-y-5 editor-form-constrained">
         <!-- انتخاب تم رنگی قالب پی‌دی‌اف -->
         <div class="space-y-2">
           <label class="block font-bold text-slate-700 text-xs">تم رنگی قالب پی‌دی‌اف:</label>
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-3 gap-2.5">
             <!-- گزینه ۱: سرمه‌ای -->
             <button 
               type="button" 
-              class="theme-picker-btn relative flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all cursor-pointer text-center ${currentTheme === 'navy' ? 'border-indigo-600 bg-indigo-50/70 shadow-sm ring-2 ring-indigo-500/20' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
+              class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 transition-all cursor-pointer text-center ${currentTheme === 'navy' ? 'border-indigo-600 bg-indigo-50/70 shadow-sm ring-2 ring-indigo-500/20' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
               data-theme="navy"
             >
               <div class="flex items-center gap-1.5 mb-2">
                 <span class="w-5 h-5 rounded-full bg-gradient-to-br from-[#020617] via-[#0b1a3d] to-[#1c1236] border border-amber-400 shadow-2xs shrink-0 inline-block"></span>
                 <span class="w-3.5 h-3.5 rounded-full bg-amber-400 shrink-0 inline-block"></span>
               </div>
-              <div class="font-bold text-xs text-slate-800">سرمه‌ای (کلاسیک)</div>
-              ${currentTheme === 'navy' ? '<span class="absolute top-2 left-2 text-indigo-600 font-bold text-xs">✓</span>' : ''}
+              <div class="font-bold text-[11px] sm:text-xs text-slate-800">سرمه‌ای (کلاسیک)</div>
+              ${currentTheme === 'navy' ? '<span class="absolute top-1.5 left-1.5 text-indigo-600 font-bold text-xs">✓</span>' : ''}
             </button>
 
             <!-- گزینه ۲: صورتی و سرخابی -->
             <button 
               type="button" 
-              class="theme-picker-btn relative flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all cursor-pointer text-center ${currentTheme === 'pink' ? 'border-pink-600 bg-pink-50/70 shadow-sm ring-2 ring-pink-500/20' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
+              class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 transition-all cursor-pointer text-center ${currentTheme === 'pink' ? 'border-pink-600 bg-pink-50/70 shadow-sm ring-2 ring-pink-500/20' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
               data-theme="pink"
             >
               <div class="flex items-center gap-1.5 mb-2">
                 <span class="w-5 h-5 rounded-full bg-[#341228] border border-pink-400 shadow-2xs shrink-0 inline-block"></span>
                 <span class="w-3.5 h-3.5 rounded-full bg-pink-400 shrink-0 inline-block"></span>
               </div>
-              <div class="font-bold text-xs text-slate-800">صورتی و سرخابی</div>
-              ${currentTheme === 'pink' ? '<span class="absolute top-2 left-2 text-pink-600 font-bold text-xs">✓</span>' : ''}
+              <div class="font-bold text-[11px] sm:text-xs text-slate-800">صورتی و سرخابی</div>
+              ${currentTheme === 'pink' ? '<span class="absolute top-1.5 left-1.5 text-pink-600 font-bold text-xs">✓</span>' : ''}
+            </button>
+
+            <!-- گزینه ۳: پاییزی -->
+            <button 
+              type="button" 
+              class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 transition-all cursor-pointer text-center ${currentTheme === 'autumn' ? 'border-[#b45309] bg-[#fdf5e6] shadow-sm ring-2 ring-[#d97706]/25' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
+              data-theme="autumn"
+            >
+              <div class="flex items-center gap-1.5 mb-2">
+                <span class="w-5 h-5 rounded-full bg-gradient-to-br from-[#6b341b] via-[#b33b20] to-[#d98a2b] border border-[#f5d58c] shadow-2xs shrink-0 inline-block"></span>
+                <span class="w-3.5 h-3.5 rounded-full bg-[#f0b429] border border-[#d99316]/40 shrink-0 inline-block"></span>
+              </div>
+              <div class="font-bold text-[11px] sm:text-xs text-slate-800">پاییزی</div>
+              ${currentTheme === 'autumn' ? '<span class="absolute top-1.5 left-1.5 text-[#b45309] font-bold text-xs">✓</span>' : ''}
             </button>
           </div>
         </div>
@@ -7238,15 +7563,20 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
 
     const themeButtons = document.querySelectorAll('.theme-picker-btn');
+    const themeLabels = {
+      navy: 'تم سرمه‌ای (کلاسیک) فعال شد.',
+      pink: 'تم صورتی و سرخابی فعال شد.',
+      autumn: 'تم پاییزی فعال شد.',
+    };
     themeButtons.forEach(btn => {
       btn.addEventListener('click', () => {
-        const selectedTheme = btn.getAttribute('data-theme') || 'navy';
+        const selectedTheme = normalizeThemeName(btn.getAttribute('data-theme'));
         if (appState.meta.theme !== selectedTheme) {
           appState.meta.theme = selectedTheme;
           debouncedSaveToLocalStorage(appState);
           renderEditorPanel();
           renderPreviewPages();
-          showToast(selectedTheme === 'pink' ? 'تم صورتی و سرخابی فعال شد.' : 'تم سرمه‌ای (کلاسیک) فعال شد.', 'info');
+          showToast(themeLabels[selectedTheme] || themeLabels.navy, 'info');
         }
       });
     });
@@ -8331,7 +8661,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
               />
               <span class="text-[11px] font-bold leading-none whitespace-nowrap flex items-center gap-1">
                 <span>🌙</span>
-                <span>روتین شبانه</span>
+                <span>تبدیل پارت آخر به روتین شبانه</span>
               </span>
             </label>
           </div>
@@ -11130,9 +11460,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const container = document.getElementById('pdf-pages-wrapper');
     if (!container || typeof container.querySelectorAll !== 'function') return;
 
-    const themeName = (appState.meta && appState.meta.theme === 'pink') ? 'pink' : 'navy';
+    const themeName = normalizeThemeName(appState.meta && appState.meta.theme);
     container.setAttribute('data-theme', themeName);
-    container.classList.remove('theme-navy', 'theme-pink');
+    container.classList.remove('theme-navy', 'theme-pink', 'theme-autumn');
     container.classList.add(`theme-${themeName}`);
 
     container.innerHTML = `
@@ -11157,8 +11487,108 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   function renderCoverPreviewPage(state) {
     const student = state.student;
     const fullName = getStudentFullName(student);
-    const themeName = (state.meta && state.meta.theme === 'pink') ? 'pink' : 'navy';
+    const themeName = normalizeThemeName(state.meta && state.meta.theme);
     const cfg = getThemeConfig(themeName);
+
+    if (themeName === 'autumn') {
+      return `
+        <div class="a4-page page-cover theme-autumn flex flex-col justify-between ${cfg.coverBg} relative overflow-hidden" id="pdf-page-1">
+          <!-- تصویر زمینه نقاشی پاییزی -->
+          <img src="${AUTUMN_COVER_BG_SRC}" alt="" class="cover-autumn-bg-img" />
+          <div class="cover-autumn-scrim"></div>
+          <!-- قاب حاشیه‌ای بسیار ظریف پیرامون صفحه -->
+          <div class="absolute inset-3 border border-[#fdf6e7]/45 rounded-xl pointer-events-none z-10"></div>
+
+          <!-- چیدمان یکپارچه و فشرده کل اطلاعات در سمت راست تصویر -->
+          <div class="relative z-10 flex-1 flex items-center justify-start px-3">
+            <div class="w-[44%] max-w-[445px]">
+              <div class="${cfg.coverCardBg} rounded-xl p-5 relative overflow-hidden">
+                <!-- کادر درونی کلاسیک کاغذی با خطوط دوگانه و گوشه‌های زینتی -->
+                <div class="cover-autumn-folio-inner absolute inset-[6px] rounded-[9px]"></div>
+                <span class="absolute top-2.5 right-2.5 text-[9px] text-[#9a6636]/70 leading-none pointer-events-none">✦</span>
+                <span class="absolute top-2.5 left-2.5 text-[9px] text-[#9a6636]/70 leading-none pointer-events-none">✦</span>
+                <span class="absolute bottom-2.5 right-2.5 text-[9px] text-[#9a6636]/70 leading-none pointer-events-none">✦</span>
+                <span class="absolute bottom-2.5 left-2.5 text-[9px] text-[#9a6636]/70 leading-none pointer-events-none">✦</span>
+
+                <div class="relative z-10">
+                  <!-- لوگوی آکادمی در بالای برگ کاغذی -->
+                  <div class="flex items-center justify-center pb-2.5">
+                    <img
+                      src="${LIGHT_LOGO_SRC}"
+                      alt="آکادمی مشاوره دکتر فروتن کیا"
+                      class="h-14 w-auto object-contain"
+                    />
+                  </div>
+
+                  <!-- خط جداکننده هنری -->
+                  <div class="flex items-center gap-2 my-1">
+                    <div class="h-px flex-1 ${cfg.coverDivider}"></div>
+                    <span class="text-[9px] ${cfg.coverCardDiamond} leading-none">◆</span>
+                    <div class="h-px flex-1 ${cfg.coverDivider}"></div>
+                  </div>
+
+                  <!-- عنوان اصلی، شماره هفته و سال تحصیلی یکپارچه -->
+                  <div class="text-center py-2">
+                    <span class="font-peyda text-[10.5px] font-bold ${cfg.coverCardSubtitle} tracking-wide block mb-0.5">
+                      دفترچه اختصاصی برنامه‌ریزی
+                    </span>
+                    <h1 class="font-peyda text-[26px] font-bold ${cfg.coverTitle} leading-tight">
+                      برنامه مطالعاتی
+                    </h1>
+                    <div class="cover-academic-pill inline-flex items-center justify-center gap-2 px-3 py-1 rounded-full border ${cfg.coverPill} text-[10.5px] font-bold mt-2 shadow-2xs">
+                      <span class="${cfg.coverSubtitle} font-bold">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
+                      <span class="text-[#b08756]">•</span>
+                      <span class="text-[#6d4829] font-normal">سال تحصیلی:</span>
+                      <span class="text-[#3b1d0d] font-bold tracking-wide">${sanitizeHtml(toPersianDigits(state.meta.academicYear))}</span>
+                    </div>
+                  </div>
+
+                  <!-- باکس نام دانش‌آموز با حس کلاسیک کارت کتابخانه -->
+                  <div class="border-r-4 ${cfg.coverNameBorder} bg-[#f5ead4]/85 border border-[#dec7a1] rounded-lg px-3.5 py-2 my-2 shadow-2xs">
+                    <span class="text-[10px] font-bold text-[#7c5333] block mb-0.5">دانش‌آموز:</span>
+                    <div class="font-peyda text-xl font-bold text-[#3b1d0d] text-right truncate" title="${sanitizeHtml(fullName) || 'نام و نام خانوادگی'}">
+                      ${sanitizeHtml(fullName) || 'نام و نام خانوادگی'}
+                    </div>
+                  </div>
+
+                  <!-- جدول فشرده ۲×۲ مشخصات با رنگ‌های متنوع پاییزی -->
+                  <div class="grid grid-cols-2 gap-2 pt-1.5 text-xs">
+                    <div class="${cfg.coverFieldCard} px-2.5 py-2 rounded-lg border shadow-2xs">
+                      <span class="block text-[9.5px] font-bold mb-0.5">رشته تحصیلی:</span>
+                      <strong class="${cfg.coverFieldText} font-bold block text-[11px] truncate" title="${sanitizeHtml(toPersianDigits(student.fieldOfStudy)) || '-'}">${sanitizeHtml(toPersianDigits(student.fieldOfStudy)) || '-'}</strong>
+                    </div>
+                    <div class="${cfg.coverCounselorCard} px-2.5 py-2 rounded-lg border shadow-2xs">
+                      <span class="block text-[9.5px] font-bold mb-0.5">مشاور:</span>
+                      <strong class="${cfg.coverCounselorText} font-bold block text-[11px] truncate" title="${sanitizeHtml(student.counselorName || '-')}">${sanitizeHtml(student.counselorName || '-')}</strong>
+                    </div>
+                    <div class="${cfg.coverTimeframeCard} px-2.5 py-2 rounded-lg border shadow-2xs">
+                      <span class="block text-[9.5px] font-bold mb-0.5">بازه زمانی:</span>
+                      <strong class="${cfg.coverTimeframeText} font-bold block text-[11px] truncate" title="${sanitizeHtml(toPersianDigits(student.timeframe)) || '-'}">${sanitizeHtml(toPersianDigits(student.timeframe)) || '-'}</strong>
+                    </div>
+                    <div class="${cfg.coverSchoolCard} px-2.5 py-2 rounded-lg border shadow-2xs">
+                      <span class="block text-[9.5px] font-bold mb-0.5">نام مدرسه:</span>
+                      <strong class="${cfg.coverSchoolText} font-bold block text-[11px] truncate" title="${student.schoolName ? sanitizeHtml(toPersianDigits(student.schoolName)) : '-'}">${student.schoolName ? sanitizeHtml(toPersianDigits(student.schoolName)) : '-'}</strong>
+                    </div>
+                  </div>
+
+                  <!-- امضای کلاسیک پایین صفحه جلد -->
+                  <div class="pt-2.5 mt-2.5 border-t border-[#d8be98]/70 flex items-center justify-between text-[9.5px]">
+                    <span class="text-[#7c5333] font-bold flex items-center gap-1">
+                      <span class="${cfg.coverCardDiamond} text-[8px]">◆</span>
+                      آکادمی مشاوره دکتر فروتن کیا
+                    </span>
+                    <span class="${cfg.coverCardBrand} font-mono font-bold tracking-wider">DR. FOROUTAN KIA</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- خط زینتی پایین صفحه ۱ -->
+          <div class="cover-bottom-bar absolute bottom-0 left-0 right-0 h-[4px] z-50 pointer-events-none" style="${cfg.coverBottomBar} -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;"></div>
+        </div>
+      `;
+    }
 
     return `
       <div class="a4-page page-cover theme-${themeName} flex flex-col justify-between ${cfg.coverBg} text-white relative overflow-hidden" id="pdf-page-1">
@@ -11394,7 +11824,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const dayColWidthStyle = 'width: 92px;';
     const student = state.student;
     const fullName = getStudentFullName(student) || '-';
-    const themeName = (state.meta && state.meta.theme === 'pink') ? 'pink' : 'navy';
+    const themeName = normalizeThemeName(state.meta && state.meta.theme);
     const cfg = getThemeConfig(themeName);
     const tdPaddingClass = rowCount >= 8 ? 'p-0.5' : 'p-1';
     const cardPaddingClass = rowCount >= 8 ? 'px-1.5 py-1.5' : 'px-2 py-1.5';
@@ -11428,20 +11858,20 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             </div>
           </div>
           <div class="flex items-center gap-1.5 text-xs">
-            <div class="page-header-pill px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-950 flex items-center gap-1.5 shadow-2xs">
-              <span class="font-bold text-blue-700 text-[10px]">دانش‌آموز:</span>
+            <div class="page-header-pill px-2.5 py-1 rounded-lg border ${cfg.plannerHeaderPills.student.wrap} flex items-center gap-1.5 shadow-2xs">
+              <span class="font-bold ${cfg.plannerHeaderPills.student.label} text-[10px]">دانش‌آموز:</span>
               <span class="font-bold text-xs">${sanitizeHtml(fullName)}</span>
             </div>
-            <div class="page-header-pill px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-950 flex items-center gap-1.5 shadow-2xs">
-              <span class="font-bold text-emerald-700 text-[10px]">رشته:</span>
+            <div class="page-header-pill px-2.5 py-1 rounded-lg border ${cfg.plannerHeaderPills.field.wrap} flex items-center gap-1.5 shadow-2xs">
+              <span class="font-bold ${cfg.plannerHeaderPills.field.label} text-[10px]">رشته:</span>
               <span class="font-bold text-xs">${sanitizeHtml(toPersianDigits(student.fieldOfStudy)) || '-'}</span>
             </div>
-            <div class="page-header-pill px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 text-purple-950 flex items-center gap-1.5 shadow-2xs">
-              <span class="font-bold text-purple-700 text-[10px]">بازه زمانی:</span>
+            <div class="page-header-pill px-2.5 py-1 rounded-lg border ${cfg.plannerHeaderPills.timeframe.wrap} flex items-center gap-1.5 shadow-2xs">
+              <span class="font-bold ${cfg.plannerHeaderPills.timeframe.label} text-[10px]">بازه زمانی:</span>
               <span class="font-bold text-xs">${sanitizeHtml(toPersianDigits(student.timeframe)) || '-'}</span>
             </div>
-            <div class="page-header-pill px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-950 flex items-center gap-1.5 shadow-2xs">
-              <span class="font-bold text-amber-800 text-[10px]">مشاور:</span>
+            <div class="page-header-pill px-2.5 py-1 rounded-lg border ${cfg.plannerHeaderPills.counselor.wrap} flex items-center gap-1.5 shadow-2xs">
+              <span class="font-bold ${cfg.plannerHeaderPills.counselor.label} text-[10px]">مشاور:</span>
               <span class="font-bold text-xs">${sanitizeHtml(student.counselorName || '-')}</span>
             </div>
           </div>
@@ -11465,7 +11895,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                   return `
                     <th class="${thClass}">
                       <div class="text-xs font-bold tracking-wide text-white flex items-center justify-center gap-1">
-                        ${isNight ? '<span class="text-amber-300 text-xs shrink-0">🌙</span>' : ''}
+                        ${isNight ? `<span class="${cfg.plannerNightMoon} text-xs shrink-0">🌙</span>` : ''}
                         <span class="text-white">${title}</span>
                       </div>
                     </th>
@@ -11473,13 +11903,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                 }).join('')}
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-200">
+            <tbody class="divide-y ${cfg.plannerTableDivide}">
               ${pageDays.map((d) => {
-                const theme = getDayTheme(d);
+                const theme = getDayTheme(d, themeName);
                 return `
-                  <tr class="${theme.rowBg} divide-x divide-x-reverse divide-slate-200" data-day="${d.key}">
+                  <tr class="${theme.rowBg} divide-x divide-x-reverse ${cfg.plannerTableDivide}" data-day="${d.key}">
                     <!-- ستون اول: روزهای هفته به ترتیب اصلی با نشان رنگی اختصاصی -->
-                    <td class="text-center font-bold text-slate-800 bg-slate-100/90 py-1.5 px-2 align-middle">
+                    <td class="text-center font-bold text-slate-800 ${cfg.plannerDayColCellBg} py-1.5 px-2 align-middle">
                       <div class="flex flex-col items-center justify-center gap-1">
                         <span class="day-badge-pill inline-block px-3.5 py-1.5 rounded-xl ${theme.badge} font-bold text-xs shadow-xs tracking-wide" title="${sanitizeHtml(d.label)}">
                           ${d.baseLabel || d.label}
@@ -11500,7 +11930,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                         : `${theme.cardBg} border ${theme.border} shadow-2xs`;
                       const testBadgeClass = (isNight && hasTests)
                         ? cfg.plannerNightTestBadge
-                        : (hasTests ? `bg-white border ${theme.testBadge} font-bold` : '');
+                        : (hasTests ? `${cfg.isAutumn ? '' : 'bg-white '}border ${theme.testBadge} font-bold` : '');
 
                       return `
                         <td class="${tdPaddingClass} align-middle">
@@ -11776,7 +12206,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         ${notes.map((note, idx) => {
           const colSpanClass = '';
           return `
-            <div class="${colSpanClass} counselor-note-card flex items-start gap-2.5 ${paddingClass} rounded-lg bg-white border ${cfg.noteCardBorder} shadow-2xs transition">
+            <div class="${colSpanClass} counselor-note-card flex items-start gap-2.5 ${paddingClass} rounded-lg ${cfg.noteCardBg} border ${cfg.noteCardBorder} shadow-2xs transition">
               <span class="counselor-note-num w-5 h-5 rounded-md ${cfg.noteCardNum} border text-[10px] font-bold shrink-0 mt-0.5" dir="ltr">${toPersianDigits(startOffset + idx + 1)}</span>
               <p class="${fontClass} font-medium text-slate-800 flex-1 min-w-0 break-words [overflow-wrap:anywhere]">
                 ${sanitizeHtml(toPersianDigits(note, true))}
@@ -11792,8 +12222,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const s = (state && state.student) || {};
     const student = s;
     const fullName = getStudentFullName(s);
-    const themeName = (state.meta && state.meta.theme === 'pink') ? 'pink' : 'navy';
+    const themeName = normalizeThemeName(state.meta && state.meta.theme);
     const cfg = getThemeConfig(themeName);
+    const dc = cfg.dossierCards;
     const pages = partitionStudentNotes(s.extraNotes || '', (pageIdx) => getStudentPageBudget(pageIdx));
     const totalStudentPages = pages.length;
     let noteOffset = 0;
@@ -11823,84 +12254,84 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             <!-- شبکه کارت‌های مشخصات ۱۲ ستونه با رنگ‌های زنده و خالص -->
             <div class="grid grid-cols-12 gap-2.5 mb-3 shrink-0">
               <!-- ۱. نام و نام خانوادگی (۳ ستون) -->
-              <div class="col-span-3 p-2.5 rounded-lg border border-sky-300 bg-sky-50/70 shadow-2xs min-h-[58px] flex flex-col justify-between">
-                <div class="dossier-card-label text-[10.5px] text-sky-800 font-bold mb-0.5 flex items-center gap-1.5">
-                  <span class="w-1.5 h-1.5 rounded-xs bg-sky-600 shrink-0"></span>
+              <div class="col-span-3 p-2.5 rounded-lg border ${dc.fullName.wrap} shadow-2xs min-h-[58px] flex flex-col justify-between">
+                <div class="dossier-card-label text-[10.5px] ${dc.fullName.label} font-bold mb-0.5 flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-xs ${dc.fullName.dot} shrink-0"></span>
                   نام و نام خانوادگی:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold text-sky-950 truncate" title="${sanitizeHtml(fullName)}">${sanitizeHtml(fullName) || '-'}</div>
+                <div class="dossier-card-value text-[13px] font-bold ${dc.fullName.value} truncate" title="${sanitizeHtml(fullName)}">${sanitizeHtml(fullName) || '-'}</div>
               </div>
 
               <!-- ۲. رشته تحصیلی (۲ ستون) -->
-              <div class="col-span-2 p-2.5 rounded-lg border border-emerald-300 bg-emerald-50/70 shadow-2xs min-h-[58px] flex flex-col justify-between">
-                <div class="dossier-card-label text-[10.5px] text-emerald-800 font-bold mb-0.5 flex items-center gap-1.5">
-                  <span class="w-1.5 h-1.5 rounded-xs bg-emerald-600 shrink-0"></span>
+              <div class="col-span-2 p-2.5 rounded-lg border ${dc.fieldOfStudy.wrap} shadow-2xs min-h-[58px] flex flex-col justify-between">
+                <div class="dossier-card-label text-[10.5px] ${dc.fieldOfStudy.label} font-bold mb-0.5 flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-xs ${dc.fieldOfStudy.dot} shrink-0"></span>
                   رشته تحصیلی:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold text-emerald-950 truncate">${sanitizeHtml(toPersianDigits(s.fieldOfStudy)) || '-'}</div>
+                <div class="dossier-card-value text-[13px] font-bold ${dc.fieldOfStudy.value} truncate">${sanitizeHtml(toPersianDigits(s.fieldOfStudy)) || '-'}</div>
               </div>
 
               <!-- ۳. نام مدرسه (۳ ستون) -->
-              <div class="col-span-3 p-2.5 rounded-lg border border-purple-300 bg-purple-50/70 shadow-2xs min-h-[58px] flex flex-col justify-between">
-                <div class="dossier-card-label text-[10.5px] text-purple-800 font-bold mb-0.5 flex items-center gap-1.5">
-                  <span class="w-1.5 h-1.5 rounded-xs bg-purple-600 shrink-0"></span>
+              <div class="col-span-3 p-2.5 rounded-lg border ${dc.schoolName.wrap} shadow-2xs min-h-[58px] flex flex-col justify-between">
+                <div class="dossier-card-label text-[10.5px] ${dc.schoolName.label} font-bold mb-0.5 flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-xs ${dc.schoolName.dot} shrink-0"></span>
                   نام مدرسه:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold text-purple-950 truncate" title="${s.schoolName ? sanitizeHtml(toPersianDigits(s.schoolName)) : '-'}">${s.schoolName ? sanitizeHtml(toPersianDigits(s.schoolName)) : '-'}</div>
+                <div class="dossier-card-value text-[13px] font-bold ${dc.schoolName.value} truncate" title="${s.schoolName ? sanitizeHtml(toPersianDigits(s.schoolName)) : '-'}">${s.schoolName ? sanitizeHtml(toPersianDigits(s.schoolName)) : '-'}</div>
               </div>
 
               <!-- ۴. هفته (۲ ستون) -->
-              <div class="col-span-2 p-2.5 rounded-lg border border-amber-300 bg-amber-50/70 shadow-2xs min-h-[58px] flex flex-col justify-between">
-                <div class="dossier-card-label text-[10.5px] text-amber-800 font-bold mb-0.5 flex items-center gap-1.5">
-                  <span class="w-1.5 h-1.5 rounded-xs bg-amber-600 shrink-0"></span>
+              <div class="col-span-2 p-2.5 rounded-lg border ${dc.weeksPassed.wrap} shadow-2xs min-h-[58px] flex flex-col justify-between">
+                <div class="dossier-card-label text-[10.5px] ${dc.weeksPassed.label} font-bold mb-0.5 flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-xs ${dc.weeksPassed.dot} shrink-0"></span>
                   هفته:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold text-amber-950">${sanitizeHtml(formatWeekDisplay(s.weeksPassed))}</div>
+                <div class="dossier-card-value text-[13px] font-bold ${dc.weeksPassed.value}">${sanitizeHtml(formatWeekDisplay(s.weeksPassed))}</div>
               </div>
 
               <!-- ۵. شماره تماس (۲ ستون) -->
-              <div class="col-span-2 p-2.5 rounded-lg border border-cyan-300 bg-cyan-50/70 shadow-2xs min-h-[58px] flex flex-col justify-between">
-                <div class="dossier-card-label text-[10.5px] text-cyan-800 font-bold mb-0.5 flex items-center gap-1.5">
-                  <span class="w-1.5 h-1.5 rounded-xs bg-cyan-600 shrink-0"></span>
+              <div class="col-span-2 p-2.5 rounded-lg border ${dc.phone.wrap} shadow-2xs min-h-[58px] flex flex-col justify-between">
+                <div class="dossier-card-label text-[10.5px] ${dc.phone.label} font-bold mb-0.5 flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-xs ${dc.phone.dot} shrink-0"></span>
                   شماره تماس:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold text-cyan-950">${s.phone ? sanitizeHtml(toPersianDigits(s.phone)) : '-'}</div>
+                <div class="dossier-card-value text-[13px] font-bold ${dc.phone.value}">${s.phone ? sanitizeHtml(toPersianDigits(s.phone)) : '-'}</div>
               </div>
 
               <!-- ۶. مشاور ناظر (۳ ستون) -->
-              <div class="col-span-3 p-2.5 rounded-lg border border-indigo-300 bg-indigo-50/70 shadow-2xs min-h-[58px] flex flex-col justify-between">
-                <div class="dossier-card-label text-[10.5px] text-indigo-800 font-bold mb-0.5 flex items-center gap-1.5">
-                  <span class="w-1.5 h-1.5 rounded-xs bg-indigo-600 shrink-0"></span>
+              <div class="col-span-3 p-2.5 rounded-lg border ${dc.supervisorCounselor.wrap} shadow-2xs min-h-[58px] flex flex-col justify-between">
+                <div class="dossier-card-label text-[10.5px] ${dc.supervisorCounselor.label} font-bold mb-0.5 flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-xs ${dc.supervisorCounselor.dot} shrink-0"></span>
                   مشاور ناظر:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold text-indigo-950 truncate" title="${sanitizeHtml(s.supervisorCounselor || '')}">${sanitizeHtml(s.supervisorCounselor) || '-'}</div>
+                <div class="dossier-card-value text-[13px] font-bold ${dc.supervisorCounselor.value} truncate" title="${sanitizeHtml(s.supervisorCounselor || '')}">${sanitizeHtml(s.supervisorCounselor) || '-'}</div>
               </div>
 
               <!-- ۷. مشاور (۳ ستون) -->
-              <div class="col-span-3 p-2.5 rounded-lg border border-amber-300 bg-amber-50/70 shadow-2xs min-h-[58px] flex flex-col justify-between">
-                <div class="dossier-card-label text-[10.5px] text-amber-800 font-bold mb-0.5 flex items-center gap-1.5">
-                  <span class="w-1.5 h-1.5 rounded-xs bg-amber-600 shrink-0"></span>
+              <div class="col-span-3 p-2.5 rounded-lg border ${dc.counselorName.wrap} shadow-2xs min-h-[58px] flex flex-col justify-between">
+                <div class="dossier-card-label text-[10.5px] ${dc.counselorName.label} font-bold mb-0.5 flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-xs ${dc.counselorName.dot} shrink-0"></span>
                   مشاور:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold text-amber-950 truncate" title="${sanitizeHtml(s.counselorName || '')}">${sanitizeHtml(s.counselorName) || '-'}</div>
+                <div class="dossier-card-value text-[13px] font-bold ${dc.counselorName.value} truncate" title="${sanitizeHtml(s.counselorName || '')}">${sanitizeHtml(s.counselorName) || '-'}</div>
               </div>
 
               <!-- ۸. آزمون‌های آزمایشی (۳ ستون) -->
-              <div class="col-span-3 p-2.5 rounded-lg border border-rose-300 bg-rose-50/70 shadow-2xs min-h-[58px] flex flex-col justify-between">
-                <div class="dossier-card-label text-[10.5px] text-rose-800 font-bold mb-0.5 flex items-center gap-1.5">
-                  <span class="w-1.5 h-1.5 rounded-xs bg-rose-600 shrink-0"></span>
+              <div class="col-span-3 p-2.5 rounded-lg border ${dc.exams.wrap} shadow-2xs min-h-[58px] flex flex-col justify-between">
+                <div class="dossier-card-label text-[10.5px] ${dc.exams.label} font-bold mb-0.5 flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-xs ${dc.exams.dot} shrink-0"></span>
                   آزمون‌های آزمایشی:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold text-rose-950 truncate" title="${s.exams ? sanitizeHtml(toPersianDigits(s.exams)) : '-'}">${s.exams ? sanitizeHtml(toPersianDigits(s.exams)) : '-'}</div>
+                <div class="dossier-card-value text-[13px] font-bold ${dc.exams.value} truncate" title="${s.exams ? sanitizeHtml(toPersianDigits(s.exams)) : '-'}">${s.exams ? sanitizeHtml(toPersianDigits(s.exams)) : '-'}</div>
               </div>
 
               <!-- ۹. بازه زمانی (۳ ستون) -->
-              <div class="col-span-3 p-2.5 rounded-lg border border-fuchsia-300 bg-fuchsia-50/70 shadow-2xs min-h-[58px] flex flex-col justify-between">
-                <div class="dossier-card-label text-[10.5px] text-fuchsia-800 font-bold mb-0.5 flex items-center gap-1.5">
-                  <span class="w-1.5 h-1.5 rounded-xs bg-fuchsia-600 shrink-0"></span>
+              <div class="col-span-3 p-2.5 rounded-lg border ${dc.timeframe.wrap} shadow-2xs min-h-[58px] flex flex-col justify-between">
+                <div class="dossier-card-label text-[10.5px] ${dc.timeframe.label} font-bold mb-0.5 flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-xs ${dc.timeframe.dot} shrink-0"></span>
                   بازه زمانی:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold text-fuchsia-950 truncate" title="${sanitizeHtml(toPersianDigits(s.timeframe)) || '-'}">${sanitizeHtml(toPersianDigits(s.timeframe)) || '-'}</div>
+                <div class="dossier-card-value text-[13px] font-bold ${dc.timeframe.value} truncate" title="${sanitizeHtml(toPersianDigits(s.timeframe)) || '-'}">${sanitizeHtml(toPersianDigits(s.timeframe)) || '-'}</div>
               </div>
             </div>
 
@@ -11928,9 +12359,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                 </div>
               </div>
               <div class="flex items-center gap-2 text-xs">
-                <span class="page-header-meta-pill text-[10.5px] font-bold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName) || '-'}</strong></span>
-                <span class="page-header-meta-pill text-[10px] font-bold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md">مشاور: <strong class="${cfg.pagePillText}">${sanitizeHtml(s.counselorName) || '-'}</strong></span>
-                <span class="page-header-meta-pill text-[9.5px] font-bold bg-amber-50 text-amber-900 border border-amber-200 px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(s.weeksPassed))}</span>
+                <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName) || '-'}</strong></span>
+                <span class="page-header-meta-pill text-[10px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">مشاور: <strong class="${cfg.pagePillText}">${sanitizeHtml(s.counselorName) || '-'}</strong></span>
+                <span class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(s.weeksPassed))}</span>
               </div>
             </div>
 
@@ -12211,9 +12642,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function renderVideoClassesTableHtml(rows, cfg, isAttached = false) {
-    const titleClass = cfg.isPink
-      ? 'bg-rose-50 text-rose-950 border-rose-200'
-      : 'bg-indigo-50 text-indigo-950 border-indigo-200';
+    const titleClass = cfg.videoClassesTitleBar;
     return `
       <!-- جدول اختیاری پیشروی کلاس‌ها و منابع -->
       <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs video-classes-block ${isAttached ? 'mt-3' : ''}">
@@ -12228,14 +12657,14 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
               <th class="py-2 px-1.5 w-[55%] text-center ${cfg.reportTheadThText} font-bold text-[11px]">پیشروی کلاس</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-200">
+          <tbody class="divide-y ${cfg.reportTableDivide}">
             ${rows.map((row, index) => {
               const subject = row && row.subject ? row.subject : '';
               const source = row && row.source ? row.source : '';
               const progress = row && row.progress ? row.progress : '';
-              const rowBg = index % 2 === 0 ? 'bg-white' : 'bg-slate-50/70';
+              const rowBg = index % 2 === 0 ? 'bg-white' : cfg.reportRowAlt;
               return `
-                <tr class="${rowBg} divide-x divide-x-reverse divide-slate-200 text-[11px] leading-snug">
+                <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} text-[11px] leading-snug">
                   <td class="py-1.5 px-1.5 font-bold ${cfg.reportBookName} break-words text-right">${subject ? sanitizeHtml(toPersianDigits(subject)).replace(/\r?\n/g, '<br>') : '-'}</td>
                   <td class="py-1.5 px-1.5 text-slate-700 font-medium break-words text-right">${source ? sanitizeHtml(toPersianDigits(source)).replace(/\r?\n/g, '<br>') : '-'}</td>
                   <td class="py-1.5 px-1.5 text-slate-700 font-medium break-words text-right">${progress ? sanitizeHtml(toPersianDigits(progress)).replace(/\r?\n/g, '<br>') : '-'}</td>
@@ -12275,8 +12704,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
               </div>
             </div>
             <div class="flex items-center gap-2 text-xs">
-              <span class="page-header-meta-pill text-[10.5px] font-bold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
-              <span class="page-header-meta-pill text-[9.5px] font-bold bg-amber-50 text-amber-900 border border-amber-200 px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
+              <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
+              <span class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
             </div>
           </div>
 
@@ -12301,26 +12730,26 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     let theadClass = cfg.humanitiesG10Thead;
     let thTextClass = cfg.humanitiesG10ThText;
     let title = 'پایه دهم';
-    let getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesStatusRow : (rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/65');
-    let getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesStatusHeader : 'bg-slate-100/90 text-slate-700';
-    let getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesStatusCell + ' bg-amber-50/60 text-[11.5px]') : 'text-slate-300 font-normal';
+    let getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesStatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
+    let getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesStatusHeader : cfg.reportRowLabelBg;
+    let getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesStatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
     let colWidth = 'w-[11.25%]'; // ۸ درس دهم: ۸ × ۱۱.۲۵ = ۹۰٪ + ۱۰٪ عنوان
 
     if (gradeKey === 'grade11') {
       theadClass = cfg.humanitiesG11Thead;
       thTextClass = cfg.humanitiesG11ThText;
       title = 'پایه یازدهم';
-      getStatusRowBg = (isStatus, rIdx) => isStatus ? 'bg-purple-50/40' : (rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/65');
-      getHeaderBg = (isStatus) => isStatus ? 'bg-purple-100/85 text-purple-950' : 'bg-slate-100/90 text-slate-700';
-      getCellTextClass = (hasVal) => hasVal ? 'text-purple-950 bg-amber-50/60 text-[11.5px]' : 'text-slate-300 font-normal';
+      getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesG11StatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
+      getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesG11StatusHeader : cfg.reportRowLabelBg;
+      getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesG11StatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
       colWidth = 'w-[10%]'; // ۹ درس یازدهم: ۹ × ۱۰ = ۹۰٪ + ۱۰٪ عنوان
     } else if (gradeKey === 'grade12') {
       theadClass = cfg.humanitiesG12Thead;
       thTextClass = cfg.humanitiesG12ThText;
       title = 'پایه دوازدهم';
-      getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesG12StatusRow : (rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/65');
-      getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesG12StatusHeader : 'bg-slate-100/90 text-slate-700';
-      getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesG12StatusCell + ' bg-amber-50/60 text-[11.5px]') : 'text-slate-300 font-normal';
+      getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesG12StatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
+      getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesG12StatusHeader : cfg.reportRowLabelBg;
+      getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesG12StatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
       colWidth = 'w-[9%]'; // ۱۰ درس دوازدهم: ۱۰ × ۹ = ۹۰٪ + ۱۰٪ عنوان
     }
 
@@ -12337,13 +12766,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             `).join('')}
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-200">
+        <tbody class="divide-y ${cfg.reportTableDivide}">
           ${PROGRESS_ROWS.map((row, rIdx) => {
             const isStatus = row.key === 'status';
             const rowBg = getStatusRowBg(isStatus, rIdx);
             const headerBg = getHeaderBg(isStatus);
             return `
-              <tr class="${rowBg} divide-x divide-x-reverse divide-slate-200 text-[11px] leading-snug">
+              <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} text-[11px] leading-snug">
                 <td class="py-1.5 px-1 w-[10%] font-bold ${headerBg}">${row.label}</td>
                 ${subjects.map(s => {
                   const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
@@ -12362,7 +12791,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (!gradesToRender || gradesToRender.length === 0) return '';
     return `
       <!-- جدول پیشروی تجربی -->
-      <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs mb-3.5 divide-y divide-slate-200">
+      <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs mb-3.5 divide-y ${cfg.reportTableDivide}">
         ${gradesToRender.map(g => renderTajrobiGradeSection(g, progress, cfg)).join('')}
       </div>
     `;
@@ -12388,7 +12817,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
               ${PROGRESS_ROWS.map((row, rIdx) => {
                 const isStatus = row.key === 'status';
                 const rowBg = isStatus ? cfg.humanitiesFarhangianStatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.humanitiesFarhangianRowAlt);
-                const headerBg = isStatus ? cfg.humanitiesFarhangianStatusHeader : 'bg-slate-100/90 text-slate-700';
+                const headerBg = isStatus ? cfg.humanitiesFarhangianStatusHeader : cfg.reportRowLabelBg;
                 return `
                   <tr class="${rowBg} divide-x divide-x-reverse ${cfg.humanitiesFarhangianRowDivide} text-[11px] leading-snug">
                     <td class="py-2 px-1.5 font-bold ${headerBg}">${row.label}</td>
@@ -12411,7 +12840,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const student = state.student || {};
     const fullName = getStudentFullName(student) || '-';
     const progress = (state.report && state.report.tajrobiProgress) || getInitialTajrobiProgress();
-    const themeName = (state.meta && state.meta.theme === 'pink') ? 'pink' : 'navy';
+    const themeName = normalizeThemeName(state.meta && state.meta.theme);
     const cfg = getThemeConfig(themeName);
     const basePages = partitionTajrobiReport(progress, humanitiesPageBudget, isFarhangianEnabled(state));
     const pages = buildStreamReportPagesWithVideoClasses(state, basePages);
@@ -12448,8 +12877,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                 </div>
               </div>
               <div class="flex items-center gap-2 text-xs">
-                <span class="page-header-meta-pill text-[10.5px] font-bold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
-                <span class="page-header-meta-pill text-[9.5px] font-bold bg-amber-50 text-amber-900 border border-amber-200 px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
+                <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
+                <span class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
               </div>
             </div>
 
@@ -12489,26 +12918,26 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     let theadClass = cfg.humanitiesG10Thead;
     let thTextClass = cfg.humanitiesG10ThText;
     let title = 'پایه دهم';
-    let getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesStatusRow : (rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/65');
-    let getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesStatusHeader : 'bg-slate-100/90 text-slate-700';
-    let getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesStatusCell + ' bg-amber-50/60 text-[11.5px]') : 'text-slate-300 font-normal';
+    let getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesStatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
+    let getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesStatusHeader : cfg.reportRowLabelBg;
+    let getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesStatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
     let colWidth = 'w-[11.25%]'; // ۸ درس دهم: ۸ × ۱۱.۲۵ = ۹۰٪ + ۱۰٪ عنوان
 
     if (gradeKey === 'grade11') {
       theadClass = cfg.humanitiesG11Thead;
       thTextClass = cfg.humanitiesG11ThText;
       title = 'پایه یازدهم';
-      getStatusRowBg = (isStatus, rIdx) => isStatus ? 'bg-purple-50/40' : (rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/65');
-      getHeaderBg = (isStatus) => isStatus ? 'bg-purple-100/85 text-purple-950' : 'bg-slate-100/90 text-slate-700';
-      getCellTextClass = (hasVal) => hasVal ? 'text-purple-950 bg-amber-50/60 text-[11.5px]' : 'text-slate-300 font-normal';
+      getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesG11StatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
+      getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesG11StatusHeader : cfg.reportRowLabelBg;
+      getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesG11StatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
       colWidth = 'w-[9%]'; // ۱۰ درس یازدهم: ۱۰ × ۹ = ۹۰٪ + ۱۰٪ عنوان
     } else if (gradeKey === 'grade12') {
       theadClass = cfg.humanitiesG12Thead;
       thTextClass = cfg.humanitiesG12ThText;
       title = 'پایه دوازدهم';
-      getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesG12StatusRow : (rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/65');
-      getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesG12StatusHeader : 'bg-slate-100/90 text-slate-700';
-      getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesG12StatusCell + ' bg-amber-50/60 text-[11.5px]') : 'text-slate-300 font-normal';
+      getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesG12StatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
+      getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesG12StatusHeader : cfg.reportRowLabelBg;
+      getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesG12StatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
       colWidth = 'w-[8.18%]'; // ۱۱ درس دوازدهم: ۱۱ × ۸.۱۸ = ۸۹.۹۸٪ + ۱۰٪ عنوان
     }
 
@@ -12525,13 +12954,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             `).join('')}
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-200">
+        <tbody class="divide-y ${cfg.reportTableDivide}">
           ${PROGRESS_ROWS.map((row, rIdx) => {
             const isStatus = row.key === 'status';
             const rowBg = getStatusRowBg(isStatus, rIdx);
             const headerBg = getHeaderBg(isStatus);
             return `
-              <tr class="${rowBg} divide-x divide-x-reverse divide-slate-200 text-[11px] leading-snug">
+              <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} text-[11px] leading-snug">
                 <td class="py-1.5 px-1 w-[10%] font-bold ${headerBg}">${row.label}</td>
                 ${subjects.map(s => {
                   const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
@@ -12550,7 +12979,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (!gradesToRender || gradesToRender.length === 0) return '';
     return `
       <!-- جدول پیشروی ریاضی و فیزیک -->
-      <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs mb-3.5 divide-y divide-slate-200">
+      <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs mb-3.5 divide-y ${cfg.reportTableDivide}">
         ${gradesToRender.map(g => renderRiyaziGradeSection(g, progress, cfg)).join('')}
       </div>
     `;
@@ -12576,7 +13005,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
               ${PROGRESS_ROWS.map((row, rIdx) => {
                 const isStatus = row.key === 'status';
                 const rowBg = isStatus ? cfg.humanitiesFarhangianStatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.humanitiesFarhangianRowAlt);
-                const headerBg = isStatus ? cfg.humanitiesFarhangianStatusHeader : 'bg-slate-100/90 text-slate-700';
+                const headerBg = isStatus ? cfg.humanitiesFarhangianStatusHeader : cfg.reportRowLabelBg;
                 return `
                   <tr class="${rowBg} divide-x divide-x-reverse ${cfg.humanitiesFarhangianRowDivide} text-[11px] leading-snug">
                     <td class="py-2 px-1.5 font-bold ${headerBg}">${row.label}</td>
@@ -12599,7 +13028,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const student = state.student || {};
     const fullName = getStudentFullName(student) || '-';
     const progress = (state.report && state.report.riyaziProgress) || getInitialRiyaziProgress();
-    const themeName = (state.meta && state.meta.theme === 'pink') ? 'pink' : 'navy';
+    const themeName = normalizeThemeName(state.meta && state.meta.theme);
     const cfg = getThemeConfig(themeName);
     const basePages = partitionRiyaziReport(progress, humanitiesPageBudget, isFarhangianEnabled(state));
     const pages = buildStreamReportPagesWithVideoClasses(state, basePages);
@@ -12636,8 +13065,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                 </div>
               </div>
               <div class="flex items-center gap-2 text-xs">
-                <span class="page-header-meta-pill text-[10.5px] font-bold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
-                <span class="page-header-meta-pill text-[9.5px] font-bold bg-amber-50 text-amber-900 border border-amber-200 px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
+                <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
+                <span class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
               </div>
             </div>
 
@@ -12674,13 +13103,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const thTextClass = isTahlili ? cfg.humanitiesG11ThText : cfg.humanitiesG10ThText;
     const title = isTahlili ? 'استعداد تحلیلی' : 'استعداد تحصیلی';
     const getStatusRowBg = (isStatus, rIdx) => isStatus
-      ? (isTahlili ? 'bg-purple-50/40' : cfg.humanitiesStatusRow)
-      : (rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/65');
+      ? (isTahlili ? cfg.humanitiesG11StatusRow : cfg.humanitiesStatusRow)
+      : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
     const getHeaderBg = (isStatus) => isStatus
-      ? (isTahlili ? 'bg-purple-100/85 text-purple-950' : cfg.humanitiesStatusHeader)
-      : 'bg-slate-100/90 text-slate-700';
+      ? (isTahlili ? cfg.humanitiesG11StatusHeader : cfg.humanitiesStatusHeader)
+      : cfg.reportRowLabelBg;
     const getCellTextClass = (hasVal) => hasVal
-      ? ((isTahlili ? 'text-purple-950' : cfg.humanitiesStatusCell) + ' bg-amber-50/60 text-[11.5px]')
+      ? ((isTahlili ? cfg.humanitiesG11StatusCell : cfg.humanitiesStatusCell) + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]')
       : 'text-slate-300 font-normal';
     const colWidth = isTahlili ? 'w-[22%]' : 'w-[11%]'; // ۴ درس تحلیلی (۲۲٪×۴=۸۸٪) / ۸ درس تحصیلی (۱۱٪×۸=۸۸٪) + ۱۲٪ عنوان
 
@@ -12697,13 +13126,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             `).join('')}
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-200">
+        <tbody class="divide-y ${cfg.reportTableDivide}">
           ${PROGRESS_ROWS.map((row, rIdx) => {
             const isStatus = row.key === 'status';
             const rowBg = getStatusRowBg(isStatus, rIdx);
             const headerBg = getHeaderBg(isStatus);
             return `
-              <tr class="${rowBg} divide-x divide-x-reverse divide-slate-200 text-[11px] leading-snug">
+              <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} text-[11px] leading-snug">
                 <td class="py-1.5 px-1 w-[12%] font-bold ${headerBg}">${row.label}</td>
                 ${subjects.map(s => {
                   const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
@@ -12732,7 +13161,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const student = state.student || {};
     const fullName = getStudentFullName(student) || '-';
     const progress = (state.report && state.report.tizhooshanProgress) || getInitialTizhooshanProgress();
-    const themeName = (state.meta && state.meta.theme === 'pink') ? 'pink' : 'navy';
+    const themeName = normalizeThemeName(state.meta && state.meta.theme);
     const cfg = getThemeConfig(themeName);
     const basePages = partitionTizhooshanReport(progress, humanitiesPageBudget);
     const pages = buildStreamReportPagesWithVideoClasses(state, basePages);
@@ -12767,8 +13196,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                 </div>
               </div>
               <div class="flex items-center gap-2 text-xs">
-                <span class="page-header-meta-pill text-[10.5px] font-bold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
-                <span class="page-header-meta-pill text-[9.5px] font-bold bg-amber-50 text-amber-900 border border-amber-200 px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
+                <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
+                <span class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
               </div>
             </div>
 
@@ -12806,7 +13235,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const books = (state.report && state.report.books) || [];
     const student = state.student || {};
     const fullName = getStudentFullName(student) || '-';
-    const themeName = (state.meta && state.meta.theme === 'pink') ? 'pink' : 'navy';
+    const themeName = normalizeThemeName(state.meta && state.meta.theme);
     const cfg = getThemeConfig(themeName);
     const pages = partitionReportBooks(books, generalReportBodyBudget);
     const totalReportPages = pages.length;
@@ -12833,8 +13262,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                 </div>
               </div>
               <div class="flex items-center gap-2 text-xs">
-                <span class="page-header-meta-pill text-[10.5px] font-bold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
-                <span class="page-header-meta-pill text-[9.5px] font-bold bg-amber-50 text-amber-900 border border-amber-200 px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
+                <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
+                <span class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
               </div>
             </div>
 
@@ -12849,15 +13278,18 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                     <th class="py-2.5 px-3 w-[28%] ${cfg.reportTheadThText} font-bold text-[11px]">یادداشت</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-200">
+                <tbody class="divide-y ${cfg.reportTableDivide}">
                   ${pageBooks.map((b, index) => {
                     const isEven = index % 2 === 0;
-                    const rowBg = isEven ? 'bg-white' : 'bg-slate-50/70';
+                    const rowBg = isEven ? 'bg-white' : cfg.reportRowAlt;
                     const rowNumber = pageStart + index + 1;
+                    const numPillClass = cfg.isAutumn
+                      ? cfg.noteCardNum
+                      : 'bg-white border-slate-300 text-slate-800';
                     return `
-                      <tr class="${rowBg} divide-x divide-x-reverse divide-slate-200 text-xs transition-colors hover:bg-slate-50">
-                        <td class="text-center font-bold text-slate-600 py-2 bg-slate-100/80">
-                          <span class="counselor-note-num w-5 h-5 rounded-md inline-flex items-center justify-center bg-white border border-slate-300 text-[10.5px] font-bold text-slate-800 shadow-2xs">
+                      <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} text-xs transition-colors hover:bg-slate-50">
+                        <td class="text-center font-bold text-slate-600 py-2 ${cfg.reportRowLabelBg}">
+                          <span class="counselor-note-num w-5 h-5 rounded-md inline-flex items-center justify-center border ${numPillClass} text-[10.5px] font-bold shadow-2xs">
                             ${toPersianDigits(rowNumber)}
                           </span>
                         </td>
@@ -12882,24 +13314,24 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     let theadClass = cfg.humanitiesG10Thead;
     let thTextClass = cfg.humanitiesG10ThText;
     let title = 'پایه دهم';
-    let getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesStatusRow : (rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/65');
-    let getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesStatusHeader : 'bg-slate-100/90 text-slate-700';
-    let getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesStatusCell + ' bg-amber-50/60 text-[11.5px]') : 'text-slate-300 font-normal';
+    let getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesStatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
+    let getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesStatusHeader : cfg.reportRowLabelBg;
+    let getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesStatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
 
     if (gradeKey === 'grade11') {
       theadClass = cfg.humanitiesG11Thead;
       thTextClass = cfg.humanitiesG11ThText;
       title = 'پایه یازدهم';
-      getStatusRowBg = (isStatus, rIdx) => isStatus ? 'bg-purple-50/40' : (rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/65');
-      getHeaderBg = (isStatus) => isStatus ? 'bg-purple-100/85 text-purple-950' : 'bg-slate-100/90 text-slate-700';
-      getCellTextClass = (hasVal) => hasVal ? 'text-purple-950 bg-amber-50/60 text-[11.5px]' : 'text-slate-300 font-normal';
+      getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesG11StatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
+      getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesG11StatusHeader : cfg.reportRowLabelBg;
+      getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesG11StatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
     } else if (gradeKey === 'grade12') {
       theadClass = cfg.humanitiesG12Thead;
       thTextClass = cfg.humanitiesG12ThText;
       title = 'پایه دوازدهم';
-      getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesG12StatusRow : (rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/65');
-      getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesG12StatusHeader : 'bg-slate-100/90 text-slate-700';
-      getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesG12StatusCell + ' bg-amber-50/60 text-[11.5px]') : 'text-slate-300 font-normal';
+      getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesG12StatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
+      getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesG12StatusHeader : cfg.reportRowLabelBg;
+      getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesG12StatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
     }
 
     const subjects = HUMANITIES_SUBJECTS[gradeKey] || [];
@@ -12915,13 +13347,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             `).join('')}
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-200">
+        <tbody class="divide-y ${cfg.reportTableDivide}">
           ${PROGRESS_ROWS.map((row, rIdx) => {
             const isStatus = row.key === 'status';
             const rowBg = getStatusRowBg(isStatus, rIdx);
             const headerBg = getHeaderBg(isStatus);
             return `
-              <tr class="${rowBg} divide-x divide-x-reverse divide-slate-200 text-[11px] leading-snug">
+              <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} text-[11px] leading-snug">
                 <td class="py-1.5 px-1 w-[10%] font-bold ${headerBg}">${row.label}</td>
                 ${subjects.map(s => {
                   const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
@@ -12940,7 +13372,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (!gradesToRender || gradesToRender.length === 0) return '';
     return `
       <!-- جدول پیشروی انسانی -->
-      <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs mb-3.5 divide-y divide-slate-200">
+      <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs mb-3.5 divide-y ${cfg.reportTableDivide}">
         ${gradesToRender.map(g => renderHumanitiesGradeSection(g, progress, cfg)).join('')}
       </div>
     `;
@@ -12966,7 +13398,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
               ${PROGRESS_ROWS.map((row, rIdx) => {
                 const isStatus = row.key === 'status';
                 const rowBg = isStatus ? cfg.humanitiesFarhangianStatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.humanitiesFarhangianRowAlt);
-                const headerBg = isStatus ? cfg.humanitiesFarhangianStatusHeader : 'bg-slate-100/90 text-slate-700';
+                const headerBg = isStatus ? cfg.humanitiesFarhangianStatusHeader : cfg.reportRowLabelBg;
                 return `
                   <tr class="${rowBg} divide-x divide-x-reverse ${cfg.humanitiesFarhangianRowDivide} text-[11px] leading-snug">
                     <td class="py-2 px-1.5 font-bold ${headerBg}">${row.label}</td>
@@ -12989,7 +13421,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const student = state.student || {};
     const fullName = getStudentFullName(student) || '-';
     const progress = (state.report && state.report.humanitiesProgress) || getInitialHumanitiesProgress();
-    const themeName = (state.meta && state.meta.theme === 'pink') ? 'pink' : 'navy';
+    const themeName = normalizeThemeName(state.meta && state.meta.theme);
     const cfg = getThemeConfig(themeName);
     const basePages = partitionHumanitiesReport(progress, humanitiesPageBudget, isFarhangianEnabled(state));
     const pages = buildStreamReportPagesWithVideoClasses(state, basePages);
@@ -13026,8 +13458,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                 </div>
               </div>
               <div class="flex items-center gap-2 text-xs">
-                <span class="page-header-meta-pill text-[10.5px] font-bold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
-                <span class="page-header-meta-pill text-[9.5px] font-bold bg-amber-50 text-amber-900 border border-amber-200 px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
+                <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
+                <span class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
               </div>
             </div>
 
@@ -13069,9 +13501,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         thead: cfg.humanitiesG11Thead,
         thText: cfg.humanitiesG11ThText,
         title: 'پایه یازدهم',
-        statusRow: 'bg-purple-50/40',
-        statusHeader: 'bg-purple-100/85 text-purple-950',
-        statusCell: 'text-purple-950',
+        statusRow: cfg.humanitiesG11StatusRow,
+        statusHeader: cfg.humanitiesG11StatusHeader,
+        statusCell: cfg.humanitiesG11StatusCell,
       },
       grade12: {
         thead: cfg.humanitiesG12Thead,
@@ -13096,18 +13528,18 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             `).join('')}
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-200">
+        <tbody class="divide-y ${cfg.reportTableDivide}">
           ${PROGRESS_ROWS.map((row, rIdx) => {
             const isStatus = row.key === 'status';
-            const rowBg = isStatus ? style.statusRow : (rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/65');
-            const headerBg = isStatus ? style.statusHeader : 'bg-slate-100/90 text-slate-700';
+            const rowBg = isStatus ? style.statusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
+            const headerBg = isStatus ? style.statusHeader : cfg.reportRowLabelBg;
             return `
-              <tr class="${rowBg} divide-x divide-x-reverse divide-slate-200 text-[10.5px] leading-snug">
+              <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} text-[10.5px] leading-snug">
                 <td class="py-1.5 px-1 w-[9%] font-bold ${headerBg}">${row.label}</td>
                 ${subjects.map(s => {
                   const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
                   const hasVal = Boolean(val !== '' && String(val).trim() !== '');
-                  const cellCls = hasVal ? (style.statusCell + ' bg-amber-50/60 text-[10.5px]') : 'text-slate-300 font-normal';
+                  const cellCls = hasVal ? (style.statusCell + ' ' + cfg.reportActiveCellBg + ' text-[10.5px]') : 'text-slate-300 font-normal';
                   return `<td class="py-1.5 px-0.5 w-[6.5%] font-bold text-center break-words whitespace-normal align-middle ${cellCls}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
                 }).join('')}
               </tr>
@@ -13122,7 +13554,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (!gradesToRender || gradesToRender.length === 0) return '';
     return `
       <!-- جدول پیشروی علوم و معارف اسلامی -->
-      <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs mb-3.5 divide-y divide-slate-200">
+      <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs mb-3.5 divide-y ${cfg.reportTableDivide}">
         ${gradesToRender.map(g => renderMaarefGradeSection(g, progress, cfg)).join('')}
       </div>
     `;
@@ -13132,7 +13564,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const student = state.student || {};
     const fullName = getStudentFullName(student) || '-';
     const progress = (state.report && state.report.maarefProgress) || getInitialMaarefProgress();
-    const themeName = (state.meta && state.meta.theme === 'pink') ? 'pink' : 'navy';
+    const themeName = normalizeThemeName(state.meta && state.meta.theme);
     const cfg = getThemeConfig(themeName);
     const basePages = partitionMaarefReport(progress, humanitiesPageBudget, isFarhangianEnabled(state));
     const pages = buildStreamReportPagesWithVideoClasses(state, basePages);
@@ -13169,8 +13601,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                 </div>
               </div>
               <div class="flex items-center gap-2 text-xs">
-                <span class="page-header-meta-pill text-[10.5px] font-bold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
-                <span class="page-header-meta-pill text-[9.5px] font-bold bg-amber-50 text-amber-900 border border-amber-200 px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
+                <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
+                <span class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
               </div>
             </div>
 
