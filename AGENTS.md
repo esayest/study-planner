@@ -4,9 +4,9 @@
 - **Release:** `1.2.10` (`package.json`, `APP_VERSION` in both HTML files, `sw.js` header).
 - **Schema:** `CURRENT_SCHEMA_VERSION = 5`.
 - **Service-worker cache:** `study-planner-pwa-v1.2.10` in `sw.js`.
-- **App shell:** `index.html` (~663,000 bytes / ~14,700 lines; eight `@font-face` rules load
+- **App shell:** `index.html` (~699,000 bytes / ~15,517 lines; eight `@font-face` rules load
    `assets/fonts/*.woff2` instead of base64 payloads); generated mobile build
-   `index-mobile-standalone.html` (~1,744,000 bytes / ~14,850 lines).
+   `index-mobile-standalone.html` (~2,160,000 bytes / ~15,624 lines).
 
 ## Project Reality (read before writing code)
 - This is **plain vanilla JavaScript (ES6+)** in static HTML. There is **no TypeScript**, no
@@ -19,9 +19,10 @@
   asks.
 - `js/tailwindcss.js` and `js/supabase.min.js` are vendored. Do not edit them.
 - `index.html` and `index-mobile-standalone.html` are both checked in. The standalone file is
-  produced from `index.html` by `build-standalone.mjs` (inlines the two libraries and local
-  icons, removes the manifest link, and applies mobile WebView hardening). It is **not**
-  regenerated automatically and is **not** part of `npm run check` or CI.
+  produced from `index.html` by `build-standalone.mjs` (inlines the two libraries, local
+  icons, eight font faces, logos, and autumn cover background, removes the manifest link, and
+  applies mobile WebView hardening). It is **not** regenerated automatically and is **not** part
+  of `npm run check` or CI.
 - Changes to `index.html` do not propagate to the standalone file until it is regenerated.
   Edit or regenerate it only when the task explicitly lists it and asks for parity.
 
@@ -55,17 +56,16 @@
   key must never appear in the repository.
 
 ## Large File Protocol (critical)
-- `index.html` is ~662 KB (662,510 bytes, ~14,700 lines) and
-  `index-mobile-standalone.html` is ~1,744 KB (1,744,045 bytes, ~14,850 lines).
+- `index.html` is ~699 KB (`698,539` bytes, ~15,517 lines) and
+  `index-mobile-standalone.html` is ~2.16 MB / ~2,109 KiB (`2,159,774` bytes, ~15,624 lines).
   **Never read either file in full.** Do not `cat`, stream, or load the whole file into context.
 - Never call the read tool on these files without `offset` and `limit`. Read only **50–150
   lines** around the target, then expand the range only if necessary.
-- The `<style id="custom-app-styles">` block is now ~55 KB (its **8 `@font-face` rules load**
-   `assets/fonts/*.woff2` instead of embedding ~371 KB of base64 payloads). The inline bundle
-   no longer embeds a base64 logo (`EMBEDDED_DARK_LOGO` was renamed `DARK_LOGO_SRC` and points at
-   `assets/academy-logo-dark-transparent.png`; `build-standalone.mjs` re-inlines it for the
-   standalone build). Never start reading from line 1 of
-  either HTML file; grep for selectors, comment banners, or function names first.
+- The `<style id="custom-app-styles">` block in `index.html` is ~69 KB (its **8 `@font-face` rules
+   load** `assets/fonts/*.woff2` instead of embedding base64 payloads). The inline bundle points
+   `DARK_LOGO_SRC`, `LIGHT_LOGO_SRC`, and `AUTUMN_COVER_BG_SRC` at `assets/` (`build-standalone.mjs`
+   re-inlines them along with the fonts for the standalone build). Never start reading from line 1
+   of either HTML file; grep for selectors, comment banners, or function names first.
 - Locate code first with grep/search: start with the target function names listed in
   `docs/CURRENT_TASK.md`, then `docs/ARCHITECTURE.md` §12, element IDs, or section comments.
   Search results give you the line numbers.

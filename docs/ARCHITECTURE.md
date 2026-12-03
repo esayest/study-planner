@@ -37,7 +37,7 @@ build step.
 ```text
 ┌──────────────────────────── Browser ────────────────────────────┐
 │  index.html                                                     │
-│   ├─ CSS (8 inline fonts, A4 geometry, print rules, responsive) │
+│   ├─ CSS (8 @font-face rules, A4 geometry, print rules, responsive) │
 │   ├─ Markup (auth overlay, header, editor panel, preview panel)  │
 │   └─ Inline app bundle (all application logic)                   │
 │        ├─ js/tailwindcss.js   (self-hosted Tailwind runtime)     │
@@ -70,16 +70,17 @@ It is not run by npm scripts or CI.
 
 | Path | Role |
 | :--- | :--- |
-| `index.html` | **Main application.** ~663,000 bytes / ~14,700 lines: CSS (8 `@font-face` rules loading
+| `index.html` | **Main application.** ~699,000 bytes / ~15,517 lines: CSS (8 `@font-face` rules loading
    `assets/fonts/*.woff2` instead of base64 payloads), markup, and the entire inline app bundle. |
-| `index-mobile-standalone.html` | **Generated mobile build.** ~1,744,000 bytes / ~14,850 lines, self-contained with
-   Tailwind/Supabase/icons/fonts/logo embedded from `assets/`. Produced from `index.html` by
+| `index-mobile-standalone.html` | **Generated mobile build.** ~2,160,000 bytes / ~15,624 lines, self-contained with
+   Tailwind/Supabase/icons/fonts/logos/cover embedded from `assets/`. Produced from `index.html` by
    `build-standalone.mjs`; checked in and not regenerated automatically. |
 | `build-standalone.mjs` | Zero-dependency Node generator for the mobile build (inline libraries/icons,
-   re-inline `assets/fonts/*.woff2` and the dark logo into base64, remove manifest link,
-   mobile hardening, bundle syntax check). |
-| `sw.js` | Service worker: pre-cache (now includes the 8 fonts and the dark logo),
-   navigation network-first, static assets cache-first + revalidate. |
+   re-inline `assets/fonts/*.woff2`, the light/dark logos, and `cover-autumn-bg.jpg` into base64,
+   remove manifest link, mobile hardening, bundle syntax check). |
+| `sw.js` | Service worker: pre-cache (`CORE_ASSETS` includes the 8 fonts, light/dark logos, and
+   autumn cover painting; `OPTIONAL_ASSETS` is empty), navigation network-first, static assets
+   cache-first + revalidate. |
 | `manifest.json` | PWA manifest (name, icons, RTL, standalone display, theme color). |
 | `js/tailwindcss.js` | Self-hosted Tailwind runtime used by `index.html`. Do not edit. |
 | `js/supabase.min.js` | Self-hosted Supabase JS client used by `index.html`. Do not edit. |
@@ -120,7 +121,7 @@ The file is intentionally monolithic. In order:
    Mobile layout is `innerWidth < 1024` (`isMobileLayout()`); `maxMobileViewportHeight` resets on
    orientation or large width changes, and stray root scroll is reset on mobile.
 2. **CSS block** (`<style id="custom-app-styles">`) — **8** `@font-face` rules that load Dana
-   400/500/600/700 and Peyda 400/500/600/700 from `assets/fonts/*.woff2` (~55 KB style block;
+   400/500/600/700 and Peyda 400/500/600/700 from `assets/fonts/*.woff2` (~69 KB style block;
    the fonts are files, not payloads), typography scale, A4 page geometry, planner table layout,
    editor/preview chrome, auth screen (`#auth-login-overlay` dark/light theming via `--auth-*` CSS
    custom properties shared by `@media (prefers-color-scheme: light)` and `.auth-light`),
@@ -171,7 +172,7 @@ The single source of truth is the module-scoped `appState` object. Shape:
 {
   meta: {
     id: "plan_<timestamp>",
-    schemaVersion: 2,
+    schemaVersion: 5,
     updatedAt: "ISO-8601",
     academicYear: getDefaultAcademicYear(), // e.g. "۱۴۰۵ - ۱۴۰۶"
     theme: "navy" | "pink" | "autumn"
@@ -504,7 +505,7 @@ What the generator does:
 5. Verifies the embedded `<script id="custom-app-bundle">` parses (`new Function`) before
    writing the output. It aborts on a missing or invalid bundle.
 
-At v1.1.41 the checked-in standalone file is byte-identical to the generator output (verified by
+At v1.2.10 the checked-in standalone file is byte-identical to the generator output (verified by
 building to a temporary path and hashing). When a task covers parity:
 
 - Edit `index.html` first, then run `node build-standalone.mjs` to regenerate the standalone
@@ -552,7 +553,7 @@ preview renderers).
 
 ## 12. Function map (quick navigation)
 
-`index.html` (~1.01 MiB) and `index-mobile-standalone.html` (~1.66 MiB) are too large to read in
+`index.html` (~682 KiB / ~699 KB) and `index-mobile-standalone.html` (~2.06 MiB / ~2.16 MB) are too large to read in
 full. Use this map to grep for a function name, then read a small line range around the match.
 See `AGENTS.md` → **Large File Protocol**.
 
@@ -576,8 +577,10 @@ See `AGENTS.md` → **Large File Protocol**.
 | PWA | `initPWA()` |
 | UI helpers | `showToast()`, `showConfirmModal()`, `sanitizeHtml()`, `toPersianDigits()`, `truncateWithWarning()` |
 
-`renderStreamReportSetupHtml()` builds the page 4 grade selector for all four high-school streams and adds
-the optional `کلاس‌ها` tab (immediately before `همه`) when video classes are enabled.
+`renderStreamReportSetupHtml()` builds the page 4 grade/view selector for all five configured
+streams (`tajrobi`, `riyazi`, `humanities`, `maaref`, and `tizhooshan`), omitting the `فرهنگیان` tab
+when `allowFarhangian` is `false` (`tizhooshan`) and adding the optional `کلاس‌ها` tab (immediately
+before `همه`) when video classes are enabled.
 
 ---
 
