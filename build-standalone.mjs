@@ -25,7 +25,7 @@ const MIME_BY_EXT = {
 
 const isRemoteOrData = (href) => /^(?:https?:|\/\/|data:|blob:)/i.test(href.trim());
 
-const escapeInlineScript = (code) => code.replace(/(<\/)(script)/gi, '$1\\$2');
+const escapeInlineScript = (code) => code.replace(/<(\/script)/gi, '<\\$1');
 
 function applyStandaloneHardening(html) {
   // 1. Add in-memory fallback in createSwitchableAuthStorage for restricted mobile file:// / content:// WebViews

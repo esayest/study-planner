@@ -3,8 +3,8 @@
 Architecture reference for agents working in this repository. Read this together with
 `docs/CURRENT_TASK.md` before changing code.
 
-**Current release:** `1.2.1` · **Schema:** `5` · **Service-worker cache:**
-`study-planner-pwa-v1.2.1`.
+**Current release:** `1.2.10` · **Schema:** `5` · **Service-worker cache:**
+`study-planner-pwa-v1.2.10`.
 
 ---
 
@@ -122,7 +122,9 @@ The file is intentionally monolithic. In order:
 2. **CSS block** (`<style id="custom-app-styles">`) — **8** `@font-face` rules that load Dana
    400/500/600/700 and Peyda 400/500/600/700 from `assets/fonts/*.woff2` (~55 KB style block;
    the fonts are files, not payloads), typography scale, A4 page geometry, planner table layout,
-   editor/preview chrome, auth screen, responsive breakpoints, and `@media print`.
+   editor/preview chrome, auth screen (`#auth-login-overlay` dark/light theming via `--auth-*` CSS
+   custom properties shared by `@media (prefers-color-scheme: light)` and `.auth-light`),
+   responsive breakpoints, and `@media print`.
    The A4 page is `297mm × 210mm`; `@page` is `A4 landscape` with `margin: 0`.
 3. **Markup**
    - `#auth-login-overlay` — full-screen login gate.
@@ -211,9 +213,10 @@ Key rules:
   `2 → 3` step that adds `report.tizhooshanProgress`, a `3 → 4` step that splits legacy
   `tizhooshanProgress.main` into `tahsili` and `tahlili`, and a `4 → 5` step that adds
   `report.maarefProgress`.
-  `migrateState()` upgrades older payloads; `normalizeState()` validates/normalizes and fills
-  defaults. Any state shape change requires a new schema version + migration, and must keep old
-  JSON imports working.
+  `migrateState()` clones legacy (`version < CURRENT_SCHEMA_VERSION`) payloads once via
+  `clonePlainData()` (`structuredClone` with JSON fallback) before running `MIGRATIONS` hops;
+  `normalizeState()` validates/normalizes and fills defaults. Any state shape change requires a
+  new schema version + migration, and must keep old JSON imports working.
 - **Field of study drives page 4:** `student.fieldOfStudy` selects the report model
   (`tajrobiProgress`, `riyaziProgress`, `humanitiesProgress`, `maarefProgress`, or
   `tizhooshanProgress`). Subject catalogs are constants (`TAJROBI_SUBJECTS`, `RIYAZI_SUBJECTS`,
@@ -274,7 +277,7 @@ reserve `renderAll()` for full state replacements (load, import, reset, theme sw
 | `cover` (page 1) | `renderCoverEditorHtml()` |
 | `planner` (page 2) | `renderPlannerEditorHtml()` + part/day header helpers |
 | `student` (page 3) | `renderStudentEditorHtml()` |
-| `report` (page 4) | `renderReportEditorHtml()` → `renderTajrobiReportEditorHtml()`, `renderRiyaziReportEditorHtml()`, `renderHumanitiesReportEditorHtml()`, `renderMaarefReportEditorHtml()`, `renderTizhooshanReportEditorHtml()`, or `renderGeneralReportEditorHtml()` |
+| `report` (page 4) | `renderReportEditorHtml()` → `renderStreamReportEditorHtml(streamKey)` (via `REPORT_STREAM_CONFIGS`: `tajrobi`, `riyazi`, `humanities`, `maaref`, `tizhooshan`) or `renderGeneralReportEditorHtml()` |
 
 `switchTab()` toggles the tab buttons and calls `renderEditorPanel()`. `renderAll()` refreshes
 both the editor and the preview. The report tab is built around a compact `report-setup-bar`:
@@ -293,12 +296,11 @@ for Tizhooshan) plus the Farhangian (omitted for Tizhooshan) and video-classes t
    `partitionPlannerDays()` / `renderSinglePlannerPageHtml()`.
 3. `renderStudentPreviewPage()` — page 3; notes are split at word boundaries
    (`splitTextAtWordBoundaries`) and continued onto extra pages.
-4. Report preview — `renderReportPreviewPage()` dispatches by field:
-   - `renderTajrobiReportPreview()`
-   - `renderRiyaziReportPreview()`
-   - `renderHumanitiesReportPreview()`
-   - `renderMaarefReportPreview()`
-   - `renderTizhooshanReportPreview()`
+4. Report preview — `renderReportPreviewPage()` dispatches via `getActiveStreamKey(state)`:
+   - `renderStreamReportPreview(streamKey, state)` for all five `REPORT_STREAM_CONFIGS` streams
+     (`tizhooshan`, `maaref`, `humanities`, `tajrobi`, `riyazi`), rendering tables via
+     `renderStreamTable1Html()` / `renderStreamGradeSection()` and optional Farhangian tables via
+     `renderStreamFarhangianTableHtml()`.
    - `renderGeneralReportPreview()` for other fields.
    Large subject matrices are split with greedy partitioning and continuation pages;
    `buildStreamReportPagesWithVideoClasses()` adds the optional video-classes table/pages.
@@ -306,7 +308,9 @@ for Tizhooshan) plus the Farhangian (omitted for Tizhooshan) and video-classes t
 ### Incremental preview updates
 
 Live edits call `requestPagePatch('cover' | 'planner' | 'student' | 'report')` instead of
-re-rendering every page. Requests are collected in a `Set` and flushed once per frame via
+re-rendering every page (for tab 3 student fields, `bindStudentEditorEvents()` consults
+`STUDENT_FIELD_EFFECTS` so each field resets budgets and requests patches only for the preview
+sections where it appears). Requests are collected in a `Set` and flushed once per frame via
 `requestAnimationFrame` (16 ms `setTimeout` fallback); `patchPreviewPage(pageKey)` re-renders
 only the matching `.page-*` block (`.page-cover`, `.page-planner`, `.page-student`,
 `.page-report`) and re-runs the relevant overflow correction (planner, student, or report; the
@@ -322,18 +326,17 @@ cache is cleared when state structures that affect row heights change.
 
 ### Print / PDF
 
-`handlePrintPdf()` is synchronous (it does not await cloud sync):
+`handlePrintPdf()` is synchronous (it does not await cloud sync) and shares its print-mode state transitions (`getSuggestedPdfTitle()`, `enterPrintLayoutState()`, and `restorePrintLayoutState()`) with the native `beforeprint` / `afterprint` listeners:
 
 1. Calls `flushPendingSave()`, validates with `validateState()` (aborting on errors, warning on
-   warnings), and temporarily sets `document.title` to `<studentName> <latinWeek>` so the PDF
-   filename is suggested from the student and week.
+   warnings), and uses `enterPrintLayoutState()` (via `getSuggestedPdfTitle()`) to temporarily set `document.title` to `<studentName> <latinWeek>` so the PDF filename is suggested from the student and week.
 2. Adds `body.is-printing` and `html.is-printing` (overriding the PC editor-fullscreen layout
    and showing the preview), calls `renderPreviewPages()`, waits 350 ms, then runs
-   `checkAndFixAllDomOverflow()`.
+   `checkAndFixAllDomOverflow()` (planner, student, and report overflow passes all share the `797` px subpixel A4 height tolerance).
 3. Calls `window.print()`; the `@media print` rules hide all chrome (`.no-print`) and output
    exactly `297mm × 210mm` pages with zero margins.
-4. Cleans up on `afterprint` (plus pointer/keydown interaction detection and a 60 s safety
-   fallback), restoring zoom, mobile view, and `document.title`.
+4. Cleans up via `restorePrintLayoutState()` on `afterprint` (plus pointer/keydown interaction detection and a 60 s safety
+   fallback), restoring zoom, mobile view, and `document.title`. Native `beforeprint` also ignores locked sessions (`body.auth-locked`), flushes pending local edits via `flushPendingSave()`, enters print state, re-renders if dirty, and restores on `afterprint`.
 
 Text remains selectable/searchable in the PDF because printing is pure CSS, not canvas.
 
@@ -431,8 +434,9 @@ Cloud functions to know: `fetchStudentsList()`, `openStudentById()`, `createNewC
    `./manifest.json`, the two `js/` libraries, the PWA/favicon icons, `./assets/fonts/*.woff2`,
    `./assets/academy-logo-dark-transparent.png`, `./assets/academy-logo-transparent.png`, and
    `./assets/cover-autumn-bg.jpg`).
-   `index-mobile-standalone.html` is in `OPTIONAL_ASSETS` and its caching failure must not break
-   installation.
+   `OPTIONAL_ASSETS` is currently empty so web PWA installs do not pre-cache the ~2.1 MB standalone
+   `index-mobile-standalone.html` file; when explicitly requested, it is served/cached at runtime
+   via the fetch handler.
 - `manifest.json` declares an RTL Persian standalone PWA (`display: standalone`,
   `display_override: standalone/minimal-ui`) with maskable icons and theme/background colors.
 - Navigation requests: network-first with cache fallback; the root and `index.html` both refresh
@@ -556,17 +560,17 @@ See `AGENTS.md` → **Large File Protocol**.
 | :--- | :--- |
 | Init / API | `initApp()`, `bindGlobalEvents()`, `startApplication()`, `renderAll()`, `window.StudyPlannerApp` |
 | Layout / viewport | `isMobileLayout()`, `isPcLayout()`, `updateAppViewportHeight()`, `syncMobileKeyboardState()`, `ensureFocusedFieldVisible()`, `scheduleEnsureFocusedFieldVisible()`, `setMobileHeaderMenuOpen()`, `setMobileView()`, `setPcEditorFullscreen()` |
-| State | `getInitialState()`, `normalizeState()`, `migrateState()`, `getSampleState()`, `validateState()`, `extractImportPayload()` |
-| Editor | `switchTab()`, `renderEditorPanel()`, `renderCoverEditorHtml()`, `renderPlannerEditorHtml()`, `renderStudentEditorHtml()`, `renderReportEditorHtml()`, `setPlannerRowCount()`, `setPlannerDayCount()`, `setPlannerStartDay()`, `setPlannerNightRoutine()`, `toggleDayVisibility()` |
-| Report editors | `renderTajrobiReportEditorHtml()`, `renderRiyaziReportEditorHtml()`, `renderHumanitiesReportEditorHtml()`, `renderMaarefReportEditorHtml()`, `renderTizhooshanReportEditorHtml()`, `renderGeneralReportEditorHtml()`, `renderStreamReportSetupHtml()`, `renderReportFarhangianToggleHtml()`, `renderReportVideoClassesToggleHtml()`, `isFarhangianEnabled()`, `isVideoClassesEnabled()` |
+| State | `clonePlainData()`, `getInitialState()`, `createInitialProgressMatrix()`, `normalizeState()`, `migrateState()`, `getSampleState()`, `validateState()`, `extractImportPayload()` |
+| Editor | `switchTab()`, `renderEditorPanel()`, `renderCoverEditorHtml()`, `renderPlannerEditorHtml()`, `renderStudentEditorHtml()`, `STUDENT_FIELD_EFFECTS`, `bindStudentEditorEvents()`, `renderReportEditorHtml()`, `setPlannerRowCount()`, `setPlannerDayCount()`, `setPlannerStartDay()`, `setPlannerNightRoutine()`, `toggleDayVisibility()` |
+| Report editors | `REPORT_STREAM_CONFIGS`, `getActiveStreamKey()`, `getActiveStreamConfig()`, `renderStreamReportEditorHtml()`, `renderStreamGradeEditorTable()`, `syncStreamRowHeight()`, `syncAllStreamRowHeights()`, `bindStreamReportEditorEvents()`, `renderGeneralReportEditorHtml()`, `renderStreamReportSetupHtml()`, `renderReportFarhangianToggleHtml()`, `renderReportVideoClassesToggleHtml()`, `isFarhangianEnabled()`, `isVideoClassesEnabled()` |
 | Planner tools | `startCopySinglePart()`, `copySelectedParts()`, `pasteSelectedPartsAt()`, `undoPastedContent()`, `togglePartSelection()`, `toggleDaySelection()`, `togglePartColumnSelection()`, `renderPlannerClipboardBarHtml()`, `resetPlannerCopying()` |
-| Preview | `renderPreviewPages()`, `requestPagePatch()`, `patchPreviewPage()`, `renderCoverPreviewPage()`, `renderPlannerPreviewPage()`, `renderSinglePlannerPageHtml()`, `renderStudentPreviewPage()`, `renderReportPreviewPage()`, `renderTajrobiReportPreview()`, `renderRiyaziReportPreview()`, `renderHumanitiesReportPreview()`, `renderMaarefReportPreview()`, `renderTizhooshanReportPreview()`, `renderGeneralReportPreview()` |
+| Preview | `renderPreviewPages()`, `requestPagePatch()`, `patchPreviewPage()`, `renderCoverPreviewPage()`, `renderPlannerPreviewPage()`, `renderSinglePlannerPageHtml()`, `renderStudentPreviewPage()`, `renderReportPreviewPage()`, `renderStreamReportPreview()`, `renderStreamTable1Html()`, `renderStreamGradeSection()`, `renderStreamFarhangianTableHtml()`, `renderGeneralReportPreview()` |
 | Video classes report | `renderVideoClassesEditorHtml()`, `createEmptyVideoClass()`, `addVideoClassToReport()`, `removeVideoClassFromReport()`, `renderVideoClassesTableHtml()`, `renderVideoClassesPreviewPageHtml()`, `buildStreamReportPagesWithVideoClasses()`, `partitionVideoClassRows()`, `estimateVideoClassesTableHeight()` |
-| Pagination | `splitTextAtWordBoundaries()`, `checkAndFixAllDomOverflow()`, `checkAndFixPlannerDomOverflow()`, `checkAndFixStudentDomOverflow()`, `checkAndFixReportDomOverflow()`, `partitionPlannerDays()`, `partitionStudentNotes()`, `partitionStreamReport()`, `partitionHumanitiesReport()`, `partitionMaarefReport()` |
-| Print | `handlePrintPdf()` |
+| Pagination | `splitTextAtWordBoundaries()`, `checkAndFixAllDomOverflow()`, `checkAndFixPlannerDomOverflow()`, `checkAndFixStudentDomOverflow()`, `checkAndFixReportDomOverflow()`, `partitionPlannerDays()`, `partitionStudentNotes()`, `partitionStreamReport()`, `partitionReportByStream()`, `estimateStreamReportGradeHeight()`, `getActiveStreamReportPages()` |
+| Print | `handlePrintPdf()`, `enterPrintLayoutState()`, `restorePrintLayoutState()`, `getSuggestedPdfTitle()` |
 | Storage | `saveCurrentToLocalStorage()`, `loadCurrentFromLocalStorage()`, `debouncedSaveToLocalStorage()`, `flushPendingSave()`, `flushCloudSync()`, `flushCloudSyncKeepalive()`, `waitForInFlightCloudSync()`, `flushActiveStudentBeforeReset()` |
 | Import/export & reset | `handleImportJson()`, `handleExportJson()`, `handleNewPlan()`, `handleLoadSample()` |
-| Auth/cloud | `initSupabaseClient()`, `initAuthSystem()`, `loadWorkspaceForCurrentUser()`, `fetchStudentsList()`, `openStudentById()`, `createNewCloudStudent()`, `deleteCloudStudent()`, `saveCurrentPlanAsStudent()`, `syncImportedJsonWithServer()`, `callManageCounselors()`, `normalizeStudentNameKey()`, `findDuplicateStudentByName()`, `updateActiveStudentBarUI()` |
+| Auth/cloud | `initSupabaseClient()`, `initAuthSystem()`, `loadWorkspaceForCurrentUser()`, `resetWorkspaceOnSignOut()`, `fetchStudentsList()`, `openStudentById()`, `createNewCloudStudent()`, `deleteCloudStudent()`, `setStudentsModalActionsDisabled()`, `saveCurrentPlanAsStudent()`, `syncImportedJsonWithServer()`, `flushCloudSync()`, `flushCloudSyncKeepalive()`, `callManageCounselors()`, `normalizeStudentNameKey()`, `findDuplicateStudentByName()`, `updateActiveStudentBarUI()` |
 | Students/admin UI | `openStudentsModal()`, `renderStudentsModalList()`, `populateStudentsCounselorFilter()`, `openAdminCounselorsModal()`, `renderAdminCounselorsList()`, `refreshAdminCounselorsList()` |
 | Zoom / view | `setZoom()`, `updateZoom()`, `zoomAtPoint()`, `zoomCenter()`, `getAutoFitZoom()`, `setupPinchZoom()` |
 | PWA | `initPWA()` |
@@ -615,6 +619,7 @@ explicitly asks for a browser check):
 
 ## 14. Recent release history
 
+- **v1.2.10** (2026-12-03) — release including Tasks 054–058 (sync/resize/overflow/print bugfixes, stream report matrix & auth CSS consolidation, standalone script-escape fix, SW pre-cache & student field patch optimization) and unified `1.2.10` version/cache sync.
 - **v1.2.1** (2026-12-02) — release including Task 052 autumn cover folio redesign and unified `1.2.1` version/cache sync.
 - **v1.2.0** (2026-12-02) — release including Task 050 audit fixes and unified `1.2.0` version/cache sync.
 - **v1.1.62** (2026-12-02) — release of Tasks 029–049: mobile keyboard & UI declutter,

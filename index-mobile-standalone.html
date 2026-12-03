@@ -1160,10 +1160,6 @@ html {
   text-size-adjust: 100% !important;
 }
 
-html.auth-locked-light {
-  background-color: #f1f5f9 !important;
-}
-
 body {
   height: 100%;
   height: 100vh;
@@ -1894,225 +1890,243 @@ body.auth-locked #mobile-header-menu-panel {
   }
 }
 
-/* ==================== استایل‌های حالت روشن (Light Mode) صفحه ورود ==================== */
+/* ==================== استایل‌های حالت روشن و متغیرهای تم صفحه ورود ==================== */
+#auth-login-overlay {
+  --auth-overlay-bg: #020617;
+  --auth-overlay-image: none;
+  --auth-card-bg: transparent;
+  --auth-card-image: linear-gradient(to bottom, #0f172a, #020617);
+  --auth-card-border: #1e293b;
+  --auth-card-shadow: 0 0 #0000, 0 0 #0000, 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  --auth-text-primary: #ffffff;
+  --auth-topbar-bg: linear-gradient(to right, #2563eb, #fbbf24, #2563eb);
+  --auth-badge-image: linear-gradient(to right bottom, #1e293b, #0f172a);
+  --auth-badge-border: rgba(51, 65, 85, 0.8);
+  --auth-badge-shadow: 0 0 #0000, 0 0 #0000, 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -4px rgba(0, 0, 0, 0.4);
+  --auth-glow-bg: rgba(251, 191, 36, 0.1);
+  --auth-logo-icon-color: #fbbf24;
+  --auth-subtitle-color: rgba(251, 191, 36, 0.9);
+  --auth-error-bg: rgba(244, 63, 94, 0.15);
+  --auth-error-border: rgba(244, 63, 94, 0.4);
+  --auth-error-color: #fda4af;
+  --auth-error-icon-color: #fb7185;
+  --auth-label-color: #cbd5e1;
+  --auth-input-bg: rgba(30, 41, 59, 0.8);
+  --auth-input-border: #334155;
+  --auth-input-placeholder: #64748b;
+  --auth-input-focus-bg: rgba(30, 41, 59, 0.8);
+  --auth-input-focus-border: #fbbf24;
+  --auth-input-focus-shadow: 0 0 #ffffff, 0 0 0 1px #fbbf24, 0 0 #0000;
+  --auth-text-muted: #94a3b8;
+  --auth-toggle-hover-color: #e2e8f0;
+  --auth-remember-color: #cbd5e1;
+  --auth-checkbox-bg: #1e293b;
+  --auth-checkbox-border: #334155;
+  --auth-checkbox-accent: auto;
+  --auth-submit-color: #020617;
+  --auth-submit-shadow: 0 0 #0000, 0 0 #0000, 0 10px 15px -3px rgba(245, 158, 11, 0.2), 0 4px 6px -4px rgba(245, 158, 11, 0.2);
+  --auth-submit-hover-image: linear-gradient(to right, #fcd34d, #fbbf24);
+  --auth-submit-hover-shadow: 0 0 #0000, 0 0 #0000, 0 10px 15px -3px rgba(245, 158, 11, 0.2), 0 4px 6px -4px rgba(245, 158, 11, 0.2);
+  --auth-footer-border: rgba(30, 41, 59, 0.8);
+
+  background-color: var(--auth-overlay-bg) !important;
+  background-image: var(--auth-overlay-image) !important;
+}
+
 @media (prefers-color-scheme: light) {
   html:has(body.auth-locked),
   body.auth-locked {
     background-color: #f1f5f9 !important;
   }
   #auth-login-overlay {
-    background-color: #f1f5f9 !important;
-    background-image: 
+    --auth-overlay-bg: #f1f5f9;
+    --auth-overlay-image:
       radial-gradient(at 10% 10%, rgba(219, 234, 254, 0.7) 0px, transparent 55%),
       radial-gradient(at 90% 10%, rgba(254, 243, 199, 0.6) 0px, transparent 50%),
-      radial-gradient(at 50% 90%, rgba(226, 232, 240, 0.7) 0px, transparent 55%) !important;
-  }
-  #auth-card {
-    background-color: #ffffff !important;
-    background-image: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
-    border-color: #e2e8f0 !important;
-    box-shadow: 
+      radial-gradient(at 50% 90%, rgba(226, 232, 240, 0.7) 0px, transparent 55%);
+    --auth-card-bg: #ffffff;
+    --auth-card-image: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+    --auth-card-border: #e2e8f0;
+    --auth-card-shadow:
       0 20px 25px -5px rgba(15, 23, 42, 0.08),
       0 8px 10px -6px rgba(15, 23, 42, 0.04),
-      0 0 0 1px rgba(226, 232, 240, 0.8) !important;
-    color: #0f172a !important;
-  }
-  #auth-card-topbar {
-    background: linear-gradient(to right, #2563eb, #f59e0b, #2563eb) !important;
-  }
-  #auth-logo-badge {
-    background-image: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
-    border-color: #fde68a !important;
-    box-shadow: 0 10px 15px -3px rgba(245, 158, 11, 0.15), 0 4px 6px -4px rgba(245, 158, 11, 0.1) !important;
-  }
-  #auth-logo-glow {
-    background-color: rgba(245, 158, 11, 0.18) !important;
-  }
-  #auth-logo-icon {
-    color: #d97706 !important;
-  }
-  #auth-title {
-    color: #0f172a !important;
-  }
-  #auth-subtitle {
-    color: #b45309 !important;
-  }
-  #auth-error-alert {
-    background-color: #fff1f2 !important;
-    border-color: #fecdd3 !important;
-    color: #be123c !important;
-  }
-  #auth-error-alert svg {
-    color: #e11d48 !important;
-  }
-  .auth-field-label {
-    color: #334155 !important;
-  }
-  .auth-input-icon,
-  #auth-login-form .relative .pointer-events-none {
-    color: #94a3b8 !important;
-  }
-  #auth-username,
-  #auth-password {
-    background-color: #f8fafc !important;
-    border-color: #cbd5e1 !important;
-    color: #0f172a !important;
-  }
-  #auth-username::placeholder,
-  #auth-password::placeholder {
-    color: #94a3b8 !important;
-  }
-  #auth-username:focus,
-  #auth-password:focus {
-    background-color: #ffffff !important;
-    border-color: #f59e0b !important;
-    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25) !important;
-  }
-  #btn-toggle-password {
-    color: #64748b !important;
-  }
-  #btn-toggle-password:hover {
-    color: #0f172a !important;
-  }
-  #auth-remember-label {
-    color: #475569 !important;
-  }
-  #auth-remember-label:hover {
-    color: #0f172a !important;
-  }
-  #auth-remember-me {
-    background-color: #ffffff !important;
-    border-color: #cbd5e1 !important;
-    accent-color: #d97706 !important;
-  }
-  #btn-submit-login {
-    background-image: linear-gradient(to right, #fbbf24, #f59e0b, #fbbf24) !important;
-    color: #0f172a !important;
-    box-shadow: 0 10px 15px -3px rgba(245, 158, 11, 0.25), 0 4px 6px -4px rgba(245, 158, 11, 0.15) !important;
-  }
-  #btn-submit-login:hover {
-    background-image: linear-gradient(to right, #f59e0b, #d97706, #f59e0b) !important;
-    color: #0f172a !important;
-    box-shadow: 0 12px 20px -3px rgba(217, 119, 6, 0.35) !important;
-  }
-  #btn-login-spinner {
-    color: #0f172a !important;
-  }
-  #auth-footer-divider {
-    border-color: #e2e8f0 !important;
-  }
-  #auth-footer-text {
-    color: #64748b !important;
+      0 0 0 1px rgba(226, 232, 240, 0.8);
+    --auth-text-primary: #0f172a;
+    --auth-topbar-bg: linear-gradient(to right, #2563eb, #f59e0b, #2563eb);
+    --auth-badge-image: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+    --auth-badge-border: #fde68a;
+    --auth-badge-shadow: 0 10px 15px -3px rgba(245, 158, 11, 0.15), 0 4px 6px -4px rgba(245, 158, 11, 0.1);
+    --auth-glow-bg: rgba(245, 158, 11, 0.18);
+    --auth-logo-icon-color: #d97706;
+    --auth-subtitle-color: #b45309;
+    --auth-error-bg: #fff1f2;
+    --auth-error-border: #fecdd3;
+    --auth-error-color: #be123c;
+    --auth-error-icon-color: #e11d48;
+    --auth-label-color: #334155;
+    --auth-input-bg: #f8fafc;
+    --auth-input-border: #cbd5e1;
+    --auth-input-placeholder: #94a3b8;
+    --auth-input-focus-bg: #ffffff;
+    --auth-input-focus-border: #f59e0b;
+    --auth-input-focus-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+    --auth-text-muted: #64748b;
+    --auth-toggle-hover-color: #0f172a;
+    --auth-remember-color: #475569;
+    --auth-checkbox-bg: #ffffff;
+    --auth-checkbox-border: #cbd5e1;
+    --auth-checkbox-accent: #d97706;
+    --auth-submit-color: #0f172a;
+    --auth-submit-shadow: 0 10px 15px -3px rgba(245, 158, 11, 0.25), 0 4px 6px -4px rgba(245, 158, 11, 0.15);
+    --auth-submit-hover-image: linear-gradient(to right, #f59e0b, #d97706, #f59e0b);
+    --auth-submit-hover-shadow: 0 12px 20px -3px rgba(217, 119, 6, 0.35);
+    --auth-footer-border: #e2e8f0;
   }
 }
 
 /* کلاس auth-light برای پشتیبانی هماهنگ با کلاینت */
+html.auth-locked-light,
 body.auth-locked.auth-light {
   background-color: #f1f5f9 !important;
 }
 #auth-login-overlay.auth-light {
-  background-color: #f1f5f9 !important;
-  background-image: 
+  --auth-overlay-bg: #f1f5f9;
+  --auth-overlay-image:
     radial-gradient(at 10% 10%, rgba(219, 234, 254, 0.7) 0px, transparent 55%),
     radial-gradient(at 90% 10%, rgba(254, 243, 199, 0.6) 0px, transparent 50%),
-    radial-gradient(at 50% 90%, rgba(226, 232, 240, 0.7) 0px, transparent 55%) !important;
-}
-#auth-login-overlay.auth-light #auth-card {
-  background-color: #ffffff !important;
-  background-image: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
-  border-color: #e2e8f0 !important;
-  box-shadow: 
+    radial-gradient(at 50% 90%, rgba(226, 232, 240, 0.7) 0px, transparent 55%);
+  --auth-card-bg: #ffffff;
+  --auth-card-image: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  --auth-card-border: #e2e8f0;
+  --auth-card-shadow:
     0 20px 25px -5px rgba(15, 23, 42, 0.08),
     0 8px 10px -6px rgba(15, 23, 42, 0.04),
-    0 0 0 1px rgba(226, 232, 240, 0.8) !important;
-  color: #0f172a !important;
+    0 0 0 1px rgba(226, 232, 240, 0.8);
+  --auth-text-primary: #0f172a;
+  --auth-topbar-bg: linear-gradient(to right, #2563eb, #f59e0b, #2563eb);
+  --auth-badge-image: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  --auth-badge-border: #fde68a;
+  --auth-badge-shadow: 0 10px 15px -3px rgba(245, 158, 11, 0.15), 0 4px 6px -4px rgba(245, 158, 11, 0.1);
+  --auth-glow-bg: rgba(245, 158, 11, 0.18);
+  --auth-logo-icon-color: #d97706;
+  --auth-subtitle-color: #b45309;
+  --auth-error-bg: #fff1f2;
+  --auth-error-border: #fecdd3;
+  --auth-error-color: #be123c;
+  --auth-error-icon-color: #e11d48;
+  --auth-label-color: #334155;
+  --auth-input-bg: #f8fafc;
+  --auth-input-border: #cbd5e1;
+  --auth-input-placeholder: #94a3b8;
+  --auth-input-focus-bg: #ffffff;
+  --auth-input-focus-border: #f59e0b;
+  --auth-input-focus-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+  --auth-text-muted: #64748b;
+  --auth-toggle-hover-color: #0f172a;
+  --auth-remember-color: #475569;
+  --auth-checkbox-bg: #ffffff;
+  --auth-checkbox-border: #cbd5e1;
+  --auth-checkbox-accent: #d97706;
+  --auth-submit-color: #0f172a;
+  --auth-submit-shadow: 0 10px 15px -3px rgba(245, 158, 11, 0.25), 0 4px 6px -4px rgba(245, 158, 11, 0.15);
+  --auth-submit-hover-image: linear-gradient(to right, #f59e0b, #d97706, #f59e0b);
+  --auth-submit-hover-shadow: 0 12px 20px -3px rgba(217, 119, 6, 0.35);
+  --auth-footer-border: #e2e8f0;
 }
-#auth-login-overlay.auth-light #auth-card-topbar {
-  background: linear-gradient(to right, #2563eb, #f59e0b, #2563eb) !important;
+
+#auth-login-overlay #auth-card {
+  background-color: var(--auth-card-bg) !important;
+  background-image: var(--auth-card-image) !important;
+  border-color: var(--auth-card-border) !important;
+  box-shadow: var(--auth-card-shadow) !important;
+  color: var(--auth-text-primary) !important;
 }
-#auth-login-overlay.auth-light #auth-logo-badge {
-  background-image: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
-  border-color: #fde68a !important;
-  box-shadow: 0 10px 15px -3px rgba(245, 158, 11, 0.15), 0 4px 6px -4px rgba(245, 158, 11, 0.1) !important;
+#auth-login-overlay #auth-card-topbar {
+  background: var(--auth-topbar-bg) !important;
 }
-#auth-login-overlay.auth-light #auth-logo-glow {
-  background-color: rgba(245, 158, 11, 0.18) !important;
+#auth-login-overlay #auth-logo-badge {
+  background-image: var(--auth-badge-image) !important;
+  border-color: var(--auth-badge-border) !important;
+  box-shadow: var(--auth-badge-shadow) !important;
 }
-#auth-login-overlay.auth-light #auth-logo-icon {
-  color: #d97706 !important;
+#auth-login-overlay #auth-logo-glow {
+  background-color: var(--auth-glow-bg) !important;
 }
-#auth-login-overlay.auth-light #auth-title {
-  color: #0f172a !important;
+#auth-login-overlay #auth-logo-icon {
+  color: var(--auth-logo-icon-color) !important;
 }
-#auth-login-overlay.auth-light #auth-subtitle {
-  color: #b45309 !important;
+#auth-login-overlay #auth-title {
+  color: var(--auth-text-primary) !important;
 }
-#auth-login-overlay.auth-light #auth-error-alert {
-  background-color: #fff1f2 !important;
-  border-color: #fecdd3 !important;
-  color: #be123c !important;
+#auth-login-overlay #auth-subtitle {
+  color: var(--auth-subtitle-color) !important;
 }
-#auth-login-overlay.auth-light #auth-error-alert svg {
-  color: #e11d48 !important;
+#auth-login-overlay #auth-error-alert {
+  background-color: var(--auth-error-bg) !important;
+  border-color: var(--auth-error-border) !important;
+  color: var(--auth-error-color) !important;
 }
-#auth-login-overlay.auth-light .auth-field-label {
-  color: #334155 !important;
+#auth-login-overlay #auth-error-alert svg {
+  color: var(--auth-error-icon-color) !important;
 }
-#auth-login-overlay.auth-light .auth-input-icon,
-#auth-login-overlay.auth-light #auth-login-form .relative .pointer-events-none {
+#auth-login-overlay .auth-field-label {
+  color: var(--auth-label-color) !important;
+}
+#auth-login-overlay .auth-input-icon,
+#auth-login-overlay #auth-login-form .relative .pointer-events-none {
   color: #94a3b8 !important;
 }
-#auth-login-overlay.auth-light #auth-username,
-#auth-login-overlay.auth-light #auth-password {
-  background-color: #f8fafc !important;
-  border-color: #cbd5e1 !important;
-  color: #0f172a !important;
+#auth-login-overlay #auth-username,
+#auth-login-overlay #auth-password {
+  background-color: var(--auth-input-bg) !important;
+  border-color: var(--auth-input-border) !important;
+  color: var(--auth-text-primary) !important;
 }
-#auth-login-overlay.auth-light #auth-username::placeholder,
-#auth-login-overlay.auth-light #auth-password::placeholder {
-  color: #94a3b8 !important;
+#auth-login-overlay #auth-username::placeholder,
+#auth-login-overlay #auth-password::placeholder {
+  color: var(--auth-input-placeholder) !important;
 }
-#auth-login-overlay.auth-light #auth-username:focus,
-#auth-login-overlay.auth-light #auth-password:focus {
-  background-color: #ffffff !important;
-  border-color: #f59e0b !important;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25) !important;
+#auth-login-overlay #auth-username:focus,
+#auth-login-overlay #auth-password:focus {
+  background-color: var(--auth-input-focus-bg) !important;
+  border-color: var(--auth-input-focus-border) !important;
+  box-shadow: var(--auth-input-focus-shadow) !important;
 }
-#auth-login-overlay.auth-light #btn-toggle-password {
-  color: #64748b !important;
+#auth-login-overlay #btn-toggle-password {
+  color: var(--auth-text-muted) !important;
 }
-#auth-login-overlay.auth-light #btn-toggle-password:hover {
-  color: #0f172a !important;
+#auth-login-overlay #btn-toggle-password:hover {
+  color: var(--auth-toggle-hover-color) !important;
 }
-#auth-login-overlay.auth-light #auth-remember-label {
-  color: #475569 !important;
+#auth-login-overlay #auth-remember-label {
+  color: var(--auth-remember-color) !important;
 }
-#auth-login-overlay.auth-light #auth-remember-label:hover {
-  color: #0f172a !important;
+#auth-login-overlay #auth-remember-label:hover {
+  color: var(--auth-text-primary) !important;
 }
-#auth-login-overlay.auth-light #auth-remember-me {
-  background-color: #ffffff !important;
-  border-color: #cbd5e1 !important;
-  accent-color: #d97706 !important;
+#auth-login-overlay #auth-remember-me {
+  background-color: var(--auth-checkbox-bg) !important;
+  border-color: var(--auth-checkbox-border) !important;
+  accent-color: var(--auth-checkbox-accent) !important;
 }
-#auth-login-overlay.auth-light #btn-submit-login {
+#auth-login-overlay #btn-submit-login {
   background-image: linear-gradient(to right, #fbbf24, #f59e0b, #fbbf24) !important;
-  color: #0f172a !important;
-  box-shadow: 0 10px 15px -3px rgba(245, 158, 11, 0.25), 0 4px 6px -4px rgba(245, 158, 11, 0.15) !important;
+  color: var(--auth-submit-color) !important;
+  box-shadow: var(--auth-submit-shadow) !important;
 }
-#auth-login-overlay.auth-light #btn-submit-login:hover {
-  background-image: linear-gradient(to right, #f59e0b, #d97706, #f59e0b) !important;
-  color: #0f172a !important;
-  box-shadow: 0 12px 20px -3px rgba(217, 119, 6, 0.35) !important;
+#auth-login-overlay #btn-submit-login:hover {
+  background-image: var(--auth-submit-hover-image) !important;
+  color: var(--auth-submit-color) !important;
+  box-shadow: var(--auth-submit-hover-shadow) !important;
 }
-#auth-login-overlay.auth-light #btn-login-spinner {
-  color: #0f172a !important;
+#auth-login-overlay #btn-login-spinner {
+  color: var(--auth-submit-color) !important;
 }
-#auth-login-overlay.auth-light #auth-footer-divider {
-  border-color: #e2e8f0 !important;
+#auth-login-overlay #auth-footer-divider {
+  border-color: var(--auth-footer-border) !important;
 }
-#auth-login-overlay.auth-light #auth-footer-text {
-  color: #64748b !important;
+#auth-login-overlay #auth-footer-text {
+  color: var(--auth-text-muted) !important;
 }
 #admin-counselors-modal input::placeholder {
   direction: rtl;
@@ -2395,7 +2409,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 sm:gap-2">
             <h1 class="text-sm sm:text-base font-bold text-white tracking-wide truncate">سامانه برنامه‌ریزی</h1>
-            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۱.۲.۱</span>
+            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۱.۲.۱۰</span>
           </div>
           <p class="text-[10px] sm:text-xs text-slate-400 font-medium hidden sm:block">آکادمی مشاوره دکتر فروتن کیا</p>
         </div>
@@ -3045,7 +3059,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '1.2.1';
+  const APP_VERSION = '1.2.10';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {
@@ -3506,11 +3520,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     { key: 'r3', label: 'مرور ۳' },
   ];
 
-  function getInitialHumanitiesProgress() {
+  function createInitialProgressMatrix(subjectsMap) {
     const progress = {};
-    Object.keys(HUMANITIES_SUBJECTS).forEach(gradeKey => {
+    Object.keys(subjectsMap).forEach(gradeKey => {
       progress[gradeKey] = {};
-      HUMANITIES_SUBJECTS[gradeKey].forEach(subj => {
+      subjectsMap[gradeKey].forEach(subj => {
         progress[gradeKey][subj.id] = {
           status: '',
           r1: '',
@@ -3520,6 +3534,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       });
     });
     return progress;
+  }
+
+  function getInitialHumanitiesProgress() {
+    return createInitialProgressMatrix(HUMANITIES_SUBJECTS);
   }
 
 
@@ -3567,19 +3585,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   };
 
   function getInitialTajrobiProgress() {
-    const progress = {};
-    Object.keys(TAJROBI_SUBJECTS).forEach(gradeKey => {
-      progress[gradeKey] = {};
-      TAJROBI_SUBJECTS[gradeKey].forEach(subj => {
-        progress[gradeKey][subj.id] = {
-          status: '',
-          r1: '',
-          r2: '',
-          r3: '',
-        };
-      });
-    });
-    return progress;
+    return createInitialProgressMatrix(TAJROBI_SUBJECTS);
   }
 
   function isTajrobiField(state) {
@@ -3633,19 +3639,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   };
 
   function getInitialRiyaziProgress() {
-    const progress = {};
-    Object.keys(RIYAZI_SUBJECTS).forEach(gradeKey => {
-      progress[gradeKey] = {};
-      RIYAZI_SUBJECTS[gradeKey].forEach(subj => {
-        progress[gradeKey][subj.id] = {
-          status: '',
-          r1: '',
-          r2: '',
-          r3: '',
-        };
-      });
-    });
-    return progress;
+    return createInitialProgressMatrix(RIYAZI_SUBJECTS);
   }
 
   function isRiyaziField(state) {
@@ -3680,19 +3674,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   };
 
   function getInitialTizhooshanProgress() {
-    const progress = {};
-    Object.keys(TIZHOOSHAN_SUBJECTS).forEach(gradeKey => {
-      progress[gradeKey] = {};
-      TIZHOOSHAN_SUBJECTS[gradeKey].forEach(subj => {
-        progress[gradeKey][subj.id] = {
-          status: '',
-          r1: '',
-          r2: '',
-          r3: '',
-        };
-      });
-    });
-    return progress;
+    return createInitialProgressMatrix(TIZHOOSHAN_SUBJECTS);
   }
 
   function isTizhooshanField(state) {
@@ -3758,22 +3740,6 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     ],
   };
 
-  function createInitialProgressMatrix(subjectsMap) {
-    const progress = {};
-    Object.keys(subjectsMap).forEach(gradeKey => {
-      progress[gradeKey] = {};
-      subjectsMap[gradeKey].forEach(subj => {
-        progress[gradeKey][subj.id] = {
-          status: '',
-          r1: '',
-          r2: '',
-          r3: '',
-        };
-      });
-    });
-    return progress;
-  }
-
   function getInitialMaarefProgress() {
     return createInitialProgressMatrix(MAAREF_SUBJECTS);
   }
@@ -3781,6 +3747,197 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   function isMaarefField(state) {
     const field = (state && state.student && state.student.fieldOfStudy) ? String(state.student.fieldOfStudy).trim() : '';
     return field === 'علوم و معارف اسلامی' || field.includes('معارف');
+  }
+
+  const REPORT_STREAM_ORDER = ['tizhooshan', 'maaref', 'humanities', 'tajrobi', 'riyazi'];
+
+  const STREAM_PREVIEW_STYLE_SLOTS = {
+    g10: {
+      thead: 'humanitiesG10Thead',
+      thText: 'humanitiesG10ThText',
+      statusRow: 'humanitiesStatusRow',
+      statusHeader: 'humanitiesStatusHeader',
+      statusCell: 'humanitiesStatusCell',
+    },
+    g11: {
+      thead: 'humanitiesG11Thead',
+      thText: 'humanitiesG11ThText',
+      statusRow: 'humanitiesG11StatusRow',
+      statusHeader: 'humanitiesG11StatusHeader',
+      statusCell: 'humanitiesG11StatusCell',
+    },
+    g12: {
+      thead: 'humanitiesG12Thead',
+      thText: 'humanitiesG12ThText',
+      statusRow: 'humanitiesG12StatusRow',
+      statusHeader: 'humanitiesG12StatusHeader',
+      statusCell: 'humanitiesG12StatusCell',
+    },
+  };
+
+  const REPORT_STREAM_CONFIGS = {
+    tajrobi: {
+      key: 'tajrobi',
+      commentLabel: 'تجربی',
+      progressKey: 'tajrobiProgress',
+      subjectsMap: TAJROBI_SUBJECTS,
+      getInitialProgress: getInitialTajrobiProgress,
+      matchField: isTajrobiField,
+      allowFarhangian: true,
+      defaultActiveGrade: 'grade10',
+      tableClass: 'tajrobi-editor-table',
+      inputClass: 'tajrobi-progress-input',
+      tabClass: 'btn-tajrobi-grade-tab',
+      editorMinWidth: 'min-w-[880px]',
+      editorColMinWClass: 'min-w-[76px] sm:min-w-[84px]',
+      charsPerLine: 12,
+      heightOffset: 0,
+      separateGradeBoxes: false,
+      gradeKeys: ['grade10', 'grade11', 'grade12'],
+      grades: {
+        grade10: { title: 'پایه دهم', badgeColor: 'bg-amber-400', styleSlot: 'g10', previewColWidth: 'w-[11.25%]' },
+        grade11: { title: 'پایه یازدهم', badgeColor: 'bg-purple-400', styleSlot: 'g11', previewColWidth: 'w-[10%]' },
+        grade12: { title: 'پایه دوازدهم', badgeColor: 'bg-sky-400', styleSlot: 'g12', previewColWidth: 'w-[9%]' },
+        farhangian: { title: 'کنکور فرهنگیان', badgeColor: 'bg-emerald-400' },
+      },
+    },
+    riyazi: {
+      key: 'riyazi',
+      commentLabel: 'ریاضی و فیزیک',
+      progressKey: 'riyaziProgress',
+      subjectsMap: RIYAZI_SUBJECTS,
+      getInitialProgress: getInitialRiyaziProgress,
+      matchField: isRiyaziField,
+      allowFarhangian: true,
+      defaultActiveGrade: 'grade10',
+      tableClass: 'riyazi-editor-table',
+      inputClass: 'riyazi-progress-input',
+      tabClass: 'btn-riyazi-grade-tab',
+      editorMinWidth: 'min-w-[1040px]',
+      editorColMinWClass: 'min-w-[76px] sm:min-w-[84px]',
+      charsPerLine: (grade) => (grade === 'grade10' ? 14 : (grade === 'grade11' ? 12 : 11)),
+      heightOffset: 0,
+      separateGradeBoxes: false,
+      gradeKeys: ['grade10', 'grade11', 'grade12'],
+      grades: {
+        grade10: { title: 'پایه دهم', badgeColor: 'bg-amber-400', styleSlot: 'g10', previewColWidth: 'w-[11.25%]' },
+        grade11: { title: 'پایه یازدهم', badgeColor: 'bg-purple-400', styleSlot: 'g11', previewColWidth: 'w-[9%]' },
+        grade12: { title: 'پایه دوازدهم', badgeColor: 'bg-sky-400', styleSlot: 'g12', previewColWidth: 'w-[8.18%]' },
+        farhangian: { title: 'کنکور فرهنگیان', badgeColor: 'bg-emerald-400' },
+      },
+    },
+    tizhooshan: {
+      key: 'tizhooshan',
+      commentLabel: 'تیزهوشان',
+      progressKey: 'tizhooshanProgress',
+      subjectsMap: TIZHOOSHAN_SUBJECTS,
+      getInitialProgress: getInitialTizhooshanProgress,
+      matchField: isTizhooshanField,
+      allowFarhangian: false,
+      defaultActiveGrade: 'tahsili',
+      tableClass: 'tizhooshan-editor-table',
+      inputClass: 'tizhooshan-progress-input',
+      tabClass: 'btn-tizhooshan-grade-tab',
+      editorMinWidth: (gradeKey) => (gradeKey === 'tahlili' ? 'min-w-[540px]' : 'min-w-[880px]'),
+      editorColMinWClass: 'min-w-[80px] sm:min-w-[88px]',
+      charsPerLine: (grade) => (grade === 'tahlili' ? 22 : 12),
+      heightOffset: 0,
+      separateGradeBoxes: true,
+      previewFirstColWidth: 'w-[12%]',
+      gradeKeys: ['tahsili', 'tahlili'],
+      grades: {
+        tahsili: { title: 'استعداد تحصیلی', badgeColor: 'bg-amber-400', styleSlot: 'g10', previewColWidth: 'w-[11%]' },
+        tahlili: { title: 'استعداد تحلیلی', badgeColor: 'bg-purple-400', styleSlot: 'g11', previewColWidth: 'w-[22%]' },
+      },
+    },
+    humanities: {
+      key: 'humanities',
+      commentLabel: 'انسانی',
+      progressKey: 'humanitiesProgress',
+      subjectsMap: HUMANITIES_SUBJECTS,
+      getInitialProgress: getInitialHumanitiesProgress,
+      matchField: isHumanitiesField,
+      allowFarhangian: true,
+      defaultActiveGrade: 'grade10',
+      tableClass: 'humanities-editor-table',
+      inputClass: 'humanities-progress-input',
+      tabClass: 'btn-humanities-grade-tab',
+      editorMinWidth: 'min-w-[1040px]',
+      editorColMinWClass: 'min-w-[80px] sm:min-w-[88px]',
+      charsPerLine: 11,
+      heightOffset: 0,
+      separateGradeBoxes: false,
+      gradeKeys: ['grade10', 'grade11', 'grade12'],
+      grades: {
+        grade10: { title: 'پایه دهم', badgeColor: 'bg-amber-400', styleSlot: 'g10', previewColWidth: 'w-[8.18%]' },
+        grade11: { title: 'پایه یازدهم', badgeColor: 'bg-purple-400', styleSlot: 'g11', previewColWidth: 'w-[8.18%]' },
+        grade12: { title: 'پایه دوازدهم', badgeColor: 'bg-sky-400', styleSlot: 'g12', previewColWidth: 'w-[8.18%]' },
+        farhangian: { title: 'کنکور فرهنگیان', badgeColor: 'bg-emerald-400' },
+      },
+    },
+    maaref: {
+      key: 'maaref',
+      commentLabel: 'علوم و معارف اسلامی',
+      progressKey: 'maarefProgress',
+      subjectsMap: MAAREF_SUBJECTS,
+      getInitialProgress: getInitialMaarefProgress,
+      matchField: isMaarefField,
+      allowFarhangian: true,
+      defaultActiveGrade: 'grade10',
+      tableClass: 'maaref-editor-table',
+      inputClass: 'maaref-progress-input',
+      tabClass: 'btn-maaref-grade-tab',
+      editorMinWidth: 'min-w-[1300px]',
+      editorColMinWClass: 'min-w-[80px] sm:min-w-[86px]',
+      charsPerLine: 8,
+      heightOffset: 8,
+      separateGradeBoxes: false,
+      previewFirstColWidth: 'w-[9%]',
+      previewHeaderTextClass: 'text-[10.5px]',
+      previewSubjectHeaderClass: 'text-[9.5px] leading-tight whitespace-normal break-words align-middle',
+      previewRowTextClass: 'text-[10.5px] leading-snug',
+      previewCellPaddingClass: 'py-1.5 px-0.5',
+      previewCellValTextClass: 'text-[10.5px]',
+      gradeKeys: ['grade10', 'grade11', 'grade12'],
+      grades: {
+        grade10: { title: 'پایه دهم', badgeColor: 'bg-amber-400', styleSlot: 'g10', previewColWidth: 'w-[6.5%]' },
+        grade11: { title: 'پایه یازدهم', badgeColor: 'bg-purple-400', styleSlot: 'g11', previewColWidth: 'w-[6.5%]' },
+        grade12: { title: 'پایه دوازدهم', badgeColor: 'bg-sky-400', styleSlot: 'g12', previewColWidth: 'w-[6.5%]' },
+        farhangian: { title: 'کنکور فرهنگیان', badgeColor: 'bg-emerald-400' },
+      },
+    },
+  };
+
+  const REPORT_EDITOR_TABLE_SELECTOR = REPORT_STREAM_ORDER
+    .map(key => `.${REPORT_STREAM_CONFIGS[key].tableClass}`)
+    .join(', ');
+
+  const REPORT_PROGRESS_INPUT_SELECTOR = REPORT_STREAM_ORDER
+    .map(key => `.${REPORT_STREAM_CONFIGS[key].inputClass}`)
+    .join(', ');
+
+  const streamEditorActiveGrades = {};
+
+  function resetStreamEditorActiveGrades() {
+    REPORT_STREAM_ORDER.forEach((streamKey) => {
+      streamEditorActiveGrades[streamKey] = REPORT_STREAM_CONFIGS[streamKey].defaultActiveGrade;
+    });
+  }
+  resetStreamEditorActiveGrades();
+
+  function getActiveStreamKey(state) {
+    for (let i = 0; i < REPORT_STREAM_ORDER.length; i++) {
+      const key = REPORT_STREAM_ORDER[i];
+      if (REPORT_STREAM_CONFIGS[key].matchField(state)) {
+        return key;
+      }
+    }
+    return null;
+  }
+
+  function getActiveStreamConfig(state) {
+    const key = getActiveStreamKey(state);
+    return key ? REPORT_STREAM_CONFIGS[key] : null;
   }
 
   function getOrderedDays(startDayKey = 'sat', dayCount = 7) {
@@ -4694,10 +4851,19 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   const CURRENT_SCHEMA_VERSION = 5;
 
+  function clonePlainData(value) {
+    if (typeof structuredClone === 'function') {
+      try {
+        return structuredClone(value);
+      } catch (e) {}
+    }
+    return JSON.parse(JSON.stringify(value));
+  }
+
   const MIGRATIONS = {
     // ارتقای داده‌های نسخه‌های قدیمی (بدون schemaVersion یا نسخه ۰) به نسخه ۱
     0: (data) => {
-      const next = isPlainObject(data) ? JSON.parse(JSON.stringify(data)) : {};
+      const next = isPlainObject(data) ? data : {};
       next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 1 } : { schemaVersion: 1 };
 
       // اطمینان از آرایه بودن روزهای تعطیل در برنامه هفتگی
@@ -4774,7 +4940,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     },
     // ارتقای داده‌های نسخه ۱ به نسخه ۲: افزودن جدول اختیاری پیشروی کلاس‌ها
     1: (data) => {
-      const next = isPlainObject(data) ? JSON.parse(JSON.stringify(data)) : {};
+      const next = isPlainObject(data) ? data : {};
       next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 2 } : { schemaVersion: 2 };
       next.report = isPlainObject(next.report) ? next.report : {};
       if (next.report.showVideoClasses === undefined) {
@@ -4787,7 +4953,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     },
     // ارتقای داده‌های نسخه ۲ به نسخه ۳: افزودن ماتریس دروس تیزهوشان
     2: (data) => {
-      const next = isPlainObject(data) ? JSON.parse(JSON.stringify(data)) : {};
+      const next = isPlainObject(data) ? data : {};
       next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 3 } : { schemaVersion: 3 };
       next.report = isPlainObject(next.report) ? next.report : {};
       if (!isPlainObject(next.report.tizhooshanProgress)) {
@@ -4797,7 +4963,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     },
     // ارتقای داده‌های نسخه ۳ به نسخه ۴: تفکیک ماتریس تیزهوشان به «استعداد تحصیلی» و «استعداد تحلیلی»
     3: (data) => {
-      const next = isPlainObject(data) ? JSON.parse(JSON.stringify(data)) : {};
+      const next = isPlainObject(data) ? data : {};
       next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 4 } : { schemaVersion: 4 };
       next.report = isPlainObject(next.report) ? next.report : {};
       const tp = next.report.tizhooshanProgress;
@@ -4827,7 +4993,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     },
     // ارتقای داده‌های نسخه ۴ به نسخه ۵: افزودن ماتریس دروس علوم و معارف اسلامی
     4: (data) => {
-      const next = isPlainObject(data) ? JSON.parse(JSON.stringify(data)) : {};
+      const next = isPlainObject(data) ? data : {};
       next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 5 } : { schemaVersion: 5 };
       next.report = isPlainObject(next.report) ? next.report : {};
       if (!isPlainObject(next.report.maarefProgress)) {
@@ -4840,17 +5006,22 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   function migrateState(raw) {
     if (!isPlainObject(raw)) return getInitialState();
 
-    let current = raw;
-    let version = Number(current.meta && current.meta.schemaVersion) || 0;
+    let version = Number(raw.meta && raw.meta.schemaVersion) || 0;
 
     // هشدار در صورت باز شدن فایل ساخته‌شده با نسخه جدیدتر سامانه
     if (version > CURRENT_SCHEMA_VERSION) {
       if (typeof showToast === 'function') {
         showToast('این فایل با نسخه جدیدتری از سامانه ساخته شده است و ممکن است برخی بخش‌ها نمایش داده نشوند.', 'warning');
       }
-      return current;
+      return raw;
     }
 
+    if (version >= CURRENT_SCHEMA_VERSION || !MIGRATIONS[version]) {
+      return raw;
+    }
+
+    // یک‌بار کلون عمیق پیش از زنجیره مهاجرت تا ورودی اصلی تغییر نکند و در هر گام کپی تکراری انجام نشود
+    let current = clonePlainData(raw);
     while (version < CURRENT_SCHEMA_VERSION) {
       const migrateFn = MIGRATIONS[version];
       if (!migrateFn) break;
@@ -5205,6 +5376,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   const STORAGE_KEY_ACTIVE_STUDENT_COUNSELOR_PREFIX = 'forootan_kia_active_student_counselor_';
   let lastKeepaliveEditVersion = -1;
   let keepaliveInFlightVersion = -1;
+  let inFlightCloudSyncVersion = -1;
+  let lastSyncedEditVersion = -1;
   const STORAGE_KEY_PROFILE_PREFIX = 'forootan_kia_profile_';
   const STORAGE_KEY_DIRTY_CLOUD_PREFIX = 'forootan_kia_dirty_cloud_';
 
@@ -5226,6 +5399,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   let cloudSyncInFlightPromise = null;
   let isCreatingCloudStudent = false;
   let isOpeningCloudStudent = false;
+  let isDeletingCloudStudent = false;
   let openStudentRequestSeq = 0;
   let lastStudentsFetchSucceeded = false;
   let localEditVersion = 0;
@@ -5314,6 +5488,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     activeStudentId = studentId || null;
     lastKeepaliveEditVersion = -1;
     keepaliveInFlightVersion = -1;
+    inFlightCloudSyncVersion = -1;
+    lastSyncedEditVersion = -1;
     if (activeStudentId) {
       const cachedRow = studentsListCache.find(s => s.id === activeStudentId);
       activeStudentCounselorId = counselorId || (cachedRow && cachedRow.counselor_id) || (currentUserProfile ? currentUserProfile.id : null);
@@ -5511,6 +5687,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       };
       const url = `${SUPABASE_URL}/rest/v1/students?id=eq.${encodeURIComponent(syncStudentId)}&select=id,full_name,updated_at`;
       isCloudSyncInFlight = true;
+      inFlightCloudSyncVersion = syncVersion;
       updateActiveStudentBarUI();
       const keepalivePromise = fetch(url, {
         method: 'PATCH',
@@ -5545,6 +5722,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
               activeStudentOriginalName = updatedRow.full_name || payload.full_name;
               persistActiveStudentOriginalName(activeStudentOriginalName);
             }
+            lastSyncedEditVersion = Math.max(lastSyncedEditVersion, syncVersion);
             if (activeStudentId === syncStudentId && localEditVersion === syncVersion) {
               setCloudDirtyFlag(false);
             }
@@ -5563,6 +5741,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         if (cloudSyncInFlightPromise === keepalivePromise) {
           isCloudSyncInFlight = false;
           cloudSyncInFlightPromise = null;
+          inFlightCloudSyncVersion = -1;
           updateActiveStudentBarUI();
         }
       });
@@ -6099,7 +6278,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       if (h.style) h.style.removeProperty('display');
     });
 
-    const reportTable = document.querySelector('.humanities-editor-table, .maaref-editor-table, .tajrobi-editor-table, .riyazi-editor-table, .tizhooshan-editor-table');
+    const reportTable = document.querySelector(REPORT_EDITOR_TABLE_SELECTOR);
     const reportScroll = reportTable ? reportTable.parentElement : null;
     document.querySelectorAll('.report-scroll-hint').forEach(h => {
       if (!reportScroll || reportScroll.clientWidth <= 0) return;
@@ -6111,11 +6290,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   function syncVisibleEditorRowHeights() {
     syncPlannerDayRowHeights();
-    syncAllTajrobiRowHeights();
-    syncAllRiyaziRowHeights();
-    syncAllHumanitiesRowHeights();
-    syncAllMaarefRowHeights();
-    syncAllTizhooshanRowHeights();
+    syncAllStreamRowHeights();
     updateHorizontalScrollHints();
   }
 
@@ -6655,12 +6830,25 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     });
 
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      const handleResizeOrOrientation = () => {
-        updateAppViewportHeight();
+      let lastHandledLayoutDesktop = isPcLayout();
+      let lastHandledViewportWidth = typeof window.innerWidth === 'number' ? window.innerWidth : 0;
+
+      const handleResizeOrOrientation = (isOrientationChange = false) => {
+        if (isOrientationChange) {
+          updateAppViewportHeight();
+        }
         if (typeof document !== 'undefined' && document.body && document.body.classList.contains('is-printing')) {
           return;
         }
-        const isDesktop = typeof window.innerWidth === 'number' && window.innerWidth >= 1024;
+        const currentWidth = typeof window.innerWidth === 'number' ? window.innerWidth : 0;
+        const isDesktop = currentWidth >= 1024;
+        const crossedBreakpoint = isDesktop !== lastHandledLayoutDesktop;
+        const widthChanged = lastHandledViewportWidth === 0 || Math.abs(currentWidth - lastHandledViewportWidth) > 40;
+        lastHandledLayoutDesktop = isDesktop;
+        if (widthChanged || crossedBreakpoint) {
+          lastHandledViewportWidth = currentWidth;
+        }
+
         if (isDesktop) {
           setMobileHeaderMenuOpen(false);
           if (document.body) {
@@ -6689,57 +6877,34 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           if (pcEditorFullscreen) {
             setPcEditorFullscreen(false, { silent: true });
           }
-          setMobileView(mobileView);
-          if (!isZoomManuallyLocked) {
-            setZoom(getAutoFitZoom());
+          const isAuthLocked = Boolean(typeof document !== 'undefined' && document.body && document.body.classList.contains('auth-locked'));
+          const missingMobileClass = Boolean(
+            typeof document !== 'undefined' && document.body && !isAuthLocked &&
+            !document.body.classList.contains('mobile-view-editor') &&
+            !document.body.classList.contains('mobile-view-preview')
+          );
+          if (crossedBreakpoint || widthChanged || isOrientationChange === true || missingMobileClass) {
+            setMobileView(mobileView);
+            if (!isZoomManuallyLocked && mobileView === 'preview') {
+              setZoom(getAutoFitZoom());
+            }
           }
         }
       };
 
-      window.addEventListener('resize', handleResizeOrOrientation, { passive: true });
+      window.addEventListener('resize', () => handleResizeOrOrientation(false), { passive: true });
       window.addEventListener('orientationchange', () => {
-        updateAppViewportHeight();
-        setTimeout(handleResizeOrOrientation, 80);
-        setTimeout(handleResizeOrOrientation, 250);
+        handleResizeOrOrientation(true);
+        setTimeout(() => handleResizeOrOrientation(true), 80);
+        setTimeout(() => handleResizeOrOrientation(true), 250);
       });
-      if (typeof window !== 'undefined' && window.visualViewport) {
-        window.visualViewport.addEventListener('resize', handleResizeOrOrientation, { passive: true });
-        window.visualViewport.addEventListener('scroll', updateAppViewportHeight, { passive: true });
-      }
       window.addEventListener('beforeprint', () => {
         setMobileHeaderMenuOpen(false);
-        if (typeof document !== 'undefined' && document.body && document.body.classList.contains('is-printing')) {
+        if (typeof document !== 'undefined' && document.body && (document.body.classList.contains('is-printing') || document.body.classList.contains('auth-locked'))) {
           return;
         }
-        const prevZoom = currentZoom;
-        const prevMobileView = mobileView;
-        const pagesWrapper = document.getElementById('pdf-pages-wrapper');
-        const previewWrapper = document.getElementById('preview-panel-wrapper');
-        const editorWrapper = document.getElementById('editor-panel-wrapper');
-        const parentContainer = document.getElementById('pdf-preview-container');
-        const prevPreviewDisplay = previewWrapper ? previewWrapper.style.display : '';
-        const prevEditorDisplay = editorWrapper ? editorWrapper.style.display : '';
-
-        document.documentElement.classList.add('is-printing');
-        document.body.classList.add('is-printing');
-        if (pagesWrapper) {
-          pagesWrapper.style.transform = 'none';
-          pagesWrapper.style.position = '';
-          pagesWrapper.style.top = '';
-          pagesWrapper.style.left = '';
-          pagesWrapper.style.transformOrigin = '';
-          pagesWrapper.style.width = '';
-          pagesWrapper.style.height = '';
-        }
-        if (parentContainer) {
-          parentContainer.style.width = '';
-          parentContainer.style.height = '';
-          parentContainer.style.position = '';
-          parentContainer.style.margin = '';
-        }
-        if (previewWrapper) {
-          previewWrapper.style.display = 'block';
-        }
+        flushPendingSave();
+        const printSnapshot = enterPrintLayoutState();
 
         if (previewIsDirty || pendingPatchPages.size > 0) {
           renderPreviewPages();
@@ -6747,25 +6912,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           checkAndFixAllDomOverflow();
         }
 
-        const restoreNativePrint = () => {
-          document.documentElement.classList.remove('is-printing');
-          document.body.classList.remove('is-printing');
-          const isMobileNow = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
-          if (isMobileNow) {
-            if (previewWrapper) {
-              previewWrapper.style.display = prevPreviewDisplay || (prevMobileView === 'editor' ? 'none' : 'flex');
-            }
-            if (editorWrapper) {
-              editorWrapper.style.display = prevEditorDisplay || (prevMobileView === 'editor' ? 'flex' : 'none');
-            }
-          } else {
-            if (previewWrapper) previewWrapper.style.display = '';
-            if (editorWrapper) editorWrapper.style.display = '';
-          }
-          setZoom(prevZoom);
-        };
-
-        window.addEventListener('afterprint', restoreNativePrint, { once: true });
+        window.addEventListener('afterprint', () => {
+          restorePrintLayoutState(printSnapshot);
+        }, { once: true });
       });
 
       // ذخیره فوری در هنگام خروج، تغییر تب یا معلق شدن مرورگر با keepalive (پشتیبانی کامل موبایل)
@@ -9637,6 +9786,24 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
   }
 
+  // نگاشت فیلدهای تب دانش‌آموز به صفحات پیش‌نمایش و بودجه‌های متأثر برای پرهیز از رندر و اندازه‌گیری غیرضروری سایر صفحات
+  const STUDENT_FIELD_EFFECTS = Object.freeze({
+    fullName: { pages: ['student', 'cover', 'planner', 'report'], resetPlanner: true },
+    fieldOfStudy: { pages: ['student', 'cover', 'planner', 'report'], resetPlanner: true, resetReport: true },
+    counselorName: { pages: ['student', 'cover', 'planner'], resetPlanner: true },
+    timeframe: { pages: ['student', 'cover', 'planner'], resetPlanner: true },
+    weeksPassed: { pages: ['student', 'cover', 'report'] },
+    schoolName: { pages: ['student', 'cover'] },
+    phone: { pages: ['student'] },
+    supervisorCounselor: { pages: ['student'] },
+    exams: { pages: ['student'] },
+    extraNotes: { pages: ['student'], resetStudent: true, updateNotesCounter: true },
+  });
+  const DEFAULT_STUDENT_FIELD_EFFECT = Object.freeze({
+    pages: ['student', 'cover', 'planner', 'report'],
+    resetPlanner: true,
+  });
+
   function bindStudentEditorEvents() {
     updateDossierNotesCounter();
 
@@ -9651,24 +9818,24 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         } else {
           appState.student[prop] = e.target.value;
         }
-        if (prop === 'extraNotes') {
+        const effect = STUDENT_FIELD_EFFECTS[prop] || DEFAULT_STUDENT_FIELD_EFFECT;
+        if (effect.resetStudent) {
           resetStudentBudgets();
+        }
+        if (effect.updateNotesCounter) {
           updateDossierNotesCounter();
         }
-        if (prop === 'fieldOfStudy') {
+        if (effect.resetReport) {
           resetReportBudgets();
-          if (activeTab === 'report') {
-            renderEditorPanel();
-          }
         }
-        if (prop === 'extraNotes') {
-          requestPagePatch('student');
-        } else {
+        if (prop === 'fieldOfStudy' && activeTab === 'report') {
+          renderEditorPanel();
+        }
+        if (effect.resetPlanner) {
           resetPlannerBudgets();
-          requestPagePatch('student');
-          requestPagePatch('cover');
-          requestPagePatch('planner');
-          requestPagePatch('report');
+        }
+        for (const pageKey of effect.pages) {
+          requestPagePatch(pageKey);
         }
         debouncedSaveToLocalStorage(appState);
       };
@@ -9693,21 +9860,21 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     });
   }
 
-  // ==================== فرم صفحه ۴: گزارش وضعیت ====================
-  let humanitiesEditorActiveGrade = 'grade10';
-
-
-  // ==================== ویرایشگر گزارش وضعیت تجربی ====================
-  let tajrobiEditorActiveGrade = 'grade10';
-
-  function renderTajrobiGradeEditorTable(gradeKey, title, badgeColor) {
-    const subjects = TAJROBI_SUBJECTS[gradeKey] || [];
-    const progress = (appState.report && appState.report.tajrobiProgress) || {};
+  // ==================== فرم صفحه ۴: گزارش وضعیت (پنج رشته با پیکربندی واحد) ====================
+  function renderStreamGradeEditorTable(streamKey, gradeKey, title, badgeColor) {
+    const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
+    const subjects = (streamCfg && streamCfg.subjectsMap[gradeKey]) || [];
+    const progress = (appState.report && streamCfg && appState.report[streamCfg.progressKey]) || {};
     const gradeData = progress[gradeKey] || {};
     const isFarhangian = gradeKey === 'farhangian';
     const farhangianClass = isFarhangian ? 'is-farhangian' : '';
     const colCount = Math.max(1, subjects.length);
-    const tableMinW = isFarhangian ? 'min-w-[540px]' : 'min-w-[880px]';
+    const baseMinW = typeof streamCfg.editorMinWidth === 'function'
+      ? streamCfg.editorMinWidth(gradeKey)
+      : streamCfg.editorMinWidth;
+    const tableMinW = isFarhangian ? 'min-w-[540px]' : baseMinW;
+    const colMinWCls = streamCfg.editorColMinWClass || 'min-w-[80px] sm:min-w-[88px]';
+    const tableClasses = [streamCfg.tableClass, farhangianClass].filter(Boolean).join(' ');
 
     return `
       <div class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
@@ -9719,11 +9886,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           </div>
         </div>
         <div class="overflow-x-auto overscroll-x-contain">
-          <table style="--report-subject-cols: ${colCount};" class="tajrobi-editor-table ${farhangianClass} w-full ${tableMinW} text-center text-xs divide-y divide-slate-200">
+          <table style="--report-subject-cols: ${colCount};" class="${tableClasses} w-full ${tableMinW} text-center text-xs divide-y divide-slate-200">
             <thead class="bg-slate-50 text-slate-800 font-bold">
               <tr class="divide-x divide-x-reverse divide-slate-200">
                 <th class="sticky right-0 z-10 py-2 px-2 w-24 min-w-[84px] bg-slate-100 text-slate-900 text-right pr-3 text-xs whitespace-nowrap font-bold shadow-[-1px_0_0_0_#e2e8f0]">مرحله / درس</th>
-                ${subjects.map(s => `<th class="py-2 px-1 text-[11px] font-bold text-indigo-950 whitespace-nowrap min-w-[76px] sm:min-w-[84px]">${s.name}</th>`).join('')}
+                ${subjects.map(s => `<th class="py-2 px-1 text-[11px] font-bold text-indigo-950 whitespace-nowrap ${colMinWCls}">${s.name}</th>`).join('')}
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 font-medium">
@@ -9733,8 +9900,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                   ${subjects.map(s => {
                     const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
                     return `
-                      <td class="p-1 min-w-[76px] sm:min-w-[84px] align-middle">
-                        <textarea rows="1" style="text-align: center !important;" class="tajrobi-progress-input w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 resize-none overflow-hidden leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" placeholder="-">${sanitizeHtml(val)}</textarea>
+                      <td class="p-1 ${colMinWCls} align-middle">
+                        <textarea rows="1" style="text-align: center !important;" class="${streamCfg.inputClass} w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 resize-none overflow-hidden leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" placeholder="-">${sanitizeHtml(val)}</textarea>
                       </td>
                     `;
                   }).join('')}
@@ -9745,6 +9912,124 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         </div>
       </div>
     `;
+  }
+
+  function renderStreamReportEditorHtml(streamKey) {
+    const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
+    if (!streamCfg) return '';
+    const allowFarhangian = Boolean(streamCfg.allowFarhangian);
+    const showFarhangian = allowFarhangian ? isFarhangianEnabled(appState) : false;
+    if (!showFarhangian && streamEditorActiveGrades[streamKey] === 'farhangian') {
+      streamEditorActiveGrades[streamKey] = streamCfg.defaultActiveGrade;
+    }
+    if (!isVideoClassesEnabled(appState) && streamEditorActiveGrades[streamKey] === 'classes') {
+      streamEditorActiveGrades[streamKey] = streamCfg.defaultActiveGrade;
+    }
+    const activeGrade = streamEditorActiveGrades[streamKey];
+    const gradeSections = streamCfg.gradeKeys.map((gKey) => ({
+      key: gKey,
+      title: streamCfg.grades[gKey].title,
+      badge: streamCfg.grades[gKey].badgeColor,
+    }));
+    if (showFarhangian && streamCfg.grades.farhangian) {
+      gradeSections.push({
+        key: 'farhangian',
+        title: streamCfg.grades.farhangian.title,
+        badge: streamCfg.grades.farhangian.badgeColor,
+      });
+    }
+
+    let tablesHtml = '';
+    if (activeGrade === 'all') {
+      tablesHtml = `
+        <div class="space-y-2.5 sm:space-y-3.5">
+          ${gradeSections.map(g => renderStreamGradeEditorTable(streamKey, g.key, g.title, g.badge)).join('')}
+        </div>
+      `;
+    } else {
+      const selected = gradeSections.find(g => g.key === activeGrade) || gradeSections[0];
+      tablesHtml = renderStreamGradeEditorTable(streamKey, selected.key, selected.title, selected.badge);
+    }
+
+    return renderStreamReportSetupHtml({
+      tabClass: streamCfg.tabClass,
+      activeGrade,
+      showFarhangian,
+      allowFarhangian,
+      includeAllTab: true,
+      showVideoClasses: isVideoClassesEnabled(appState),
+      grades: streamCfg.gradeKeys.map((gKey) => ({
+        key: gKey,
+        label: `${streamCfg.grades[gKey].title} (${toPersianDigits((streamCfg.subjectsMap[gKey] || []).length)} درس)`,
+      })),
+      tablesHtml,
+    });
+  }
+
+  function syncStreamRowHeight(tr, inputSelector = REPORT_PROGRESS_INPUT_SELECTOR) {
+    if (!tr) return;
+    const inputs = Array.from(tr.querySelectorAll(inputSelector));
+    if (inputs.length === 0) return;
+    inputs.forEach(el => { el.style.height = 'auto'; });
+    let maxH = 32;
+    inputs.forEach(el => {
+      if (el.value && el.value.trim() !== '') {
+        if (el.scrollHeight > maxH) {
+          maxH = el.scrollHeight;
+        }
+      }
+    });
+    inputs.forEach(el => {
+      el.style.height = maxH + 'px';
+    });
+  }
+
+  function syncAllStreamRowHeights() {
+    const rowSelector = REPORT_STREAM_ORDER
+      .map(key => `.${REPORT_STREAM_CONFIGS[key].tableClass} tbody tr`)
+      .join(', ');
+    document.querySelectorAll(rowSelector).forEach(tr => {
+      syncStreamRowHeight(tr);
+    });
+  }
+
+  function bindStreamReportEditorEvents(streamKey) {
+    const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
+    if (!streamCfg) return;
+    document.querySelectorAll(`.${streamCfg.tabClass}`).forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const grade = e.currentTarget.getAttribute('data-grade');
+        if (grade) {
+          streamEditorActiveGrades[streamKey] = grade;
+          renderEditorPanel();
+        }
+      });
+    });
+
+    syncAllStreamRowHeights();
+
+    const inputSelector = `.${streamCfg.inputClass}`;
+    document.querySelectorAll(inputSelector).forEach(input => {
+      input.addEventListener('input', (e) => {
+        syncStreamRowHeight(e.target.closest('tr'), inputSelector);
+        resetReportBudgets();
+        const grade = e.target.getAttribute('data-grade');
+        const subject = e.target.getAttribute('data-subject');
+        const row = e.target.getAttribute('data-row');
+        if (!appState.report[streamCfg.progressKey]) {
+          appState.report[streamCfg.progressKey] = streamCfg.getInitialProgress();
+        }
+        if (!appState.report[streamCfg.progressKey][grade]) {
+          appState.report[streamCfg.progressKey][grade] = {};
+        }
+        if (!appState.report[streamCfg.progressKey][grade][subject]) {
+          appState.report[streamCfg.progressKey][grade][subject] = { status: '', r1: '', r2: '', r3: '' };
+        }
+        appState.report[streamCfg.progressKey][grade][subject][row] = e.target.value;
+        requestPagePatch('report');
+        debouncedSaveToLocalStorage(appState);
+      });
+    });
   }
 
   function isFarhangianEnabled(state) {
@@ -9948,417 +10233,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     `;
   }
 
-  function renderTajrobiReportEditorHtml() {
-    const showFarhangian = isFarhangianEnabled(appState);
-    if (!showFarhangian && tajrobiEditorActiveGrade === 'farhangian') {
-      tajrobiEditorActiveGrade = 'grade10';
-    }
-    if (!isVideoClassesEnabled(appState) && tajrobiEditorActiveGrade === 'classes') {
-      tajrobiEditorActiveGrade = 'grade10';
-    }
-    let tablesHtml = '';
-    if (tajrobiEditorActiveGrade === 'all') {
-      tablesHtml = `
-        <div class="space-y-2.5 sm:space-y-3.5">
-          ${renderTajrobiGradeEditorTable('grade10', 'پایه دهم', 'bg-amber-400')}
-          ${renderTajrobiGradeEditorTable('grade11', 'پایه یازدهم', 'bg-purple-400')}
-          ${renderTajrobiGradeEditorTable('grade12', 'پایه دوازدهم', 'bg-sky-400')}
-          ${showFarhangian ? renderTajrobiGradeEditorTable('farhangian', 'کنکور فرهنگیان', 'bg-emerald-400') : ''}
-        </div>
-      `;
-    } else if (tajrobiEditorActiveGrade === 'grade11') {
-      tablesHtml = renderTajrobiGradeEditorTable('grade11', 'پایه یازدهم', 'bg-purple-400');
-    } else if (tajrobiEditorActiveGrade === 'grade12') {
-      tablesHtml = renderTajrobiGradeEditorTable('grade12', 'پایه دوازدهم', 'bg-sky-400');
-    } else if (showFarhangian && tajrobiEditorActiveGrade === 'farhangian') {
-      tablesHtml = renderTajrobiGradeEditorTable('farhangian', 'کنکور فرهنگیان', 'bg-emerald-400');
-    } else {
-      tablesHtml = renderTajrobiGradeEditorTable('grade10', 'پایه دهم', 'bg-amber-400');
-    }
-
-    return renderStreamReportSetupHtml({
-      tabClass: 'btn-tajrobi-grade-tab',
-      activeGrade: tajrobiEditorActiveGrade,
-      showFarhangian,
-      showVideoClasses: isVideoClassesEnabled(appState),
-      grades: [
-        { key: 'grade10', label: 'پایه دهم (۸ درس)' },
-        { key: 'grade11', label: 'پایه یازدهم (۹ درس)' },
-        { key: 'grade12', label: 'پایه دوازدهم (۱۰ درس)' },
-      ],
-      tablesHtml,
-    });
-  }
-
-  function syncTajrobiRowHeight(tr) {
-    if (!tr) return;
-    const inputs = Array.from(tr.querySelectorAll('.tajrobi-progress-input'));
-    if (inputs.length === 0) return;
-    inputs.forEach(el => { el.style.height = 'auto'; });
-    let maxH = 32;
-    inputs.forEach(el => {
-      if (el.value && el.value.trim() !== '') {
-        if (el.scrollHeight > maxH) {
-          maxH = el.scrollHeight;
-        }
-      }
-    });
-    inputs.forEach(el => {
-      el.style.height = maxH + 'px';
-    });
-  }
-
-  function syncAllTajrobiRowHeights() {
-    document.querySelectorAll('.tajrobi-editor-table tbody tr').forEach(tr => {
-      syncTajrobiRowHeight(tr);
-    });
-  }
-
-  function bindTajrobiReportEditorEvents() {
-    document.querySelectorAll('.btn-tajrobi-grade-tab').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const grade = e.currentTarget.getAttribute('data-grade');
-        if (grade) {
-          tajrobiEditorActiveGrade = grade;
-          renderEditorPanel();
-        }
-      });
-    });
-
-    syncAllTajrobiRowHeights();
-
-    document.querySelectorAll('.tajrobi-progress-input').forEach(input => {
-      input.addEventListener('input', (e) => {
-        syncTajrobiRowHeight(e.target.closest('tr'));
-        resetReportBudgets();
-        const grade = e.target.getAttribute('data-grade');
-        const subject = e.target.getAttribute('data-subject');
-        const row = e.target.getAttribute('data-row');
-        if (!appState.report.tajrobiProgress) {
-          appState.report.tajrobiProgress = getInitialTajrobiProgress();
-        }
-        if (!appState.report.tajrobiProgress[grade]) {
-          appState.report.tajrobiProgress[grade] = {};
-        }
-        if (!appState.report.tajrobiProgress[grade][subject]) {
-          appState.report.tajrobiProgress[grade][subject] = { status: '', r1: '', r2: '', r3: '' };
-        }
-        appState.report.tajrobiProgress[grade][subject][row] = e.target.value;
-        requestPagePatch('report');
-        debouncedSaveToLocalStorage(appState);
-      });
-    });
-  }
-
-  // ==================== ویرایشگر گزارش وضعیت ریاضی و فیزیک ====================
-  let riyaziEditorActiveGrade = 'grade10';
-
-  function renderRiyaziGradeEditorTable(gradeKey, title, badgeColor) {
-    const subjects = RIYAZI_SUBJECTS[gradeKey] || [];
-    const progress = (appState.report && appState.report.riyaziProgress) || {};
-    const gradeData = progress[gradeKey] || {};
-    const isFarhangian = gradeKey === 'farhangian';
-    const farhangianClass = isFarhangian ? 'is-farhangian' : '';
-    const colCount = Math.max(1, subjects.length);
-    const tableMinW = isFarhangian ? 'min-w-[540px]' : 'min-w-[1040px]';
-
-    return `
-      <div class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
-        <div class="px-2.5 py-1.5 sm:px-3 sm:py-2 bg-indigo-950 text-white flex items-center justify-between text-xs font-bold border-b border-indigo-900">
-          <div class="flex items-center gap-2">
-            <span class="${badgeColor} w-2 h-2 rounded-full shadow-2xs"></span>
-            <span class="text-white text-xs font-bold">${title}</span>
-            <span class="text-indigo-200 text-[10.5px] font-normal">(${toPersianDigits(subjects.length)} درس)</span>
-          </div>
-        </div>
-        <div class="overflow-x-auto overscroll-x-contain">
-          <table style="--report-subject-cols: ${colCount};" class="riyazi-editor-table ${farhangianClass} w-full ${tableMinW} text-center text-xs divide-y divide-slate-200">
-            <thead class="bg-slate-50 text-slate-800 font-bold">
-              <tr class="divide-x divide-x-reverse divide-slate-200">
-                <th class="sticky right-0 z-10 py-2 px-2 w-24 min-w-[84px] bg-slate-100 text-slate-900 text-right pr-3 text-xs whitespace-nowrap font-bold shadow-[-1px_0_0_0_#e2e8f0]">مرحله / درس</th>
-                ${subjects.map(s => `<th class="py-2 px-1 text-[11px] font-bold text-indigo-950 whitespace-nowrap min-w-[76px] sm:min-w-[84px]">${s.name}</th>`).join('')}
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-200 font-medium">
-              ${PROGRESS_ROWS.map(row => `
-                <tr class="hover:bg-indigo-50/20 transition-colors divide-x divide-x-reverse divide-slate-200">
-                  <td class="sticky right-0 z-10 py-1.5 px-2 min-w-[84px] font-bold text-slate-700 bg-slate-50 text-right pr-3 text-[11px] whitespace-nowrap align-middle shadow-[-1px_0_0_0_#e2e8f0]">${row.label}:</td>
-                  ${subjects.map(s => {
-                    const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
-                    return `
-                      <td class="p-1 min-w-[76px] sm:min-w-[84px] align-middle">
-                        <textarea rows="1" style="text-align: center !important;" class="riyazi-progress-input w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 resize-none overflow-hidden leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" placeholder="-">${sanitizeHtml(val)}</textarea>
-                      </td>
-                    `;
-                  }).join('')}
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
-  }
-
-  function renderRiyaziReportEditorHtml() {
-    const showFarhangian = isFarhangianEnabled(appState);
-    if (!showFarhangian && riyaziEditorActiveGrade === 'farhangian') {
-      riyaziEditorActiveGrade = 'grade10';
-    }
-    if (!isVideoClassesEnabled(appState) && riyaziEditorActiveGrade === 'classes') {
-      riyaziEditorActiveGrade = 'grade10';
-    }
-    let tablesHtml = '';
-    if (riyaziEditorActiveGrade === 'all') {
-      tablesHtml = `
-        <div class="space-y-2.5 sm:space-y-3.5">
-          ${renderRiyaziGradeEditorTable('grade10', 'پایه دهم', 'bg-amber-400')}
-          ${renderRiyaziGradeEditorTable('grade11', 'پایه یازدهم', 'bg-purple-400')}
-          ${renderRiyaziGradeEditorTable('grade12', 'پایه دوازدهم', 'bg-sky-400')}
-          ${showFarhangian ? renderRiyaziGradeEditorTable('farhangian', 'کنکور فرهنگیان', 'bg-emerald-400') : ''}
-        </div>
-      `;
-    } else if (riyaziEditorActiveGrade === 'grade11') {
-      tablesHtml = renderRiyaziGradeEditorTable('grade11', 'پایه یازدهم', 'bg-purple-400');
-    } else if (riyaziEditorActiveGrade === 'grade12') {
-      tablesHtml = renderRiyaziGradeEditorTable('grade12', 'پایه دوازدهم', 'bg-sky-400');
-    } else if (showFarhangian && riyaziEditorActiveGrade === 'farhangian') {
-      tablesHtml = renderRiyaziGradeEditorTable('farhangian', 'کنکور فرهنگیان', 'bg-emerald-400');
-    } else {
-      tablesHtml = renderRiyaziGradeEditorTable('grade10', 'پایه دهم', 'bg-amber-400');
-    }
-
-    return renderStreamReportSetupHtml({
-      tabClass: 'btn-riyazi-grade-tab',
-      activeGrade: riyaziEditorActiveGrade,
-      showFarhangian,
-      showVideoClasses: isVideoClassesEnabled(appState),
-      grades: [
-        { key: 'grade10', label: 'پایه دهم (۸ درس)' },
-        { key: 'grade11', label: 'پایه یازدهم (۱۰ درس)' },
-        { key: 'grade12', label: 'پایه دوازدهم (۱۱ درس)' },
-      ],
-      tablesHtml,
-    });
-  }
-
-  function syncRiyaziRowHeight(tr) {
-    if (!tr) return;
-    const inputs = Array.from(tr.querySelectorAll('.riyazi-progress-input'));
-    if (inputs.length === 0) return;
-    inputs.forEach(el => { el.style.height = 'auto'; });
-    let maxH = 32;
-    inputs.forEach(el => {
-      if (el.value && el.value.trim() !== '') {
-        if (el.scrollHeight > maxH) {
-          maxH = el.scrollHeight;
-        }
-      }
-    });
-    inputs.forEach(el => {
-      el.style.height = maxH + 'px';
-    });
-  }
-
-  function syncAllRiyaziRowHeights() {
-    document.querySelectorAll('.riyazi-editor-table tbody tr').forEach(tr => {
-      syncRiyaziRowHeight(tr);
-    });
-  }
-
-  function bindRiyaziReportEditorEvents() {
-    document.querySelectorAll('.btn-riyazi-grade-tab').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const grade = e.currentTarget.getAttribute('data-grade');
-        if (grade) {
-          riyaziEditorActiveGrade = grade;
-          renderEditorPanel();
-        }
-      });
-    });
-
-    syncAllRiyaziRowHeights();
-
-    document.querySelectorAll('.riyazi-progress-input').forEach(input => {
-      input.addEventListener('input', (e) => {
-        syncRiyaziRowHeight(e.target.closest('tr'));
-        resetReportBudgets();
-        const grade = e.target.getAttribute('data-grade');
-        const subject = e.target.getAttribute('data-subject');
-        const row = e.target.getAttribute('data-row');
-        if (!appState.report.riyaziProgress) {
-          appState.report.riyaziProgress = getInitialRiyaziProgress();
-        }
-        if (!appState.report.riyaziProgress[grade]) {
-          appState.report.riyaziProgress[grade] = {};
-        }
-        if (!appState.report.riyaziProgress[grade][subject]) {
-          appState.report.riyaziProgress[grade][subject] = { status: '', r1: '', r2: '', r3: '' };
-        }
-        appState.report.riyaziProgress[grade][subject][row] = e.target.value;
-        requestPagePatch('report');
-        debouncedSaveToLocalStorage(appState);
-      });
-    });
-  }
-
-
-  // ==================== ویرایشگر گزارش وضعیت تیزهوشان ====================
-  let tizhooshanEditorActiveGrade = 'tahsili';
-
-  function renderTizhooshanGradeEditorTable(gradeKey, title, badgeColor) {
-    const subjects = TIZHOOSHAN_SUBJECTS[gradeKey] || [];
-    const progress = (appState.report && appState.report.tizhooshanProgress) || {};
-    const gradeData = progress[gradeKey] || {};
-    const colCount = Math.max(1, subjects.length);
-    const tableMinW = gradeKey === 'tahlili' ? 'min-w-[540px]' : 'min-w-[880px]';
-
-    return `
-      <div class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
-        <div class="px-2.5 py-1.5 sm:px-3 sm:py-2 bg-indigo-950 text-white flex items-center justify-between text-xs font-bold border-b border-indigo-900">
-          <div class="flex items-center gap-2">
-            <span class="${badgeColor} w-2 h-2 rounded-full shadow-2xs"></span>
-            <span class="text-white text-xs font-bold">${title}</span>
-            <span class="text-indigo-200 text-[10.5px] font-normal">(${toPersianDigits(subjects.length)} درس)</span>
-          </div>
-        </div>
-        <div class="overflow-x-auto overscroll-x-contain">
-          <table style="--report-subject-cols: ${colCount};" class="tizhooshan-editor-table w-full ${tableMinW} text-center text-xs divide-y divide-slate-200">
-            <thead class="bg-slate-50 text-slate-800 font-bold">
-              <tr class="divide-x divide-x-reverse divide-slate-200">
-                <th class="sticky right-0 z-10 py-2 px-2 w-24 min-w-[84px] bg-slate-100 text-slate-900 text-right pr-3 text-xs whitespace-nowrap font-bold shadow-[-1px_0_0_0_#e2e8f0]">مرحله / درس</th>
-                ${subjects.map(s => `<th class="py-2 px-1 text-[11px] font-bold text-indigo-950 whitespace-nowrap min-w-[80px] sm:min-w-[88px]">${s.name}</th>`).join('')}
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-200 font-medium">
-              ${PROGRESS_ROWS.map(row => `
-                <tr class="hover:bg-indigo-50/20 transition-colors divide-x divide-x-reverse divide-slate-200">
-                  <td class="sticky right-0 z-10 py-1.5 px-2 min-w-[84px] font-bold text-slate-700 bg-slate-50 text-right pr-3 text-[11px] whitespace-nowrap align-middle shadow-[-1px_0_0_0_#e2e8f0]">${row.label}:</td>
-                  ${subjects.map(s => {
-                    const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
-                    return `
-                      <td class="p-1 min-w-[80px] sm:min-w-[88px] align-middle">
-                        <textarea rows="1" style="text-align: center !important;" class="tizhooshan-progress-input w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 resize-none overflow-hidden leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" placeholder="-">${sanitizeHtml(val)}</textarea>
-                      </td>
-                    `;
-                  }).join('')}
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
-  }
-
-  function renderTizhooshanReportEditorHtml() {
-    if (!isVideoClassesEnabled(appState) && tizhooshanEditorActiveGrade === 'classes') {
-      tizhooshanEditorActiveGrade = 'tahsili';
-    }
-    let tablesHtml = '';
-    if (tizhooshanEditorActiveGrade === 'all') {
-      tablesHtml = `
-        <div class="space-y-2.5 sm:space-y-3.5">
-          ${renderTizhooshanGradeEditorTable('tahsili', 'استعداد تحصیلی', 'bg-amber-400')}
-          ${renderTizhooshanGradeEditorTable('tahlili', 'استعداد تحلیلی', 'bg-purple-400')}
-        </div>
-      `;
-    } else if (tizhooshanEditorActiveGrade === 'tahlili') {
-      tablesHtml = renderTizhooshanGradeEditorTable('tahlili', 'استعداد تحلیلی', 'bg-purple-400');
-    } else {
-      tablesHtml = renderTizhooshanGradeEditorTable('tahsili', 'استعداد تحصیلی', 'bg-amber-400');
-    }
-
-    return renderStreamReportSetupHtml({
-      tabClass: 'btn-tizhooshan-grade-tab',
-      activeGrade: tizhooshanEditorActiveGrade,
-      showFarhangian: false,
-      allowFarhangian: false,
-      includeAllTab: true,
-      showVideoClasses: isVideoClassesEnabled(appState),
-      grades: [
-        { key: 'tahsili', label: 'استعداد تحصیلی (۸ درس)' },
-        { key: 'tahlili', label: 'استعداد تحلیلی (۴ درس)' },
-      ],
-      tablesHtml,
-    });
-  }
-
-  function syncTizhooshanRowHeight(tr) {
-    if (!tr) return;
-    const inputs = Array.from(tr.querySelectorAll('.tizhooshan-progress-input'));
-    if (inputs.length === 0) return;
-    inputs.forEach(el => { el.style.height = 'auto'; });
-    let maxH = 32;
-    inputs.forEach(el => {
-      if (el.value && el.value.trim() !== '') {
-        if (el.scrollHeight > maxH) {
-          maxH = el.scrollHeight;
-        }
-      }
-    });
-    inputs.forEach(el => {
-      el.style.height = maxH + 'px';
-    });
-  }
-
-  function syncAllTizhooshanRowHeights() {
-    document.querySelectorAll('.tizhooshan-editor-table tbody tr').forEach(tr => {
-      syncTizhooshanRowHeight(tr);
-    });
-  }
-
-  function bindTizhooshanReportEditorEvents() {
-    document.querySelectorAll('.btn-tizhooshan-grade-tab').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const grade = e.currentTarget.getAttribute('data-grade');
-        if (grade) {
-          tizhooshanEditorActiveGrade = grade;
-          renderEditorPanel();
-        }
-      });
-    });
-
-    syncAllTizhooshanRowHeights();
-
-    document.querySelectorAll('.tizhooshan-progress-input').forEach(input => {
-      input.addEventListener('input', (e) => {
-        syncTizhooshanRowHeight(e.target.closest('tr'));
-        resetReportBudgets();
-        const grade = e.target.getAttribute('data-grade');
-        const subject = e.target.getAttribute('data-subject');
-        const row = e.target.getAttribute('data-row');
-        if (!appState.report.tizhooshanProgress) {
-          appState.report.tizhooshanProgress = getInitialTizhooshanProgress();
-        }
-        if (!appState.report.tizhooshanProgress[grade]) {
-          appState.report.tizhooshanProgress[grade] = {};
-        }
-        if (!appState.report.tizhooshanProgress[grade][subject]) {
-          appState.report.tizhooshanProgress[grade][subject] = { status: '', r1: '', r2: '', r3: '' };
-        }
-        appState.report.tizhooshanProgress[grade][subject][row] = e.target.value;
-        requestPagePatch('report');
-        debouncedSaveToLocalStorage(appState);
-      });
-    });
-  }
-
   function renderReportEditorHtml() {
-    if (isTizhooshanField(appState)) {
-      return renderTizhooshanReportEditorHtml();
-    }
-    if (isMaarefField(appState)) {
-      return renderMaarefReportEditorHtml();
-    }
-    if (isHumanitiesField(appState)) {
-      return renderHumanitiesReportEditorHtml();
-    }
-    if (isTajrobiField(appState)) {
-      return renderTajrobiReportEditorHtml();
-    }
-    if (isRiyaziField(appState)) {
-      return renderRiyaziReportEditorHtml();
+    const streamKey = getActiveStreamKey(appState);
+    if (streamKey) {
+      return renderStreamReportEditorHtml(streamKey);
     }
     return renderGeneralReportEditorHtml();
   }
@@ -10414,95 +10292,6 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     return html;
   }
 
-  function renderHumanitiesGradeEditorTable(gradeKey, title, badgeColor) {
-    const subjects = HUMANITIES_SUBJECTS[gradeKey] || [];
-    const progress = (appState.report && appState.report.humanitiesProgress) || {};
-    const gradeData = progress[gradeKey] || {};
-    const isFarhangian = gradeKey === 'farhangian';
-    const farhangianClass = isFarhangian ? 'is-farhangian' : '';
-    const colCount = Math.max(1, subjects.length);
-    const tableMinW = isFarhangian ? 'min-w-[540px]' : 'min-w-[1040px]';
-
-    return `
-      <div class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
-        <div class="px-2.5 py-1.5 sm:px-3 sm:py-2 bg-indigo-950 text-white flex items-center justify-between text-xs font-bold border-b border-indigo-900">
-          <div class="flex items-center gap-2">
-            <span class="${badgeColor} w-2 h-2 rounded-full shadow-2xs"></span>
-            <span class="text-white text-xs font-bold">${title}</span>
-            <span class="text-indigo-200 text-[10.5px] font-normal">(${toPersianDigits(subjects.length)} درس)</span>
-          </div>
-        </div>
-        <div class="overflow-x-auto overscroll-x-contain">
-          <table style="--report-subject-cols: ${colCount};" class="humanities-editor-table ${farhangianClass} w-full ${tableMinW} text-center text-xs divide-y divide-slate-200">
-            <thead class="bg-slate-50 text-slate-800 font-bold">
-              <tr class="divide-x divide-x-reverse divide-slate-200">
-                <th class="sticky right-0 z-10 py-2 px-2 w-24 min-w-[84px] bg-slate-100 text-slate-900 text-right pr-3 text-xs whitespace-nowrap font-bold shadow-[-1px_0_0_0_#e2e8f0]">مرحله / درس</th>
-                ${subjects.map(s => `<th class="py-2 px-1 text-[11px] font-bold text-indigo-950 whitespace-nowrap min-w-[80px] sm:min-w-[88px]">${s.name}</th>`).join('')}
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-200 font-medium">
-              ${PROGRESS_ROWS.map(row => `
-                <tr class="hover:bg-indigo-50/20 transition-colors divide-x divide-x-reverse divide-slate-200">
-                  <td class="sticky right-0 z-10 py-1.5 px-2 min-w-[84px] font-bold text-slate-700 bg-slate-50 text-right pr-3 text-[11px] whitespace-nowrap align-middle shadow-[-1px_0_0_0_#e2e8f0]">${row.label}:</td>
-                  ${subjects.map(s => {
-                    const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
-                    return `
-                      <td class="p-1 min-w-[80px] sm:min-w-[88px] align-middle">
-                        <textarea rows="1" style="text-align: center !important;" class="humanities-progress-input w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 resize-none overflow-hidden leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" placeholder="-">${sanitizeHtml(val)}</textarea>
-                      </td>
-                    `;
-                  }).join('')}
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
-  }
-
-  function renderHumanitiesReportEditorHtml() {
-    const showFarhangian = isFarhangianEnabled(appState);
-    if (!showFarhangian && humanitiesEditorActiveGrade === 'farhangian') {
-      humanitiesEditorActiveGrade = 'grade10';
-    }
-    if (!isVideoClassesEnabled(appState) && humanitiesEditorActiveGrade === 'classes') {
-      humanitiesEditorActiveGrade = 'grade10';
-    }
-    let tablesHtml = '';
-    if (humanitiesEditorActiveGrade === 'all') {
-      tablesHtml = `
-        <div class="space-y-2.5 sm:space-y-3.5">
-          ${renderHumanitiesGradeEditorTable('grade10', 'پایه دهم', 'bg-amber-400')}
-          ${renderHumanitiesGradeEditorTable('grade11', 'پایه یازدهم', 'bg-purple-400')}
-          ${renderHumanitiesGradeEditorTable('grade12', 'پایه دوازدهم', 'bg-sky-400')}
-          ${showFarhangian ? renderHumanitiesGradeEditorTable('farhangian', 'کنکور فرهنگیان', 'bg-emerald-400') : ''}
-        </div>
-      `;
-    } else if (humanitiesEditorActiveGrade === 'grade11') {
-      tablesHtml = renderHumanitiesGradeEditorTable('grade11', 'پایه یازدهم', 'bg-purple-400');
-    } else if (humanitiesEditorActiveGrade === 'grade12') {
-      tablesHtml = renderHumanitiesGradeEditorTable('grade12', 'پایه دوازدهم', 'bg-sky-400');
-    } else if (showFarhangian && humanitiesEditorActiveGrade === 'farhangian') {
-      tablesHtml = renderHumanitiesGradeEditorTable('farhangian', 'کنکور فرهنگیان', 'bg-emerald-400');
-    } else {
-      tablesHtml = renderHumanitiesGradeEditorTable('grade10', 'پایه دهم', 'bg-amber-400');
-    }
-
-    return renderStreamReportSetupHtml({
-      tabClass: 'btn-humanities-grade-tab',
-      activeGrade: humanitiesEditorActiveGrade,
-      showFarhangian,
-      showVideoClasses: isVideoClassesEnabled(appState),
-      grades: [
-        { key: 'grade10', label: 'پایه دهم (۱۱ درس)' },
-        { key: 'grade11', label: 'پایه یازدهم (۱۱ درس)' },
-        { key: 'grade12', label: 'پایه دوازدهم (۱۱ درس)' },
-      ],
-      tablesHtml,
-    });
-  }
-
   function bindReportEditorEvents() {
     const farhangianToggle = document.getElementById('report-farhangian-toggle');
     if (farhangianToggle) {
@@ -10511,10 +10300,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         if (!appState.report) appState.report = {};
         appState.report.showFarhangian = enabled;
         if (!enabled) {
-          if (humanitiesEditorActiveGrade === 'farhangian') humanitiesEditorActiveGrade = 'grade10';
-          if (maarefEditorActiveGrade === 'farhangian') maarefEditorActiveGrade = 'grade10';
-          if (tajrobiEditorActiveGrade === 'farhangian') tajrobiEditorActiveGrade = 'grade10';
-          if (riyaziEditorActiveGrade === 'farhangian') riyaziEditorActiveGrade = 'grade10';
+          REPORT_STREAM_ORDER.forEach((key) => {
+            if (streamEditorActiveGrades[key] === 'farhangian') {
+              streamEditorActiveGrades[key] = REPORT_STREAM_CONFIGS[key].defaultActiveGrade;
+            }
+          });
         }
         resetReportBudgets();
         renderEditorPanel();
@@ -10536,11 +10326,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           appState.report.videoClasses.push(createEmptyVideoClass());
         }
         if (!enabled) {
-          if (humanitiesEditorActiveGrade === 'classes') humanitiesEditorActiveGrade = 'grade10';
-          if (maarefEditorActiveGrade === 'classes') maarefEditorActiveGrade = 'grade10';
-          if (tajrobiEditorActiveGrade === 'classes') tajrobiEditorActiveGrade = 'grade10';
-          if (riyaziEditorActiveGrade === 'classes') riyaziEditorActiveGrade = 'grade10';
-          if (tizhooshanEditorActiveGrade === 'classes') tizhooshanEditorActiveGrade = 'tahsili';
+          REPORT_STREAM_ORDER.forEach((key) => {
+            if (streamEditorActiveGrades[key] === 'classes') {
+              streamEditorActiveGrades[key] = REPORT_STREAM_CONFIGS[key].defaultActiveGrade;
+            }
+          });
         }
         resetReportBudgets();
         renderEditorPanel();
@@ -10593,16 +10383,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       });
     });
 
-    if (isTizhooshanField(appState)) {
-      bindTizhooshanReportEditorEvents();
-    } else if (isMaarefField(appState)) {
-      bindMaarefReportEditorEvents();
-    } else if (isHumanitiesField(appState)) {
-      bindHumanitiesReportEditorEvents();
-    } else if (isTajrobiField(appState)) {
-      bindTajrobiReportEditorEvents();
-    } else if (isRiyaziField(appState)) {
-      bindRiyaziReportEditorEvents();
+    const streamKey = getActiveStreamKey(appState);
+    if (streamKey) {
+      bindStreamReportEditorEvents(streamKey);
     } else {
       bindGeneralReportEditorEvents();
     }
@@ -10644,216 +10427,6 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           requestPagePatch('report');
           debouncedSaveToLocalStorage(appState);
         }
-      });
-    });
-  }
-
-  function syncHumanitiesRowHeight(tr) {
-    if (!tr) return;
-    const inputs = Array.from(tr.querySelectorAll('.humanities-progress-input'));
-    if (inputs.length === 0) return;
-    inputs.forEach(el => { el.style.height = 'auto'; });
-    let maxH = 32;
-    inputs.forEach(el => {
-      if (el.value && el.value.trim() !== '') {
-        if (el.scrollHeight > maxH) {
-          maxH = el.scrollHeight;
-        }
-      }
-    });
-    inputs.forEach(el => {
-      el.style.height = maxH + 'px';
-    });
-  }
-
-  function syncAllHumanitiesRowHeights() {
-    document.querySelectorAll('.humanities-editor-table tbody tr').forEach(tr => {
-      syncHumanitiesRowHeight(tr);
-    });
-  }
-
-  function bindHumanitiesReportEditorEvents() {
-    document.querySelectorAll('.btn-humanities-grade-tab').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const grade = e.currentTarget.getAttribute('data-grade');
-        if (grade) {
-          humanitiesEditorActiveGrade = grade;
-          renderEditorPanel();
-        }
-      });
-    });
-
-    syncAllHumanitiesRowHeights();
-
-    document.querySelectorAll('.humanities-progress-input').forEach(input => {
-      input.addEventListener('input', (e) => {
-        syncHumanitiesRowHeight(e.target.closest('tr'));
-        resetReportBudgets();
-        const grade = e.target.getAttribute('data-grade');
-        const subject = e.target.getAttribute('data-subject');
-        const row = e.target.getAttribute('data-row');
-        if (!appState.report.humanitiesProgress) {
-          appState.report.humanitiesProgress = getInitialHumanitiesProgress();
-        }
-        if (!appState.report.humanitiesProgress[grade]) {
-          appState.report.humanitiesProgress[grade] = {};
-        }
-        if (!appState.report.humanitiesProgress[grade][subject]) {
-          appState.report.humanitiesProgress[grade][subject] = { status: '', r1: '', r2: '', r3: '' };
-        }
-        appState.report.humanitiesProgress[grade][subject][row] = e.target.value;
-        requestPagePatch('report');
-        debouncedSaveToLocalStorage(appState);
-      });
-    });
-  }
-
-  // ==================== ویرایشگر گزارش وضعیت علوم و معارف اسلامی ====================
-  let maarefEditorActiveGrade = 'grade10';
-
-  function renderMaarefGradeEditorTable(gradeKey, title, badgeColor) {
-    const subjects = MAAREF_SUBJECTS[gradeKey] || [];
-    const progress = (appState.report && appState.report.maarefProgress) || {};
-    const gradeData = progress[gradeKey] || {};
-    const isFarhangian = gradeKey === 'farhangian';
-    const farhangianClass = isFarhangian ? 'is-farhangian' : '';
-    const colCount = Math.max(1, subjects.length);
-    const tableMinW = isFarhangian ? 'min-w-[540px]' : 'min-w-[1300px]';
-
-    return `
-      <div class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
-        <div class="px-2.5 py-1.5 sm:px-3 sm:py-2 bg-indigo-950 text-white flex items-center justify-between text-xs font-bold border-b border-indigo-900">
-          <div class="flex items-center gap-2">
-            <span class="${badgeColor} w-2 h-2 rounded-full shadow-2xs"></span>
-            <span class="text-white text-xs font-bold">${title}</span>
-            <span class="text-indigo-200 text-[10.5px] font-normal">(${toPersianDigits(subjects.length)} درس)</span>
-          </div>
-        </div>
-        <div class="overflow-x-auto overscroll-x-contain">
-          <table style="--report-subject-cols: ${colCount};" class="maaref-editor-table ${farhangianClass} w-full ${tableMinW} text-center text-xs divide-y divide-slate-200">
-            <thead class="bg-slate-50 text-slate-800 font-bold">
-              <tr class="divide-x divide-x-reverse divide-slate-200">
-                <th class="sticky right-0 z-10 py-2 px-2 w-24 min-w-[84px] bg-slate-100 text-slate-900 text-right pr-3 text-xs whitespace-nowrap font-bold shadow-[-1px_0_0_0_#e2e8f0]">مرحله / درس</th>
-                ${subjects.map(s => `<th class="py-2 px-1 text-[11px] font-bold text-indigo-950 whitespace-nowrap min-w-[80px] sm:min-w-[86px]">${s.name}</th>`).join('')}
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-200 font-medium">
-              ${PROGRESS_ROWS.map(row => `
-                <tr class="hover:bg-indigo-50/20 transition-colors divide-x divide-x-reverse divide-slate-200">
-                  <td class="sticky right-0 z-10 py-1.5 px-2 min-w-[84px] font-bold text-slate-700 bg-slate-50 text-right pr-3 text-[11px] whitespace-nowrap align-middle shadow-[-1px_0_0_0_#e2e8f0]">${row.label}:</td>
-                  ${subjects.map(s => {
-                    const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
-                    return `
-                      <td class="p-1 min-w-[80px] sm:min-w-[86px] align-middle">
-                        <textarea rows="1" style="text-align: center !important;" class="maaref-progress-input w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 resize-none overflow-hidden leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" placeholder="-">${sanitizeHtml(val)}</textarea>
-                      </td>
-                    `;
-                  }).join('')}
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
-  }
-
-  function renderMaarefReportEditorHtml() {
-    const showFarhangian = isFarhangianEnabled(appState);
-    if (!showFarhangian && maarefEditorActiveGrade === 'farhangian') {
-      maarefEditorActiveGrade = 'grade10';
-    }
-    if (!isVideoClassesEnabled(appState) && maarefEditorActiveGrade === 'classes') {
-      maarefEditorActiveGrade = 'grade10';
-    }
-    const gradeSections = [
-      { key: 'grade10', title: 'پایه دهم', badge: 'bg-amber-400' },
-      { key: 'grade11', title: 'پایه یازدهم', badge: 'bg-purple-400' },
-      { key: 'grade12', title: 'پایه دوازدهم', badge: 'bg-sky-400' },
-      ...(showFarhangian ? [{ key: 'farhangian', title: 'کنکور فرهنگیان', badge: 'bg-emerald-400' }] : []),
-    ];
-    let tablesHtml = '';
-    if (maarefEditorActiveGrade === 'all') {
-      tablesHtml = `
-        <div class="space-y-2.5 sm:space-y-3.5">
-          ${gradeSections.map(g => renderMaarefGradeEditorTable(g.key, g.title, g.badge)).join('')}
-        </div>
-      `;
-    } else {
-      const selected = gradeSections.find(g => g.key === maarefEditorActiveGrade) || gradeSections[0];
-      tablesHtml = renderMaarefGradeEditorTable(selected.key, selected.title, selected.badge);
-    }
-
-    return renderStreamReportSetupHtml({
-      tabClass: 'btn-maaref-grade-tab',
-      activeGrade: maarefEditorActiveGrade,
-      showFarhangian,
-      showVideoClasses: isVideoClassesEnabled(appState),
-      grades: [
-        { key: 'grade10', label: 'پایه دهم (۱۴ درس)' },
-        { key: 'grade11', label: 'پایه یازدهم (۱۴ درس)' },
-        { key: 'grade12', label: 'پایه دوازدهم (۱۴ درس)' },
-      ],
-      tablesHtml,
-    });
-  }
-
-  function syncMaarefRowHeight(tr) {
-    if (!tr) return;
-    const inputs = Array.from(tr.querySelectorAll('.maaref-progress-input'));
-    if (inputs.length === 0) return;
-    inputs.forEach(el => { el.style.height = 'auto'; });
-    let maxH = 32;
-    inputs.forEach(el => {
-      if (el.value && el.value.trim() !== '') {
-        if (el.scrollHeight > maxH) {
-          maxH = el.scrollHeight;
-        }
-      }
-    });
-    inputs.forEach(el => {
-      el.style.height = maxH + 'px';
-    });
-  }
-
-  function syncAllMaarefRowHeights() {
-    document.querySelectorAll('.maaref-editor-table tbody tr').forEach(tr => {
-      syncMaarefRowHeight(tr);
-    });
-  }
-
-  function bindMaarefReportEditorEvents() {
-    document.querySelectorAll('.btn-maaref-grade-tab').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const grade = e.currentTarget.getAttribute('data-grade');
-        if (grade) {
-          maarefEditorActiveGrade = grade;
-          renderEditorPanel();
-        }
-      });
-    });
-
-    syncAllMaarefRowHeights();
-
-    document.querySelectorAll('.maaref-progress-input').forEach(input => {
-      input.addEventListener('input', (e) => {
-        syncMaarefRowHeight(e.target.closest('tr'));
-        resetReportBudgets();
-        const grade = e.target.getAttribute('data-grade');
-        const subject = e.target.getAttribute('data-subject');
-        const row = e.target.getAttribute('data-row');
-        if (!appState.report.maarefProgress) {
-          appState.report.maarefProgress = getInitialMaarefProgress();
-        }
-        if (!appState.report.maarefProgress[grade]) {
-          appState.report.maarefProgress[grade] = {};
-        }
-        if (!appState.report.maarefProgress[grade][subject]) {
-          appState.report.maarefProgress[grade][subject] = { status: '', r1: '', r2: '', r3: '' };
-        }
-        appState.report.maarefProgress[grade][subject][row] = e.target.value;
-        requestPagePatch('report');
-        debouncedSaveToLocalStorage(appState);
       });
     });
   }
@@ -10951,11 +10524,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         const tableWrapper = page.querySelector('.planner-table-wrapper');
         const tableWrapperH = tableWrapper ? Math.max(tableWrapper.offsetHeight || 0, tableWrapper.scrollHeight || 0) : 0;
 
-        if (page.scrollHeight > 794 || tbodyH > 684 || tableWrapperH > 720) {
+        if (page.scrollHeight > 797 || tbodyH > 684 || tableWrapperH > 720) {
           anyOverflowDetected = true;
           if (tbodyH > 0) {
             let tightenedBudget = effectiveBodyBudget;
-            if (page.scrollHeight > 794) {
+            if (page.scrollHeight > 797) {
               tightenedBudget = Math.min(tightenedBudget, Math.max(200, tbodyH - (page.scrollHeight - 794) - 4));
             }
             if (tableWrapperH > 720) {
@@ -11282,28 +10855,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function getActiveStreamReportPages(state) {
+    const streamCfg = getActiveStreamConfig(state);
+    if (!streamCfg) return null;
     const includeFarhangian = isFarhangianEnabled(state);
-    if (isTizhooshanField(state)) {
-      const progress = (state.report && state.report.tizhooshanProgress) || getInitialTizhooshanProgress();
-      return partitionTizhooshanReport(progress, humanitiesPageBudget);
-    }
-    if (isMaarefField(state)) {
-      const progress = (state.report && state.report.maarefProgress) || getInitialMaarefProgress();
-      return partitionStreamReport(progress, estimateMaarefGradeHeight, humanitiesPageBudget, includeFarhangian);
-    }
-    if (isHumanitiesField(state)) {
-      const progress = (state.report && state.report.humanitiesProgress) || getInitialHumanitiesProgress();
-      return partitionStreamReport(progress, estimateHumanitiesGradeHeight, humanitiesPageBudget, includeFarhangian);
-    }
-    if (isTajrobiField(state)) {
-      const progress = (state.report && state.report.tajrobiProgress) || getInitialTajrobiProgress();
-      return partitionStreamReport(progress, estimateTajrobiGradeHeight, humanitiesPageBudget, includeFarhangian);
-    }
-    if (isRiyaziField(state)) {
-      const progress = (state.report && state.report.riyaziProgress) || getInitialRiyaziProgress();
-      return partitionStreamReport(progress, estimateRiyaziGradeHeight, humanitiesPageBudget, includeFarhangian);
-    }
-    return null;
+    const progress = (state.report && state.report[streamCfg.progressKey]) || streamCfg.getInitialProgress();
+    return partitionReportByStream(streamCfg.key, progress, humanitiesPageBudget, includeFarhangian);
   }
 
   function checkAndFixReportDomOverflow(pass = 0) {
@@ -11329,7 +10885,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     if (isVideoClassesEnabled(appState)) {
       reportPages.forEach((page, pageIdx) => {
-        if (page.scrollHeight <= 794) return;
+        if (page.scrollHeight <= 797) return;
         const videoTable = page.querySelector('.video-classes-table');
         if (!videoTable) return;
         const isAttached = videoTable.getAttribute('data-video-attached') === 'true';
@@ -11339,7 +10895,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           const pageMeta = isHum ? streamPages[pageIdx] : null;
           const blockCount = pageMeta ? (pageMeta.grades.length + (pageMeta.hasFarhangian ? 1 : 0)) : 0;
           // اگر جداول دروس به تنهایی در صفحه سرریز دارند، ابتدا اجازه بده جدول دروس به صفحه ۴.۲ منتقل شود تا جدول کلاس‌ها نیز همراه آن در ۴.۲ قرار بگیرد
-          if (videoBlockH > 0 && (page.scrollHeight - videoBlockH) > 794 && blockCount > 1) {
+          if (videoBlockH > 0 && (page.scrollHeight - videoBlockH) > 797 && blockCount > 1) {
             return;
           }
           const overflow = page.scrollHeight - 794;
@@ -11375,12 +10931,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         const pageMeta = streamPages[i];
         const blockCount = pageMeta ? (pageMeta.grades.length + (pageMeta.hasFarhangian ? 1 : 0)) : 0;
         const currentBudget = getHumanitiesPageBudget(i);
-        if (page.scrollHeight > 794 && blockCount > 1) {
+        if (page.scrollHeight > 797 && blockCount > 1) {
           const videoBlock = page.querySelector('.video-classes-block');
           const videoBlockH = (videoBlock && page.querySelector('.video-classes-table[data-video-attached="true"]'))
             ? (videoBlock.offsetHeight + 12)
             : 0;
-          const effectiveScrollH = videoBlockH > 0 ? Math.max(795, page.scrollHeight - videoBlockH) : page.scrollHeight;
+          const effectiveScrollH = videoBlockH > 0 ? Math.max(798, page.scrollHeight - videoBlockH) : page.scrollHeight;
           const overflow = effectiveScrollH - 794;
           const baseBudget = Math.min(currentBudget, pageMeta.estHeight);
           const nextBudget = Math.max(100, baseBudget - Math.max(30, overflow + 20));
@@ -11391,7 +10947,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             anyBudgetChanged = true;
           }
         }
-      } else if (page.scrollHeight > 794 && tableRows.length > 1) {
+      } else if (page.scrollHeight > 797 && tableRows.length > 1) {
         const overflow = page.scrollHeight - 794;
         const pageBooks = (generalPages && generalPages[i]) || [];
         const currentBudget = getGeneralReportPageBudget(i);
@@ -12541,10 +12097,6 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     return h;
   }
 
-  function estimateHumanitiesGradeHeight(progress, g) {
-    return estimateStreamGradeHeight(progress, HUMANITIES_SUBJECTS, g, 11);
-  }
-
   function estimateFarhangianHeight(progress) {
     let h = 48; // thead + container margins
     const subjects = HUMANITIES_SUBJECTS.farhangian || [];
@@ -12611,14 +12163,28 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     return pages;
   }
 
-  function partitionHumanitiesReport(progress, maxPageBudget = 640, includeFarhangian = true) {
-    return partitionStreamReport(progress, estimateHumanitiesGradeHeight, maxPageBudget, includeFarhangian)
-      .map(({ grades, hasFarhangian, estHeight }) => ({ grades, hasFarhangian, estHeight }));
+  function estimateStreamReportGradeHeight(streamKey, progress, gradeKey) {
+    const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
+    if (!streamCfg) return 26;
+    return estimateStreamGradeHeight(
+      progress,
+      streamCfg.subjectsMap,
+      gradeKey,
+      streamCfg.charsPerLine
+    ) + (streamCfg.heightOffset || 0);
   }
 
-  function shouldSplitHumanitiesReport(progress, includeFarhangian = true) {
-    const pages = partitionHumanitiesReport(progress, humanitiesPageBudget, includeFarhangian);
-    return pages.length > 1;
+  function partitionReportByStream(streamKey, progress, maxPageBudget = 640, includeFarhangian = true) {
+    const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
+    if (!streamCfg) return [];
+    const useFarhangian = Boolean(streamCfg.allowFarhangian && includeFarhangian);
+    return partitionStreamReport(
+      progress,
+      (prog, g) => estimateStreamReportGradeHeight(streamKey, prog, g),
+      maxPageBudget,
+      useFarhangian,
+      streamCfg.gradeKeys
+    ).map(({ grades, hasFarhangian, estHeight }) => ({ grades, hasFarhangian, estHeight }));
   }
 
   // ==================== جدول اختیاری پیشروی کلاس‌ها ====================
@@ -12793,68 +12359,51 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
 
-  // ==================== پیش‌نمایش و رندر گزارش تجربی ====================
-  function estimateTajrobiGradeHeight(progress, g) {
-    return estimateStreamGradeHeight(progress, TAJROBI_SUBJECTS, g, 12);
-  }
+  // ==================== پیش‌نمایش و رندر گزارش ۵ رشته با پیکربندی واحد ====================
+  function renderStreamGradeSection(streamKey, gradeKey, progress, cfg) {
+    const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
+    const gradeCfg = (streamCfg && streamCfg.grades && (streamCfg.grades[gradeKey] || streamCfg.grades[streamCfg.defaultActiveGrade])) || {};
+    const slot = STREAM_PREVIEW_STYLE_SLOTS[gradeCfg.styleSlot || 'g10'] || STREAM_PREVIEW_STYLE_SLOTS.g10;
+    const theadClass = cfg[slot.thead];
+    const thTextClass = cfg[slot.thText];
+    const statusRow = cfg[slot.statusRow];
+    const statusHeader = cfg[slot.statusHeader];
+    const statusCell = cfg[slot.statusCell];
+    const title = gradeCfg.title || '';
+    const firstColW = streamCfg.previewFirstColWidth || 'w-[10%]';
+    const colWidth = gradeCfg.previewColWidth || 'w-[10%]';
+    const headerTextCls = streamCfg.previewHeaderTextClass || 'text-[11px]';
+    const subjectThCls = streamCfg.previewSubjectHeaderClass || 'whitespace-nowrap text-[11px]';
+    const rowTextCls = streamCfg.previewRowTextClass || 'text-[11px] leading-snug';
+    const cellPadCls = streamCfg.previewCellPaddingClass || 'py-1.5 px-1';
+    const cellValTextCls = streamCfg.previewCellValTextClass || 'text-[11.5px]';
 
-  function partitionTajrobiReport(progress, maxPageBudget = 640, includeFarhangian = true) {
-    return partitionStreamReport(progress, estimateTajrobiGradeHeight, maxPageBudget, includeFarhangian)
-      .map(({ grades, hasFarhangian, estHeight }) => ({ grades, hasFarhangian, estHeight }));
-  }
-
-  function renderTajrobiGradeSection(gradeKey, progress, cfg) {
-    let theadClass = cfg.humanitiesG10Thead;
-    let thTextClass = cfg.humanitiesG10ThText;
-    let title = 'پایه دهم';
-    let getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesStatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
-    let getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesStatusHeader : cfg.reportRowLabelBg;
-    let getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesStatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
-    let colWidth = 'w-[11.25%]'; // ۸ درس دهم: ۸ × ۱۱.۲۵ = ۹۰٪ + ۱۰٪ عنوان
-
-    if (gradeKey === 'grade11') {
-      theadClass = cfg.humanitiesG11Thead;
-      thTextClass = cfg.humanitiesG11ThText;
-      title = 'پایه یازدهم';
-      getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesG11StatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
-      getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesG11StatusHeader : cfg.reportRowLabelBg;
-      getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesG11StatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
-      colWidth = 'w-[10%]'; // ۹ درس یازدهم: ۹ × ۱۰ = ۹۰٪ + ۱۰٪ عنوان
-    } else if (gradeKey === 'grade12') {
-      theadClass = cfg.humanitiesG12Thead;
-      thTextClass = cfg.humanitiesG12ThText;
-      title = 'پایه دوازدهم';
-      getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesG12StatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
-      getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesG12StatusHeader : cfg.reportRowLabelBg;
-      getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesG12StatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
-      colWidth = 'w-[9%]'; // ۱۰ درس دوازدهم: ۱۰ × ۹ = ۹۰٪ + ۱۰٪ عنوان
-    }
-
-    const subjects = TAJROBI_SUBJECTS[gradeKey] || [];
+    const subjects = (streamCfg && streamCfg.subjectsMap && streamCfg.subjectsMap[gradeKey]) || [];
     const gradeData = (progress && progress[gradeKey]) || {};
 
     return `
       <table class="w-full table-fixed border-collapse text-center">
         <thead>
           <tr class="${theadClass}">
-            <th class="py-1.5 px-1 w-[10%] text-center ${thTextClass} font-bold whitespace-nowrap text-[11px]">${title}</th>
+            <th class="py-1.5 px-1 ${firstColW} text-center ${thTextClass} font-bold whitespace-nowrap ${headerTextCls}">${title}</th>
             ${subjects.map(s => `
-              <th class="py-1.5 px-0.5 ${colWidth} ${thTextClass} font-bold whitespace-nowrap text-[11px]">${s.name}</th>
+              <th class="py-1.5 px-0.5 ${colWidth} ${thTextClass} font-bold ${subjectThCls}">${s.name}</th>
             `).join('')}
           </tr>
         </thead>
         <tbody class="divide-y ${cfg.reportTableDivide}">
           ${PROGRESS_ROWS.map((row, rIdx) => {
             const isStatus = row.key === 'status';
-            const rowBg = getStatusRowBg(isStatus, rIdx);
-            const headerBg = getHeaderBg(isStatus);
+            const rowBg = isStatus ? statusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
+            const headerBg = isStatus ? statusHeader : cfg.reportRowLabelBg;
             return `
-              <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} text-[11px] leading-snug">
-                <td class="py-1.5 px-1 w-[10%] font-bold ${headerBg}">${row.label}</td>
+              <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} ${rowTextCls}">
+                <td class="py-1.5 px-1 ${firstColW} font-bold ${headerBg}">${row.label}</td>
                 ${subjects.map(s => {
                   const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
                   const hasVal = Boolean(val !== '' && String(val).trim() !== '');
-                  return `<td class="py-1.5 px-1 ${colWidth} font-bold text-center break-words whitespace-normal align-middle ${getCellTextClass(hasVal)}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
+                  const cellCls = hasVal ? (statusCell + ' ' + cfg.reportActiveCellBg + ' ' + cellValTextCls) : 'text-slate-300 font-normal';
+                  return `<td class="${cellPadCls} ${colWidth} font-bold text-center break-words whitespace-normal align-middle ${cellCls}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
                 }).join('')}
               </tr>
             `;
@@ -12864,383 +12413,75 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     `;
   }
 
-  function renderTajrobiTable1Html(progress, cfg, gradesToRender = ['grade10', 'grade11', 'grade12']) {
-    if (!gradesToRender || gradesToRender.length === 0) return '';
-    return `
-      <!-- جدول پیشروی تجربی -->
-      <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs mb-3.5 divide-y ${cfg.reportTableDivide}">
-        ${gradesToRender.map(g => renderTajrobiGradeSection(g, progress, cfg)).join('')}
-      </div>
-    `;
-  }
-
-  function renderTajrobiFarhangianTableHtml(progress, cfg, isStandalone = false) {
-    const wrapClass = isStandalone ? 'flex justify-center mt-6' : 'flex justify-center mt-3';
-    const boxWidthClass = isStandalone ? 'w-[75%] min-w-[500px]' : 'w-[62%] min-w-[460px]';
-    return `
-      <!-- جدول ۲: کنکور فرهنگیان (مرکزچین و استاندارد) -->
-      <div class="${wrapClass}">
-        <div class="${boxWidthClass} ${cfg.humanitiesFarhangianBorder} rounded-lg overflow-hidden shadow-2xs">
-          <table class="w-full table-fixed border-collapse text-center">
-            <thead>
-              <tr class="${cfg.humanitiesFarhangianThead}">
-                <th class="py-2 px-1.5 w-[24%] text-center ${cfg.humanitiesFarhangianThText} font-bold whitespace-nowrap text-[11px]">کنکور فرهنگیان</th>
-                ${TAJROBI_SUBJECTS.farhangian.map(s => `
-                  <th class="py-2 px-1 w-[19%] ${cfg.humanitiesFarhangianThText} font-bold whitespace-nowrap text-[11px]">${s.name}</th>
-                `).join('')}
-              </tr>
-            </thead>
-            <tbody class="divide-y ${cfg.humanitiesFarhangianTbodyDivide}">
-              ${PROGRESS_ROWS.map((row, rIdx) => {
-                const isStatus = row.key === 'status';
-                const rowBg = isStatus ? cfg.humanitiesFarhangianStatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.humanitiesFarhangianRowAlt);
-                const headerBg = isStatus ? cfg.humanitiesFarhangianStatusHeader : cfg.reportRowLabelBg;
-                return `
-                  <tr class="${rowBg} divide-x divide-x-reverse ${cfg.humanitiesFarhangianRowDivide} text-[11px] leading-snug">
-                    <td class="py-2 px-1.5 font-bold ${headerBg}">${row.label}</td>
-                    ${TAJROBI_SUBJECTS.farhangian.map(s => {
-                      const val = (progress.farhangian && progress.farhangian[s.id] && progress.farhangian[s.id][row.key] !== undefined && progress.farhangian[s.id][row.key] !== null) ? progress.farhangian[s.id][row.key] : '';
-                      const hasVal = Boolean(val !== '' && String(val).trim() !== '');
-                      return `<td class="py-2 px-1 font-bold text-center break-words whitespace-normal align-middle ${hasVal ? cfg.humanitiesFarhangianCellActive + ' text-[11.5px]' : 'text-slate-300 font-normal'}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
-                    }).join('')}
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
-  }
-
-  function renderTajrobiReportPreview(state) {
-    const student = state.student || {};
-    const fullName = getStudentFullName(student) || '-';
-    const progress = (state.report && state.report.tajrobiProgress) || getInitialTajrobiProgress();
-    const themeName = normalizeThemeName(state.meta && state.meta.theme);
-    const cfg = getThemeConfig(themeName);
-    const basePages = partitionTajrobiReport(progress, humanitiesPageBudget, isFarhangianEnabled(state));
-    const pages = buildStreamReportPagesWithVideoClasses(state, basePages);
-    const totalPages = pages.length;
-
-    return pages.map((pageCfg, idx) => {
-      if (pageCfg.videoOnly) {
-        return renderVideoClassesPreviewPageHtml(pageCfg, cfg, themeName, state, idx, totalPages);
-      }
-      const pageNum = idx + 1;
-      const pageId = idx === 0 ? 'pdf-page-4' : ('pdf-page-4-part-' + pageNum);
-      const badgeText = totalPages > 1 ? toPersianDigits('4.' + pageNum) : '۴';
-      const badgeDir = totalPages > 1 ? 'dir="ltr"' : '';
-      const titleText = totalPages > 1
-        ? ('گزارش وضعیت مطالعه (بخش ' + toPersianDigits(pageNum) + ' از ' + toPersianDigits(totalPages) + ')')
-        : 'گزارش وضعیت مطالعه';
-
-      const table1Html = renderTajrobiTable1Html(progress, cfg, pageCfg.grades);
-      const isStandaloneFarhangian = pageCfg.grades.length === 0;
-      const farhangianHtml = pageCfg.hasFarhangian ? renderTajrobiFarhangianTableHtml(progress, cfg, isStandaloneFarhangian) : '';
-      const videoClassesHtml = (pageCfg.videoRows && pageCfg.videoRows.length)
-        ? renderVideoClassesTableHtml(pageCfg.videoRows, cfg, true)
-        : '';
-
-      return `
-        <div class="a4-page page-report theme-${themeName} flex flex-col justify-start bg-white text-slate-900 relative" id="${pageId}">
-          <div>
-            <!-- سربرگ رسمی و شکیل صفحه ۴ -->
-            <div class="flex items-center justify-between ${cfg.pageHeaderBorder} pb-2 mb-3">
-              <div class="flex items-center gap-2.5">
-                <div class="page-badge-num w-7 h-7 rounded-lg ${cfg.pageBadge} flex items-center justify-center font-bold text-xs shadow-2xs" ${badgeDir}>${badgeText}</div>
-                <div>
-                  <h2 class="text-base font-bold ${cfg.pageTitleText} leading-tight">${titleText}</h2>
-                </div>
-              </div>
-              <div class="flex items-center gap-2 text-xs">
-                <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
-                <span class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
-              </div>
-            </div>
-
-            <!-- محتوای جداول صفحه ۴ -->
-            <div>
-              ${table1Html}
-              ${farhangianHtml}
-              ${videoClassesHtml}
-            </div>
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
-
-  // ==================== پیش‌نمایش و رندر گزارش ریاضی و فیزیک ====================
-  function estimateRiyaziGradeHeight(progress, g) {
-    return estimateStreamGradeHeight(
-      progress,
-      RIYAZI_SUBJECTS,
-      g,
-      (grade) => (grade === 'grade10' ? 14 : (grade === 'grade11' ? 12 : 11))
-    );
-  }
-
-  function partitionRiyaziReport(progress, maxPageBudget = 640, includeFarhangian = true) {
-    return partitionStreamReport(progress, estimateRiyaziGradeHeight, maxPageBudget, includeFarhangian)
-      .map(({ grades, hasFarhangian, estHeight }) => ({ grades, hasFarhangian, estHeight }));
-  }
-
-  function shouldSplitRiyaziReport(progress, includeFarhangian = true) {
-    const pages = partitionRiyaziReport(progress, humanitiesPageBudget, includeFarhangian);
-    return pages.length > 1;
-  }
-
-  function renderRiyaziGradeSection(gradeKey, progress, cfg) {
-    let theadClass = cfg.humanitiesG10Thead;
-    let thTextClass = cfg.humanitiesG10ThText;
-    let title = 'پایه دهم';
-    let getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesStatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
-    let getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesStatusHeader : cfg.reportRowLabelBg;
-    let getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesStatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
-    let colWidth = 'w-[11.25%]'; // ۸ درس دهم: ۸ × ۱۱.۲۵ = ۹۰٪ + ۱۰٪ عنوان
-
-    if (gradeKey === 'grade11') {
-      theadClass = cfg.humanitiesG11Thead;
-      thTextClass = cfg.humanitiesG11ThText;
-      title = 'پایه یازدهم';
-      getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesG11StatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
-      getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesG11StatusHeader : cfg.reportRowLabelBg;
-      getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesG11StatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
-      colWidth = 'w-[9%]'; // ۱۰ درس یازدهم: ۱۰ × ۹ = ۹۰٪ + ۱۰٪ عنوان
-    } else if (gradeKey === 'grade12') {
-      theadClass = cfg.humanitiesG12Thead;
-      thTextClass = cfg.humanitiesG12ThText;
-      title = 'پایه دوازدهم';
-      getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesG12StatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
-      getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesG12StatusHeader : cfg.reportRowLabelBg;
-      getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesG12StatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
-      colWidth = 'w-[8.18%]'; // ۱۱ درس دوازدهم: ۱۱ × ۸.۱۸ = ۸۹.۹۸٪ + ۱۰٪ عنوان
-    }
-
-    const subjects = RIYAZI_SUBJECTS[gradeKey] || [];
-    const gradeData = (progress && progress[gradeKey]) || {};
-
-    return `
-      <table class="w-full table-fixed border-collapse text-center">
-        <thead>
-          <tr class="${theadClass}">
-            <th class="py-1.5 px-1 w-[10%] text-center ${thTextClass} font-bold whitespace-nowrap text-[11px]">${title}</th>
-            ${subjects.map(s => `
-              <th class="py-1.5 px-0.5 ${colWidth} ${thTextClass} font-bold whitespace-nowrap text-[11px]">${s.name}</th>
-            `).join('')}
-          </tr>
-        </thead>
-        <tbody class="divide-y ${cfg.reportTableDivide}">
-          ${PROGRESS_ROWS.map((row, rIdx) => {
-            const isStatus = row.key === 'status';
-            const rowBg = getStatusRowBg(isStatus, rIdx);
-            const headerBg = getHeaderBg(isStatus);
-            return `
-              <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} text-[11px] leading-snug">
-                <td class="py-1.5 px-1 w-[10%] font-bold ${headerBg}">${row.label}</td>
-                ${subjects.map(s => {
-                  const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
-                  const hasVal = Boolean(val !== '' && String(val).trim() !== '');
-                  return `<td class="py-1.5 px-1 ${colWidth} font-bold text-center break-words whitespace-normal align-middle ${getCellTextClass(hasVal)}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
-                }).join('')}
-              </tr>
-            `;
-          }).join('')}
-        </tbody>
-      </table>
-    `;
-  }
-
-  function renderRiyaziTable1Html(progress, cfg, gradesToRender = ['grade10', 'grade11', 'grade12']) {
-    if (!gradesToRender || gradesToRender.length === 0) return '';
-    return `
-      <!-- جدول پیشروی ریاضی و فیزیک -->
-      <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs mb-3.5 divide-y ${cfg.reportTableDivide}">
-        ${gradesToRender.map(g => renderRiyaziGradeSection(g, progress, cfg)).join('')}
-      </div>
-    `;
-  }
-
-  function renderRiyaziFarhangianTableHtml(progress, cfg, isStandalone = false) {
-    const wrapClass = isStandalone ? 'flex justify-center mt-6' : 'flex justify-center mt-3';
-    const boxWidthClass = isStandalone ? 'w-[75%] min-w-[500px]' : 'w-[62%] min-w-[460px]';
-    return `
-      <!-- جدول ۲: کنکور فرهنگیان (مرکزچین و استاندارد) -->
-      <div class="${wrapClass}">
-        <div class="${boxWidthClass} ${cfg.humanitiesFarhangianBorder} rounded-lg overflow-hidden shadow-2xs">
-          <table class="w-full table-fixed border-collapse text-center">
-            <thead>
-              <tr class="${cfg.humanitiesFarhangianThead}">
-                <th class="py-2 px-1.5 w-[24%] text-center ${cfg.humanitiesFarhangianThText} font-bold whitespace-nowrap text-[11px]">کنکور فرهنگیان</th>
-                ${RIYAZI_SUBJECTS.farhangian.map(s => `
-                  <th class="py-2 px-1 w-[19%] ${cfg.humanitiesFarhangianThText} font-bold whitespace-nowrap text-[11px]">${s.name}</th>
-                `).join('')}
-              </tr>
-            </thead>
-            <tbody class="divide-y ${cfg.humanitiesFarhangianTbodyDivide}">
-              ${PROGRESS_ROWS.map((row, rIdx) => {
-                const isStatus = row.key === 'status';
-                const rowBg = isStatus ? cfg.humanitiesFarhangianStatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.humanitiesFarhangianRowAlt);
-                const headerBg = isStatus ? cfg.humanitiesFarhangianStatusHeader : cfg.reportRowLabelBg;
-                return `
-                  <tr class="${rowBg} divide-x divide-x-reverse ${cfg.humanitiesFarhangianRowDivide} text-[11px] leading-snug">
-                    <td class="py-2 px-1.5 font-bold ${headerBg}">${row.label}</td>
-                    ${RIYAZI_SUBJECTS.farhangian.map(s => {
-                      const val = (progress.farhangian && progress.farhangian[s.id] && progress.farhangian[s.id][row.key] !== undefined && progress.farhangian[s.id][row.key] !== null) ? progress.farhangian[s.id][row.key] : '';
-                      const hasVal = Boolean(val !== '' && String(val).trim() !== '');
-                      return `<td class="py-2 px-1 font-bold text-center break-words whitespace-normal align-middle ${hasVal ? cfg.humanitiesFarhangianCellActive + ' text-[11.5px]' : 'text-slate-300 font-normal'}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
-                    }).join('')}
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
-  }
-
-  function renderRiyaziReportPreview(state) {
-    const student = state.student || {};
-    const fullName = getStudentFullName(student) || '-';
-    const progress = (state.report && state.report.riyaziProgress) || getInitialRiyaziProgress();
-    const themeName = normalizeThemeName(state.meta && state.meta.theme);
-    const cfg = getThemeConfig(themeName);
-    const basePages = partitionRiyaziReport(progress, humanitiesPageBudget, isFarhangianEnabled(state));
-    const pages = buildStreamReportPagesWithVideoClasses(state, basePages);
-    const totalPages = pages.length;
-
-    return pages.map((pageCfg, idx) => {
-      if (pageCfg.videoOnly) {
-        return renderVideoClassesPreviewPageHtml(pageCfg, cfg, themeName, state, idx, totalPages);
-      }
-      const pageNum = idx + 1;
-      const pageId = idx === 0 ? 'pdf-page-4' : ('pdf-page-4-part-' + pageNum);
-      const badgeText = totalPages > 1 ? toPersianDigits('4.' + pageNum) : '۴';
-      const badgeDir = totalPages > 1 ? 'dir="ltr"' : '';
-      const titleText = totalPages > 1
-        ? ('گزارش وضعیت مطالعه (بخش ' + toPersianDigits(pageNum) + ' از ' + toPersianDigits(totalPages) + ')')
-        : 'گزارش وضعیت مطالعه';
-
-      const table1Html = renderRiyaziTable1Html(progress, cfg, pageCfg.grades);
-      const isStandaloneFarhangian = pageCfg.grades.length === 0;
-      const farhangianHtml = pageCfg.hasFarhangian ? renderRiyaziFarhangianTableHtml(progress, cfg, isStandaloneFarhangian) : '';
-      const videoClassesHtml = (pageCfg.videoRows && pageCfg.videoRows.length)
-        ? renderVideoClassesTableHtml(pageCfg.videoRows, cfg, true)
-        : '';
-
-      return `
-        <div class="a4-page page-report theme-${themeName} flex flex-col justify-start bg-white text-slate-900 relative" id="${pageId}">
-          <div>
-            <!-- سربرگ رسمی و شکیل صفحه ۴ -->
-            <div class="flex items-center justify-between ${cfg.pageHeaderBorder} pb-2 mb-3">
-              <div class="flex items-center gap-2.5">
-                <div class="page-badge-num w-7 h-7 rounded-lg ${cfg.pageBadge} flex items-center justify-center font-bold text-xs shadow-2xs" ${badgeDir}>${badgeText}</div>
-                <div>
-                  <h2 class="text-base font-bold ${cfg.pageTitleText} leading-tight">${titleText}</h2>
-                </div>
-              </div>
-              <div class="flex items-center gap-2 text-xs">
-                <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
-                <span class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
-              </div>
-            </div>
-
-            <!-- محتوای جداول صفحه ۴ -->
-            <div>
-              ${table1Html}
-              ${farhangianHtml}
-              ${videoClassesHtml}
-            </div>
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
-
-  // ==================== پیش‌نمایش و رندر گزارش تیزهوشان ====================
-  function estimateTizhooshanGradeHeight(progress, g) {
-    return estimateStreamGradeHeight(
-      progress,
-      TIZHOOSHAN_SUBJECTS,
-      g,
-      (grade) => (grade === 'tahlili' ? 22 : 12)
-    );
-  }
-
-  function partitionTizhooshanReport(progress, maxPageBudget = 640) {
-    return partitionStreamReport(progress, estimateTizhooshanGradeHeight, maxPageBudget, false, ['tahsili', 'tahlili'])
-      .map(({ grades, hasFarhangian, estHeight }) => ({ grades, hasFarhangian, estHeight }));
-  }
-
-  function renderTizhooshanGradeSection(gradeKey, progress, cfg) {
-    const isTahlili = gradeKey === 'tahlili';
-    const theadClass = isTahlili ? cfg.humanitiesG11Thead : cfg.humanitiesG10Thead;
-    const thTextClass = isTahlili ? cfg.humanitiesG11ThText : cfg.humanitiesG10ThText;
-    const title = isTahlili ? 'استعداد تحلیلی' : 'استعداد تحصیلی';
-    const getStatusRowBg = (isStatus, rIdx) => isStatus
-      ? (isTahlili ? cfg.humanitiesG11StatusRow : cfg.humanitiesStatusRow)
-      : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
-    const getHeaderBg = (isStatus) => isStatus
-      ? (isTahlili ? cfg.humanitiesG11StatusHeader : cfg.humanitiesStatusHeader)
-      : cfg.reportRowLabelBg;
-    const getCellTextClass = (hasVal) => hasVal
-      ? ((isTahlili ? cfg.humanitiesG11StatusCell : cfg.humanitiesStatusCell) + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]')
-      : 'text-slate-300 font-normal';
-    const colWidth = isTahlili ? 'w-[22%]' : 'w-[11%]'; // ۴ درس تحلیلی (۲۲٪×۴=۸۸٪) / ۸ درس تحصیلی (۱۱٪×۸=۸۸٪) + ۱۲٪ عنوان
-
-    const subjects = TIZHOOSHAN_SUBJECTS[gradeKey] || [];
-    const gradeData = (progress && progress[gradeKey]) || {};
-
-    return `
-      <table class="w-full table-fixed border-collapse text-center">
-        <thead>
-          <tr class="${theadClass}">
-            <th class="py-1.5 px-1 w-[12%] text-center ${thTextClass} font-bold whitespace-nowrap text-[11px]">${title}</th>
-            ${subjects.map(s => `
-              <th class="py-1.5 px-0.5 ${colWidth} ${thTextClass} font-bold whitespace-nowrap text-[11px]">${s.name}</th>
-            `).join('')}
-          </tr>
-        </thead>
-        <tbody class="divide-y ${cfg.reportTableDivide}">
-          ${PROGRESS_ROWS.map((row, rIdx) => {
-            const isStatus = row.key === 'status';
-            const rowBg = getStatusRowBg(isStatus, rIdx);
-            const headerBg = getHeaderBg(isStatus);
-            return `
-              <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} text-[11px] leading-snug">
-                <td class="py-1.5 px-1 w-[12%] font-bold ${headerBg}">${row.label}</td>
-                ${subjects.map(s => {
-                  const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
-                  const hasVal = Boolean(val !== '' && String(val).trim() !== '');
-                  return `<td class="py-1.5 px-1 ${colWidth} font-bold text-center break-words whitespace-normal align-middle ${getCellTextClass(hasVal)}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
-                }).join('')}
-              </tr>
-            `;
-          }).join('')}
-        </tbody>
-      </table>
-    `;
-  }
-
-  function renderTizhooshanTable1Html(progress, cfg, gradesToRender = ['tahsili', 'tahlili']) {
-    if (!gradesToRender || gradesToRender.length === 0) return '';
-    return gradesToRender.map(g => `
-      <!-- جدول پیشروی تیزهوشان: ${g} -->
+  function renderStreamTable1Html(streamKey, progress, cfg, gradesToRender) {
+    const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
+    const grades = gradesToRender !== undefined ? gradesToRender : (streamCfg ? streamCfg.gradeKeys : []);
+    if (!streamCfg || !grades || grades.length === 0) return '';
+    if (streamCfg.separateGradeBoxes) {
+      return grades.map(g => `
+      <!-- جدول پیشروی ${streamCfg.commentLabel}: ${g} -->
       <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs mb-3.5">
-        ${renderTizhooshanGradeSection(g, progress, cfg)}
+        ${renderStreamGradeSection(streamKey, g, progress, cfg)}
       </div>
     `).join('');
+    }
+    return `
+      <!-- جدول پیشروی ${streamCfg.commentLabel} -->
+      <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs mb-3.5 divide-y ${cfg.reportTableDivide}">
+        ${grades.map(g => renderStreamGradeSection(streamKey, g, progress, cfg)).join('')}
+      </div>
+    `;
   }
 
-  function renderTizhooshanReportPreview(state) {
+  function renderStreamFarhangianTableHtml(progress, cfg, isStandalone = false, subjectsMap = HUMANITIES_SUBJECTS) {
+    const wrapClass = isStandalone ? 'flex justify-center mt-6' : 'flex justify-center mt-3';
+    const boxWidthClass = isStandalone ? 'w-[75%] min-w-[500px]' : 'w-[62%] min-w-[460px]';
+    const farhangianSubjects = (subjectsMap && subjectsMap.farhangian) || HUMANITIES_SUBJECTS.farhangian || [];
+    return `
+      <!-- جدول ۲: کنکور فرهنگیان (مرکزچین و استاندارد) -->
+      <div class="${wrapClass}">
+        <div class="${boxWidthClass} ${cfg.humanitiesFarhangianBorder} rounded-lg overflow-hidden shadow-2xs">
+          <table class="w-full table-fixed border-collapse text-center">
+            <thead>
+              <tr class="${cfg.humanitiesFarhangianThead}">
+                <th class="py-2 px-1.5 w-[24%] text-center ${cfg.humanitiesFarhangianThText} font-bold whitespace-nowrap text-[11px]">کنکور فرهنگیان</th>
+                ${farhangianSubjects.map(s => `
+                  <th class="py-2 px-1 w-[19%] ${cfg.humanitiesFarhangianThText} font-bold whitespace-nowrap text-[11px]">${s.name}</th>
+                `).join('')}
+              </tr>
+            </thead>
+            <tbody class="divide-y ${cfg.humanitiesFarhangianTbodyDivide}">
+              ${PROGRESS_ROWS.map((row, rIdx) => {
+                const isStatus = row.key === 'status';
+                const rowBg = isStatus ? cfg.humanitiesFarhangianStatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.humanitiesFarhangianRowAlt);
+                const headerBg = isStatus ? cfg.humanitiesFarhangianStatusHeader : cfg.reportRowLabelBg;
+                return `
+                  <tr class="${rowBg} divide-x divide-x-reverse ${cfg.humanitiesFarhangianRowDivide} text-[11px] leading-snug">
+                    <td class="py-2 px-1.5 font-bold ${headerBg}">${row.label}</td>
+                    ${farhangianSubjects.map(s => {
+                      const val = (progress.farhangian && progress.farhangian[s.id] && progress.farhangian[s.id][row.key] !== undefined && progress.farhangian[s.id][row.key] !== null) ? progress.farhangian[s.id][row.key] : '';
+                      const hasVal = Boolean(val !== '' && String(val).trim() !== '');
+                      return `<td class="py-2 px-1 font-bold text-center break-words whitespace-normal align-middle ${hasVal ? cfg.humanitiesFarhangianCellActive + ' text-[11.5px]' : 'text-slate-300 font-normal'}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
+                    }).join('')}
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderStreamReportPreview(streamKey, state) {
+    const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
+    if (!streamCfg) return '';
     const student = state.student || {};
     const fullName = getStudentFullName(student) || '-';
-    const progress = (state.report && state.report.tizhooshanProgress) || getInitialTizhooshanProgress();
+    const progress = (state.report && state.report[streamCfg.progressKey]) || streamCfg.getInitialProgress();
     const themeName = normalizeThemeName(state.meta && state.meta.theme);
     const cfg = getThemeConfig(themeName);
-    const basePages = partitionTizhooshanReport(progress, humanitiesPageBudget);
+    const basePages = partitionReportByStream(streamKey, progress, humanitiesPageBudget, isFarhangianEnabled(state));
     const pages = buildStreamReportPagesWithVideoClasses(state, basePages);
     const totalPages = pages.length;
 
@@ -13256,7 +12497,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         ? ('گزارش وضعیت مطالعه (بخش ' + toPersianDigits(pageNum) + ' از ' + toPersianDigits(totalPages) + ')')
         : 'گزارش وضعیت مطالعه';
 
-      const table1Html = renderTizhooshanTable1Html(progress, cfg, pageCfg.grades);
+      const table1Html = renderStreamTable1Html(streamKey, progress, cfg, pageCfg.grades);
+      const isStandaloneFarhangian = pageCfg.grades.length === 0;
+      const farhangianHtml = (streamCfg.allowFarhangian && pageCfg.hasFarhangian)
+        ? renderStreamFarhangianTableHtml(progress, cfg, isStandaloneFarhangian, streamCfg.subjectsMap)
+        : '';
       const videoClassesHtml = (pageCfg.videoRows && pageCfg.videoRows.length)
         ? renderVideoClassesTableHtml(pageCfg.videoRows, cfg, true)
         : '';
@@ -13278,32 +12523,19 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
               </div>
             </div>
 
-            <!-- محتوای جداول صفحه ۴ -->
-            <div>
-              ${table1Html}
-              ${videoClassesHtml}
-            </div>
+            ${table1Html}
+            ${farhangianHtml}
+            ${videoClassesHtml}
           </div>
         </div>
       `;
-    }).join('');
+    }).join('\n');
   }
 
   function renderReportPreviewPage(state) {
-    if (isTizhooshanField(state)) {
-      return renderTizhooshanReportPreview(state);
-    }
-    if (isMaarefField(state)) {
-      return renderMaarefReportPreview(state);
-    }
-    if (isHumanitiesField(state)) {
-      return renderHumanitiesReportPreview(state);
-    }
-    if (isTajrobiField(state)) {
-      return renderTajrobiReportPreview(state);
-    }
-    if (isRiyaziField(state)) {
-      return renderRiyaziReportPreview(state);
+    const streamKey = getActiveStreamKey(state);
+    if (streamKey) {
+      return renderStreamReportPreview(streamKey, state);
     }
     return renderGeneralReportPreview(state);
   }
@@ -13387,311 +12619,6 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }).join('\n');
   }
 
-  function renderHumanitiesGradeSection(gradeKey, progress, cfg) {
-    let theadClass = cfg.humanitiesG10Thead;
-    let thTextClass = cfg.humanitiesG10ThText;
-    let title = 'پایه دهم';
-    let getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesStatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
-    let getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesStatusHeader : cfg.reportRowLabelBg;
-    let getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesStatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
-
-    if (gradeKey === 'grade11') {
-      theadClass = cfg.humanitiesG11Thead;
-      thTextClass = cfg.humanitiesG11ThText;
-      title = 'پایه یازدهم';
-      getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesG11StatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
-      getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesG11StatusHeader : cfg.reportRowLabelBg;
-      getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesG11StatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
-    } else if (gradeKey === 'grade12') {
-      theadClass = cfg.humanitiesG12Thead;
-      thTextClass = cfg.humanitiesG12ThText;
-      title = 'پایه دوازدهم';
-      getStatusRowBg = (isStatus, rIdx) => isStatus ? cfg.humanitiesG12StatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
-      getHeaderBg = (isStatus) => isStatus ? cfg.humanitiesG12StatusHeader : cfg.reportRowLabelBg;
-      getCellTextClass = (hasVal) => hasVal ? (cfg.humanitiesG12StatusCell + ' ' + cfg.reportActiveCellBg + ' text-[11.5px]') : 'text-slate-300 font-normal';
-    }
-
-    const subjects = HUMANITIES_SUBJECTS[gradeKey] || [];
-    const gradeData = (progress && progress[gradeKey]) || {};
-
-    return `
-      <table class="w-full table-fixed border-collapse text-center">
-        <thead>
-          <tr class="${theadClass}">
-            <th class="py-1.5 px-1 w-[10%] text-center ${thTextClass} font-bold whitespace-nowrap text-[11px]">${title}</th>
-            ${subjects.map(s => `
-              <th class="py-1.5 px-0.5 w-[8.18%] ${thTextClass} font-bold whitespace-nowrap text-[11px]">${s.name}</th>
-            `).join('')}
-          </tr>
-        </thead>
-        <tbody class="divide-y ${cfg.reportTableDivide}">
-          ${PROGRESS_ROWS.map((row, rIdx) => {
-            const isStatus = row.key === 'status';
-            const rowBg = getStatusRowBg(isStatus, rIdx);
-            const headerBg = getHeaderBg(isStatus);
-            return `
-              <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} text-[11px] leading-snug">
-                <td class="py-1.5 px-1 w-[10%] font-bold ${headerBg}">${row.label}</td>
-                ${subjects.map(s => {
-                  const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
-                  const hasVal = Boolean(val !== '' && String(val).trim() !== '');
-                  return `<td class="py-1.5 px-1 w-[8.18%] font-bold text-center break-words whitespace-normal align-middle ${getCellTextClass(hasVal)}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
-                }).join('')}
-              </tr>
-            `;
-          }).join('')}
-        </tbody>
-      </table>
-    `;
-  }
-
-  function renderHumanitiesTable1Html(progress, cfg, gradesToRender = ['grade10', 'grade11', 'grade12']) {
-    if (!gradesToRender || gradesToRender.length === 0) return '';
-    return `
-      <!-- جدول پیشروی انسانی -->
-      <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs mb-3.5 divide-y ${cfg.reportTableDivide}">
-        ${gradesToRender.map(g => renderHumanitiesGradeSection(g, progress, cfg)).join('')}
-      </div>
-    `;
-  }
-
-  function renderHumanitiesFarhangianTableHtml(progress, cfg, isStandalone = false) {
-    const wrapClass = isStandalone ? 'flex justify-center mt-6' : 'flex justify-center mt-3';
-    const boxWidthClass = isStandalone ? 'w-[75%] min-w-[500px]' : 'w-[62%] min-w-[460px]';
-    return `
-      <!-- جدول ۲: کنکور فرهنگیان (مرکزچین و استاندارد) -->
-      <div class="${wrapClass}">
-        <div class="${boxWidthClass} ${cfg.humanitiesFarhangianBorder} rounded-lg overflow-hidden shadow-2xs">
-          <table class="w-full table-fixed border-collapse text-center">
-            <thead>
-              <tr class="${cfg.humanitiesFarhangianThead}">
-                <th class="py-2 px-1.5 w-[24%] text-center ${cfg.humanitiesFarhangianThText} font-bold whitespace-nowrap text-[11px]">کنکور فرهنگیان</th>
-                ${HUMANITIES_SUBJECTS.farhangian.map(s => `
-                  <th class="py-2 px-1 w-[19%] ${cfg.humanitiesFarhangianThText} font-bold whitespace-nowrap text-[11px]">${s.name}</th>
-                `).join('')}
-              </tr>
-            </thead>
-            <tbody class="divide-y ${cfg.humanitiesFarhangianTbodyDivide}">
-              ${PROGRESS_ROWS.map((row, rIdx) => {
-                const isStatus = row.key === 'status';
-                const rowBg = isStatus ? cfg.humanitiesFarhangianStatusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.humanitiesFarhangianRowAlt);
-                const headerBg = isStatus ? cfg.humanitiesFarhangianStatusHeader : cfg.reportRowLabelBg;
-                return `
-                  <tr class="${rowBg} divide-x divide-x-reverse ${cfg.humanitiesFarhangianRowDivide} text-[11px] leading-snug">
-                    <td class="py-2 px-1.5 font-bold ${headerBg}">${row.label}</td>
-                    ${HUMANITIES_SUBJECTS.farhangian.map(s => {
-                      const val = (progress.farhangian && progress.farhangian[s.id] && progress.farhangian[s.id][row.key] !== undefined && progress.farhangian[s.id][row.key] !== null) ? progress.farhangian[s.id][row.key] : '';
-                      const hasVal = Boolean(val !== '' && String(val).trim() !== '');
-                      return `<td class="py-2 px-1 font-bold text-center break-words whitespace-normal align-middle ${hasVal ? cfg.humanitiesFarhangianCellActive + ' text-[11.5px]' : 'text-slate-300 font-normal'}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
-                    }).join('')}
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
-  }
-
-  function renderHumanitiesReportPreview(state) {
-    const student = state.student || {};
-    const fullName = getStudentFullName(student) || '-';
-    const progress = (state.report && state.report.humanitiesProgress) || getInitialHumanitiesProgress();
-    const themeName = normalizeThemeName(state.meta && state.meta.theme);
-    const cfg = getThemeConfig(themeName);
-    const basePages = partitionHumanitiesReport(progress, humanitiesPageBudget, isFarhangianEnabled(state));
-    const pages = buildStreamReportPagesWithVideoClasses(state, basePages);
-    const totalPages = pages.length;
-
-    return pages.map((pageCfg, idx) => {
-      if (pageCfg.videoOnly) {
-        return renderVideoClassesPreviewPageHtml(pageCfg, cfg, themeName, state, idx, totalPages);
-      }
-      const pageNum = idx + 1;
-      const pageId = idx === 0 ? 'pdf-page-4' : ('pdf-page-4-part-' + pageNum);
-      const badgeText = totalPages > 1 ? toPersianDigits('4.' + pageNum) : '۴';
-      const badgeDir = totalPages > 1 ? 'dir="ltr"' : '';
-      const titleText = totalPages > 1
-        ? ('گزارش وضعیت مطالعه (بخش ' + toPersianDigits(pageNum) + ' از ' + toPersianDigits(totalPages) + ')')
-        : 'گزارش وضعیت مطالعه';
-
-      const table1Html = renderHumanitiesTable1Html(progress, cfg, pageCfg.grades);
-      const isStandaloneFarhangian = pageCfg.grades.length === 0;
-      const farhangianHtml = pageCfg.hasFarhangian ? renderHumanitiesFarhangianTableHtml(progress, cfg, isStandaloneFarhangian) : '';
-      const videoClassesHtml = (pageCfg.videoRows && pageCfg.videoRows.length)
-        ? renderVideoClassesTableHtml(pageCfg.videoRows, cfg, true)
-        : '';
-
-      return `
-        <div class="a4-page page-report theme-${themeName} flex flex-col justify-start bg-white text-slate-900 relative" id="${pageId}">
-          <div>
-            <!-- سربرگ رسمی و شکیل صفحه ۴ -->
-            <div class="flex items-center justify-between ${cfg.pageHeaderBorder} pb-2 mb-3">
-              <div class="flex items-center gap-2.5">
-                <div class="page-badge-num w-7 h-7 rounded-lg ${cfg.pageBadge} flex items-center justify-center font-bold text-xs shadow-2xs" ${badgeDir}>${badgeText}</div>
-                <div>
-                  <h2 class="text-base font-bold ${cfg.pageTitleText} leading-tight">${titleText}</h2>
-                </div>
-              </div>
-              <div class="flex items-center gap-2 text-xs">
-                <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
-                <span class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
-              </div>
-            </div>
-
-            ${table1Html}
-            ${farhangianHtml}
-            ${videoClassesHtml}
-          </div>
-        </div>
-      `;
-    }).join('\n');
-  }
-
-  // ==================== پیش‌نمایش و رندر گزارش علوم و معارف اسلامی ====================
-  function estimateMaarefGradeHeight(progress, g) {
-    return estimateStreamGradeHeight(progress, MAAREF_SUBJECTS, g, 8) + 8;
-  }
-
-  function partitionMaarefReport(progress, maxPageBudget = 640, includeFarhangian = true) {
-    return partitionStreamReport(progress, estimateMaarefGradeHeight, maxPageBudget, includeFarhangian)
-      .map(({ grades, hasFarhangian, estHeight }) => ({ grades, hasFarhangian, estHeight }));
-  }
-
-  function shouldSplitMaarefReport(progress, includeFarhangian = true) {
-    const pages = partitionMaarefReport(progress, humanitiesPageBudget, includeFarhangian);
-    return pages.length > 1;
-  }
-
-  function renderMaarefGradeSection(gradeKey, progress, cfg) {
-    const gradeStyles = {
-      grade10: {
-        thead: cfg.humanitiesG10Thead,
-        thText: cfg.humanitiesG10ThText,
-        title: 'پایه دهم',
-        statusRow: cfg.humanitiesStatusRow,
-        statusHeader: cfg.humanitiesStatusHeader,
-        statusCell: cfg.humanitiesStatusCell,
-      },
-      grade11: {
-        thead: cfg.humanitiesG11Thead,
-        thText: cfg.humanitiesG11ThText,
-        title: 'پایه یازدهم',
-        statusRow: cfg.humanitiesG11StatusRow,
-        statusHeader: cfg.humanitiesG11StatusHeader,
-        statusCell: cfg.humanitiesG11StatusCell,
-      },
-      grade12: {
-        thead: cfg.humanitiesG12Thead,
-        thText: cfg.humanitiesG12ThText,
-        title: 'پایه دوازدهم',
-        statusRow: cfg.humanitiesG12StatusRow,
-        statusHeader: cfg.humanitiesG12StatusHeader,
-        statusCell: cfg.humanitiesG12StatusCell,
-      },
-    };
-    const style = gradeStyles[gradeKey] || gradeStyles.grade10;
-    const subjects = MAAREF_SUBJECTS[gradeKey] || [];
-    const gradeData = (progress && progress[gradeKey]) || {};
-
-    return `
-      <table class="w-full table-fixed border-collapse text-center">
-        <thead>
-          <tr class="${style.thead}">
-            <th class="py-1.5 px-1 w-[9%] text-center ${style.thText} font-bold whitespace-nowrap text-[10.5px]">${style.title}</th>
-            ${subjects.map(s => `
-              <th class="py-1.5 px-0.5 w-[6.5%] ${style.thText} font-bold text-[9.5px] leading-tight whitespace-normal break-words align-middle">${s.name}</th>
-            `).join('')}
-          </tr>
-        </thead>
-        <tbody class="divide-y ${cfg.reportTableDivide}">
-          ${PROGRESS_ROWS.map((row, rIdx) => {
-            const isStatus = row.key === 'status';
-            const rowBg = isStatus ? style.statusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
-            const headerBg = isStatus ? style.statusHeader : cfg.reportRowLabelBg;
-            return `
-              <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} text-[10.5px] leading-snug">
-                <td class="py-1.5 px-1 w-[9%] font-bold ${headerBg}">${row.label}</td>
-                ${subjects.map(s => {
-                  const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
-                  const hasVal = Boolean(val !== '' && String(val).trim() !== '');
-                  const cellCls = hasVal ? (style.statusCell + ' ' + cfg.reportActiveCellBg + ' text-[10.5px]') : 'text-slate-300 font-normal';
-                  return `<td class="py-1.5 px-0.5 w-[6.5%] font-bold text-center break-words whitespace-normal align-middle ${cellCls}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
-                }).join('')}
-              </tr>
-            `;
-          }).join('')}
-        </tbody>
-      </table>
-    `;
-  }
-
-  function renderMaarefTable1Html(progress, cfg, gradesToRender = ['grade10', 'grade11', 'grade12']) {
-    if (!gradesToRender || gradesToRender.length === 0) return '';
-    return `
-      <!-- جدول پیشروی علوم و معارف اسلامی -->
-      <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs mb-3.5 divide-y ${cfg.reportTableDivide}">
-        ${gradesToRender.map(g => renderMaarefGradeSection(g, progress, cfg)).join('')}
-      </div>
-    `;
-  }
-
-  function renderMaarefReportPreview(state) {
-    const student = state.student || {};
-    const fullName = getStudentFullName(student) || '-';
-    const progress = (state.report && state.report.maarefProgress) || getInitialMaarefProgress();
-    const themeName = normalizeThemeName(state.meta && state.meta.theme);
-    const cfg = getThemeConfig(themeName);
-    const basePages = partitionMaarefReport(progress, humanitiesPageBudget, isFarhangianEnabled(state));
-    const pages = buildStreamReportPagesWithVideoClasses(state, basePages);
-    const totalPages = pages.length;
-
-    return pages.map((pageCfg, idx) => {
-      if (pageCfg.videoOnly) {
-        return renderVideoClassesPreviewPageHtml(pageCfg, cfg, themeName, state, idx, totalPages);
-      }
-      const pageNum = idx + 1;
-      const pageId = idx === 0 ? 'pdf-page-4' : ('pdf-page-4-part-' + pageNum);
-      const badgeText = totalPages > 1 ? toPersianDigits('4.' + pageNum) : '۴';
-      const badgeDir = totalPages > 1 ? 'dir="ltr"' : '';
-      const titleText = totalPages > 1
-        ? ('گزارش وضعیت مطالعه (بخش ' + toPersianDigits(pageNum) + ' از ' + toPersianDigits(totalPages) + ')')
-        : 'گزارش وضعیت مطالعه';
-
-      const table1Html = renderMaarefTable1Html(progress, cfg, pageCfg.grades);
-      const isStandaloneFarhangian = pageCfg.grades.length === 0;
-      const farhangianHtml = pageCfg.hasFarhangian ? renderHumanitiesFarhangianTableHtml(progress, cfg, isStandaloneFarhangian) : '';
-      const videoClassesHtml = (pageCfg.videoRows && pageCfg.videoRows.length)
-        ? renderVideoClassesTableHtml(pageCfg.videoRows, cfg, true)
-        : '';
-
-      return `
-        <div class="a4-page page-report theme-${themeName} flex flex-col justify-start bg-white text-slate-900 relative" id="${pageId}">
-          <div>
-            <!-- سربرگ رسمی و شکیل صفحه ۴ -->
-            <div class="flex items-center justify-between ${cfg.pageHeaderBorder} pb-2 mb-3">
-              <div class="flex items-center gap-2.5">
-                <div class="page-badge-num w-7 h-7 rounded-lg ${cfg.pageBadge} flex items-center justify-center font-bold text-xs shadow-2xs" ${badgeDir}>${badgeText}</div>
-                <div>
-                  <h2 class="text-base font-bold ${cfg.pageTitleText} leading-tight">${titleText}</h2>
-                </div>
-              </div>
-              <div class="flex items-center gap-2 text-xs">
-                <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
-                <span class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
-              </div>
-            </div>
-
-            ${table1Html}
-            ${farhangianHtml}
-            ${videoClassesHtml}
-          </div>
-        </div>
-      `;
-    }).join('\n');
-  }
-
   // ==================== عملیات ذخیره، نمونه و خروجی‌ها ====================
   // پرچم جلوگیری از اجرای هم‌زمان خروج از حساب
   let isLoggingOut = false;
@@ -13704,6 +12631,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     activeStudentOriginalName = null;
     lastKeepaliveEditVersion = -1;
     keepaliveInFlightVersion = -1;
+    inFlightCloudSyncVersion = -1;
+    lastSyncedEditVersion = -1;
     studentsListCache = [];
     isStudentsListLoading = false;
     adminCounselorsCache = [];
@@ -13714,8 +12643,16 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     pendingCloudSync = false;
     isCreatingCloudStudent = false;
     isOpeningCloudStudent = false;
+    isDeletingCloudStudent = false;
     openStudentRequestSeq++;
     cancelPendingSave();
+    resetPlannerCopying();
+    lastActivePlannerInput = null;
+    lastActiveInputInfo = { row: null, day: null, field: null };
+    cachedMeasuredHeights = {};
+    resetPlannerBudgets();
+    resetStudentBudgets();
+    resetReportBudgets();
     if (patchRafId) {
       if (typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(patchRafId);
@@ -13730,11 +12667,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     renderedTab = null;
     updateEditorTabButtons('cover');
     isZoomManuallyLocked = false;
-    humanitiesEditorActiveGrade = 'grade10';
-    maarefEditorActiveGrade = 'grade10';
-    tajrobiEditorActiveGrade = 'grade10';
-    riyaziEditorActiveGrade = 'grade10';
-    tizhooshanEditorActiveGrade = 'tahsili';
+    resetStreamEditorActiveGrades();
     appState = getInitialState();
     const pdfWrapper = document.getElementById('pdf-pages-wrapper');
     if (pdfWrapper) pdfWrapper.innerHTML = '';
@@ -14028,8 +12961,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       return;
     }
 
-    if (isCreatingCloudStudent) {
-      showToast('لطفاً تا پایان ذخیره‌سازی فعلی صبر کنید.', 'warning');
+    if (isCreatingCloudStudent || isDeletingCloudStudent) {
+      showToast('لطفاً تا پایان عملیات فعلی صبر کنید.', 'warning');
       return;
     }
 
@@ -14100,7 +13033,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
         const commitImport = async () => {
           try {
-            if (isCreatingCloudStudent || isOpeningCloudStudent) {
+            if (isCreatingCloudStudent || isOpeningCloudStudent || isDeletingCloudStudent) {
               showToast('لطفاً تا پایان عملیات قبلی صبر کنید.', 'warning');
               return;
             }
@@ -14156,47 +13089,34 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     reader.readAsText(file, 'utf-8');
   }
 
-  // خروجی چاپ و ذخیره فایل PDF از طریق پنجره استاندارد مرورگر
-  function handlePrintPdf() {
-    if (document.body.classList.contains('is-printing')) {
-      return;
-    }
-    flushPendingSave();
-    const val = validateState(appState);
-    if (!val.isValid) {
-      showToast('خطا در اعتبارسنجی: ' + val.errors[0], 'error');
-      return;
-    }
-    if (Array.isArray(val.warnings) && val.warnings.length > 0) {
-      showToast(val.warnings[0], 'warning');
-    }
+  function getSuggestedPdfTitle() {
+    const student = (appState && appState.student) || {};
+    const studentName = getStudentFullName(student) || 'برنامه مطالعاتی';
+    const rawWeek = (student.weeksPassed || '').trim();
+    const latinWeek = toLatinDigits(rawWeek).replace(/[^0-9]/g, '').trim();
+    const weekSuffix = latinWeek || rawWeek;
+    const rawTitle = weekSuffix ? `${studentName} ${weekSuffix}` : studentName;
+    return rawTitle.replace(/[\\/:*?"<>|]/g, '').trim();
+  }
 
-    // ۱. ذخیره وضعیت فعلی زوم، نمای موبایل و استایل‌های پنل پیش از تغییر به حالت چاپ
-    const prevZoom = currentZoom;
-    const prevMobileView = mobileView;
+  function enterPrintLayoutState() {
     const pagesWrapper = document.getElementById('pdf-pages-wrapper');
     const previewWrapper = document.getElementById('preview-panel-wrapper');
     const editorWrapper = document.getElementById('editor-panel-wrapper');
     const parentContainer = document.getElementById('pdf-preview-container');
-    const prevPreviewDisplay = previewWrapper ? previewWrapper.style.display : '';
-    const prevEditorDisplay = editorWrapper ? editorWrapper.style.display : '';
+    const snapshot = {
+      prevZoom: currentZoom,
+      prevMobileView: mobileView,
+      prevPreviewDisplay: previewWrapper ? previewWrapper.style.display : '',
+      prevEditorDisplay: editorWrapper ? editorWrapper.style.display : '',
+      originalTitle: document.title,
+    };
 
-    // ۲. تغییر عنوان سند جهت نام‌گذاری پیشنهادی خودکار در هنگام Save as PDF
-    // فرمت استاندارد: [نام دانش‌آموز] [شماره هفته به عدد لاتین] (مثال: محمد پورهنگ 4.pdf)
-    const studentName = getStudentFullName(appState.student) || 'برنامه مطالعاتی';
-    const rawWeek = (appState.student.weeksPassed || '').trim();
-    const latinWeek = toLatinDigits(rawWeek).replace(/[^0-9]/g, '').trim();
-    const weekSuffix = latinWeek || rawWeek;
-    let pdfName = weekSuffix ? (studentName + ' ' + weekSuffix) : studentName;
-    pdfName = pdfName.replace(/[\\/:*?"<>|]/g, '').trim();
-    const originalTitle = document.title;
+    const pdfName = getSuggestedPdfTitle();
     if (pdfName) {
       document.title = pdfName;
     }
 
-    showToast('در حال باز کردن پنجره چاپ و ذخیره PDF...', 'info');
-
-    // ۳. فعال‌سازی حالت چاپ (نمایان شدن پنل پیش‌نمایش و حذف ترنسفورم‌ها) پیش از رندر و اندازه‌گیری سرریز
     document.documentElement.classList.add('is-printing');
     document.body.classList.add('is-printing');
     if (pagesWrapper) {
@@ -14217,6 +13137,56 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (previewWrapper) {
       previewWrapper.style.display = 'block';
     }
+    return snapshot;
+  }
+
+  function restorePrintLayoutState(snapshot) {
+    if (!snapshot) return;
+    const previewWrapper = document.getElementById('preview-panel-wrapper');
+    const editorWrapper = document.getElementById('editor-panel-wrapper');
+
+    document.documentElement.classList.remove('is-printing');
+    document.body.classList.remove('is-printing');
+    document.title = snapshot.originalTitle;
+
+    const isMobileNow = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
+    if (isMobileNow) {
+      if (previewWrapper) {
+        previewWrapper.style.display = snapshot.prevPreviewDisplay || (snapshot.prevMobileView === 'editor' ? 'none' : 'flex');
+      }
+      if (editorWrapper) {
+        editorWrapper.style.display = snapshot.prevEditorDisplay || (snapshot.prevMobileView === 'editor' ? 'flex' : 'none');
+      }
+    } else {
+      if (previewWrapper) {
+        previewWrapper.style.display = '';
+      }
+      if (editorWrapper) {
+        editorWrapper.style.display = '';
+      }
+    }
+    setZoom(snapshot.prevZoom);
+  }
+
+  // خروجی چاپ و ذخیره فایل PDF از طریق پنجره استاندارد مرورگر
+  function handlePrintPdf() {
+    if (document.body.classList.contains('is-printing')) {
+      return;
+    }
+    flushPendingSave();
+    const val = validateState(appState);
+    if (!val.isValid) {
+      showToast('خطا در اعتبارسنجی: ' + val.errors[0], 'error');
+      return;
+    }
+    if (Array.isArray(val.warnings) && val.warnings.length > 0) {
+      showToast(val.warnings[0], 'warning');
+    }
+
+    showToast('در حال باز کردن پنجره چاپ و ذخیره PDF...', 'info');
+
+    // ۱–۳. ذخیره وضعیت فعلی، تغییر عنوان سند برای Save as PDF و فعال‌سازی حالت چاپ
+    const printSnapshot = enterPrintLayoutState();
 
     // ۴. رندر کامل و محاسبه دقیق سرریز DOM روی ابعاد واقعی و بدون مقیاس A4
     renderPreviewPages();
@@ -14287,27 +13257,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         }
       }
 
-      document.documentElement.classList.remove('is-printing');
-      document.body.classList.remove('is-printing');
-      document.title = originalTitle;
-
-      const isMobileNow = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
-      if (isMobileNow) {
-        if (previewWrapper) {
-          previewWrapper.style.display = prevPreviewDisplay || (prevMobileView === 'editor' ? 'none' : 'flex');
-        }
-        if (editorWrapper) {
-          editorWrapper.style.display = prevEditorDisplay || (prevMobileView === 'editor' ? 'flex' : 'none');
-        }
-      } else {
-        if (previewWrapper) {
-          previewWrapper.style.display = '';
-        }
-        if (editorWrapper) {
-          editorWrapper.style.display = '';
-        }
-      }
-      setZoom(prevZoom);
+      restorePrintLayoutState(printSnapshot);
     };
 
     // ۶. فراخوانی پنجره استاندارد پرینت با مهلت کافی جهت محاسبه لی‌آوت و فونت‌ها توسط مرورگر
@@ -14431,9 +13381,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       partitionStudentNotes: (t, m1, m2) => partitionStudentNotes(t, m1, m2),
       estimateNoteItemHeight: (t, c, u) => estimateNoteItemHeight(t, c, u),
       isFarhangianEnabled: () => isFarhangianEnabled(appState),
-      partitionHumanitiesReport: (p, b, f) => partitionHumanitiesReport(p, b, f),
-      shouldSplitHumanitiesReport: (p, f) => shouldSplitHumanitiesReport(p, f),
-      estimateHumanitiesGradeHeight: (p, g) => estimateHumanitiesGradeHeight(p, g),
+      partitionHumanitiesReport: (p, b = 640, f = true) => partitionReportByStream('humanities', p, b, f),
+      shouldSplitHumanitiesReport: (p, f = true) => partitionReportByStream('humanities', p, humanitiesPageBudget, f).length > 1,
+      estimateHumanitiesGradeHeight: (p, g) => estimateStreamReportGradeHeight('humanities', p, g),
       estimateFarhangianHeight: (p) => estimateFarhangianHeight(p),
       toPersianDigits: (i, p) => toPersianDigits(i, p),
       toLatinDigits: (i) => toLatinDigits(i),
@@ -14863,6 +13813,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       try {
         await cloudSyncInFlightPromise;
       } catch (e) {}
+      if (hasActiveStudentNameChanged()) {
+        return { ok: false, skipped: true, nameChanged: true };
+      }
       if (!pendingCloudSync || !activeStudentId) {
         if (!silent) {
           showToast('برنامه با موفقیت در سایت ذخیره شد.', 'success');
@@ -14884,6 +13837,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     const syncStudentId = activeStudentId;
     const syncVersion = localEditVersion;
+    let syncSettled = false;
+    inFlightCloudSyncVersion = syncVersion;
 
     const syncExecution = (async () => {
       isCloudSyncInFlight = true;
@@ -14944,21 +13899,24 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
         // فقط در صورت انطباق شناسه پرونده فعال و نسخه ویرایش محلی، نشانگر ابری پاک شود
         if (activeStudentId === syncStudentId) {
+          lastSyncedEditVersion = Math.max(lastSyncedEditVersion, syncVersion);
           if (localEditVersion === syncVersion) {
             setCloudDirtyFlag(false);
             if (!silent) {
               showToast('برنامه با موفقیت در سایت ذخیره شد.', 'success');
             }
           } else {
-            // ویرایش‌های جدیدی در حین آپلود در فرم ثبت شده است؛ پرچم حفظ شده و بلافاصله همگام‌سازی تریگر می‌شود
+            // ویرایش‌های جدیدی در حین آپلود در فرم ثبت شده است؛ پرچم حفظ شده و در حالت نمایانی صفحه همگام‌سازی مجدد زمان‌بندی می‌شود
             setCloudDirtyFlag(true);
-            if (cloudSaveTimeout) {
-              clearTimeout(cloudSaveTimeout);
-              cloudSaveTimeout = null;
+            if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+              if (cloudSaveTimeout) {
+                clearTimeout(cloudSaveTimeout);
+                cloudSaveTimeout = null;
+              }
+              setTimeout(() => {
+                flushCloudSync({ silent: true });
+              }, 50);
             }
-            setTimeout(() => {
-              flushCloudSync({ silent: true });
-            }, 50);
           }
         }
 
@@ -14975,13 +13933,26 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         }
         return { ok: false, error: err };
       } finally {
-        isCloudSyncInFlight = false;
-        cloudSyncInFlightPromise = null;
-        updateActiveStudentBarUI();
+        syncSettled = true;
+        if (cloudSyncInFlightPromise === syncExecution) {
+          isCloudSyncInFlight = false;
+          cloudSyncInFlightPromise = null;
+          inFlightCloudSyncVersion = -1;
+          updateActiveStudentBarUI();
+        }
       }
     })();
 
-    cloudSyncInFlightPromise = syncExecution;
+    if (!syncSettled) {
+      cloudSyncInFlightPromise = syncExecution;
+    } else {
+      isCloudSyncInFlight = false;
+      if (cloudSyncInFlightPromise === syncExecution) {
+        cloudSyncInFlightPromise = null;
+      }
+      inFlightCloudSyncVersion = -1;
+      updateActiveStudentBarUI();
+    }
     return syncExecution;
   }
 
@@ -15232,13 +14203,29 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     });
   }
 
+  function setStudentsModalActionsDisabled(disabled) {
+    const isDisabled = Boolean(disabled);
+    const listEl = document.getElementById('students-modal-list');
+    if (listEl) {
+      listEl.querySelectorAll('[data-student-action="open"], [data-student-action="delete"]').forEach((btn) => {
+        btn.disabled = isDisabled;
+        btn.classList.toggle('opacity-60', isDisabled);
+        btn.classList.toggle('pointer-events-none', isDisabled);
+      });
+    }
+    ['btn-create-new-student', 'btn-save-current-as-student', 'btn-save-student-cloud'].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.disabled = isDisabled;
+    });
+  }
+
   async function openStudentById(studentId, { silent = false, abortOnLocalEdit = false } = {}) {
     const sb = initSupabaseClient();
     if (!sb || !studentId) return false;
     const isExplicitOpen = !abortOnLocalEdit;
-    if (isCreatingCloudStudent) {
+    if (isCreatingCloudStudent || isDeletingCloudStudent) {
       if (isExplicitOpen) {
-        showToast('لطفاً تا پایان ذخیره‌سازی فعلی صبر کنید.', 'warning');
+        showToast('لطفاً تا پایان عملیات فعلی صبر کنید.', 'warning');
       }
       return false;
     }
@@ -15317,7 +14304,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   async function createNewCloudStudent({ fromCurrentState = false } = {}) {
     const sb = initSupabaseClient();
-    if (!sb || !currentAuthSession || isCreatingCloudStudent) return null;
+    if (!sb || !currentAuthSession || isCreatingCloudStudent || isDeletingCloudStudent) return null;
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       showToast('اتصال اینترنت برقرار نیست؛ امکان ذخیره پرونده در سایت وجود ندارد.', 'warning');
@@ -15492,8 +14479,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         }
       }
 
-      if (isCreatingCloudStudent) {
-        showToast('عملیات ذخیره‌سازی دیگری در حال انجام است؛ لطفاً مجدداً روی «ذخیره» کلیک کنید.', 'warning');
+      if (isCreatingCloudStudent || isDeletingCloudStudent) {
+        showToast('عملیات ذخیره‌سازی یا حذف دیگری در حال انجام است؛ لطفاً مجدداً روی «ذخیره» کلیک کنید.', 'warning');
         return null;
       }
 
@@ -15559,8 +14546,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function deleteCloudStudent(studentId) {
-    if (isCreatingCloudStudent) {
-      showToast('لطفاً تا پایان ذخیره‌سازی فعلی صبر کنید.', 'warning');
+    if (isCreatingCloudStudent || isDeletingCloudStudent) {
+      showToast('لطفاً تا پایان عملیات فعلی صبر کنید.', 'warning');
+      return;
+    }
+    if (isOpeningCloudStudent) {
+      showToast('در حال بارگذاری پرونده دانش‌آموز، لطفاً کمی صبر کنید...', 'info');
       return;
     }
     const item = studentsListCache.find(s => s.id === studentId);
@@ -15573,8 +14564,14 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       type: 'danger',
       icon: '🗑️',
       onConfirm: async () => {
+        if (isCreatingCloudStudent || isOpeningCloudStudent || isDeletingCloudStudent) {
+          showToast('لطفاً تا پایان عملیات فعلی صبر کنید.', 'warning');
+          return;
+        }
         const sb = initSupabaseClient();
         if (!sb) return;
+        isDeletingCloudStudent = true;
+        setStudentsModalActionsDisabled(true);
         try {
           if (activeStudentId === studentId) {
             cancelPendingSave();
@@ -15600,6 +14597,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           showToast(`پرونده «${label}» حذف شد.`, 'info');
         } catch (err) {
           showToast('خطا در حذف دانش‌آموز: ' + (err.message || err), 'error');
+        } finally {
+          isDeletingCloudStudent = false;
+          setStudentsModalActionsDisabled(false);
         }
       }
     });
@@ -15827,7 +14827,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function saveCurrentPlanAsStudent() {
-    if (isCreatingCloudStudent) return;
+    if (isCreatingCloudStudent || isDeletingCloudStudent) return;
     if (activeStudentId && !hasActiveStudentNameChanged()) {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         showToast('اتصال اینترنت برقرار نیست؛ تغییرات به‌صورت محلی ذخیره شدند و پس از اتصال ارسال می‌شوند.', 'warning');

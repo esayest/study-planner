@@ -1,9 +1,9 @@
 # AGENTS.md — Builder Guardrails
 
 ## Current baseline
-- **Release:** `1.2.1` (`package.json`, `APP_VERSION` in both HTML files, `sw.js` header).
+- **Release:** `1.2.10` (`package.json`, `APP_VERSION` in both HTML files, `sw.js` header).
 - **Schema:** `CURRENT_SCHEMA_VERSION = 5`.
-- **Service-worker cache:** `study-planner-pwa-v1.2.1` in `sw.js`.
+- **Service-worker cache:** `study-planner-pwa-v1.2.10` in `sw.js`.
 - **App shell:** `index.html` (~663,000 bytes / ~14,700 lines; eight `@font-face` rules load
    `assets/fonts/*.woff2` instead of base64 payloads); generated mobile build
    `index-mobile-standalone.html` (~1,744,000 bytes / ~14,850 lines).

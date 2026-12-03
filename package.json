@@ -1,6 +1,6 @@
 {
   "name": "forootan-kia-study-planner",
-  "version": "1.2.1",
+  "version": "1.2.10",
   "description": "سامانه هوشمند طراحی و صدور دفترچه برنامه‌ریزی تحصیلی ویژه آکادمی دکتر فروتن کیا",
   "type": "module",
   "scripts": {
