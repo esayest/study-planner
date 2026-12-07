@@ -3,8 +3,8 @@
 Architecture reference for agents working in this repository. Read this together with
 `docs/CURRENT_TASK.md` before changing code.
 
-**Current release:** `2.0.0` · **Schema:** `5` · **Service-worker cache:**
-`study-planner-pwa-v2.0.0`.
+**Current release:** `1.2.10` · **Schema:** `5` · **Service-worker cache:**
+`study-planner-pwa-v1.2.15`.
 
 ---
 
@@ -50,10 +50,10 @@ build step.
                 │                              │
                 ▼                              ▼
      Supabase Auth (email/password)     Supabase Postgres
-     username → <user>@forootan.local   profiles, students, student_progress
+     username → <user>@forootan.local   profiles, students
                 │
                 ▼
-     Supabase Edge Functions: manage-counselors (admin), manage-student-accounts (counselor/admin), legacy-login
+     Supabase Edge Functions: manage-counselors (admin), legacy-login
 ```
 
 Local development: `scripts/serve.mjs` serves the repository over HTTP on `127.0.0.1:3000`.
@@ -70,9 +70,9 @@ It is not run by npm scripts or CI.
 
 | Path | Role |
 | :--- | :--- |
-| `index.html` | **Main application.** ~813,700 bytes / ~17,845 lines: CSS (8 `@font-face` rules loading
+| `index.html` | **Main application.** ~699,000 bytes / ~15,517 lines: CSS (8 `@font-face` rules loading
    `assets/fonts/*.woff2` instead of base64 payloads), markup, and the entire inline app bundle. |
-| `index-mobile-standalone.html` | **Generated mobile build.** ~2,274,900 bytes / ~17,952 lines, self-contained with
+| `index-mobile-standalone.html` | **Generated mobile build.** ~2,160,000 bytes / ~15,624 lines, self-contained with
    Tailwind/Supabase/icons/fonts/logos/cover embedded from `assets/`. Produced from `index.html` by
    `build-standalone.mjs`; checked in and not regenerated automatically. |
 | `build-standalone.mjs` | Zero-dependency Node generator for the mobile build (inline libraries/icons,
@@ -135,10 +135,6 @@ The file is intentionally monolithic. In order:
      import/export, PWA install), and (below `lg`) the `#mobile-header-menu-wrapper` overflow menu
      (`⋯`).
    - `#main-app-container`
-     - `#student-portal-view` — role-branched (`body.role-student`) mobile-first Student Portal
-       showing the active weekly summary, `برنامه روزانه` day selector + study-part cards,
-       `نکات و منابع` read-only notes/books/video-classes/stream matrices, and switchable
-       `برگه رسمی / PDF` access (`#btn-student-back-portal` inside `#preview-toolbar`).
      - `#editor-panel-wrapper` — four editor tabs (`#editor-nav-tabs` with compact mobile labels
        below `sm`), editor fullscreen control, and `#editor-scroll-body` (`display: contents` on
        `>= 1024px`, single vertical scroll container on `< 1024px`) wrapping `#active-student-bar`
@@ -149,10 +145,8 @@ The file is intentionally monolithic. In order:
      - `#mobile-view-toggle-bar` (`lg:hidden`) — floating bottom switcher pill (`ویرایش` /
        `پیش‌نمایش PDF`) shown in mobile editor mode (`body.mobile-view-editor`) and hidden in
        mobile preview mode (`body.mobile-view-preview`).
-   - `#students-manager-modal` — cloud-facing student list, search, filter, create/save/delete, and per-student account status/trigger.
+   - `#students-manager-modal` — cloud-facing student list, search, filter, and create/save/delete.
    - `#admin-counselors-modal` — admin-only counselor management.
-   - `#student-account-modal` — counselor/admin modal to create, copy, reset, or revoke a student's login credentials via `manage-student-accounts`.
-   - `#counselor-progress-modal` — counselor/admin modal showing the active student's weekly/daily completion, test counts, study minutes, and notes from `student_progress`, plus a weekly progress reset action.
    - `#toast-container`.
 4. **`<script id="custom-app-bundle">`** — all application logic, wrapped in an IIFE with
    `'use strict'`. It starts with the viewport helpers and the DevTools `keydown` guard,
@@ -365,8 +359,6 @@ keys such as the height cache and corrupt-JSON backup are never scoped.
 | `forootan_kia_active_student_counselor_<uid>` | Counselor id associated with the opened student (filter/ownership context). |
 | `forootan_kia_dirty_cloud_<uid>` | `"1"` when local edits await cloud sync. |
 | `forootan_kia_profile_<uid>` | Cached `profiles` row. |
-| `forootan_kia_student_progress_<uid>_<sid>_<wk>` | Cached student progress entries (`studentProgressMap`) per active student and normalized week. |
-| `forootan_kia_dirty_progress_<uid>` | `"1"` when student progress edits await cloud upsert to `student_progress`. |
 | `forootan_kia_measured_heights_v3` | Table row-height measurement cache. |
 | `forootan_kia_corrupt_backup_<timestamp>` | Emergency raw backup of unparsable JSON. |
 
@@ -409,19 +401,12 @@ Write path:
   `sha256HexFallback()`). Session storage can be local or per-tab
   (`createSwitchableAuthStorage()` / `AUTH_PERSIST_MODE_KEY`).
 - Tables used:
-  - `profiles` — `id`, `username`, `display_name`, `role` (`admin` | `counselor` | `student`).
-  - `students` — `id`, `counselor_id`, `student_user_id`, `full_name`, `field_of_study`, `weeks_passed`,
-    `school_name`, `plan_data` (JSONB, full `appState`), `updated_at`. Linked students can `SELECT`
-    only their own row; `INSERT`/`UPDATE`/`DELETE` stay restricted to counselors/admins.
-  - `student_progress` — `id`, `student_id`, `student_user_id`, `week_key` (normalized `weeksPassed`),
-    `day_key`, `part_index`, `status` (`pending` | `done` | `partial` | `skipped`), `actual_tests`,
-    `study_minutes`, `student_note`, `updated_at` (`UNIQUE (student_id, week_key, day_key, part_index)`).
-    Students read/upsert only their own linked cells; counselors/admins read and delete for their students.
+  - `profiles` — `id`, `username`, `display_name`, `role` (`admin` | `counselor`).
+  - `students` — `id`, `counselor_id`, `full_name`, `field_of_study`, `weeks_passed`,
+    `school_name`, `plan_data` (JSONB, full `appState`), `updated_at`.
 - Edge Functions:
-  - `manage-counselors` — admin actions (`list` filtered to `admin`/`counselor`, create, reset
-    password, delete). Only admins see the counselors modal and the sample-data button.
-  - `manage-student-accounts` — counselor/admin actions (`get_status`, `create_account`,
-    `reset_password`, `revoke_account`) scoped to the owning counselor (or any student for admins).
+  - `manage-counselors` — admin actions (list, create, reset password, delete). Only admins
+    see the counselors modal and the sample-data button.
   - `legacy-login` — legacy password fallback used by `initAuthSystem()` when the derived
     Supabase password fails; handles `429` rate limiting with a Persian retry message.
 - Duplicate student names are rejected per counselor using `normalizeStudentNameKey()` paired
@@ -520,7 +505,7 @@ What the generator does:
 5. Verifies the embedded `<script id="custom-app-bundle">` parses (`new Function`) before
    writing the output. It aborts on a missing or invalid bundle.
 
-At v2.0.0 the checked-in standalone file is byte-identical to the generator output (verified by
+At v1.2.10 the checked-in standalone file is byte-identical to the generator output (verified by
 building to a temporary path and hashing). When a task covers parity:
 
 - Edit `index.html` first, then run `node build-standalone.mjs` to regenerate the standalone
@@ -580,7 +565,6 @@ See `AGENTS.md` → **Large File Protocol**.
 | Editor | `switchTab()`, `renderEditorPanel()`, `renderCoverEditorHtml()`, `renderPlannerEditorHtml()`, `renderStudentEditorHtml()`, `STUDENT_FIELD_EFFECTS`, `bindStudentEditorEvents()`, `renderReportEditorHtml()`, `setPlannerRowCount()`, `setPlannerDayCount()`, `setPlannerStartDay()`, `setPlannerNightRoutine()`, `toggleDayVisibility()` |
 | Report editors | `REPORT_STREAM_CONFIGS`, `getActiveStreamKey()`, `getActiveStreamConfig()`, `renderStreamReportEditorHtml()`, `renderStreamGradeEditorTable()`, `syncStreamRowHeight()`, `syncAllStreamRowHeights()`, `bindStreamReportEditorEvents()`, `renderGeneralReportEditorHtml()`, `renderStreamReportSetupHtml()`, `renderReportFarhangianToggleHtml()`, `renderReportVideoClassesToggleHtml()`, `isFarhangianEnabled()`, `isVideoClassesEnabled()` |
 | Planner tools | `startCopySinglePart()`, `copySelectedParts()`, `pasteSelectedPartsAt()`, `undoPastedContent()`, `togglePartSelection()`, `toggleDaySelection()`, `togglePartColumnSelection()`, `renderPlannerClipboardBarHtml()`, `resetPlannerCopying()` |
-| Student Portal | `isStudentRole()`, `normalizeWeekCycleKey()`, `getActiveWeekKey()`, `getTodayWeekdayKey()`, `getStudentDefaultDayKey()`, `setStudentPortalViewMode()`, `setStudentPortalTab()`, `renderStudentPortal()`, `renderStudentDailyCardsHtml()`, `renderStudentResourcesHtml()`, `refreshStudentPlanFromCloud()`, `bindStudentPortalEvents()`, `loadStudentProgressFromLocal()`, `saveStudentProgressToLocal()`, `computeStudentProgressStats()`, `setStudentPartStatus()`, `updateStudentPartDetails()`, `fetchStudentProgress()`, `flushStudentProgressSync()`, `flushStudentProgressKeepalive()` |
 | Preview | `renderPreviewPages()`, `requestPagePatch()`, `patchPreviewPage()`, `renderCoverPreviewPage()`, `renderPlannerPreviewPage()`, `renderSinglePlannerPageHtml()`, `renderStudentPreviewPage()`, `renderReportPreviewPage()`, `renderStreamReportPreview()`, `renderStreamTable1Html()`, `renderStreamGradeSection()`, `renderStreamFarhangianTableHtml()`, `renderGeneralReportPreview()` |
 | Video classes report | `renderVideoClassesEditorHtml()`, `createEmptyVideoClass()`, `addVideoClassToReport()`, `removeVideoClassFromReport()`, `renderVideoClassesTableHtml()`, `renderVideoClassesPreviewPageHtml()`, `buildStreamReportPagesWithVideoClasses()`, `partitionVideoClassRows()`, `estimateVideoClassesTableHeight()` |
 | Pagination | `splitTextAtWordBoundaries()`, `checkAndFixAllDomOverflow()`, `checkAndFixPlannerDomOverflow()`, `checkAndFixStudentDomOverflow()`, `checkAndFixReportDomOverflow()`, `partitionPlannerDays()`, `partitionStudentNotes()`, `partitionStreamReport()`, `partitionReportByStream()`, `estimateStreamReportGradeHeight()`, `getActiveStreamReportPages()` |
@@ -588,7 +572,7 @@ See `AGENTS.md` → **Large File Protocol**.
 | Storage | `saveCurrentToLocalStorage()`, `loadCurrentFromLocalStorage()`, `debouncedSaveToLocalStorage()`, `flushPendingSave()`, `flushCloudSync()`, `flushCloudSyncKeepalive()`, `waitForInFlightCloudSync()`, `flushActiveStudentBeforeReset()` |
 | Import/export & reset | `handleImportJson()`, `handleExportJson()`, `handleNewPlan()`, `handleLoadSample()` |
 | Auth/cloud | `initSupabaseClient()`, `initAuthSystem()`, `loadWorkspaceForCurrentUser()`, `resetWorkspaceOnSignOut()`, `fetchStudentsList()`, `openStudentById()`, `createNewCloudStudent()`, `deleteCloudStudent()`, `setStudentsModalActionsDisabled()`, `saveCurrentPlanAsStudent()`, `syncImportedJsonWithServer()`, `flushCloudSync()`, `flushCloudSyncKeepalive()`, `callManageCounselors()`, `normalizeStudentNameKey()`, `findDuplicateStudentByName()`, `updateActiveStudentBarUI()` |
-| Students/admin UI | `openStudentsModal()`, `renderStudentsModalList()`, `populateStudentsCounselorFilter()`, `openAdminCounselorsModal()`, `renderAdminCounselorsList()`, `refreshAdminCounselorsList()`, `callManageStudentAccounts()`, `generateRandomStudentPassword()`, `openStudentAccountModal()`, `closeStudentAccountModal()`, `renderStudentAccountModalContent()`, `fetchActiveStudentProgressForCounselor()`, `openCounselorProgressModal()`, `closeCounselorProgressModal()`, `buildCounselorProgressHtml()`, `renderCounselorProgressModalBody()`, `resetCounselorStudentWeekProgress()` |
+| Students/admin UI | `openStudentsModal()`, `renderStudentsModalList()`, `populateStudentsCounselorFilter()`, `openAdminCounselorsModal()`, `renderAdminCounselorsList()`, `refreshAdminCounselorsList()` |
 | Zoom / view | `setZoom()`, `updateZoom()`, `zoomAtPoint()`, `zoomCenter()`, `getAutoFitZoom()`, `setupPinchZoom()` |
 | PWA | `initPWA()` |
 | UI helpers | `showToast()`, `showConfirmModal()`, `sanitizeHtml()`, `toPersianDigits()`, `truncateWithWarning()` |
@@ -638,7 +622,6 @@ explicitly asks for a browser check):
 
 ## 14. Recent release history
 
-- **v2.0.0** (2026-12-07) — major release adding the Student Portal & Progress Tracking (Tasks 065–068: Supabase `'student'` role, `students.student_user_id`, conflict-free `student_progress` table + RLS, `manage-student-accounts` & filtered `manage-counselors`, role-branched mobile-first Student Portal with offline sync & A4 PDF view, counselor student-account and progress modals, and Tasks 060–064 sync/overflow/startup fixes) with unified `2.0.0` version/cache sync.
 - **v1.2.10** (2026-12-03) — release including Tasks 054–058 (sync/resize/overflow/print bugfixes, stream report matrix & auth CSS consolidation, standalone script-escape fix, SW pre-cache & student field patch optimization) and unified `1.2.10` version/cache sync.
 - **v1.2.1** (2026-12-02) — release including Task 052 autumn cover folio redesign and unified `1.2.1` version/cache sync.
 - **v1.2.0** (2026-12-02) — release including Task 050 audit fixes and unified `1.2.0` version/cache sync.
