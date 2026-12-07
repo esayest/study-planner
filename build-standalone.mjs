@@ -125,12 +125,15 @@ function applyStandaloneHardening(html) {
   const mobileViewReplace =
     "        const savedMobileView = (() => { try { return (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(STORAGE_KEY_MOBILE_VIEW)) || 'editor'; } catch (e) { return 'editor'; } })();";
 
-  if (!html.includes(mobileViewFind)) {
+  if (html.includes(mobileViewReplace)) {
+    console.log('[HARDENED] Mobile view sessionStorage read already guarded.');
+  } else if (html.includes(mobileViewFind)) {
+    html = html.replace(mobileViewFind, () => mobileViewReplace);
+    console.log('[HARDENED] Guarded sessionStorage read on mobile startup.');
+  } else {
     console.error('[ABORTED] Could not locate mobile view sessionStorage read for standalone hardening.');
     process.exit(1);
   }
-  html = html.replace(mobileViewFind, () => mobileViewReplace);
-  console.log('[HARDENED] Guarded sessionStorage read on mobile startup.');
 
   return html;
 }

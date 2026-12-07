@@ -2313,6 +2313,65 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     margin-bottom: 0.5rem !important;
   }
 }
+
+/* ==================== پورتال دانش‌آموز (Student Role Mode) ==================== */
+body:not(.role-student) #student-portal-view,
+body:not(.role-student) #btn-student-back-portal,
+body:not(.role-student) #student-portal-toolbar-divider {
+  display: none !important;
+}
+
+body.role-student #editor-panel-wrapper,
+body.role-student #mobile-view-toggle-bar,
+body.role-student #btn-new-plan,
+body.role-student #btn-mobile-new-plan,
+body.role-student #btn-export-json,
+body.role-student #btn-import-json,
+body.role-student #btn-admin-counselors,
+body.role-student #btn-load-sample,
+body.role-student #btn-preview-back-editor,
+body.role-student #preview-toolbar-editor-divider,
+body.role-student #mobile-header-menu-panel [data-mobile-menu-action="btn-export-json"],
+body.role-student #mobile-header-menu-panel [data-mobile-menu-action="btn-import-json"] {
+  display: none !important;
+}
+
+body.role-student:not(.student-view-pdf):not(.is-printing) #preview-panel-wrapper {
+  display: none !important;
+}
+
+body.role-student:not(.student-view-pdf):not(.is-printing) #student-portal-view {
+  display: flex !important;
+}
+
+body.role-student.student-view-pdf:not(.is-printing) #student-portal-view {
+  display: none !important;
+}
+
+body.role-student.student-view-pdf:not(.is-printing) #preview-panel-wrapper {
+  display: flex !important;
+}
+
+body.role-student:not(.student-view-pdf) #btn-student-back-portal,
+body.role-student:not(.student-view-pdf) #student-portal-toolbar-divider {
+  display: none !important;
+}
+
+body.role-student.student-view-pdf #btn-student-back-portal {
+  display: inline-flex !important;
+}
+
+body.role-student.student-view-pdf #student-portal-toolbar-divider {
+  display: inline-block !important;
+}
+
+@media print {
+  #student-portal-view,
+  #btn-student-back-portal,
+  #student-portal-toolbar-divider {
+    display: none !important;
+  }
+}
   </style>
 </head>
 <body class="auth-locked bg-slate-900 text-slate-800 antialiased overflow-hidden flex flex-col selection:bg-amber-500 selection:text-white">
@@ -2393,7 +2452,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       <!-- پانویس کادر -->
       <div id="auth-footer-divider" class="mt-6 pt-4 border-t border-slate-800/80 text-center">
         <p id="auth-footer-text" class="text-[11px] text-slate-400 leading-relaxed">
-          دسترسی به این سامانه اختصاصی بوده و کلیه اطلاعات به صورت محلی در مرورگر شما ذخیره و پردازش می‌گردند.
+          دسترسی به این سامانه اختصاصی مشاوران و دانش‌آموزان آکادمی بوده و اطلاعات به‌صورت ایمن همگام‌سازی می‌شوند.
         </p>
       </div>
     </div>
@@ -2409,7 +2468,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 sm:gap-2">
             <h1 class="text-sm sm:text-base font-bold text-white tracking-wide truncate">سامانه برنامه‌ریزی</h1>
-            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۱.۲.۱۰</span>
+            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۲.۰.۰</span>
           </div>
           <p class="text-[10px] sm:text-xs text-slate-400 font-medium hidden sm:block">آکادمی مشاوره دکتر فروتن کیا</p>
         </div>
@@ -2577,7 +2636,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
               <strong id="active-student-name-label" class="text-slate-900 font-bold truncate">دانش‌آموز بدون نام</strong>
               <span id="cloud-sync-status-label" class="hidden"></span>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+              <button type="button" id="btn-counselor-student-progress" class="hidden px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold transition cursor-pointer" title="مشاهده گزارش پیشرفت هفتگی دانش‌آموز">پیشرفت: ۰٪</button>
+              <button type="button" id="btn-counselor-student-account" class="hidden px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold transition cursor-pointer" title="مدیریت نام کاربری و رمز دانش‌آموز">حساب</button>
               <button type="button" id="btn-save-student-cloud" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition shadow-2xs cursor-pointer">ذخیره</button>
               <button type="button" id="btn-switch-student" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold transition cursor-pointer">دانش‌آموزان</button>
             </div>
@@ -2590,6 +2651,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         </div>
       </div>
 
+    </section>
+
+    <!-- پورتال مطالعه و پیگیری دانش‌آموز (فقط برای نقش student) -->
+    <section id="student-portal-view" class="hidden flex-1 min-h-0 flex-col bg-slate-100 overflow-hidden no-print" dir="rtl">
+      <!-- محتوای پورتال دانش‌آموز به‌صورت پویا رندر می‌شود -->
     </section>
 
     <!-- ستون دوم: پنل پیش‌نمایش زنده ۴ صفحه PDF -->
@@ -2607,6 +2673,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       <!-- پیل شناور کنترل زوم (و بازگشت به ویرایش در موبایل) در پایین پیش‌نمایش -->
       <div id="preview-toolbar" data-zoom-pill="floating" class="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-3 no-print" style="bottom: max(1rem, env(safe-area-inset-bottom, 1rem));">
         <div dir="rtl" class="pointer-events-auto inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1.5 rounded-full bg-slate-950/85 backdrop-blur-xl border border-slate-700/80 shadow-[0_12px_32px_-4px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.06)_inset] text-white select-none max-w-full">
+          <button type="button" id="btn-student-back-portal" class="hidden h-8 px-2.5 sm:px-3 rounded-full bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-bold text-[11px] items-center justify-center gap-1 shadow-xs transition cursor-pointer whitespace-nowrap shrink-0" title="بازگشت به برنامه من" aria-label="بازگشت به برنامه من">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            <span>برنامه من</span>
+          </button>
+          <span id="student-portal-toolbar-divider" class="hidden w-px h-4 bg-slate-700/80 mx-0.5 shrink-0" aria-hidden="true"></span>
           <button type="button" id="btn-preview-back-editor" class="lg:hidden h-8 px-2.5 sm:px-3 rounded-full bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-bold text-[11px] flex items-center justify-center gap-1 shadow-xs transition cursor-pointer whitespace-nowrap shrink-0" title="بازگشت به ویرایش" aria-label="بازگشت به ویرایش">
             <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
             <span>ویرایش</span>
@@ -2756,6 +2827,45 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
       <!-- لیست فشرده مشاوران -->
       <div id="admin-counselors-list" class="flex-1 min-h-0 overflow-y-auto p-2 space-y-1.5 bg-slate-50/70 overscroll-contain">
+        <!-- رندر خودکار -->
+      </div>
+    </div>
+  </div>
+
+  <!-- مودال مدیریت حساب ورود دانش‌آموز (ویژه مشاور و مدیر) -->
+  <div id="student-account-modal" class="hidden fixed inset-0 z-[80] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-hidden overscroll-contain no-print" dir="rtl">
+    <div class="modal-sheet-card bg-white rounded-2xl border border-slate-200/90 shadow-2xl max-w-md w-full flex flex-col overflow-hidden text-right">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>
+          <h3 id="student-account-modal-title" class="text-xs sm:text-sm font-bold text-slate-900 truncate">مدیریت حساب دانش‌آموز</h3>
+        </div>
+        <button type="button" id="btn-close-student-account-modal" class="w-7 h-7 rounded-lg bg-slate-200/70 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer shrink-0" aria-label="بستن">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="student-account-modal-body" class="flex-1 min-h-0 overflow-y-auto p-4 space-y-3.5 text-xs">
+        <!-- رندر خودکار -->
+      </div>
+    </div>
+  </div>
+
+  <!-- مودال گزارش پیشرفت دانش‌آموز (ویژه مشاور و مدیر) -->
+  <div id="counselor-progress-modal" class="hidden fixed inset-0 z-[80] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-hidden overscroll-contain no-print" dir="rtl">
+    <div class="modal-sheet-card bg-white rounded-2xl border border-slate-200/90 shadow-2xl max-w-2xl w-full flex flex-col overflow-hidden text-right">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 bg-emerald-50/60 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-emerald-600 shrink-0"></span>
+          <h3 id="counselor-progress-modal-title" class="text-xs sm:text-sm font-bold text-slate-900 truncate">گزارش پیشرفت دانش‌آموز</h3>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btn-refresh-counselor-progress" class="h-7 px-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-bold transition cursor-pointer">بروزرسانی</button>
+          <button type="button" id="btn-close-counselor-progress-modal" class="w-7 h-7 rounded-lg bg-slate-200/70 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer shrink-0" aria-label="بستن">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="counselor-progress-modal-body" class="flex-1 min-h-0 overflow-y-auto p-4 space-y-3.5 text-xs bg-slate-50/70">
         <!-- رندر خودکار -->
       </div>
     </div>
@@ -3059,7 +3169,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '1.2.10';
+  const APP_VERSION = '2.0.0';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {
@@ -3313,6 +3423,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       videoClassSource: 180,
       videoClassProgress: 600,
     }),
+    studentProgress: Object.freeze({
+      actualTests: 80,
+      studentNote: 450,
+    }),
   });
 
   const FIELD_LENGTH_LABELS = Object.freeze({
@@ -3331,6 +3445,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     extraNotes: 'توضیحات تکمیلی و نکات مهم',
     topic: 'مبحث / کتاب',
     tests: 'توضیحات / تست',
+    actualTests: 'تعداد تست زده‌شده',
+    studentNote: 'یادداشت برای مشاور',
     bookName: 'نام کتاب / منبع',
     bookTopicsCovered: 'مباحث خوانده‌شده',
     bookNotes: 'یادداشت کتاب',
@@ -4457,15 +4573,37 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   const hasProgressData = (entry) =>
     isPlainObject(entry) && ['status', 'r1', 'r2', 'r3'].some(k => String(entry[k] ?? '').trim() !== '');
 
-  // نرمال‌سازی حروف فارسی و عربی (تبدیل ي و ك و حذف فواصل نامرئی)
+  // نرمال‌سازی حروف فارسی و عربی (تبدیل ي/ى و ك و حذف فواصل نامرئی)
   function normalizePersianText(str) {
     if (typeof str !== 'string') return '';
     return str
-      .replace(/\u064A/g, '\u06CC') // ي -> ی
+      .replace(/[\u064A\u0649]/g, '\u06CC') // ي / ى -> ی
       .replace(/\u0643/g, '\u06A9') // ك -> ک
       .replace(/[\u200C\u200B\uFEFF]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+  }
+
+  let persianOrdinalToNumMap = null;
+  function normalizeWeekCycleKey(rawWeek) {
+    if (!persianOrdinalToNumMap) {
+      persianOrdinalToNumMap = {};
+      Object.keys(PERSIAN_ORDINALS).forEach((numKey) => {
+        const word = normalizePersianText(String(PERSIAN_ORDINALS[numKey] || '')).toLowerCase();
+        if (word) persianOrdinalToNumMap[word] = String(numKey);
+      });
+    }
+    if (rawWeek === null || rawWeek === undefined) return 'w:1';
+    let clean = normalizePersianText(String(rawWeek));
+    clean = clean.replace(/^(?:هفته(?:[\s\u200c]+|(?=[0-9۰-۹٠-٩])|$))+/, '').trim();
+    if (!clean) return 'w:1';
+    const ordinalMatch = persianOrdinalToNumMap[clean.toLowerCase()];
+    if (ordinalMatch) return 'w:' + ordinalMatch;
+    const latin = toLatinDigits(clean).trim();
+    if (/^\d+$/.test(latin)) {
+      return 'w:' + String(parseInt(latin, 10));
+    }
+    return 'w:' + latin.toLowerCase().slice(0, 72);
   }
 
   function getFirstDefinedProp(obj, keys) {
@@ -5380,6 +5518,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   let lastSyncedEditVersion = -1;
   const STORAGE_KEY_PROFILE_PREFIX = 'forootan_kia_profile_';
   const STORAGE_KEY_DIRTY_CLOUD_PREFIX = 'forootan_kia_dirty_cloud_';
+  const STORAGE_KEY_STUDENT_PROGRESS_PREFIX = 'forootan_kia_student_progress_';
+  const STORAGE_KEY_DIRTY_PROGRESS_PREFIX = 'forootan_kia_dirty_progress_';
 
   const SUPABASE_URL = 'https://ovdkgboxpiretvhfeuzq.supabase.co';
   const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_KMo98gJWgfFIyg7ZydErAw_VSmZ2FJr';
@@ -5515,6 +5655,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (!activeStudentId) {
       setCloudDirtyFlag(false);
     }
+    if (typeof counselorProgressMap !== 'undefined' && (!activeStudentId || activeStudentId !== counselorProgressLoadedStudentId)) {
+      counselorProgressMap = {};
+      counselorProgressLoadedStudentId = null;
+      counselorProgressLoadedWeekKey = null;
+      counselorProgressLoading = false;
+    }
     updateActiveStudentBarUI();
   }
 
@@ -5603,6 +5749,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function debouncedSaveToLocalStorage(state, delay = 400) {
+    if (isStudentRole()) return;
     localEditVersion++;
     if (saveStorageTimeout) {
       clearTimeout(saveStorageTimeout);
@@ -5640,8 +5787,14 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       return { sent: false, reason: 'offline' };
     }
+    if (lastSyncedEditVersion === localEditVersion) {
+      return { sent: true, reason: 'alreadySynced' };
+    }
     if (lastKeepaliveEditVersion === localEditVersion) {
       return { sent: true, reason: 'alreadySent' };
+    }
+    if (isCloudSyncInFlight && inFlightCloudSyncVersion === localEditVersion) {
+      return { sent: false, reason: 'inFlight' };
     }
 
     try {
@@ -5663,8 +5816,27 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         return { sent: false, reason: 'tooLarge' };
       }
 
+      const url = `${SUPABASE_URL}/rest/v1/students?id=eq.${encodeURIComponent(syncStudentId)}&select=id,full_name,updated_at`;
+      const fetchPromise = fetch(url, {
+        method: 'PATCH',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_PUBLISHABLE_KEY,
+          'Authorization': `Bearer ${currentAuthSession.access_token}`,
+          'Prefer': 'return=representation',
+        },
+        body: bodyStr,
+      });
+
+      const previousInFlightPromise = cloudSyncInFlightPromise;
       lastKeepaliveEditVersion = syncVersion;
       keepaliveInFlightVersion = syncVersion;
+      isCloudSyncInFlight = true;
+      inFlightCloudSyncVersion = syncVersion;
+      updateActiveStudentBarUI();
+
+      let needsRetry = false;
       const scheduleRetryIfVisible = () => {
         if (lastKeepaliveEditVersion === syncVersion) {
           lastKeepaliveEditVersion = -1;
@@ -5685,21 +5857,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           }, 400);
         }
       };
-      const url = `${SUPABASE_URL}/rest/v1/students?id=eq.${encodeURIComponent(syncStudentId)}&select=id,full_name,updated_at`;
-      isCloudSyncInFlight = true;
-      inFlightCloudSyncVersion = syncVersion;
-      updateActiveStudentBarUI();
-      const keepalivePromise = fetch(url, {
-        method: 'PATCH',
-        keepalive: true,
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': SUPABASE_PUBLISHABLE_KEY,
-          'Authorization': `Bearer ${currentAuthSession.access_token}`,
-          'Prefer': 'return=representation',
-        },
-        body: bodyStr,
-      }).then(async (res) => {
+
+      const keepalivePromise = fetchPromise.then(async (res) => {
         if (keepaliveInFlightVersion === syncVersion) {
           keepaliveInFlightVersion = -1;
         }
@@ -5707,45 +5866,63 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           const rows = await res.json().catch(() => null);
           if (Array.isArray(rows) && rows.length > 0) {
             const updatedRow = rows[0];
-            const idx = studentsListCache.findIndex(item => item.id === syncStudentId);
-            if (idx >= 0) {
-              studentsListCache[idx] = {
-                ...studentsListCache[idx],
-                full_name: updatedRow.full_name || payload.full_name,
-                field_of_study: payload.field_of_study,
-                weeks_passed: payload.weeks_passed,
-                school_name: payload.school_name,
-                updated_at: updatedRow.updated_at || payload.updated_at,
-              };
+            if (syncVersion >= lastSyncedEditVersion) {
+              const idx = studentsListCache.findIndex(item => item.id === syncStudentId);
+              if (idx >= 0) {
+                studentsListCache[idx] = {
+                  ...studentsListCache[idx],
+                  full_name: updatedRow.full_name || payload.full_name,
+                  field_of_study: payload.field_of_study,
+                  weeks_passed: payload.weeks_passed,
+                  school_name: payload.school_name,
+                  updated_at: updatedRow.updated_at || payload.updated_at,
+                };
+              }
+              if (activeStudentId === syncStudentId && (updatedRow.full_name || payload.full_name)) {
+                activeStudentOriginalName = updatedRow.full_name || payload.full_name;
+                persistActiveStudentOriginalName(activeStudentOriginalName);
+              }
             }
-            if (activeStudentId === syncStudentId && (updatedRow.full_name || payload.full_name)) {
-              activeStudentOriginalName = updatedRow.full_name || payload.full_name;
-              persistActiveStudentOriginalName(activeStudentOriginalName);
-            }
-            lastSyncedEditVersion = Math.max(lastSyncedEditVersion, syncVersion);
-            if (activeStudentId === syncStudentId && localEditVersion === syncVersion) {
-              setCloudDirtyFlag(false);
+            if (activeStudentId === syncStudentId) {
+              lastSyncedEditVersion = Math.max(lastSyncedEditVersion, syncVersion);
+              if (localEditVersion === syncVersion || lastSyncedEditVersion >= localEditVersion) {
+                setCloudDirtyFlag(false);
+              }
             }
             return { ok: true, data: updatedRow };
           }
         }
-        scheduleRetryIfVisible();
+        if (lastKeepaliveEditVersion === syncVersion) {
+          lastKeepaliveEditVersion = -1;
+        }
+        needsRetry = true;
         return { ok: false };
       }).catch(() => {
         if (keepaliveInFlightVersion === syncVersion) {
           keepaliveInFlightVersion = -1;
         }
-        scheduleRetryIfVisible();
+        if (lastKeepaliveEditVersion === syncVersion) {
+          lastKeepaliveEditVersion = -1;
+        }
+        needsRetry = true;
         return { ok: false };
-      }).finally(() => {
-        if (cloudSyncInFlightPromise === keepalivePromise) {
+      });
+
+      const trackedInFlightPromise = previousInFlightPromise
+        ? Promise.allSettled([previousInFlightPromise, keepalivePromise])
+        : keepalivePromise;
+      cloudSyncInFlightPromise = trackedInFlightPromise;
+      trackedInFlightPromise.finally(() => {
+        if (cloudSyncInFlightPromise === trackedInFlightPromise) {
           isCloudSyncInFlight = false;
           cloudSyncInFlightPromise = null;
           inFlightCloudSyncVersion = -1;
           updateActiveStudentBarUI();
         }
+        if (needsRetry) {
+          scheduleRetryIfVisible();
+        }
       });
-      cloudSyncInFlightPromise = keepalivePromise;
 
       return { sent: true, reason: 'dispatched' };
     } catch (err) {
@@ -5755,6 +5932,31 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function flushPendingSave({ forUnload = false } = {}) {
+    if (isStudentRole()) {
+      if (typeof flushStudentProgressKeepalive === 'function' && typeof flushStudentProgressSync === 'function') {
+        if (progressLocalSaveTimeout) {
+          clearTimeout(progressLocalSaveTimeout);
+          progressLocalSaveTimeout = null;
+        }
+        if (progressSyncTimeout) {
+          clearTimeout(progressSyncTimeout);
+          progressSyncTimeout = null;
+        }
+        saveStudentProgressToLocal();
+        if (pendingProgressSync && currentAuthSession && activeStudentId) {
+          if (forUnload) {
+            const res = flushStudentProgressKeepalive();
+            if (!res.sent && res.reason === 'tooLarge') {
+              flushStudentProgressSync({ silent: true });
+            }
+            return res;
+          }
+          flushStudentProgressSync({ silent: true });
+          return { sent: true, reason: 'async' };
+        }
+      }
+      return { sent: true, reason: 'clean' };
+    }
     cancelPendingSave();
     saveCurrentToLocalStorage(appState);
     if (activeStudentId && pendingCloudSync && currentAuthSession) {
@@ -6393,6 +6595,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         sessionStorage.setItem(STORAGE_KEY_MOBILE_VIEW, view);
       } catch (e) {}
     }
+    if (isStudentRole()) return;
     if (typeof document === 'undefined') return;
     const editor = document.getElementById('editor-panel-wrapper');
     const preview = document.getElementById('preview-panel-wrapper');
@@ -6649,19 +6852,25 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     return normalized;
   }
 
-  function initApp() {
+  function initApp({ deferInitialRender = false } = {}) {
     updateAppVersionBadge();
     try {
-      try {
-        const savedHeights = localStorage.getItem(STORAGE_KEY_MEASURED_HEIGHTS);
-        if (savedHeights) {
-          cachedMeasuredHeights = JSON.parse(savedHeights) || {};
-        }
-      } catch (e) {}
-
-      const saved = loadCurrentFromLocalStorage();
+      let saved = null;
+      if (!deferInitialRender) {
+        try {
+          const savedHeights = localStorage.getItem(STORAGE_KEY_MEASURED_HEIGHTS);
+          if (savedHeights) {
+            cachedMeasuredHeights = JSON.parse(savedHeights) || {};
+          }
+        } catch (e) {}
+        saved = loadCurrentFromLocalStorage();
+      }
       const hadCorruptData = Boolean(corruptStorageBackupInfo);
-      if (hadCorruptData) {
+      if (deferInitialRender) {
+        if (!appState || !appState.student) {
+          appState = getInitialState();
+        }
+      } else if (hadCorruptData) {
         appState = getInitialState();
       } else if (saved) {
         appState = normalizeState(saved);
@@ -6676,10 +6885,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       resetStudentBudgets();
       resetReportBudgets();
       resetPlannerCopying();
-      renderEditorPanel();
-      renderPreviewPages();
-      if (saved && !hadCorruptData) {
-        saveCurrentToLocalStorage(appState);
+      if (!deferInitialRender) {
+        renderEditorPanel();
+        renderPreviewPages();
+        if (saved && !hadCorruptData) {
+          saveCurrentToLocalStorage(appState);
+        }
       }
 
       if (hadCorruptData && corruptStorageBackupInfo) {
@@ -6729,18 +6940,22 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
       if (typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024) {
         const savedMobileView = (() => { try { return (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(STORAGE_KEY_MOBILE_VIEW)) || 'editor'; } catch (e) { return 'editor'; } })();
-        setMobileView(savedMobileView);
+        if (!isStudentRole()) {
+          setMobileView(savedMobileView);
+        }
       }
 
       // اطمینان از تنظیم دقیق ابعاد و چندصفحه‌ای بودن پس از بارگذاری کامل فونت‌های فارسی وب
       if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
         document.fonts.ready.then(() => {
+          if (isStudentRole() && studentPortalViewMode !== 'pdf') return;
           if (checkAndFixAllDomOverflow()) {
             setZoom(currentZoom);
           }
         });
       }
       setTimeout(() => {
+        if (isStudentRole() && studentPortalViewMode !== 'pdf') return;
         if (checkAndFixAllDomOverflow()) {
           setZoom(currentZoom);
         }
@@ -6787,10 +7002,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     // زوم لمسی (Pinch-to-zoom) در صفحات لمسی
     setupPinchZoom();
 
-    // سوییچ حالت در موبایل
+    // سوییچ حالت در موبایل و بازگشت از پیش‌نمایش در پورتال دانش‌آموز
     document.getElementById('mobile-tab-editor')?.addEventListener('click', () => setMobileView('editor'));
     document.getElementById('mobile-tab-preview')?.addEventListener('click', () => setMobileView('preview'));
     document.getElementById('btn-preview-back-editor')?.addEventListener('click', () => setMobileView('editor'));
+    document.getElementById('btn-student-back-portal')?.addEventListener('click', () => setStudentPortalViewMode('portal'));
+    bindStudentPortalEvents();
 
     // منوی سه‌نقطه ابزارهای بیشتر در موبایل و دکمه برنامه جدید موبایل
     document.getElementById('btn-mobile-new-plan')?.addEventListener('click', () => {
@@ -6847,6 +7064,28 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         lastHandledLayoutDesktop = isDesktop;
         if (widthChanged || crossedBreakpoint) {
           lastHandledViewportWidth = currentWidth;
+        }
+
+        if (isStudentRole()) {
+          setMobileHeaderMenuOpen(false);
+          if (document.body) {
+            document.body.classList.remove('mobile-view-editor', 'mobile-view-preview');
+          }
+          const editor = document.getElementById('editor-panel-wrapper');
+          const preview = document.getElementById('preview-panel-wrapper');
+          if (editor) editor.style.display = '';
+          if (preview) preview.style.display = '';
+          if (studentPortalViewMode === 'pdf') {
+            if (previewIsDirty || pendingPatchPages.size > 0) {
+              renderPreviewPages();
+              previewIsDirty = false;
+              pendingPatchPages.clear();
+            }
+            if (!isZoomManuallyLocked) {
+              setZoom(getAutoFitZoom());
+            }
+          }
+          return;
         }
 
         if (isDesktop) {
@@ -6923,6 +7162,14 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       };
 
       window.addEventListener('beforeunload', (e) => {
+        if (isStudentRole()) {
+          const res = flushPendingSave({ forUnload: true });
+          if (currentAuthSession && activeStudentId && pendingProgressSync && (!res || !res.sent)) {
+            e.preventDefault();
+            e.returnValue = '';
+          }
+          return;
+        }
         const res = flushPendingSave({ forUnload: true });
         const hasUnsavedRename = Boolean(currentAuthSession && activeStudentId && hasActiveStudentNameChanged());
         const hasUnflushableCloudChanges = Boolean(
@@ -6936,6 +7183,23 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       window.addEventListener('pagehide', handleLifecycleFlush);
       if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
         document.addEventListener('visibilitychange', () => {
+          if (isStudentRole()) {
+            if (document.visibilityState === 'hidden') {
+              flushPendingSave({ forUnload: true });
+            } else if (document.visibilityState === 'visible') {
+              if (
+                currentAuthSession &&
+                activeStudentId &&
+                pendingProgressSync &&
+                !isProgressSyncInFlight &&
+                !progressSyncTimeout &&
+                !(typeof navigator !== 'undefined' && navigator.onLine === false)
+              ) {
+                flushStudentProgressSync({ silent: true });
+              }
+            }
+            return;
+          }
           if (document.visibilityState === 'hidden') {
             flushPendingSave({ forUnload: true });
           } else if (document.visibilityState === 'visible') {
@@ -6972,6 +7236,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           activeStudentId = e.newValue || null;
           lastKeepaliveEditVersion = -1;
           keepaliveInFlightVersion = -1;
+          inFlightCloudSyncVersion = -1;
+          lastSyncedEditVersion = -1;
           const cachedStudent = activeStudentId ? studentsListCache.find(s => s.id === activeStudentId) : null;
           let storedCounselorId = null;
           try {
@@ -7026,6 +7292,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           if (remoteUpdated && remoteUpdated === localUpdated) return;
 
           // بازخوانی همزمان پرونده فعال و پرچم ابری جهت جلوگیری از بازنویسی اشتباه دانش‌آموز دیگر
+          const prevActiveStudentId = activeStudentId;
           if (activeStudentKey) {
             try {
               activeStudentId = localStorage.getItem(activeStudentKey) || null;
@@ -7035,6 +7302,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                 ? (storedCounselorId || (cachedStudent ? (cachedStudent.counselor_id || null) : null) || (currentUserProfile ? currentUserProfile.id : null))
                 : null;
             } catch (err) {}
+          }
+          if (activeStudentId !== prevActiveStudentId) {
+            lastKeepaliveEditVersion = -1;
+            keepaliveInFlightVersion = -1;
+            inFlightCloudSyncVersion = -1;
+            lastSyncedEditVersion = -1;
           }
           if (activeStudentNameKey) {
             try { activeStudentOriginalName = localStorage.getItem(activeStudentNameKey) || null; } catch (err) {}
@@ -7630,6 +7903,23 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function renderAll() {
+    if (isStudentRole()) {
+      resetPlannerBudgets();
+      resetStudentBudgets();
+      resetReportBudgets();
+      renderStudentPortal();
+      if (studentPortalViewMode === 'pdf') {
+        renderPreviewPages();
+        previewIsDirty = false;
+        pendingPatchPages.clear();
+      } else {
+        previewIsDirty = true;
+      }
+      if (studentHasLinkedPlan) {
+        saveCurrentToLocalStorage(appState);
+      }
+      return;
+    }
     resetPlannerBudgets();
     resetStudentBudgets();
     resetReportBudgets();
@@ -8419,6 +8709,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function updateAllDayActionSlots() {
+    if (!appState || !appState.planner) return;
     const rowCount = appState.planner.rowCount;
     document.querySelectorAll('.planner-day-actions-slot').forEach(slot => {
       const dayKey = slot.getAttribute('data-day');
@@ -8435,6 +8726,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   }
 
   function updateAllColumnActionSlots() {
+    if (!appState || !appState.planner) return;
     const orderedDays = getOrderedDays(appState.planner.startDay, appState.planner.dayCount);
     document.querySelectorAll('.planner-col-actions-slot').forEach(slot => {
       const r = parseInt(slot.getAttribute('data-row'), 10);
@@ -9838,6 +10130,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           requestPagePatch(pageKey);
         }
         debouncedSaveToLocalStorage(appState);
+        if (prop === 'weeksPassed' && activeStudentId && !isStudentRole()) {
+          if (counselorWeekRefreshTimeout) clearTimeout(counselorWeekRefreshTimeout);
+          counselorWeekRefreshTimeout = setTimeout(() => {
+            counselorWeekRefreshTimeout = null;
+            fetchActiveStudentProgressForCounselor();
+          }, 500);
+        }
       };
       input.addEventListener('input', updateField);
       input.addEventListener('change', updateField);
@@ -10605,7 +10904,17 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       );
 
       if (overflowingPagesInfo.length > 0) {
-        let addedManualSplit = false;
+        let splitsChanged = false;
+        const removeSplitsAfterKey = (boundaryKey) => {
+          const boundaryIdx = daysToRender.findIndex(d => d.key === boundaryKey);
+          if (boundaryIdx === -1) return;
+          for (let k = boundaryIdx + 1; k < daysToRender.length; k++) {
+            if (splitBeforeDays.delete(daysToRender[k].key)) {
+              splitsChanged = true;
+            }
+          }
+        };
+
         overflowingPagesInfo.forEach(info => {
           const newPageDays = partitions[info.pageIndex] || [];
           const newKeys = newPageDays.map(d => d.key);
@@ -10613,16 +10922,19 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             newKeys.length >= info.currentKeys.length &&
             info.currentKeys.every((k, idx) => newKeys[idx] === k);
           if (didNotShedRow && info.lastDayKey && !splitBeforeDays.has(info.lastDayKey)) {
+            removeSplitsAfterKey(info.lastDayKey);
             splitBeforeDays.add(info.lastDayKey);
-            addedManualSplit = true;
+            splitsChanged = true;
+          } else if (!didNotShedRow && newKeys.length > 0) {
+            removeSplitsAfterKey(newKeys[newKeys.length - 1]);
           }
         });
-        if (addedManualSplit) {
+        if (splitsChanged) {
           partitions = partitionPlannerDays(
             daysToRender,
             appState.planner,
             rowCount,
-            splitBeforeDays,
+            splitBeforeDays.size > 0 ? splitBeforeDays : null,
             effectiveBodyBudget
           );
         }
@@ -10879,11 +11191,14 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     const streamPages = getActiveStreamReportPages(appState);
     const isHum = Boolean(streamPages);
+    const renderedStreamPages = isHum ? buildStreamReportPagesWithVideoClasses(appState, streamPages) : null;
     const generalPages = isHum ? null : partitionReportBooks((appState.report && appState.report.books) || [], generalReportBodyBudget);
     let anyBudgetChanged = false;
     let videoLayoutChanged = false;
 
     if (isVideoClassesEnabled(appState)) {
+      const initialVideoBudget = videoClassesPageBudget;
+      let targetVideoBudget = initialVideoBudget;
       reportPages.forEach((page, pageIdx) => {
         if (page.scrollHeight <= 797) return;
         const videoTable = page.querySelector('.video-classes-table');
@@ -10899,23 +11214,41 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             return;
           }
           const overflow = page.scrollHeight - 794;
-          const nextShrink = attachedVideoBudgetShrink + Math.max(30, overflow + 16);
-          if (nextShrink <= 640 && !forceVideoClassesNewPage) {
-            attachedVideoBudgetShrink = nextShrink;
+          const renderedPageMeta = renderedStreamPages ? renderedStreamPages[pageIdx] : null;
+          const attachedRows = (renderedPageMeta && Array.isArray(renderedPageMeta.videoRows)) ? renderedPageMeta.videoRows : [];
+          const lastPageBudget = getHumanitiesPageBudget(pageIdx);
+          const estGradesH = pageMeta ? (Number(pageMeta.estHeight) || 0) : 0;
+          const rawAvailable = Math.max(0, lastPageBudget - estGradesH - 16);
+          const currentAvailable = Math.max(0, rawAvailable - attachedVideoBudgetShrink);
+          const estVideoH = attachedRows.length > 0 ? estimateVideoClassesTableHeight(attachedRows) : 0;
+          const baseAvailable = estVideoH > 0 ? Math.min(currentAvailable, estVideoH) : currentAvailable;
+          const targetAvailable = baseAvailable - Math.max(30, overflow + 16);
+          if (targetAvailable > 0 && (rawAvailable - targetAvailable) <= 640 && !forceVideoClassesNewPage) {
+            attachedVideoBudgetShrink = Math.max(attachedVideoBudgetShrink + 1, rawAvailable - targetAvailable);
             videoLayoutChanged = true;
           } else if (!forceVideoClassesNewPage) {
             forceVideoClassesNewPage = true;
             videoLayoutChanged = true;
           }
         } else {
+          const pageRowCount = page.querySelectorAll('.video-classes-table tbody tr').length;
+          if (pageRowCount <= 1) return;
           const overflow = page.scrollHeight - 794;
-          const nextBudget = Math.max(120, videoClassesPageBudget - Math.max(40, overflow + 20));
-          if (nextBudget < videoClassesPageBudget) {
-            videoClassesPageBudget = nextBudget;
-            videoLayoutChanged = true;
+          const pageMeta = renderedStreamPages ? renderedStreamPages[pageIdx] : null;
+          const estPageH = (pageMeta && Array.isArray(pageMeta.videoRows) && pageMeta.videoRows.length === pageRowCount)
+            ? estimateVideoClassesTableHeight(pageMeta.videoRows)
+            : (58 + pageRowCount * 28);
+          const baseBudget = Math.min(initialVideoBudget, estPageH);
+          const candidateBudget = Math.max(80, baseBudget - Math.max(40, overflow + 20));
+          if (candidateBudget < targetVideoBudget) {
+            targetVideoBudget = candidateBudget;
           }
         }
       });
+      if (targetVideoBudget < videoClassesPageBudget) {
+        videoClassesPageBudget = targetVideoBudget;
+        videoLayoutChanged = true;
+      }
     }
     if (videoLayoutChanged) {
       anyBudgetChanged = true;
@@ -12213,8 +12546,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   function partitionVideoClassRows(rows, firstPageBudget, continuationBudget) {
     const remaining = Array.isArray(rows) ? rows.slice() : [];
     const chunks = [];
-    let budget = Math.max(120, firstPageBudget || 0);
-    const nextBudget = Math.max(120, continuationBudget || 0);
+    let budget = Math.max(80, firstPageBudget || 0);
+    const nextBudget = Math.max(80, continuationBudget || 0);
     while (remaining.length > 0 && chunks.length <= MAX_VIDEO_CLASSES) {
       let used = 58;
       let count = 0;
@@ -12245,7 +12578,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const rows = getVideoClassesRows(state);
     if (rows.length === 0) return pages;
 
-    const budget = Math.max(120, videoClassesPageBudget);
+    const budget = Math.max(80, videoClassesPageBudget);
     let remainingRows = rows;
 
     // الحاق جدول پیشروی کلاس‌ها به آخرین صفحه گزارش (۴ یا ۴.۲) در صورت وجود فضای کافی، حتی زمانی که جدول فرهنگیان فعال است
@@ -12619,6 +12952,1117 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }).join('\n');
   }
 
+  // ==================== پورتال دانش‌آموز (Student Portal) ====================
+  let studentPortalTab = 'daily';
+  let studentPortalViewMode = 'portal';
+  let studentSelectedDayKey = null;
+  let studentHasLinkedPlan = false;
+  let studentEmptyNoticeMode = 'none';
+  let isRefreshingStudentPlan = false;
+
+  let studentProgressMap = {};
+  let studentProgressLoadedStudentId = null;
+  let studentProgressLoadedWeekKey = null;
+  let studentProgressExpandedCells = new Set();
+  let pendingProgressSync = false;
+  let isProgressSyncInFlight = false;
+  let progressSyncTimeout = null;
+  let progressLocalSaveTimeout = null;
+  let progressEditVersion = 0;
+  let lastSyncedProgressVersion = -1;
+  let lastKeepaliveProgressVersion = -1;
+  let progressFetchSeq = 0;
+
+  function isStudentRole() {
+    return Boolean(currentUserProfile && currentUserProfile.role === 'student');
+  }
+
+  function getActiveWeekKey(state = appState) {
+    return normalizeWeekCycleKey((state && state.student && state.student.weeksPassed) || '');
+  }
+
+  function getStudentProgressCellKey(dayKey, partIndex) {
+    return `${String(dayKey || '')}::${parseInt(partIndex, 10) || 0}`;
+  }
+
+  function getStudentProgressStorageKey(studentId = activeStudentId, weekKey = getActiveWeekKey()) {
+    const uid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : '';
+    if (!uid || !studentId) return '';
+    return `${STORAGE_KEY_STUDENT_PROGRESS_PREFIX}${uid}_${studentId}_${encodeURIComponent(weekKey || 'w:1')}`;
+  }
+
+  function getDirtyProgressStorageKey() {
+    const uid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : '';
+    return uid ? `${STORAGE_KEY_DIRTY_PROGRESS_PREFIX}${uid}` : '';
+  }
+
+  function setProgressDirtyFlag(isDirty) {
+    pendingProgressSync = Boolean(isDirty);
+    const key = getDirtyProgressStorageKey();
+    if (!key) return;
+    try {
+      if (pendingProgressSync) {
+        localStorage.setItem(key, '1');
+      } else {
+        localStorage.removeItem(key);
+      }
+    } catch (e) {}
+  }
+
+  function normalizeStudentProgressEntry(raw, truncations = null) {
+    const allowedStatuses = new Set(['pending', 'done', 'partial', 'skipped']);
+    const rawStatus = raw && typeof raw.status === 'string' ? raw.status : 'pending';
+    const status = allowedStatuses.has(rawStatus) ? rawStatus : 'pending';
+    const actualTests = truncateWithWarning(
+      raw && raw.actualTests !== undefined ? raw.actualTests : (raw && raw.actual_tests !== undefined ? raw.actual_tests : ''),
+      FIELD_MAX_LENGTHS.studentProgress.actualTests,
+      FIELD_LENGTH_LABELS.actualTests,
+      truncations
+    );
+    const studentNote = truncateWithWarning(
+      raw && raw.studentNote !== undefined ? raw.studentNote : (raw && raw.student_note !== undefined ? raw.student_note : ''),
+      FIELD_MAX_LENGTHS.studentProgress.studentNote,
+      FIELD_LENGTH_LABELS.studentNote,
+      truncations
+    );
+    const rawMin = raw && raw.studyMinutes !== undefined ? raw.studyMinutes : (raw && raw.study_minutes !== undefined ? raw.study_minutes : null);
+    let studyMinutes = null;
+    if (rawMin !== null && rawMin !== undefined && String(rawMin).trim() !== '') {
+      const parsed = parseInt(toLatinDigits(String(rawMin)).replace(/[^\d-]/g, ''), 10);
+      if (!Number.isNaN(parsed)) {
+        studyMinutes = Math.max(0, Math.min(1440, parsed));
+      }
+    }
+    return {
+      status,
+      actualTests,
+      studyMinutes,
+      studentNote,
+      updatedAt: (raw && raw.updatedAt) || (raw && raw.updated_at) || '',
+      dirty: Boolean(raw && raw.dirty),
+      editVersion: Number.isFinite(raw && raw.editVersion) ? raw.editVersion : 0,
+    };
+  }
+
+  function cancelPendingProgressSave() {
+    if (progressLocalSaveTimeout) {
+      clearTimeout(progressLocalSaveTimeout);
+      progressLocalSaveTimeout = null;
+    }
+    if (progressSyncTimeout) {
+      clearTimeout(progressSyncTimeout);
+      progressSyncTimeout = null;
+    }
+  }
+
+  function loadStudentProgressFromLocal(studentId = activeStudentId, weekKey = getActiveWeekKey()) {
+    studentProgressMap = {};
+    studentProgressLoadedStudentId = studentId || null;
+    studentProgressLoadedWeekKey = weekKey || 'w:1';
+    const key = getStudentProgressStorageKey(studentId, weekKey);
+    if (!key) {
+      setProgressDirtyFlag(false);
+      return studentProgressMap;
+    }
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const entries = parsed && typeof parsed.entries === 'object' ? parsed.entries : parsed;
+        if (entries && typeof entries === 'object') {
+          Object.keys(entries).forEach((cellKey) => {
+            if (!cellKey.includes('::')) return;
+            studentProgressMap[cellKey] = normalizeStudentProgressEntry(entries[cellKey]);
+          });
+        }
+      }
+    } catch (e) {}
+    const anyDirty = Object.values(studentProgressMap).some(item => item && item.dirty);
+    setProgressDirtyFlag(anyDirty);
+    return studentProgressMap;
+  }
+
+  function saveStudentProgressToLocal(studentId = activeStudentId, weekKey = getActiveWeekKey()) {
+    const key = getStudentProgressStorageKey(studentId, weekKey);
+    const anyDirty = Object.values(studentProgressMap).some(item => item && item.dirty);
+    setProgressDirtyFlag(anyDirty);
+    if (!key) return false;
+    try {
+      localStorage.setItem(key, JSON.stringify({
+        studentId,
+        weekKey,
+        entries: studentProgressMap,
+      }));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function getProgressSyncPillMeta() {
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (isProgressSyncInFlight) {
+      return {
+        dotClass: 'bg-amber-400 sync-dot-saving',
+        textClass: 'text-amber-200',
+        label: 'در حال ذخیره...',
+      };
+    }
+    if (pendingProgressSync) {
+      return isOffline
+        ? { dotClass: 'bg-amber-400', textClass: 'text-amber-200', label: 'ذخیره محلی (آفلاین)' }
+        : { dotClass: 'bg-amber-400 sync-dot-saving', textClass: 'text-amber-200', label: 'در انتظار همگام‌سازی...' };
+    }
+    return isOffline
+      ? { dotClass: 'bg-slate-400', textClass: 'text-slate-300', label: 'حالت آفلاین' }
+      : { dotClass: 'bg-emerald-400', textClass: 'text-emerald-200', label: 'همگام‌سازی شد' };
+  }
+
+  function updateStudentProgressSyncPill() {
+    const pillEl = typeof document !== 'undefined' ? document.getElementById('student-portal-sync-pill') : null;
+    if (!pillEl) return;
+    const meta = getProgressSyncPillMeta();
+    pillEl.innerHTML = `
+      <span class="w-2 h-2 rounded-full ${meta.dotClass} shrink-0"></span>
+      <span class="text-[10.5px] font-bold ${meta.textClass}">${sanitizeHtml(meta.label)}</span>
+    `;
+  }
+
+  function debouncedSaveStudentProgress() {
+    if (!isStudentRole() || !activeStudentId) return;
+    const targetStudentId = activeStudentId;
+    const targetWeekKey = getActiveWeekKey(appState);
+
+    if (progressLocalSaveTimeout) clearTimeout(progressLocalSaveTimeout);
+    progressLocalSaveTimeout = setTimeout(() => {
+      progressLocalSaveTimeout = null;
+      saveStudentProgressToLocal(targetStudentId, targetWeekKey);
+    }, 250);
+
+    setProgressDirtyFlag(true);
+    updateStudentProgressSyncPill();
+
+    if (progressSyncTimeout) clearTimeout(progressSyncTimeout);
+    progressSyncTimeout = setTimeout(() => {
+      progressSyncTimeout = null;
+      flushStudentProgressSync({ silent: true });
+    }, 800);
+  }
+
+  function computeStudentProgressStats(state = appState, progressMap = studentProgressMap) {
+    const planner = (state && state.planner) || {};
+    const orderedDays = getOrderedDays(planner.startDay || 'sat', planner.dayCount || 7);
+    const hiddenSet = new Set(Array.isArray(planner.hiddenDays) ? planner.hiddenDays : []);
+    const rowCount = Math.max(1, parseInt(planner.rowCount, 10) || 6);
+    const blocks = Array.isArray(planner.blocks) ? planner.blocks : [];
+
+    let total = 0;
+    let done = 0;
+    let partial = 0;
+    let skipped = 0;
+    let pending = 0;
+    let totalMinutes = 0;
+    const byDay = {};
+
+    orderedDays.forEach((d) => {
+      const dayStats = { total: 0, done: 0, partial: 0, skipped: 0, pending: 0 };
+      if (hiddenSet.has(d.key)) {
+        byDay[d.key] = dayStats;
+        return;
+      }
+      for (let r = 0; r < rowCount; r++) {
+        const block = blocks[r] || {};
+        const item = block[d.key] || { topic: '', tests: '' };
+        const hasTopic = item.topic !== undefined && item.topic !== null && String(item.topic).trim() !== '';
+        const hasTests = item.tests !== undefined && item.tests !== null && String(item.tests).trim() !== '';
+        if (!hasTopic && !hasTests) continue;
+
+        total++;
+        dayStats.total++;
+        const entry = (progressMap && progressMap[getStudentProgressCellKey(d.key, r)]) || null;
+        const st = entry && entry.status ? entry.status : 'pending';
+        if (st === 'done') {
+          done++;
+          dayStats.done++;
+        } else if (st === 'partial') {
+          partial++;
+          dayStats.partial++;
+        } else if (st === 'skipped') {
+          skipped++;
+          dayStats.skipped++;
+        } else {
+          pending++;
+          dayStats.pending++;
+        }
+        if (entry && typeof entry.studyMinutes === 'number' && !Number.isNaN(entry.studyMinutes)) {
+          totalMinutes += entry.studyMinutes;
+        }
+      }
+      byDay[d.key] = dayStats;
+    });
+
+    const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+    return { total, done, partial, skipped, pending, percent, totalMinutes, byDay };
+  }
+
+  function setStudentPartStatus(dayKey, partIndex, targetStatus) {
+    if (!dayKey) return;
+    const partIdx = parseInt(partIndex, 10);
+    if (Number.isNaN(partIdx) || partIdx < 0) return;
+    const cellKey = getStudentProgressCellKey(dayKey, partIdx);
+    const existing = studentProgressMap[cellKey] || normalizeStudentProgressEntry({});
+    const allowed = new Set(['done', 'partial', 'skipped', 'pending']);
+    const normalizedTarget = allowed.has(targetStatus) ? targetStatus : 'pending';
+    const nextStatus = existing.status === normalizedTarget ? 'pending' : normalizedTarget;
+
+    progressEditVersion++;
+    studentProgressMap[cellKey] = {
+      ...existing,
+      status: nextStatus,
+      updatedAt: new Date().toISOString(),
+      dirty: true,
+      editVersion: progressEditVersion,
+    };
+    saveStudentProgressToLocal();
+    debouncedSaveStudentProgress();
+    renderStudentPortal();
+  }
+
+  function updateStudentPartDetails(dayKey, partIndex, field, rawVal, { skipRender = false, truncations = null } = {}) {
+    if (!dayKey) return;
+    const partIdx = parseInt(partIndex, 10);
+    if (Number.isNaN(partIdx) || partIdx < 0) return;
+    const cellKey = getStudentProgressCellKey(dayKey, partIdx);
+    const existing = studentProgressMap[cellKey] || normalizeStudentProgressEntry({});
+    const next = { ...existing };
+
+    if (field === 'actualTests') {
+      next.actualTests = truncateWithWarning(
+        rawVal,
+        FIELD_MAX_LENGTHS.studentProgress.actualTests,
+        FIELD_LENGTH_LABELS.actualTests,
+        truncations
+      );
+    } else if (field === 'studentNote') {
+      next.studentNote = truncateWithWarning(
+        rawVal,
+        FIELD_MAX_LENGTHS.studentProgress.studentNote,
+        FIELD_LENGTH_LABELS.studentNote,
+        truncations
+      );
+    } else if (field === 'studyMinutes') {
+      const str = String(rawVal ?? '').trim();
+      if (!str) {
+        next.studyMinutes = null;
+      } else {
+        const parsed = parseInt(toLatinDigits(str).replace(/[^\d]/g, ''), 10);
+        next.studyMinutes = Number.isNaN(parsed) ? null : Math.max(0, Math.min(1440, parsed));
+      }
+    } else {
+      return;
+    }
+
+    progressEditVersion++;
+    next.updatedAt = new Date().toISOString();
+    next.dirty = true;
+    next.editVersion = progressEditVersion;
+    studentProgressMap[cellKey] = next;
+
+    debouncedSaveStudentProgress();
+    if (!skipRender) {
+      saveStudentProgressToLocal();
+      renderStudentPortal();
+    }
+  }
+
+  function buildDirtyProgressRowsPayload(studentId, weekKey, uid) {
+    const rows = [];
+    const cellVersions = {};
+    Object.keys(studentProgressMap).forEach((cellKey) => {
+      const entry = studentProgressMap[cellKey];
+      if (!entry || !entry.dirty) return;
+      const sepIdx = cellKey.lastIndexOf('::');
+      if (sepIdx <= 0) return;
+      const dayKey = cellKey.slice(0, sepIdx);
+      const partIdx = parseInt(cellKey.slice(sepIdx + 2), 10);
+      if (!dayKey || Number.isNaN(partIdx)) return;
+
+      cellVersions[cellKey] = entry.editVersion || 0;
+      rows.push({
+        student_id: studentId,
+        student_user_id: uid,
+        week_key: weekKey,
+        day_key: dayKey,
+        part_index: partIdx,
+        status: entry.status || 'pending',
+        actual_tests: entry.actualTests || '',
+        study_minutes: (typeof entry.studyMinutes === 'number' && !Number.isNaN(entry.studyMinutes)) ? entry.studyMinutes : null,
+        student_note: entry.studentNote || '',
+      });
+    });
+    return { rows, cellVersions };
+  }
+
+  async function fetchStudentProgress(studentId = activeStudentId, weekKey = getActiveWeekKey(appState)) {
+    const sb = initSupabaseClient();
+    if (!sb || !currentAuthSession || !studentId || !isStudentRole()) return studentProgressMap;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return studentProgressMap;
+    }
+
+    const reqSeq = ++progressFetchSeq;
+    const uid = currentAuthSession.user ? currentAuthSession.user.id : '';
+    try {
+      const { data, error } = await sb
+        .from('student_progress')
+        .select('day_key, part_index, status, actual_tests, study_minutes, student_note, updated_at')
+        .eq('student_id', studentId)
+        .eq('week_key', weekKey);
+
+      if (error) throw error;
+      if (reqSeq !== progressFetchSeq) return studentProgressMap;
+      if (!currentAuthSession || !currentAuthSession.user || currentAuthSession.user.id !== uid) return studentProgressMap;
+      if (activeStudentId !== studentId || getActiveWeekKey(appState) !== weekKey) return studentProgressMap;
+
+      const serverEntries = Array.isArray(data) ? data : [];
+      const merged = {};
+
+      // ابتدا تمام تغییرات محلی همگام‌نشده حفظ می‌شوند
+      Object.keys(studentProgressMap).forEach((cellKey) => {
+        const localItem = studentProgressMap[cellKey];
+        if (localItem && localItem.dirty) {
+          merged[cellKey] = localItem;
+        }
+      });
+
+      serverEntries.forEach((row) => {
+        const cellKey = getStudentProgressCellKey(row.day_key, row.part_index);
+        if (merged[cellKey] && merged[cellKey].dirty) return;
+        merged[cellKey] = normalizeStudentProgressEntry({
+          ...row,
+          dirty: false,
+          editVersion: 0,
+        });
+      });
+
+      studentProgressMap = merged;
+      studentProgressLoadedStudentId = studentId;
+      studentProgressLoadedWeekKey = weekKey;
+      saveStudentProgressToLocal(studentId, weekKey);
+      renderStudentPortal();
+
+      if (pendingProgressSync) {
+        flushStudentProgressSync({ silent: true });
+      }
+      return studentProgressMap;
+    } catch (err) {
+      console.warn('[Student Progress Fetch]', err);
+      return studentProgressMap;
+    }
+  }
+
+  async function flushStudentProgressSync({ silent = true } = {}) {
+    if (!isStudentRole() || !activeStudentId || !currentAuthSession || !currentAuthSession.user) {
+      return { ok: false, skipped: true };
+    }
+    if (isProgressSyncInFlight) {
+      return { ok: false, inFlight: true };
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      updateStudentProgressSyncPill();
+      return { ok: false, offline: true };
+    }
+
+    const sb = initSupabaseClient();
+    if (!sb) return { ok: false, skipped: true };
+
+    const syncStudentId = activeStudentId;
+    const syncWeekKey = getActiveWeekKey(appState);
+    const uid = currentAuthSession.user.id;
+    const { rows, cellVersions } = buildDirtyProgressRowsPayload(syncStudentId, syncWeekKey, uid);
+    if (rows.length === 0) {
+      setProgressDirtyFlag(false);
+      updateStudentProgressSyncPill();
+      return { ok: true, alreadySynced: true };
+    }
+
+    if (progressSyncTimeout) {
+      clearTimeout(progressSyncTimeout);
+      progressSyncTimeout = null;
+    }
+    if (progressLocalSaveTimeout) {
+      clearTimeout(progressLocalSaveTimeout);
+      progressLocalSaveTimeout = null;
+    }
+
+    const syncVersion = progressEditVersion;
+    isProgressSyncInFlight = true;
+    updateStudentProgressSyncPill();
+
+    try {
+      const { error } = await sb
+        .from('student_progress')
+        .upsert(rows, { onConflict: 'student_id,week_key,day_key,part_index' });
+
+      if (error) throw error;
+
+      if (activeStudentId === syncStudentId && getActiveWeekKey(appState) === syncWeekKey) {
+        Object.keys(cellVersions).forEach((cellKey) => {
+          const item = studentProgressMap[cellKey];
+          if (item && (item.editVersion || 0) <= cellVersions[cellKey]) {
+            item.dirty = false;
+          }
+        });
+        lastSyncedProgressVersion = Math.max(lastSyncedProgressVersion, syncVersion);
+        saveStudentProgressToLocal(syncStudentId, syncWeekKey);
+      }
+      if (!silent) {
+        showToast('گزارش پیشرفت ثبت شد.', 'success');
+      }
+      if (pendingProgressSync && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) {
+        if (progressSyncTimeout) clearTimeout(progressSyncTimeout);
+        progressSyncTimeout = setTimeout(() => {
+          progressSyncTimeout = null;
+          flushStudentProgressSync({ silent: true });
+        }, 600);
+      }
+      return { ok: true };
+    } catch (err) {
+      console.warn('[Student Progress Sync]', err);
+      if (!silent) {
+        showToast('خطا در ثبت پیشرفت: ' + (err.message || err), 'error');
+      }
+      return { ok: false, error: err };
+    } finally {
+      isProgressSyncInFlight = false;
+      updateStudentProgressSyncPill();
+    }
+  }
+
+  function flushStudentProgressKeepalive() {
+    if (!isStudentRole() || !activeStudentId || !pendingProgressSync || !currentAuthSession || !currentAuthSession.access_token || !currentAuthSession.user) {
+      return { sent: false, reason: 'none' };
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { sent: false, reason: 'offline' };
+    }
+    if (typeof fetch !== 'function') {
+      return { sent: false, reason: 'unsupported' };
+    }
+    if (lastKeepaliveProgressVersion === progressEditVersion) {
+      return { sent: true, reason: 'alreadyDispatched' };
+    }
+
+    const syncStudentId = activeStudentId;
+    const syncWeekKey = getActiveWeekKey(appState);
+    const uid = currentAuthSession.user.id;
+    const { rows, cellVersions } = buildDirtyProgressRowsPayload(syncStudentId, syncWeekKey, uid);
+    if (rows.length === 0) {
+      setProgressDirtyFlag(false);
+      return { sent: true, reason: 'alreadySynced' };
+    }
+
+    const bodyText = JSON.stringify(rows);
+    if (bodyText.length > 55000) {
+      return { sent: false, reason: 'tooLarge' };
+    }
+
+    const syncVersion = progressEditVersion;
+    const url = `${SUPABASE_URL}/rest/v1/student_progress?on_conflict=student_id,week_key,day_key,part_index`;
+    try {
+      fetch(url, {
+        method: 'POST',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_PUBLISHABLE_KEY,
+          'Authorization': `Bearer ${currentAuthSession.access_token}`,
+          'Prefer': 'resolution=merge-duplicates,return=minimal',
+        },
+        body: bodyText,
+      }).then((res) => {
+        if (res && res.ok && activeStudentId === syncStudentId && getActiveWeekKey(appState) === syncWeekKey) {
+          Object.keys(cellVersions).forEach((cellKey) => {
+            const item = studentProgressMap[cellKey];
+            if (item && (item.editVersion || 0) <= cellVersions[cellKey]) {
+              item.dirty = false;
+            }
+          });
+          lastSyncedProgressVersion = Math.max(lastSyncedProgressVersion, syncVersion);
+          saveStudentProgressToLocal(syncStudentId, syncWeekKey);
+          updateStudentProgressSyncPill();
+        }
+      }).catch(() => {});
+
+      lastKeepaliveProgressVersion = syncVersion;
+      return { sent: true, reason: 'dispatched' };
+    } catch (e) {
+      return { sent: false, reason: 'error' };
+    }
+  }
+
+  function getTodayWeekdayKey() {
+    const map = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+    try {
+      return map[new Date().getDay()] || 'sat';
+    } catch (e) {
+      return 'sat';
+    }
+  }
+
+  function getStudentDefaultDayKey(state) {
+    const planner = (state && state.planner) || {};
+    const orderedDays = getOrderedDays(planner.startDay || 'sat', planner.dayCount || 7);
+    if (!orderedDays.length) return 'sat';
+    const hiddenSet = new Set(Array.isArray(planner.hiddenDays) ? planner.hiddenDays : []);
+    const todayKey = getTodayWeekdayKey();
+    const todayVisible = orderedDays.find(d => !hiddenSet.has(d.key) && d.dayOfWeekKey === todayKey);
+    if (todayVisible) return todayVisible.key;
+    const firstVisible = orderedDays.find(d => !hiddenSet.has(d.key));
+    return firstVisible ? firstVisible.key : orderedDays[0].key;
+  }
+
+  function setStudentPortalViewMode(mode) {
+    studentPortalViewMode = mode === 'pdf' ? 'pdf' : 'portal';
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.toggle('student-view-pdf', isStudentRole() && studentPortalViewMode === 'pdf');
+    }
+    const editor = typeof document !== 'undefined' ? document.getElementById('editor-panel-wrapper') : null;
+    const preview = typeof document !== 'undefined' ? document.getElementById('preview-panel-wrapper') : null;
+    if (editor) editor.style.display = '';
+    if (preview) preview.style.display = '';
+
+    if (studentPortalViewMode === 'pdf') {
+      const pagesWrapper = typeof document !== 'undefined' ? document.getElementById('pdf-pages-wrapper') : null;
+      const needsRender = previewIsDirty || pendingPatchPages.size > 0 || !pagesWrapper || !pagesWrapper.querySelector('.a4-page');
+      if (needsRender) {
+        renderPreviewPages();
+        previewIsDirty = false;
+        pendingPatchPages.clear();
+      }
+      if (!isZoomManuallyLocked) {
+        setZoom(getAutoFitZoom());
+      }
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          if (checkAndFixAllDomOverflow()) setZoom(currentZoom);
+        });
+      }
+    } else {
+      renderStudentPortal();
+    }
+  }
+
+  function setStudentPortalTab(tab) {
+    if (tab === 'pdf') {
+      if (!studentHasLinkedPlan) {
+        showToast('هنوز برنامه‌ای برای نمایش نسخه چاپی ثبت نشده است.', 'warning');
+        return;
+      }
+      setStudentPortalViewMode('pdf');
+      return;
+    }
+    studentPortalTab = tab === 'resources' ? 'resources' : 'daily';
+    setStudentPortalViewMode('portal');
+  }
+
+  function renderStudentDailyCardsHtml(state) {
+    const planner = (state && state.planner) || {};
+    const orderedDays = getOrderedDays(planner.startDay || 'sat', planner.dayCount || 7);
+    const hiddenSet = new Set(Array.isArray(planner.hiddenDays) ? planner.hiddenDays : []);
+    if (!studentSelectedDayKey || !orderedDays.some(d => d.key === studentSelectedDayKey)) {
+      studentSelectedDayKey = getStudentDefaultDayKey(state);
+    }
+
+    const activeDay = orderedDays.find(d => d.key === studentSelectedDayKey) || orderedDays[0];
+    const todayKey = getTodayWeekdayKey();
+    const isHiddenDay = Boolean(activeDay && hiddenSet.has(activeDay.key));
+    const rowCount = Math.max(1, parseInt(planner.rowCount, 10) || 6);
+    const hasNightRoutine = Boolean(planner.hasNightRoutine);
+    const blocks = Array.isArray(planner.blocks) ? planner.blocks : [];
+    const stats = computeStudentProgressStats(state, studentProgressMap);
+
+    const dayPillsHtml = orderedDays.map((d) => {
+      const isSelected = activeDay && d.key === activeDay.key;
+      const isOff = hiddenSet.has(d.key);
+      const isToday = d.dayOfWeekKey === todayKey && d.cycle === 1;
+      const dayStat = (stats.byDay && stats.byDay[d.key]) || { total: 0, done: 0 };
+      const allDayDone = !isOff && dayStat.total > 0 && dayStat.done === dayStat.total;
+      const pillClasses = isSelected
+        ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+        : (isOff
+            ? 'bg-slate-100 text-slate-400 border-slate-200 hover:bg-slate-200/70'
+            : (allDayDone
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:border-emerald-400'
+                : 'bg-white text-slate-700 border-slate-200 hover:border-blue-400 hover:text-blue-700'));
+
+      const dayBadge = (!isOff && dayStat.total > 0)
+        ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md ${isSelected ? 'bg-white/15 text-white' : (allDayDone ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600')}">${toPersianDigits(dayStat.done)}/${toPersianDigits(dayStat.total)}</span>`
+        : '';
+
+      return `
+        <button type="button" data-student-day-key="${sanitizeHtml(d.key)}" class="shrink-0 px-3 py-2 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${pillClasses}">
+          <span>${sanitizeHtml(d.baseLabel || d.label)}</span>
+          ${d.cycle > 1 ? `<span class="text-[10px] opacity-75">هفته ${toPersianDigits(d.cycle)}</span>` : ''}
+          ${isToday ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-amber-400' : 'bg-blue-500'} shrink-0" title="امروز"></span>` : ''}
+          ${dayBadge}
+          ${isOff ? '<span class="text-[10px] opacity-75">(تعطیل)</span>' : ''}
+        </button>
+      `;
+    }).join('');
+
+    let cardsHtml = '';
+    if (isHiddenDay) {
+      cardsHtml = `
+        <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center space-y-2">
+          <div class="text-2xl">🌿</div>
+          <h3 class="text-sm font-bold text-slate-800">روز استراحت / تعطیل</h3>
+          <p class="text-xs text-slate-500">این روز توسط مشاور به‌عنوان روز غیرفعّال در برنامه ثبت شده است.</p>
+        </div>
+      `;
+    } else {
+      const statusBadgeMeta = {
+        done: { label: 'انجام شد', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+        partial: { label: 'ناقص', cls: 'bg-amber-100 text-amber-800 border-amber-200' },
+        skipped: { label: 'انجام نشد', cls: 'bg-rose-100 text-rose-800 border-rose-200' },
+        pending: { label: 'در انتظار', cls: 'bg-slate-100 text-slate-600 border-slate-200/80' },
+      };
+
+      const partCards = [];
+      for (let r = 0; r < rowCount; r++) {
+        const isLast = r === rowCount - 1;
+        const isNight = Boolean(hasNightRoutine && isLast);
+        const block = blocks[r] || {};
+        const item = (activeDay && block[activeDay.key]) || { topic: '', tests: '' };
+        const topicText = item.topic !== undefined && item.topic !== null ? String(item.topic).trim() : '';
+        const testsText = item.tests !== undefined && item.tests !== null ? String(item.tests).trim() : '';
+        if (!topicText && !testsText) continue;
+
+        const dayKey = activeDay ? activeDay.key : '';
+        const cellKey = getStudentProgressCellKey(dayKey, r);
+        const entry = studentProgressMap[cellKey] || normalizeStudentProgressEntry({});
+        const st = entry.status || 'pending';
+        const stMeta = statusBadgeMeta[st] || statusBadgeMeta.pending;
+        const isExpanded = studentProgressExpandedCells.has(cellKey);
+        const hasDetails = Boolean(entry.actualTests || entry.studyMinutes !== null || entry.studentNote);
+
+        const partTitle = isNight ? 'روتین شبانه' : `پارت ${toPersianDigits(r + 1)}`;
+        const cardWrapClass = st === 'done'
+          ? 'bg-emerald-50/35 border-emerald-200'
+          : (st === 'partial'
+              ? 'bg-amber-50/35 border-amber-200'
+              : (st === 'skipped'
+                  ? 'bg-rose-50/35 border-rose-200'
+                  : (isNight ? 'bg-indigo-50/80 border-indigo-200' : 'bg-white border-slate-200/90')));
+        const badgeClass = isNight
+          ? 'bg-indigo-600 text-white'
+          : 'bg-slate-900 text-white';
+
+        const btnStyle = (target, activeCls, idleCls) => (st === target ? activeCls : idleCls);
+
+        partCards.push(`
+          <article class="rounded-2xl border ${cardWrapClass} p-3.5 sm:p-4 shadow-2xs space-y-3 transition-colors" data-student-part-index="${r}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${badgeClass} shrink-0 flex items-center gap-1">
+                  ${isNight ? '<span aria-hidden="true">🌙</span>' : ''}
+                  <span>${sanitizeHtml(partTitle)}</span>
+                </span>
+                ${activeDay ? `<span class="text-[11px] text-slate-400 font-medium truncate">${sanitizeHtml(activeDay.label)}</span>` : ''}
+              </div>
+              <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-full border ${stMeta.cls} shrink-0">${stMeta.label}</span>
+            </div>
+
+            <div class="space-y-1.5">
+              ${topicText ? `<div class="text-sm font-bold text-slate-900 leading-relaxed break-words">${sanitizeHtml(toPersianDigits(topicText)).replace(/\r?\n/g, '<br>')}</div>` : ''}
+              ${testsText ? `<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200/90 text-amber-900 text-xs font-bold break-words">${sanitizeHtml(toPersianDigits(testsText)).replace(/\r?\n/g, '<br>')}</div>` : ''}
+            </div>
+
+            <!-- دکمه‌های وضعیت انجام و جزئیات -->
+            <div class="pt-2 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button type="button" data-progress-action="set-status" data-day-key="${sanitizeHtml(dayKey)}" data-part-index="${r}" data-status="done" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition cursor-pointer active:scale-95 ${btnStyle('done', 'bg-emerald-600 text-white border-emerald-600 shadow-xs', 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50')}">✓ انجام شد</button>
+                <button type="button" data-progress-action="set-status" data-day-key="${sanitizeHtml(dayKey)}" data-part-index="${r}" data-status="partial" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition cursor-pointer active:scale-95 ${btnStyle('partial', 'bg-amber-500 text-white border-amber-500 shadow-xs', 'bg-white text-amber-700 border-amber-200 hover:bg-amber-50')}">◐ ناقص</button>
+                <button type="button" data-progress-action="set-status" data-day-key="${sanitizeHtml(dayKey)}" data-part-index="${r}" data-status="skipped" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition cursor-pointer active:scale-95 ${btnStyle('skipped', 'bg-rose-600 text-white border-rose-600 shadow-xs', 'bg-white text-rose-700 border-rose-200 hover:bg-rose-50')}">✕ انجام نشد</button>
+              </div>
+              <button type="button" data-progress-action="toggle-details" data-day-key="${sanitizeHtml(dayKey)}" data-part-index="${r}" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 ${isExpanded ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">
+                ${hasDetails ? '<span class="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0"></span>' : ''}
+                <span>جزئیات و یادداشت</span>
+              </button>
+            </div>
+
+            ${(!isExpanded && hasDetails) ? `
+              <div class="rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2 text-[11px] text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
+                ${entry.actualTests ? `<span><strong class="text-slate-800">تست:</strong> ${sanitizeHtml(toPersianDigits(entry.actualTests))}</span>` : ''}
+                ${entry.studyMinutes !== null ? `<span><strong class="text-slate-800">زمان:</strong> ${toPersianDigits(entry.studyMinutes)} دقیقه</span>` : ''}
+                ${entry.studentNote ? `<span class="basis-full text-slate-700"><strong class="text-slate-800">یادداشت:</strong> ${sanitizeHtml(toPersianDigits(entry.studentNote))}</span>` : ''}
+              </div>
+            ` : ''}
+
+            ${isExpanded ? `
+              <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">تعداد / وضعیت تست زده‌شده</label>
+                    <input type="text" data-progress-field="actualTests" data-day-key="${sanitizeHtml(dayKey)}" data-part-index="${r}" maxlength="${FIELD_MAX_LENGTHS.studentProgress.actualTests}" value="${sanitizeHtml(entry.actualTests)}" placeholder="مثلاً ۲۵ تست یا کامل" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">مدت مطالعه (دقیقه)</label>
+                    <input type="number" min="0" max="1440" inputmode="numeric" data-progress-field="studyMinutes" data-day-key="${sanitizeHtml(dayKey)}" data-part-index="${r}" value="${entry.studyMinutes !== null ? sanitizeHtml(String(entry.studyMinutes)) : ''}" placeholder="مثلاً ۷۵" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">یادداشت یا سؤال برای مشاور</label>
+                  <textarea rows="2" data-progress-field="studentNote" data-day-key="${sanitizeHtml(dayKey)}" data-part-index="${r}" maxlength="${FIELD_MAX_LENGTHS.studentProgress.studentNote}" placeholder="نکته، ابهام در مبحث یا توضیح کوتاه برای مشاور..." class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 resize-y">${sanitizeHtml(entry.studentNote)}</textarea>
+                </div>
+              </div>
+            ` : ''}
+          </article>
+        `);
+      }
+
+      if (partCards.length === 0) {
+        cardsHtml = `
+          <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center space-y-1.5">
+            <p class="text-sm font-bold text-slate-700">برای این روز پارت مطالعاتی ثبت نشده است</p>
+            <p class="text-xs text-slate-500">می‌توانید سایر روزهای هفته را از نوار بالا انتخاب کنید.</p>
+          </div>
+        `;
+      } else {
+        cardsHtml = `<div class="space-y-2.5">${partCards.join('')}</div>`;
+      }
+    }
+
+    return `
+      <div class="space-y-3.5">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" id="student-portal-days-strip">
+          ${dayPillsHtml}
+        </div>
+        ${cardsHtml}
+      </div>
+    `;
+  }
+
+  function renderStudentResourcesHtml(state) {
+    const student = (state && state.student) || {};
+    const report = (state && state.report) || {};
+    const themeName = normalizeThemeName(state && state.meta && state.meta.theme);
+    const cfg = getThemeConfig(themeName);
+    const streamKey = getActiveStreamKey(state);
+    const books = Array.isArray(report.books) ? report.books : [];
+    const videoClasses = Array.isArray(report.videoClasses) ? report.videoClasses : [];
+    const extraNotes = String(student.extraNotes || '').trim();
+
+    const metaCardsHtml = `
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-1">
+          <div class="text-[11px] font-bold text-slate-500">مشاور راهنما / ناظر</div>
+          <div class="text-xs sm:text-sm font-bold text-slate-900">${sanitizeHtml(student.counselorName || '-')} ${student.supervisorCounselor ? `<span class="text-slate-400 font-medium">(${sanitizeHtml(student.supervisorCounselor)})</span>` : ''}</div>
+        </div>
+        <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-1">
+          <div class="text-[11px] font-bold text-slate-500">آزمون‌های هدف</div>
+          <div class="text-xs sm:text-sm font-bold text-slate-900">${sanitizeHtml(toPersianDigits(student.exams || '-'))}</div>
+        </div>
+      </div>
+    `;
+
+    const notesHtml = extraNotes
+      ? `
+        <section class="rounded-2xl bg-white border border-slate-200 p-4 space-y-2">
+          <h3 class="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span>نکات و توصیه‌های راهبردی مشاور</span>
+          </h3>
+          <div class="text-xs sm:text-[13px] text-slate-700 leading-7 whitespace-pre-line break-words">${sanitizeHtml(toPersianDigits(extraNotes))}</div>
+        </section>
+      `
+      : '';
+
+    const booksHtml = books.length > 0
+      ? `
+        <section class="rounded-2xl bg-white border border-slate-200 overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+            <h3 class="text-xs sm:text-sm font-bold text-slate-900">منابع و کتاب‌های مطالعاتی</h3>
+            <span class="text-[11px] font-bold text-slate-500">${toPersianDigits(books.length)} مورد</span>
+          </div>
+          <div class="divide-y divide-slate-100">
+            ${books.map((b, idx) => `
+              <div class="p-3.5 space-y-1">
+                <div class="text-xs sm:text-[13px] font-bold text-slate-900">${toPersianDigits(idx + 1)}. ${sanitizeHtml(toPersianDigits(b.name || '-'))}</div>
+                ${b.topicsCovered ? `<div class="text-xs text-slate-600"><strong class="text-slate-800">مباحث:</strong> ${sanitizeHtml(toPersianDigits(b.topicsCovered))}</div>` : ''}
+                ${b.notes ? `<div class="text-[11.5px] text-slate-500">${sanitizeHtml(toPersianDigits(b.notes))}</div>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      `
+      : '';
+
+    const videoHtml = (isVideoClassesEnabled(state) && videoClasses.length > 0)
+      ? `
+        <section class="rounded-2xl bg-white border border-slate-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <div class="min-w-[540px]">
+              ${renderVideoClassesTableHtml(videoClasses, cfg, false)}
+            </div>
+          </div>
+        </section>
+      `
+      : '';
+
+    let streamMatrixHtml = '';
+    if (streamKey && REPORT_STREAM_CONFIGS[streamKey]) {
+      const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
+      const progress = report[streamCfg.progressKey] || streamCfg.getInitialProgress();
+      const gradeTables = streamCfg.gradeKeys.map((gKey) => `
+        <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <div class="min-w-[660px]">
+            ${renderStreamGradeSection(streamKey, gKey, progress, cfg)}
+          </div>
+        </div>
+      `).join('');
+      const farhangianHtml = (streamCfg.allowFarhangian && isFarhangianEnabled(state))
+        ? `<div class="overflow-x-auto pb-1">${renderStreamFarhangianTableHtml(progress, cfg, false, streamCfg.subjectsMap)}</div>`
+        : '';
+
+      streamMatrixHtml = `
+        <section class="space-y-2.5">
+          <h3 class="text-xs sm:text-sm font-bold text-slate-900 px-1">جدول پیشروی دروس (${sanitizeHtml(streamCfg.commentLabel)})</h3>
+          ${gradeTables}
+          ${farhangianHtml}
+        </section>
+      `;
+    }
+
+    return `
+      <div class="space-y-3.5">
+        ${metaCardsHtml}
+        ${notesHtml}
+        ${booksHtml}
+        ${videoHtml}
+        ${streamMatrixHtml}
+      </div>
+    `;
+  }
+
+  function renderStudentPortal() {
+    if (!isStudentRole()) return;
+    const container = typeof document !== 'undefined' ? document.getElementById('student-portal-view') : null;
+    if (!container) return;
+
+    const prevDaysScroll = container.querySelector('#student-portal-days-strip')?.scrollLeft || 0;
+    const prevBodyScroll = container.querySelector('#student-portal-scroll')?.scrollTop || 0;
+
+    if (!studentHasLinkedPlan) {
+      const isLoading = studentEmptyNoticeMode === 'loading';
+      const isOffline = studentEmptyNoticeMode === 'offline';
+      const titleText = isLoading
+        ? 'در حال دریافت برنامه مطالعاتی...'
+        : (isOffline ? 'اتصال اینترنت برقرار نیست' : 'هنوز برنامه‌ای برای حساب شما ثبت نشده است');
+      const descText = isLoading
+        ? 'لطفاً چند لحظه صبر کنید.'
+        : (isOffline
+            ? 'پس از اتصال به اینترنت روی دکمه بروزرسانی بزنید تا برنامه شما دریافت شود.'
+            : 'وقتی مشاور برنامه شما را ذخیره کند، اینجا نمایش داده می‌شود.');
+
+      container.innerHTML = `
+        <div class="flex-1 flex items-center justify-center p-4">
+          <div class="w-full max-w-md rounded-3xl bg-white border border-slate-200 shadow-lg p-6 text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center ${isLoading ? 'bg-blue-50 text-blue-600 animate-pulse' : 'bg-slate-100 text-slate-600'} text-xl">
+              ${isLoading ? '⏳' : (isOffline ? '📡' : '📋')}
+            </div>
+            <h2 class="text-base font-bold text-slate-900">${sanitizeHtml(titleText)}</h2>
+            <p class="text-xs text-slate-500 leading-relaxed">${sanitizeHtml(descText)}</p>
+            ${isLoading ? '' : `
+              <button type="button" id="btn-refresh-student-plan" class="mt-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer">
+                بروزرسانی برنامه
+              </button>
+            `}
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const s = (appState && appState.student) || {};
+    const fullName = getStudentFullName(s) || (currentUserProfile && currentUserProfile.display_name) || 'دانش‌آموز';
+    const weekDisplay = formatWeekDisplay(s.weeksPassed);
+    const stats = computeStudentProgressStats(appState, studentProgressMap);
+    const syncMeta = getProgressSyncPillMeta();
+    const activeDailyCls = studentPortalTab === 'daily'
+      ? 'bg-slate-900 text-white shadow-xs'
+      : 'text-slate-600 hover:bg-slate-100';
+    const activeResCls = studentPortalTab === 'resources'
+      ? 'bg-slate-900 text-white shadow-xs'
+      : 'text-slate-600 hover:bg-slate-100';
+
+    container.innerHTML = `
+      <div id="student-portal-scroll" class="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-4 pb-20">
+        <div class="max-w-4xl mx-auto space-y-4">
+          <!-- کارت سربرگ برنامه دانش‌آموز -->
+          <div class="rounded-2xl bg-gradient-to-l from-slate-900 via-slate-900 to-blue-950 text-white p-4 sm:p-5 shadow-md space-y-3">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h2 class="text-base sm:text-lg font-bold truncate">${sanitizeHtml(fullName)}</h2>
+                  <span class="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[11px] font-bold shrink-0">${sanitizeHtml(weekDisplay)}</span>
+                </div>
+                <div class="text-xs text-slate-300 flex items-center gap-2 flex-wrap">
+                  <span>${sanitizeHtml(toPersianDigits(s.fieldOfStudy || '-'))}</span>
+                  ${s.timeframe ? `<span class="text-slate-500">•</span><span>${sanitizeHtml(toPersianDigits(s.timeframe))}</span>` : ''}
+                  ${s.counselorName ? `<span class="text-slate-500">•</span><span>مشاور: ${sanitizeHtml(s.counselorName)}</span>` : ''}
+                </div>
+              </div>
+              <button type="button" id="btn-refresh-student-plan" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer" title="دریافت آخرین نسخه برنامه">
+                <svg class="w-3.5 h-3.5 ${isRefreshingStudentPlan ? 'animate-spin' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <span>بروزرسانی</span>
+              </button>
+            </div>
+
+            <!-- نوار پیشرفت هفتگی و وضعیت همگام‌سازی -->
+            <div id="student-progress-summary-slot" class="pt-2 border-t border-white/10 space-y-2">
+              <div class="flex items-center justify-between gap-2 text-[11px] flex-wrap">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-bold text-slate-100">${toPersianDigits(stats.done)} از ${toPersianDigits(stats.total)} پارت انجام شده (${toPersianDigits(stats.percent)}٪)</span>
+                  ${stats.partial > 0 ? `<span class="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-200 font-bold">${toPersianDigits(stats.partial)} ناقص</span>` : ''}
+                  ${stats.skipped > 0 ? `<span class="px-1.5 py-0.5 rounded bg-rose-400/20 text-rose-200 font-bold">${toPersianDigits(stats.skipped)} انجام‌نشده</span>` : ''}
+                  ${stats.totalMinutes > 0 ? `<span class="px-1.5 py-0.5 rounded bg-sky-400/20 text-sky-200 font-bold">${toPersianDigits(stats.totalMinutes)} دقیقه ثبت‌شده</span>` : ''}
+                </div>
+                <div id="student-portal-sync-pill" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/10 shrink-0">
+                  <span class="w-2 h-2 rounded-full ${syncMeta.dotClass} shrink-0"></span>
+                  <span class="text-[10.5px] font-bold ${syncMeta.textClass}">${sanitizeHtml(syncMeta.label)}</span>
+                </div>
+              </div>
+              <div class="w-full h-2 rounded-full bg-white/15 overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-l from-emerald-400 to-amber-300 transition-all duration-300" style="width: ${Math.max(0, Math.min(100, stats.percent))}%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- تب‌های پورتال دانش‌آموز -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-1.5 flex items-center gap-1 shadow-2xs">
+            <button type="button" data-student-portal-tab="daily" class="flex-1 py-2 px-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${activeDailyCls}">برنامه روزانه</button>
+            <button type="button" data-student-portal-tab="resources" class="flex-1 py-2 px-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${activeResCls}">نکات و منابع</button>
+            <button type="button" data-student-portal-tab="pdf" class="flex-1 py-2 px-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-amber-50 hover:text-amber-800 transition cursor-pointer">برگه رسمی / PDF</button>
+          </div>
+
+          <!-- محتوای تب انتخاب‌شده -->
+          <div>
+            ${studentPortalTab === 'resources' ? renderStudentResourcesHtml(appState) : renderStudentDailyCardsHtml(appState)}
+          </div>
+        </div>
+      </div>
+    `;
+
+    const daysStrip = container.querySelector('#student-portal-days-strip');
+    if (daysStrip && prevDaysScroll) {
+      daysStrip.scrollLeft = prevDaysScroll;
+    }
+    const portalScroll = container.querySelector('#student-portal-scroll');
+    if (portalScroll && prevBodyScroll) {
+      portalScroll.scrollTop = prevBodyScroll;
+    }
+  }
+
+  async function refreshStudentPlanFromCloud() {
+    if (!isStudentRole() || isRefreshingStudentPlan) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      showToast('اتصال اینترنت برقرار نیست.', 'warning');
+      return;
+    }
+    isRefreshingStudentPlan = true;
+    renderStudentPortal();
+    try {
+      const list = await fetchStudentsList();
+      if (!isStudentRole()) return;
+      if (list.length > 0) {
+        const opened = await openStudentById(list[0].id, { abortOnLocalEdit: false, skipRenderIfUnchanged: false, silent: true });
+        if (opened) {
+          showToast('برنامه مطالعاتی بروزرسانی شد.', 'success');
+        }
+      } else if (lastStudentsFetchSucceeded) {
+        studentHasLinkedPlan = false;
+        studentEmptyNoticeMode = 'unlinked';
+        setActiveStudentTracking(null);
+        try { localStorage.removeItem(getScopedStorageKey(STORAGE_KEY_CURRENT)); } catch (e) {}
+        renderStudentPortal();
+      }
+    } finally {
+      isRefreshingStudentPlan = false;
+      renderStudentPortal();
+    }
+  }
+
+  function bindStudentPortalEvents() {
+    if (bindStudentPortalEvents._initialized) return;
+    const container = typeof document !== 'undefined' ? document.getElementById('student-portal-view') : null;
+    if (!container) return;
+    bindStudentPortalEvents._initialized = true;
+
+    container.addEventListener('click', (e) => {
+      const tabBtn = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-student-portal-tab]') : null;
+      if (tabBtn) {
+        setStudentPortalTab(tabBtn.getAttribute('data-student-portal-tab'));
+        return;
+      }
+      const dayBtn = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-student-day-key]') : null;
+      if (dayBtn) {
+        studentSelectedDayKey = dayBtn.getAttribute('data-student-day-key');
+        renderStudentPortal();
+        return;
+      }
+      const progBtn = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-progress-action]') : null;
+      if (progBtn) {
+        const action = progBtn.getAttribute('data-progress-action');
+        const dayKey = progBtn.getAttribute('data-day-key');
+        const partIndex = progBtn.getAttribute('data-part-index');
+        if (action === 'set-status') {
+          setStudentPartStatus(dayKey, partIndex, progBtn.getAttribute('data-status'));
+        } else if (action === 'toggle-details') {
+          const cellKey = getStudentProgressCellKey(dayKey, partIndex);
+          if (studentProgressExpandedCells.has(cellKey)) {
+            studentProgressExpandedCells.delete(cellKey);
+          } else {
+            studentProgressExpandedCells.add(cellKey);
+          }
+          renderStudentPortal();
+        }
+        return;
+      }
+      const refreshBtn = e.target && typeof e.target.closest === 'function' ? e.target.closest('#btn-refresh-student-plan') : null;
+      if (refreshBtn) {
+        refreshStudentPlanFromCloud();
+      }
+    });
+
+    container.addEventListener('input', (e) => {
+      const target = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-progress-field]') : null;
+      if (!target) return;
+      const field = target.getAttribute('data-progress-field');
+      const dayKey = target.getAttribute('data-day-key');
+      const partIndex = target.getAttribute('data-part-index');
+      const truncations = [];
+      updateStudentPartDetails(dayKey, partIndex, field, target.value, { skipRender: true, truncations });
+      if (truncations.length > 0 && field !== 'studyMinutes') {
+        const key = getStudentProgressCellKey(dayKey, partIndex);
+        const latest = studentProgressMap[key];
+        if (latest && latest[field] !== undefined) {
+          target.value = latest[field];
+        }
+        showToast(truncations[0], 'warning');
+      }
+    });
+
+    container.addEventListener('change', (e) => {
+      const target = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-progress-field]') : null;
+      if (!target) return;
+      const field = target.getAttribute('data-progress-field');
+      const dayKey = target.getAttribute('data-day-key');
+      const partIndex = target.getAttribute('data-part-index');
+      updateStudentPartDetails(dayKey, partIndex, field, target.value, { skipRender: false });
+    });
+  }
+
   // ==================== عملیات ذخیره، نمونه و خروجی‌ها ====================
   // پرچم جلوگیری از اجرای هم‌زمان خروج از حساب
   let isLoggingOut = false;
@@ -12626,6 +14070,39 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   function resetWorkspaceOnSignOut() {
     currentAuthSession = null;
     currentUserProfile = null;
+    studentPortalTab = 'daily';
+    studentPortalViewMode = 'portal';
+    studentSelectedDayKey = null;
+    studentHasLinkedPlan = false;
+    studentEmptyNoticeMode = 'none';
+    isRefreshingStudentPlan = false;
+    cancelPendingProgressSave();
+    studentProgressMap = {};
+    studentProgressLoadedStudentId = null;
+    studentProgressLoadedWeekKey = null;
+    studentProgressExpandedCells = new Set();
+    pendingProgressSync = false;
+    isProgressSyncInFlight = false;
+    progressEditVersion = 0;
+    lastSyncedProgressVersion = -1;
+    lastKeepaliveProgressVersion = -1;
+    progressFetchSeq++;
+    counselorProgressMap = {};
+    counselorProgressLoadedStudentId = null;
+    counselorProgressLoadedWeekKey = null;
+    counselorProgressLoading = false;
+    counselorProgressFetchSeq++;
+    if (counselorWeekRefreshTimeout) {
+      clearTimeout(counselorWeekRefreshTimeout);
+      counselorWeekRefreshTimeout = null;
+    }
+    activeAccountModalStudentId = null;
+    accountModalLatestCredentials = null;
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.remove('role-student', 'student-view-pdf');
+    }
+    const studentPortalEl = typeof document !== 'undefined' ? document.getElementById('student-portal-view') : null;
+    if (studentPortalEl) studentPortalEl.innerHTML = '';
     activeStudentId = null;
     activeStudentCounselorId = null;
     activeStudentOriginalName = null;
@@ -12697,20 +14174,37 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         isLoggingOut = true;
         try {
           cancelPendingSave();
-          saveCurrentToLocalStorage(appState);
+          if (isStudentRole()) {
+            cancelPendingProgressSave();
+            saveStudentProgressToLocal();
+            if (
+              currentAuthSession &&
+              activeStudentId &&
+              pendingProgressSync &&
+              !(typeof navigator !== 'undefined' && navigator.onLine === false)
+            ) {
+              try {
+                await flushStudentProgressSync({ silent: true });
+              } catch (syncErr) {
+                console.warn('[Logout Progress Sync]', syncErr);
+              }
+            }
+          } else {
+            saveCurrentToLocalStorage(appState);
 
-          if (
-            currentAuthSession &&
-            activeStudentId &&
-            (pendingCloudSync || isCloudSyncInFlight || cloudSyncInFlightPromise) &&
-            !hasActiveStudentNameChanged() &&
-            !(typeof navigator !== 'undefined' && navigator.onLine === false)
-          ) {
-            try {
-              await flushCloudSync({ silent: true });
-              await waitForInFlightCloudSync();
-            } catch (syncErr) {
-              console.warn('[Logout Sync]', syncErr);
+            if (
+              currentAuthSession &&
+              activeStudentId &&
+              (pendingCloudSync || isCloudSyncInFlight || cloudSyncInFlightPromise) &&
+              !hasActiveStudentNameChanged() &&
+              !(typeof navigator !== 'undefined' && navigator.onLine === false)
+            ) {
+              try {
+                await flushCloudSync({ silent: true });
+                await waitForInFlightCloudSync();
+              } catch (syncErr) {
+                console.warn('[Logout Sync]', syncErr);
+              }
             }
           }
 
@@ -13109,6 +14603,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       prevMobileView: mobileView,
       prevPreviewDisplay: previewWrapper ? previewWrapper.style.display : '',
       prevEditorDisplay: editorWrapper ? editorWrapper.style.display : '',
+      wasStudentRole: isStudentRole(),
+      wasStudentPdfView: studentPortalViewMode === 'pdf',
       originalTitle: document.title,
     };
 
@@ -13149,6 +14645,16 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     document.body.classList.remove('is-printing');
     document.title = snapshot.originalTitle;
 
+    if (snapshot.wasStudentRole || isStudentRole()) {
+      if (previewWrapper) previewWrapper.style.display = '';
+      if (editorWrapper) editorWrapper.style.display = '';
+      if (document.body) {
+        document.body.classList.toggle('student-view-pdf', Boolean(snapshot.wasStudentPdfView || studentPortalViewMode === 'pdf'));
+      }
+      setZoom(snapshot.prevZoom);
+      return;
+    }
+
     const isMobileNow = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
     if (isMobileNow) {
       if (previewWrapper) {
@@ -13171,6 +14677,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   // خروجی چاپ و ذخیره فایل PDF از طریق پنجره استاندارد مرورگر
   function handlePrintPdf() {
     if (document.body.classList.contains('is-printing')) {
+      return;
+    }
+    if (isStudentRole() && !studentHasLinkedPlan) {
+      showToast('هنوز برنامه‌ای برای چاپ ثبت نشده است.', 'warning');
       return;
     }
     flushPendingSave();
@@ -13444,6 +14954,28 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       getLastActiveInputInfo: () => ({ ...lastActiveInputInfo }),
       getAuthReadyPromise: () => authReadyPromise,
       getCurrentUserProfile: () => (currentUserProfile ? { ...currentUserProfile } : null),
+      isStudentRole: () => isStudentRole(),
+      normalizeWeekCycleKey: (w) => normalizeWeekCycleKey(w),
+      getActiveWeekKey: (s) => getActiveWeekKey(s),
+      computeStudentProgressStats: (s, m) => computeStudentProgressStats(s, m),
+      getStudentProgressMap: () => ({ ...studentProgressMap }),
+      setStudentPartStatus: (d, r, st) => setStudentPartStatus(d, r, st),
+      updateStudentPartDetails: (d, r, f, v, o) => updateStudentPartDetails(d, r, f, v, o),
+      getStudentPortalState: () => ({
+        tab: studentPortalTab,
+        viewMode: studentPortalViewMode,
+        selectedDayKey: studentSelectedDayKey,
+        hasLinkedPlan: studentHasLinkedPlan,
+        emptyNoticeMode: studentEmptyNoticeMode
+      }),
+      setStudentPortalTab: (t) => setStudentPortalTab(t),
+      setStudentPortalViewMode: (m) => setStudentPortalViewMode(m),
+      generateRandomStudentPassword: (len) => generateRandomStudentPassword(len),
+      buildCounselorProgressHtml: (s, m) => buildCounselorProgressHtml(s, m),
+      openStudentAccountModal: (id) => openStudentAccountModal(id),
+      closeStudentAccountModal: () => closeStudentAccountModal(),
+      openCounselorProgressModal: () => openCounselorProgressModal(),
+      closeCounselorProgressModal: () => closeCounselorProgressModal(),
       getActiveStudentId: () => activeStudentId,
       getStudentsList: () => studentsListCache.slice(),
       openStudentsModal: () => openStudentsModal(),
@@ -13745,6 +15277,33 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         ? (nameChanged ? 'ذخیره جدید' : 'اعمال')
         : 'ذخیره';
     }
+
+    const accountBtn = document.getElementById('btn-counselor-student-account');
+    if (accountBtn) {
+      const showAccBtn = Boolean(!isStudentRole() && activeStudentId);
+      accountBtn.classList.toggle('hidden', !showAccBtn);
+      if (showAccBtn) {
+        const hasAccount = Boolean(cachedRow && cachedRow.student_user_id);
+        accountBtn.textContent = hasAccount ? 'حساب فعال' : 'ساخت حساب';
+        accountBtn.className = hasAccount
+          ? 'px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-bold transition cursor-pointer'
+          : 'px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold transition cursor-pointer';
+      }
+    }
+
+    const progressBtn = document.getElementById('btn-counselor-student-progress');
+    if (progressBtn) {
+      const hasLinked = Boolean(cachedRow && cachedRow.student_user_id);
+      const hasEntries = Object.keys(counselorProgressMap || {}).length > 0;
+      const showProgBtn = Boolean(!isStudentRole() && activeStudentId && (hasLinked || hasEntries));
+      progressBtn.classList.toggle('hidden', !showProgBtn);
+      if (showProgBtn) {
+        const stats = computeStudentProgressStats(appState, counselorProgressMap);
+        progressBtn.textContent = counselorProgressLoading
+          ? 'گزارش: ...'
+          : `پیشرفت: ${toPersianDigits(stats.percent)}٪`;
+      }
+    }
   }
 
   function normalizeStudentNameKey(name) {
@@ -13798,6 +15357,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     return payload;
   }
 
+  let cloudSyncRetryCount = 0;
+  let cloudSyncRetryStudentId = null;
+  let cloudSyncRetryVersion = -1;
+
   async function flushCloudSync({ silent = true } = {}) {
     // اگر نام دانش‌آموز نسبت به نام اصلی پرونده بازشده تغییر کرده باشد، هرگز پرونده اصلی بازنویسی نمی‌شود
     if (hasActiveStudentNameChanged()) {
@@ -13835,9 +15398,20 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       return { ok: false, offline: true };
     }
 
+    if (cloudSaveTimeout) {
+      clearTimeout(cloudSaveTimeout);
+      cloudSaveTimeout = null;
+    }
+
     const syncStudentId = activeStudentId;
     const syncVersion = localEditVersion;
+    if (syncStudentId !== cloudSyncRetryStudentId || syncVersion !== cloudSyncRetryVersion) {
+      cloudSyncRetryCount = 0;
+      cloudSyncRetryStudentId = syncStudentId;
+      cloudSyncRetryVersion = syncVersion;
+    }
     let syncSettled = false;
+    let shouldScheduleRetry = false;
     inFlightCloudSyncVersion = syncVersion;
 
     const syncExecution = (async () => {
@@ -13880,27 +15454,32 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           return { ok: false, notFound: true };
         }
 
-        const idx = studentsListCache.findIndex(item => item.id === syncStudentId);
-        if (idx >= 0) {
-          studentsListCache[idx] = { ...studentsListCache[idx], ...data };
-        }
-        const isTypingInitialFullName = Boolean(
-          silent &&
-          normalizeStudentNameKey(activeStudentOriginalName) === normalizeStudentNameKey('دانش‌آموز بدون نام') &&
-          typeof document !== 'undefined' &&
-          document.activeElement &&
-          typeof document.activeElement.getAttribute === 'function' &&
-          document.activeElement.getAttribute('data-prop') === 'fullName'
-        );
-        if (activeStudentId === syncStudentId && !isTypingInitialFullName) {
-          activeStudentOriginalName = data.full_name || payload.full_name || activeStudentOriginalName;
-          persistActiveStudentOriginalName(activeStudentOriginalName);
+        if (syncVersion >= lastSyncedEditVersion) {
+          const idx = studentsListCache.findIndex(item => item.id === syncStudentId);
+          if (idx >= 0) {
+            studentsListCache[idx] = { ...studentsListCache[idx], ...data };
+          }
+          const isUnnamedOriginal = normalizeStudentNameKey(activeStudentOriginalName) === normalizeStudentNameKey('دانش‌آموز بدون نام');
+          const isTypingInitialFullName = Boolean(
+            silent &&
+            isUnnamedOriginal &&
+            typeof document !== 'undefined' &&
+            document.activeElement &&
+            typeof document.activeElement.getAttribute === 'function' &&
+            document.activeElement.getAttribute('data-prop') === 'fullName'
+          );
+          const hasPendingInitialRenameEdits = Boolean(isUnnamedOriginal && localEditVersion !== syncVersion);
+          if (activeStudentId === syncStudentId && !isTypingInitialFullName && !hasPendingInitialRenameEdits) {
+            activeStudentOriginalName = data.full_name || payload.full_name || activeStudentOriginalName;
+            persistActiveStudentOriginalName(activeStudentOriginalName);
+          }
         }
 
         // فقط در صورت انطباق شناسه پرونده فعال و نسخه ویرایش محلی، نشانگر ابری پاک شود
         if (activeStudentId === syncStudentId) {
+          cloudSyncRetryCount = 0;
           lastSyncedEditVersion = Math.max(lastSyncedEditVersion, syncVersion);
-          if (localEditVersion === syncVersion) {
+          if (localEditVersion === syncVersion || lastSyncedEditVersion >= localEditVersion) {
             setCloudDirtyFlag(false);
             if (!silent) {
               showToast('برنامه با موفقیت در سایت ذخیره شد.', 'success');
@@ -13913,7 +15492,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
                 clearTimeout(cloudSaveTimeout);
                 cloudSaveTimeout = null;
               }
-              setTimeout(() => {
+              cloudSaveTimeout = setTimeout(() => {
+                cloudSaveTimeout = null;
                 flushCloudSync({ silent: true });
               }, 50);
             }
@@ -13923,13 +15503,22 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         return { ok: true, data };
       } catch (err) {
         console.warn('[Cloud Sync]', err);
-        if (activeStudentId === syncStudentId) {
+        const alreadySupersededByNewerSync = activeStudentId === syncStudentId && lastSyncedEditVersion >= localEditVersion;
+        if (activeStudentId === syncStudentId && !alreadySupersededByNewerSync) {
           setCloudDirtyFlag(true);
         }
-        if (err && (err.code === '23505' || String(err.message || '').includes('duplicate key'))) {
+        const isDuplicateErr = Boolean(err && (err.code === '23505' || String(err.message || '').includes('duplicate key')));
+        const errStatus = Number(err && (err.status || err.statusCode)) || 0;
+        const isNonRetryableClientErr = errStatus >= 400 && errStatus < 500 && errStatus !== 408 && errStatus !== 429;
+        if (isDuplicateErr) {
           showToast('دانش‌آموزی با این نام از قبل در لیست شما وجود دارد.', 'warning');
-        } else if (!silent) {
-          showToast('خطا در همگام‌سازی با سرور: تغییرات به‌صورت محلی ذخیره شدند.', 'warning');
+        } else {
+          if (!silent && !alreadySupersededByNewerSync) {
+            showToast('خطا در همگام‌سازی با سرور: تغییرات به‌صورت محلی ذخیره شدند.', 'warning');
+          }
+          if (!alreadySupersededByNewerSync && !isNonRetryableClientErr && cloudSyncRetryCount < 3) {
+            shouldScheduleRetry = true;
+          }
         }
         return { ok: false, error: err };
       } finally {
@@ -13939,6 +15528,24 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           cloudSyncInFlightPromise = null;
           inFlightCloudSyncVersion = -1;
           updateActiveStudentBarUI();
+        }
+        if (
+          shouldScheduleRetry &&
+          activeStudentId === syncStudentId &&
+          pendingCloudSync &&
+          !isCloudSyncInFlight &&
+          !cloudSaveTimeout &&
+          !hasActiveStudentNameChanged() &&
+          (typeof document === 'undefined' || document.visibilityState === 'visible') &&
+          !(typeof navigator !== 'undefined' && navigator.onLine === false)
+        ) {
+          const retryDelays = [3000, 8000, 15000];
+          const delayMs = retryDelays[Math.min(cloudSyncRetryCount, retryDelays.length - 1)];
+          cloudSyncRetryCount++;
+          cloudSaveTimeout = setTimeout(() => {
+            cloudSaveTimeout = null;
+            flushCloudSync({ silent: true });
+          }, delayMs);
         }
       }
     })();
@@ -13985,11 +15592,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     const emailStr = String(user.email || '');
     const fallbackUsername = emailStr.includes('@') ? emailStr.split('@')[0] : emailStr;
+    const appMetaRole = (user.app_metadata && user.app_metadata.role) || '';
+    const fallbackRole = appMetaRole === 'student' ? 'student' : (appMetaRole === 'admin' ? 'admin' : 'counselor');
     currentUserProfile = {
       id: user.id,
       username: fallbackUsername,
-      display_name: (user.user_metadata && user.user_metadata.display_name) || fallbackUsername || 'مشاور',
-      role: 'counselor',
+      display_name: (user.user_metadata && user.user_metadata.display_name) || fallbackUsername || (fallbackRole === 'student' ? 'دانش‌آموز' : 'مشاور'),
+      role: fallbackRole,
     };
     return currentUserProfile;
   }
@@ -14015,9 +15624,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
 
     try {
+      const selectCols = isStudentRole()
+        ? 'id, counselor_id, student_user_id, full_name, field_of_study, weeks_passed, school_name, updated_at'
+        : 'id, counselor_id, student_user_id, full_name, field_of_study, weeks_passed, school_name, updated_at, counselor:profiles!students_counselor_id_fkey(username, display_name)';
       const { data, error } = await sb
         .from('students')
-        .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, updated_at, counselor:profiles(username, display_name)')
+        .select(selectCols)
         .order('updated_at', { ascending: false });
       if (error) throw error;
       lastStudentsFetchSucceeded = true;
@@ -14163,16 +15775,19 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       const weekText = (item.weeks_passed && String(item.weeks_passed).trim())
         ? formatWeekDisplay(item.weeks_passed)
         : 'بدون هفته';
+      const hasStudentAccount = Boolean(item.student_user_id);
 
       return `
         <div class="rounded-xl border ${cardBorder} px-2.5 py-2 transition flex items-center justify-between gap-2">
           <div class="min-w-0 flex-1 flex items-center gap-2 flex-wrap">
             <strong class="text-xs sm:text-[13px] font-bold text-slate-900 truncate">${sanitizeHtml(fullName)}</strong>
             <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80 font-medium text-[10px] shrink-0">${sanitizeHtml(weekText)}</span>
+            ${hasStudentAccount ? '<span class="text-[9.5px] px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200/80 font-bold shrink-0">حساب فعال</span>' : ''}
             ${isCurrent ? '<span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-indigo-600 text-white font-bold shrink-0">فعال</span>' : ''}
           </div>
           <div class="flex items-center gap-1 shrink-0">
             <button type="button" data-student-action="open" data-student-id="${sanitizeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer active:scale-95">باز کردن</button>
+            <button type="button" data-student-action="account" data-student-id="${sanitizeHtml(item.id)}" class="px-2 py-1 rounded-lg ${hasStudentAccount ? 'bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'} text-[11px] font-bold transition cursor-pointer active:scale-95" title="مدیریت حساب ورود دانش‌آموز">حساب</button>
             <button type="button" data-student-action="delete" data-student-id="${sanitizeHtml(item.id)}" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-[11px] font-bold transition cursor-pointer active:scale-95" title="حذف">حذف</button>
           </div>
         </div>
@@ -14219,7 +15834,21 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     });
   }
 
-  async function openStudentById(studentId, { silent = false, abortOnLocalEdit = false } = {}) {
+  function areNormalizedStatesEquivalent(stateA, stateB) {
+    if (stateA === stateB) return true;
+    if (!stateA || !stateB || typeof stateA !== 'object' || typeof stateB !== 'object') return false;
+    try {
+      const stripMetaTimestamp = (state) => ({
+        ...state,
+        meta: state.meta ? { ...state.meta, updatedAt: '' } : state.meta,
+      });
+      return JSON.stringify(stripMetaTimestamp(stateA)) === JSON.stringify(stripMetaTimestamp(stateB));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function openStudentById(studentId, { silent = false, abortOnLocalEdit = false, skipRenderIfUnchanged = false } = {}) {
     const sb = initSupabaseClient();
     if (!sb || !studentId) return false;
     const isExplicitOpen = !abortOnLocalEdit;
@@ -14245,20 +15874,22 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
 
     try {
-      const canProceed = await flushActiveStudentBeforeReset();
-      if (reqSeq !== openStudentRequestSeq) return false;
-      if (authUid && (!currentAuthSession || !currentAuthSession.user || currentAuthSession.user.id !== authUid)) {
-        return false;
-      }
-      if (!canProceed) return false;
-      if (abortOnLocalEdit && (localEditVersion !== initialEditVersion || pendingCloudSync)) {
-        return false;
+      if (!isStudentRole()) {
+        const canProceed = await flushActiveStudentBeforeReset();
+        if (reqSeq !== openStudentRequestSeq) return false;
+        if (authUid && (!currentAuthSession || !currentAuthSession.user || currentAuthSession.user.id !== authUid)) {
+          return false;
+        }
+        if (!canProceed) return false;
+        if (abortOnLocalEdit && (localEditVersion !== initialEditVersion || pendingCloudSync)) {
+          return false;
+        }
       }
 
       const preFetchEditVersion = localEditVersion;
       const { data, error } = await sb
         .from('students')
-        .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at')
+        .select('id, counselor_id, student_user_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at')
         .eq('id', studentId)
         .single();
 
@@ -14272,18 +15903,57 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         return false;
       }
 
-      cancelPendingSave();
-      cachedMeasuredHeights = {};
-      resetPlannerBudgets();
-      resetStudentBudgets();
-      resetReportBudgets();
-      try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
-      resetPlannerCopying();
+      const nextState = normalizeState(data.plan_data);
+      const previewContainer = typeof document !== 'undefined' ? document.getElementById('pdf-pages-wrapper') : null;
+      const hasRenderedPreview = Boolean(
+        previewContainer &&
+        typeof previewContainer.querySelector === 'function' &&
+        previewContainer.querySelector('.a4-page')
+      );
+      const canSkipRender = Boolean(
+        skipRenderIfUnchanged &&
+        hasRenderedPreview &&
+        activeStudentId === data.id &&
+        areNormalizedStatesEquivalent(appState, nextState)
+      );
 
-      appState = normalizeState(data.plan_data);
+      cancelPendingSave();
+      appState = nextState;
       setActiveStudentTracking(data.id, data.counselor_id, data.full_name);
       setCloudDirtyFlag(false);
-      renderAll();
+      if (isStudentRole()) {
+        studentHasLinkedPlan = true;
+        studentEmptyNoticeMode = 'none';
+        const ordered = getOrderedDays((appState.planner && appState.planner.startDay) || 'sat', (appState.planner && appState.planner.dayCount) || 7);
+        if (!studentSelectedDayKey || !ordered.some(d => d.key === studentSelectedDayKey)) {
+          studentSelectedDayKey = getStudentDefaultDayKey(appState);
+        }
+        const activeWk = getActiveWeekKey(appState);
+        if (studentProgressLoadedStudentId !== data.id || studentProgressLoadedWeekKey !== activeWk) {
+          loadStudentProgressFromLocal(data.id, activeWk);
+        }
+      }
+      if (!canSkipRender) {
+        cachedMeasuredHeights = {};
+        resetPlannerBudgets();
+        resetStudentBudgets();
+        resetReportBudgets();
+        try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
+        resetPlannerCopying();
+        renderAll();
+      } else if (isStudentRole()) {
+        renderStudentPortal();
+      }
+      if (isStudentRole()) {
+        fetchStudentProgress(data.id, getActiveWeekKey(appState));
+      } else {
+        const idx = studentsListCache.findIndex(s => s.id === data.id);
+        if (idx >= 0) {
+          studentsListCache[idx] = { ...studentsListCache[idx], student_user_id: data.student_user_id || null };
+        }
+        updateActiveStudentBarUI();
+        fetchActiveStudentProgressForCounselor();
+      }
       closeStudentsModal();
       if (!silent) {
         showToast(`پرونده «${data.full_name || 'دانش‌آموز'}» بارگذاری شد.`, 'success');
@@ -14343,7 +16013,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             .from('students')
             .update(updatePayload)
             .eq('id', dupStudent.id)
-            .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
+            .select('id, counselor_id, student_user_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles!students_counselor_id_fkey(username, display_name)')
             .single();
           if (error || !data) throw error || new Error('خطا در به‌روزرسانی دانش‌آموز');
 
@@ -14353,6 +16023,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           setActiveStudentTracking(data.id, data.counselor_id, data.full_name);
           setCloudDirtyFlag(false);
           renderAll();
+          fetchActiveStudentProgressForCounselor();
           closeStudentsModal();
           showToast(`برنامه «${data.full_name || 'دانش‌آموز'}» به‌روزرسانی و ذخیره شد.`, 'success');
           return data;
@@ -14369,7 +16040,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       const { data, error } = await sb
         .from('students')
         .insert(insertPayload)
-        .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
+        .select('id, counselor_id, student_user_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles!students_counselor_id_fkey(username, display_name)')
         .single();
       if (error || !data) throw error || new Error('خطا در ثبت دانش‌آموز');
 
@@ -14378,6 +16049,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       appState = normalizeState(data.plan_data);
       setActiveStudentTracking(data.id, data.counselor_id, data.full_name);
       setCloudDirtyFlag(false);
+      counselorProgressMap = {};
+      counselorProgressLoadedStudentId = data.id;
+      counselorProgressLoadedWeekKey = getActiveWeekKey(appState);
       renderAll();
       if (!fromCurrentState) {
         switchTab('student');
@@ -14494,7 +16168,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             .from('students')
             .update(updatePayload)
             .eq('id', dupStudent.id)
-            .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
+            .select('id, counselor_id, student_user_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles!students_counselor_id_fkey(username, display_name)')
             .single();
 
           if (error || !data) throw error || new Error('خطا در به‌روزرسانی پرونده دانش‌آموز در سرور');
@@ -14516,7 +16190,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           const { data, error } = await sb
             .from('students')
             .insert(insertPayload)
-            .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
+            .select('id, counselor_id, student_user_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles!students_counselor_id_fkey(username, display_name)')
             .single();
 
           if (error || !data) throw error || new Error('خطا در ایجاد پرونده جدید در سرور');
@@ -14577,6 +16251,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             cancelPendingSave();
             await waitForInFlightCloudSync();
           }
+          if (item && item.student_user_id && !(typeof navigator !== 'undefined' && navigator.onLine === false)) {
+            try {
+              await callManageStudentAccounts({ action: 'revoke_account', student_id: studentId });
+            } catch (revErr) {
+              console.warn('[Delete Student Account Cleanup]', revErr);
+            }
+          }
           const { error } = await sb.from('students').delete().eq('id', studentId);
           if (error) throw error;
           studentsListCache = studentsListCache.filter(s => s.id !== studentId);
@@ -14624,6 +16305,414 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       throw new Error(json.error || `HTTP ${res.status}`);
     }
     return json;
+  }
+
+  // ==================== مدیریت حساب ورود و گزارش پیشرفت دانش‌آموز (مشاور) ====================
+  let counselorProgressMap = {};
+  let counselorProgressLoadedStudentId = null;
+  let counselorProgressLoadedWeekKey = null;
+  let counselorProgressLoading = false;
+  let counselorProgressFetchSeq = 0;
+  let counselorWeekRefreshTimeout = null;
+  let activeAccountModalStudentId = null;
+  let accountModalLatestCredentials = null;
+
+  function generateRandomStudentPassword(length = 8) {
+    const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    const len = Math.max(6, Math.min(16, parseInt(length, 10) || 8));
+    let out = '';
+    for (let i = 0; i < len; i++) {
+      out += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return out;
+  }
+
+  async function callManageStudentAccounts(bodyPayload) {
+    const sb = initSupabaseClient();
+    if (!sb || !currentAuthSession) throw new Error('نشست کاربری فعال نیست.');
+    const { data: sessionRes } = await sb.auth.getSession();
+    const token = (sessionRes && sessionRes.session && sessionRes.session.access_token) || currentAuthSession.access_token;
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/manage-student-accounts`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_PUBLISHABLE_KEY,
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(bodyPayload),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(json.error || `HTTP ${res.status}`);
+    }
+    return json;
+  }
+
+  function closeStudentAccountModal() {
+    const modal = document.getElementById('student-account-modal');
+    if (modal) modal.classList.add('hidden');
+    activeAccountModalStudentId = null;
+    accountModalLatestCredentials = null;
+  }
+
+  function buildStudentCredentialsShareText(username, password) {
+    const originUrl = (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null')
+      ? window.location.origin
+      : '';
+    return [
+      'اطلاعات ورود به سامانه برنامه مطالعاتی:',
+      originUrl ? `لینک سامانه: ${originUrl}` : '',
+      `نام کاربری: ${username}`,
+      `رمز عبور: ${password}`,
+    ].filter(Boolean).join('\n');
+  }
+
+  function renderStudentAccountModalContent(stateObj) {
+    const bodyEl = document.getElementById('student-account-modal-body');
+    const titleEl = document.getElementById('student-account-modal-title');
+    if (!bodyEl) return;
+
+    const studentRow = studentsListCache.find(s => s.id === activeAccountModalStudentId) || null;
+    const displayName = (studentRow && studentRow.full_name) || (activeAccountModalStudentId === activeStudentId ? getStudentFullName(appState && appState.student) : '') || 'دانش‌آموز';
+    if (titleEl) {
+      titleEl.textContent = `حساب ورود: ${displayName}`;
+    }
+
+    if (stateObj.loading) {
+      bodyEl.innerHTML = `
+        <div class="py-8 text-center space-y-2 text-slate-500">
+          <div class="w-6 h-6 mx-auto rounded-full border-2 border-blue-600 border-t-transparent animate-spin"></div>
+          <p class="text-xs font-bold">در حال بررسی وضعیت حساب...</p>
+        </div>
+      `;
+      return;
+    }
+
+    if (stateObj.error) {
+      bodyEl.innerHTML = `
+        <div class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-rose-700 text-xs font-bold">${sanitizeHtml(stateObj.error)}</div>
+      `;
+      return;
+    }
+
+    const credsBox = accountModalLatestCredentials
+      ? `
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2">
+          <div class="text-[11px] font-bold text-emerald-900">مشخصات ورود آماده ارسال به دانش‌آموز:</div>
+          <div class="rounded-lg bg-white border border-emerald-200/80 px-2.5 py-2 font-mono text-[11px] text-slate-800 space-y-0.5" dir="ltr">
+            <div>username: <strong>${sanitizeHtml(accountModalLatestCredentials.username)}</strong></div>
+            <div>password: <strong>${sanitizeHtml(accountModalLatestCredentials.password)}</strong></div>
+          </div>
+          <button type="button" id="btn-copy-student-creds" class="w-full py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition cursor-pointer">کپی مشخصات ورود</button>
+        </div>
+      `
+      : '';
+
+    if (!stateObj.linked) {
+      const suggestedRaw = toLatinDigits(normalizePersianText(
+        (appState && appState.student && activeAccountModalStudentId === activeStudentId ? appState.student.phone : '') || ''
+      )).replace(/[^a-z0-9._-]/gi, '').toLowerCase();
+      const defaultUsername = suggestedRaw.length >= 3 ? suggestedRaw : '';
+
+      bodyEl.innerHTML = `
+        ${credsBox}
+        <p class="text-xs text-slate-600 leading-relaxed">برای این دانش‌آموز هنوز نام کاربری ثبت نشده است. با ساخت حساب، دانش‌آموز می‌تواند برنامه و پیشرفت هفتگی خود را مشاهده و ثبت کند.</p>
+        <form id="form-create-student-account" class="space-y-3">
+          <div>
+            <label for="stu-acc-username" class="block text-[11px] font-bold text-slate-700 mb-1">نام کاربری (حروف انگلیسی یا شماره موبایل):</label>
+            <input type="text" id="stu-acc-username" required pattern="[A-Za-z0-9._-]{3,50}" value="${sanitizeHtml(defaultUsername)}" placeholder="مثلاً 09123456789 یا ali.rezaei" dir="ltr" class="w-full h-9 px-3 rounded-xl border border-slate-300 text-xs text-left placeholder:text-right focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="stu-acc-password" class="text-[11px] font-bold text-slate-700">رمز عبور (حداقل ۶ کاراکتر):</label>
+              <button type="button" id="btn-gen-student-pass" class="text-[11px] font-bold text-blue-600 hover:text-blue-700 cursor-pointer">تولید رمز خودکار</button>
+            </div>
+            <input type="text" id="stu-acc-password" required minlength="6" autocomplete="new-password" placeholder="حداقل ۶ کاراکتر" dir="ltr" class="w-full h-9 px-3 rounded-xl border border-slate-300 text-xs text-left placeholder:text-right focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
+          </div>
+          <button type="submit" id="btn-submit-create-stu-acc" class="w-full h-9 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer">ساخت حساب دانش‌آموز</button>
+        </form>
+      `;
+      return;
+    }
+
+    bodyEl.innerHTML = `
+      ${credsBox}
+      <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-3 flex items-center justify-between gap-2">
+        <div>
+          <div class="text-[11px] text-slate-500 font-bold">نام کاربری متصل‌شده</div>
+          <div id="stu-acc-current-username" data-username="${sanitizeHtml(stateObj.username || '')}" class="text-sm font-mono font-bold text-sky-900" dir="ltr">@${sanitizeHtml(stateObj.username || '')}</div>
+        </div>
+        <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10.5px] font-bold">فعال</span>
+      </div>
+
+      <form id="form-reset-student-password" class="space-y-2.5 pt-2 border-t border-slate-200">
+        <div class="flex items-center justify-between">
+          <label for="stu-acc-new-pass" class="text-[11px] font-bold text-slate-700">تغییر رمز عبور دانش‌آموز (حداقل ۶ کاراکتر):</label>
+          <button type="button" id="btn-gen-student-pass" class="text-[11px] font-bold text-blue-600 hover:text-blue-700 cursor-pointer">تولید خودکار</button>
+        </div>
+        <div class="flex gap-2">
+          <input type="text" id="stu-acc-new-pass" required minlength="6" autocomplete="new-password" placeholder="رمز عبور جدید" dir="ltr" class="flex-1 h-9 px-3 rounded-xl border border-slate-300 text-xs text-left placeholder:text-right focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500" />
+          <button type="submit" id="btn-submit-reset-stu-pass" class="h-9 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition cursor-pointer shrink-0">تغییر رمز</button>
+        </div>
+      </form>
+
+      <div class="pt-3 border-t border-slate-200">
+        <button type="button" id="btn-revoke-student-account" class="w-full h-9 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition cursor-pointer">لغو دسترسی و حذف حساب ورود</button>
+      </div>
+    `;
+  }
+
+  async function openStudentAccountModal(studentId = activeStudentId) {
+    if (!studentId || isStudentRole()) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      showToast('برای مدیریت حساب دانش‌آموز اتصال اینترنت لازم است.', 'warning');
+      return;
+    }
+    const modal = document.getElementById('student-account-modal');
+    if (!modal) return;
+    activeAccountModalStudentId = studentId;
+    accountModalLatestCredentials = null;
+    modal.classList.remove('hidden');
+    renderStudentAccountModalContent({ loading: true });
+
+    try {
+      const res = await callManageStudentAccounts({ action: 'get_status', student_id: studentId });
+      if (activeAccountModalStudentId !== studentId) return;
+      const idx = studentsListCache.findIndex(s => s.id === studentId);
+      if (idx >= 0) {
+        studentsListCache[idx] = { ...studentsListCache[idx], student_user_id: res.student_user_id || null };
+        renderStudentsModalList();
+        updateActiveStudentBarUI();
+      }
+      renderStudentAccountModalContent({
+        loading: false,
+        linked: Boolean(res.linked),
+        username: res.username || '',
+        display_name: res.display_name || '',
+      });
+    } catch (err) {
+      if (activeAccountModalStudentId !== studentId) return;
+      renderStudentAccountModalContent({ loading: false, error: err.message || String(err) });
+    }
+  }
+
+  function buildCounselorProgressHtml(state = appState, progressMap = counselorProgressMap) {
+    const stats = computeStudentProgressStats(state, progressMap);
+    const planner = (state && state.planner) || {};
+    const orderedDays = getOrderedDays(planner.startDay || 'sat', planner.dayCount || 7);
+    const hiddenSet = new Set(Array.isArray(planner.hiddenDays) ? planner.hiddenDays : []);
+    const rowCount = Math.max(1, parseInt(planner.rowCount, 10) || 6);
+    const hasNightRoutine = Boolean(planner.hasNightRoutine);
+    const blocks = Array.isArray(planner.blocks) ? planner.blocks : [];
+
+    const statusLabels = {
+      done: { text: 'انجام شد', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+      partial: { text: 'ناقص', cls: 'bg-amber-100 text-amber-800 border-amber-200' },
+      skipped: { text: 'انجام نشد', cls: 'bg-rose-100 text-rose-800 border-rose-200' },
+      pending: { text: 'در انتظار', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+    };
+
+    const daysHtml = orderedDays.map((d) => {
+      if (hiddenSet.has(d.key)) return '';
+      const dayStats = (stats.byDay && stats.byDay[d.key]) || { total: 0, done: 0 };
+      if (dayStats.total === 0) return '';
+
+      const rowsHtml = [];
+      for (let r = 0; r < rowCount; r++) {
+        const block = blocks[r] || {};
+        const item = block[d.key] || { topic: '', tests: '' };
+        const topic = item.topic !== undefined && item.topic !== null ? String(item.topic).trim() : '';
+        const tests = item.tests !== undefined && item.tests !== null ? String(item.tests).trim() : '';
+        if (!topic && !tests) continue;
+
+        const isNight = Boolean(hasNightRoutine && r === rowCount - 1);
+        const partName = isNight ? 'روتین شبانه' : `پارت ${toPersianDigits(r + 1)}`;
+        const entry = progressMap[getStudentProgressCellKey(d.key, r)] || normalizeStudentProgressEntry({});
+        const st = statusLabels[entry.status] || statusLabels.pending;
+
+        rowsHtml.push(`
+          <div class="p-2.5 bg-white rounded-xl border border-slate-200/80 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-slate-900 truncate">
+                <span class="text-slate-500 font-semibold">${sanitizeHtml(partName)}:</span>
+                ${sanitizeHtml(toPersianDigits(topic || tests))}
+              </div>
+              <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold shrink-0 ${st.cls}">${st.text}</span>
+            </div>
+            ${(entry.actualTests || entry.studyMinutes !== null || entry.studentNote) ? `
+              <div class="text-[11px] text-slate-600 flex flex-wrap gap-x-3 gap-y-0.5 pt-1 border-t border-slate-100">
+                ${entry.actualTests ? `<span><strong>تست انجام‌شده:</strong> ${sanitizeHtml(toPersianDigits(entry.actualTests))}</span>` : ''}
+                ${entry.studyMinutes !== null ? `<span><strong>زمان:</strong> ${toPersianDigits(entry.studyMinutes)} دقیقه</span>` : ''}
+                ${entry.studentNote ? `<span class="basis-full text-indigo-800"><strong>یادداشت دانش‌آموز:</strong> ${sanitizeHtml(toPersianDigits(entry.studentNote))}</span>` : ''}
+              </div>
+            ` : ''}
+          </div>
+        `);
+      }
+
+      return `
+        <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+          <div class="px-3 py-2 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between">
+            <strong class="text-xs text-slate-900">${sanitizeHtml(d.label)}</strong>
+            <span class="text-[11px] font-bold text-slate-600">${toPersianDigits(dayStats.done)} از ${toPersianDigits(dayStats.total)} پارت</span>
+          </div>
+          <div class="p-2 space-y-1.5 bg-slate-50/50">${rowsHtml.join('')}</div>
+        </div>
+      `;
+    }).filter(Boolean).join('');
+
+    const hasAnyRows = Object.keys(progressMap || {}).length > 0;
+    return `
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div class="rounded-xl bg-white border border-slate-200 p-2.5 text-center">
+          <div class="text-[10.5px] text-slate-500 font-bold">تکمیل هفته</div>
+          <div class="text-base font-bold text-emerald-700">${toPersianDigits(stats.percent)}٪</div>
+          <div class="text-[10px] text-slate-400">${toPersianDigits(stats.done)} از ${toPersianDigits(stats.total)}</div>
+        </div>
+        <div class="rounded-xl bg-white border border-slate-200 p-2.5 text-center">
+          <div class="text-[10.5px] text-slate-500 font-bold">ناقص</div>
+          <div class="text-base font-bold text-amber-600">${toPersianDigits(stats.partial)}</div>
+        </div>
+        <div class="rounded-xl bg-white border border-slate-200 p-2.5 text-center">
+          <div class="text-[10.5px] text-slate-500 font-bold">انجام نشده</div>
+          <div class="text-base font-bold text-rose-600">${toPersianDigits(stats.skipped)}</div>
+        </div>
+        <div class="rounded-xl bg-white border border-slate-200 p-2.5 text-center">
+          <div class="text-[10.5px] text-slate-500 font-bold">زمان ثبت‌شده</div>
+          <div class="text-base font-bold text-sky-700">${toPersianDigits(stats.totalMinutes)} <span class="text-[10px] font-normal">دقیقه</span></div>
+        </div>
+      </div>
+      ${daysHtml || '<div class="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-center text-xs text-slate-500">هنوز پارت مطالعاتی فعالی در برنامه وجود ندارد.</div>'}
+      ${hasAnyRows ? `
+        <div class="pt-2 border-t border-slate-200 flex justify-end">
+          <button type="button" id="btn-reset-counselor-week-progress" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold transition cursor-pointer">پاک کردن پیشرفت این هفته</button>
+        </div>
+      ` : ''}
+    `;
+  }
+
+  function renderCounselorProgressModalBody() {
+    const bodyEl = document.getElementById('counselor-progress-modal-body');
+    const titleEl = document.getElementById('counselor-progress-modal-title');
+    if (!bodyEl) return;
+
+    const studentName = getStudentFullName(appState && appState.student) || 'دانش‌آموز';
+    const weekLabel = formatWeekDisplay(appState && appState.student && appState.student.weeksPassed);
+    if (titleEl) {
+      titleEl.textContent = `گزارش پیشرفت: ${studentName} (${weekLabel})`;
+    }
+
+    if (counselorProgressLoading) {
+      bodyEl.innerHTML = `
+        <div class="py-8 text-center space-y-2 text-slate-500">
+          <div class="w-6 h-6 mx-auto rounded-full border-2 border-emerald-600 border-t-transparent animate-spin"></div>
+          <p class="text-xs font-bold">در حال دریافت گزارش پیشرفت...</p>
+        </div>
+      `;
+      return;
+    }
+    bodyEl.innerHTML = buildCounselorProgressHtml(appState, counselorProgressMap);
+  }
+
+  async function fetchActiveStudentProgressForCounselor() {
+    if (isStudentRole() || !activeStudentId || !currentAuthSession) {
+      counselorProgressMap = {};
+      updateActiveStudentBarUI();
+      return counselorProgressMap;
+    }
+    const sb = initSupabaseClient();
+    if (!sb || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      updateActiveStudentBarUI();
+      return counselorProgressMap;
+    }
+
+    const reqSeq = ++counselorProgressFetchSeq;
+    const targetStudentId = activeStudentId;
+    const targetWeekKey = getActiveWeekKey(appState);
+    counselorProgressLoading = true;
+    updateActiveStudentBarUI();
+
+    try {
+      const { data, error } = await sb
+        .from('student_progress')
+        .select('day_key, part_index, status, actual_tests, study_minutes, student_note, updated_at')
+        .eq('student_id', targetStudentId)
+        .eq('week_key', targetWeekKey);
+
+      if (error) throw error;
+      if (reqSeq !== counselorProgressFetchSeq || activeStudentId !== targetStudentId) return counselorProgressMap;
+
+      const nextMap = {};
+      (Array.isArray(data) ? data : []).forEach((row) => {
+        const key = getStudentProgressCellKey(row.day_key, row.part_index);
+        nextMap[key] = normalizeStudentProgressEntry({ ...row, dirty: false });
+      });
+      counselorProgressMap = nextMap;
+      counselorProgressLoadedStudentId = targetStudentId;
+      counselorProgressLoadedWeekKey = targetWeekKey;
+      return counselorProgressMap;
+    } catch (err) {
+      console.warn('[Counselor Progress Fetch]', err);
+      return counselorProgressMap;
+    } finally {
+      if (reqSeq === counselorProgressFetchSeq) {
+        counselorProgressLoading = false;
+        updateActiveStudentBarUI();
+        const modal = document.getElementById('counselor-progress-modal');
+        if (modal && !modal.classList.contains('hidden')) {
+          renderCounselorProgressModalBody();
+        }
+      }
+    }
+  }
+
+  function closeCounselorProgressModal() {
+    const modal = document.getElementById('counselor-progress-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function openCounselorProgressModal() {
+    if (!activeStudentId || isStudentRole()) return;
+    const modal = document.getElementById('counselor-progress-modal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    renderCounselorProgressModalBody();
+    fetchActiveStudentProgressForCounselor();
+  }
+
+  function resetCounselorStudentWeekProgress() {
+    if (!activeStudentId || isStudentRole()) return;
+    const targetStudentId = activeStudentId;
+    const targetWeekKey = getActiveWeekKey(appState);
+    const weekLabel = formatWeekDisplay(appState && appState.student && appState.student.weeksPassed);
+    showConfirmModal({
+      title: `پاک کردن پیشرفت ${weekLabel}`,
+      message: `آیا تمام ثبت‌های پیشرفت دانش‌آموز برای «${weekLabel}» حذف شوند؟`,
+      confirmText: 'بله، پاک شود',
+      cancelText: 'انصراف',
+      type: 'danger',
+      icon: '🧹',
+      onConfirm: async () => {
+        const sb = initSupabaseClient();
+        if (!sb) return;
+        try {
+          const { error } = await sb
+            .from('student_progress')
+            .delete()
+            .eq('student_id', targetStudentId)
+            .eq('week_key', targetWeekKey);
+          if (error) throw error;
+          if (activeStudentId === targetStudentId && getActiveWeekKey(appState) === targetWeekKey) {
+            counselorProgressMap = {};
+            updateActiveStudentBarUI();
+            renderCounselorProgressModalBody();
+          }
+          showToast('پیشرفت ثبت‌شده برای این هفته پاک شد.', 'info');
+        } catch (err) {
+          showToast('خطا در پاکسازی پیشرفت: ' + (err.message || err), 'error');
+        }
+      },
+    });
   }
 
   function setAdminCreatePanelOpen(open, { skipFocus = false } = {}) {
@@ -14912,7 +17001,176 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       if (action === 'open') {
         if (confirmDiscardUnsavedRenameIfNeeded(() => openStudentById(sid))) return;
         openStudentById(sid);
+      } else if (action === 'account') {
+        openStudentAccountModal(sid);
       } else if (action === 'delete') deleteCloudStudent(sid);
+    });
+
+    document.getElementById('btn-counselor-student-account')?.addEventListener('click', () => {
+      if (activeStudentId) openStudentAccountModal(activeStudentId);
+    });
+    document.getElementById('btn-counselor-student-progress')?.addEventListener('click', openCounselorProgressModal);
+    document.getElementById('btn-close-student-account-modal')?.addEventListener('click', closeStudentAccountModal);
+    document.getElementById('student-account-modal')?.addEventListener('click', (e) => {
+      if (e.target && e.target.id === 'student-account-modal') closeStudentAccountModal();
+    });
+    document.getElementById('btn-close-counselor-progress-modal')?.addEventListener('click', closeCounselorProgressModal);
+    document.getElementById('btn-refresh-counselor-progress')?.addEventListener('click', () => fetchActiveStudentProgressForCounselor());
+    document.getElementById('counselor-progress-modal')?.addEventListener('click', (e) => {
+      if (e.target && e.target.id === 'counselor-progress-modal') closeCounselorProgressModal();
+    });
+    document.getElementById('counselor-progress-modal-body')?.addEventListener('click', (e) => {
+      const resetBtn = e.target && typeof e.target.closest === 'function' ? e.target.closest('#btn-reset-counselor-week-progress') : null;
+      if (resetBtn) resetCounselorStudentWeekProgress();
+    });
+
+    document.getElementById('student-account-modal-body')?.addEventListener('click', async (e) => {
+      const target = e.target && typeof e.target.closest === 'function' ? e.target.closest('button') : null;
+      if (!target) return;
+      if (target.id === 'btn-gen-student-pass') {
+        const passInput = document.getElementById('stu-acc-password') || document.getElementById('stu-acc-new-pass');
+        if (passInput) {
+          passInput.value = generateRandomStudentPassword(8);
+          passInput.focus();
+        }
+        return;
+      }
+      if (target.id === 'btn-copy-student-creds' && accountModalLatestCredentials) {
+        const shareText = buildStudentCredentialsShareText(accountModalLatestCredentials.username, accountModalLatestCredentials.password);
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(shareText);
+            showToast('اطلاعات ورود کپی شد.', 'success');
+          }
+        } catch (copyErr) {
+          showToast('کپی خودکار پشتیبانی نشد؛ لطفاً متن را دستی انتخاب کنید.', 'warning');
+        }
+        return;
+      }
+      if (target.id === 'btn-revoke-student-account' && activeAccountModalStudentId) {
+        const targetSid = activeAccountModalStudentId;
+        showConfirmModal({
+          title: 'لغو دسترسی دانش‌آموز',
+          message: 'آیا از لغو دسترسی و حذف حساب ورود این دانش‌آموز اطمینان دارید؟ برنامه مطالعاتی و تاریخچه پیشرفت او حفظ می‌شوند.',
+          confirmText: 'بله، دسترسی لغو شود',
+          cancelText: 'انصراف',
+          type: 'danger',
+          icon: '🔒',
+          onConfirm: async () => {
+            try {
+              await callManageStudentAccounts({ action: 'revoke_account', student_id: targetSid });
+              const idx = studentsListCache.findIndex(s => s.id === targetSid);
+              if (idx >= 0) {
+                studentsListCache[idx] = { ...studentsListCache[idx], student_user_id: null };
+              }
+              renderStudentsModalList();
+              updateActiveStudentBarUI();
+              accountModalLatestCredentials = null;
+              if (activeAccountModalStudentId === targetSid) {
+                renderStudentAccountModalContent({ loading: false, linked: false });
+              }
+              showToast('دسترسی حساب دانش‌آموز لغو شد.', 'info');
+            } catch (err) {
+              showToast('خطا در لغو حساب: ' + (err.message || err), 'error');
+            }
+          },
+        });
+      }
+    });
+
+    document.getElementById('student-account-modal-body')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!activeAccountModalStudentId) return;
+      const targetSid = activeAccountModalStudentId;
+      const form = e.target;
+
+      if (form && form.id === 'form-create-student-account') {
+        const username = (document.getElementById('stu-acc-username')?.value || '').trim().toLowerCase();
+        const password = document.getElementById('stu-acc-password')?.value || '';
+        const submitBtn = document.getElementById('btn-submit-create-stu-acc');
+        if (!/^[a-z0-9._-]{3,50}$/.test(username)) {
+          showToast('نام کاربری باید شامل ۳ تا ۵۰ حرف انگلیسی، عدد یا . _ - باشد.', 'warning');
+          return;
+        }
+        if (password.length < 6) {
+          showToast('رمز عبور باید حداقل ۶ کاراکتر باشد.', 'warning');
+          return;
+        }
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'در حال ساخت...';
+        }
+        try {
+          const stuRow = studentsListCache.find(s => s.id === targetSid);
+          const displayName = (stuRow && stuRow.full_name) || (targetSid === activeStudentId ? getStudentFullName(appState && appState.student) : '') || username;
+          const res = await callManageStudentAccounts({
+            action: 'create_account',
+            student_id: targetSid,
+            username,
+            password,
+            display_name: displayName,
+          });
+          const idx = studentsListCache.findIndex(s => s.id === targetSid);
+          if (idx >= 0) {
+            studentsListCache[idx] = { ...studentsListCache[idx], student_user_id: res.student_user_id || null };
+          }
+          renderStudentsModalList();
+          updateActiveStudentBarUI();
+          accountModalLatestCredentials = { username: res.username || username, password };
+          if (activeAccountModalStudentId === targetSid) {
+            renderStudentAccountModalContent({
+              loading: false,
+              linked: true,
+              username: res.username || username,
+              display_name: res.display_name || displayName,
+            });
+          }
+          showToast('حساب ورود دانش‌آموز با موفقیت ساخته شد.', 'success');
+        } catch (err) {
+          showToast('خطا در ساخت حساب: ' + (err.message || err), 'error');
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'ساخت حساب دانش‌آموز';
+          }
+        }
+        return;
+      }
+
+      if (form && form.id === 'form-reset-student-password') {
+        const newPassword = document.getElementById('stu-acc-new-pass')?.value || '';
+        const submitBtn = document.getElementById('btn-submit-reset-stu-pass');
+        if (newPassword.length < 6) {
+          showToast('رمز عبور جدید باید حداقل ۶ کاراکتر باشد.', 'warning');
+          return;
+        }
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = '...';
+        }
+        try {
+          await callManageStudentAccounts({
+            action: 'reset_password',
+            student_id: targetSid,
+            new_password: newPassword,
+          });
+          const curUsername = document.getElementById('stu-acc-current-username')?.getAttribute('data-username') || '';
+          accountModalLatestCredentials = curUsername ? { username: curUsername, password: newPassword } : null;
+          if (activeAccountModalStudentId === targetSid) {
+            renderStudentAccountModalContent({
+              loading: false,
+              linked: true,
+              username: curUsername,
+            });
+          }
+          showToast('رمز عبور دانش‌آموز تغییر یافت.', 'success');
+        } catch (err) {
+          showToast('خطا در تغییر رمز عبور: ' + (err.message || err), 'error');
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'تغییر رمز';
+          }
+        }
+      }
     });
 
     document.getElementById('btn-admin-counselors')?.addEventListener('click', openAdminCounselorsModal);
@@ -15149,28 +17407,39 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('online', () => {
+        if (isStudentRole()) {
+          if (currentAuthSession && activeStudentId && pendingProgressSync) {
+            flushStudentProgressSync({ silent: true });
+          }
+          updateStudentProgressSyncPill();
+          return;
+        }
         if (currentAuthSession && activeStudentId && pendingCloudSync) {
           flushCloudSync({ silent: true });
         }
         updateActiveStudentBarUI();
       });
       window.addEventListener('offline', () => {
+        if (isStudentRole()) {
+          updateStudentProgressSyncPill();
+          return;
+        }
         updateActiveStudentBarUI();
       });
     }
   }
 
   let isAppStarted = false;
-  function startApplication() {
+  function startApplication({ deferInitialRender = false } = {}) {
     if (!isAppStarted) {
       isAppStarted = true;
-      initApp();
+      initApp({ deferInitialRender });
       bindCloudAndModalEvents();
       initPWA();
     }
   }
 
-  async function loadWorkspaceForCurrentUser(hasPreexistingLocalDraft = null) {
+  async function loadWorkspaceForCurrentUser(preexistingLocalDraft = undefined) {
     if (!currentAuthSession || !currentAuthSession.user) return;
     const uid = currentAuthSession.user.id;
 
@@ -15204,10 +17473,60 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     activeStudentOriginalName = savedActiveId ? savedActiveName : null;
     pendingCloudSync = hadDirtyFlag;
 
-    const savedDraft = loadCurrentFromLocalStorage();
-    const hadRealDraft = hasPreexistingLocalDraft !== null ? Boolean(hasPreexistingLocalDraft) : Boolean(savedDraft);
+    const preloadedDraft = (preexistingLocalDraft && typeof preexistingLocalDraft === 'object') ? preexistingLocalDraft : null;
+    const savedDraft = preloadedDraft || (preexistingLocalDraft === false ? null : loadCurrentFromLocalStorage());
+    const hadRealDraft = preloadedDraft
+      ? true
+      : ((preexistingLocalDraft !== null && preexistingLocalDraft !== undefined)
+          ? Boolean(preexistingLocalDraft)
+          : Boolean(savedDraft));
     let workspaceRendered = false;
     const startupEditVersion = localEditVersion;
+
+    if (isStudentRole()) {
+      setCloudDirtyFlag(false);
+      if (hadRealDraft && savedDraft) {
+        appState = normalizeState(savedDraft);
+        studentHasLinkedPlan = true;
+        studentEmptyNoticeMode = 'none';
+        studentSelectedDayKey = getStudentDefaultDayKey(appState);
+        if (activeStudentId) {
+          loadStudentProgressFromLocal(activeStudentId, getActiveWeekKey(appState));
+        }
+        renderStudentPortal();
+        workspaceRendered = true;
+      } else {
+        studentHasLinkedPlan = false;
+        studentEmptyNoticeMode = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'loading';
+        renderStudentPortal();
+      }
+
+      const list = await fetchStudentsList();
+      if (!currentAuthSession || currentAuthSession.user.id !== uid) return;
+
+      if (list.length > 0) {
+        const opened = await openStudentById(list[0].id, {
+          abortOnLocalEdit: false,
+          skipRenderIfUnchanged: workspaceRendered,
+          silent: true,
+        });
+        if (opened) {
+          workspaceRendered = true;
+        }
+      } else if (lastStudentsFetchSucceeded) {
+        studentHasLinkedPlan = false;
+        studentEmptyNoticeMode = 'unlinked';
+        setActiveStudentTracking(null);
+        try { localStorage.removeItem(getScopedStorageKey(STORAGE_KEY_CURRENT)); } catch (e) {}
+        appState = getInitialState();
+        renderStudentPortal();
+      } else if (!workspaceRendered) {
+        studentHasLinkedPlan = false;
+        studentEmptyNoticeMode = 'offline';
+        renderStudentPortal();
+      }
+      return;
+    }
 
     if (hadRealDraft && savedDraft) {
       appState = normalizeState(savedDraft);
@@ -15224,6 +17543,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (hadRealDraft && pendingCloudSync && activeStudentId) {
       await flushCloudSync({ silent: true });
       await waitForInFlightCloudSync();
+      fetchActiveStudentProgressForCounselor();
       return;
     }
 
@@ -15231,7 +17551,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
       const userEditedDuringStartup = localEditVersion !== startupEditVersion;
       if (!userEditedDuringStartup && (!hadRealDraft || (isOnline && !pendingCloudSync))) {
-        const opened = await openStudentById(activeStudentId, { abortOnLocalEdit: true });
+        const opened = await openStudentById(activeStudentId, {
+          abortOnLocalEdit: true,
+          skipRenderIfUnchanged: workspaceRendered,
+        });
         if (opened) {
           workspaceRendered = true;
         }
@@ -15297,12 +17620,15 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   async function applyAuthenticatedUI(session) {
     currentAuthSession = session || currentAuthSession;
-    const hasPreexistingLocalDraft = Boolean(
-      currentAuthSession && currentAuthSession.user && loadCurrentFromLocalStorage()
-    );
+    const preexistingLocalDraft = (currentAuthSession && currentAuthSession.user)
+      ? (loadCurrentFromLocalStorage() || false)
+      : false;
     if (currentAuthSession && currentAuthSession.user) {
       await loadCurrentUserProfile(currentAuthSession.user);
     }
+    const isStudent = isStudentRole();
+    document.body.classList.toggle('role-student', isStudent);
+    document.body.classList.toggle('student-view-pdf', isStudent && studentPortalViewMode === 'pdf');
     document.body.classList.remove('auth-locked');
     document.body.classList.remove('auth-light');
     const overlay = document.getElementById('auth-login-overlay');
@@ -15313,8 +17639,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     syncAuthColorScheme();
     syncMobileKeyboardState();
 
-    startApplication();
-    await loadWorkspaceForCurrentUser(hasPreexistingLocalDraft);
+    startApplication({ deferInitialRender: true });
+    await loadWorkspaceForCurrentUser(preexistingLocalDraft);
   }
 
   function applyLockedUI() {
@@ -15324,8 +17650,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
     closeStudentsModal();
     closeAdminCounselorsModal();
+    closeStudentAccountModal();
+    closeCounselorProgressModal();
     document.body.classList.add('auth-locked');
-    document.body.classList.remove('mobile-view-editor', 'mobile-view-preview');
+    document.body.classList.remove('mobile-view-editor', 'mobile-view-preview', 'role-student', 'student-view-pdf');
     const overlay = document.getElementById('auth-login-overlay');
     if (overlay) {
       overlay.classList.remove('hidden');
