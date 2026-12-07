@@ -3,8 +3,8 @@
 Architecture reference for agents working in this repository. Read this together with
 `docs/CURRENT_TASK.md` before changing code.
 
-**Current release:** `1.2.10` · **Schema:** `5` · **Service-worker cache:**
-`study-planner-pwa-v1.2.15`.
+**Current release:** `1.2.16` · **Schema:** `5` · **Service-worker cache:**
+`study-planner-pwa-v1.2.16`.
 
 ---
 
@@ -70,9 +70,9 @@ It is not run by npm scripts or CI.
 
 | Path | Role |
 | :--- | :--- |
-| `index.html` | **Main application.** ~699,000 bytes / ~15,517 lines: CSS (8 `@font-face` rules loading
+| `index.html` | **Main application.** ~706,600 bytes / ~15,685 lines: CSS (8 `@font-face` rules loading
    `assets/fonts/*.woff2` instead of base64 payloads), markup, and the entire inline app bundle. |
-| `index-mobile-standalone.html` | **Generated mobile build.** ~2,160,000 bytes / ~15,624 lines, self-contained with
+| `index-mobile-standalone.html` | **Generated mobile build.** ~2,167,800 bytes / ~15,792 lines, self-contained with
    Tailwind/Supabase/icons/fonts/logos/cover embedded from `assets/`. Produced from `index.html` by
    `build-standalone.mjs`; checked in and not regenerated automatically. |
 | `build-standalone.mjs` | Zero-dependency Node generator for the mobile build (inline libraries/icons,
@@ -505,7 +505,7 @@ What the generator does:
 5. Verifies the embedded `<script id="custom-app-bundle">` parses (`new Function`) before
    writing the output. It aborts on a missing or invalid bundle.
 
-At v1.2.10 the checked-in standalone file is byte-identical to the generator output (verified by
+At v1.2.16 the checked-in standalone file is byte-identical to the generator output (verified by
 building to a temporary path and hashing). When a task covers parity:
 
 - Edit `index.html` first, then run `node build-standalone.mjs` to regenerate the standalone
@@ -553,7 +553,7 @@ preview renderers).
 
 ## 12. Function map (quick navigation)
 
-`index.html` (~682 KiB / ~699 KB) and `index-mobile-standalone.html` (~2.06 MiB / ~2.16 MB) are too large to read in
+`index.html` (~690 KiB / ~707 KB) and `index-mobile-standalone.html` (~2.07 MiB / ~2.17 MB) are too large to read in
 full. Use this map to grep for a function name, then read a small line range around the match.
 See `AGENTS.md` → **Large File Protocol**.
 
@@ -622,6 +622,7 @@ explicitly asks for a browser check):
 
 ## 14. Recent release history
 
+- **v1.2.16** (2026-12-07) — release including Tasks 060–064 (sync/overflow/startup/audit bugfixes) and unified `1.2.16` version/cache sync.
 - **v1.2.10** (2026-12-03) — release including Tasks 054–058 (sync/resize/overflow/print bugfixes, stream report matrix & auth CSS consolidation, standalone script-escape fix, SW pre-cache & student field patch optimization) and unified `1.2.10` version/cache sync.
 - **v1.2.1** (2026-12-02) — release including Task 052 autumn cover folio redesign and unified `1.2.1` version/cache sync.
 - **v1.2.0** (2026-12-02) — release including Task 050 audit fixes and unified `1.2.0` version/cache sync.
