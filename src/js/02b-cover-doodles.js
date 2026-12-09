@@ -142,8 +142,11 @@
         '<path d="M12 3v2M9 5h6l1.5 3v8.5L15 19H9l-1.5-2.5V8z"/><path d="M7.5 8h9M7.5 16.5h9M10 19v1.8h4V19"/><path d="M12 10.2c1 1.4 1 2.8 0 3.6-1-.8-1-2.2 0-3.6z"/>',
         // هلال ماه و ستاره
         '<path d="M16.5 15.8A6.8 6.8 0 0 1 9.2 5.5a7.2 7.2 0 1 0 9.3 9.3 6.8 6.8 0 0 1-2 1z"/><path d="M16.5 6.5l.8 1.8 1.8.8-1.8.8-.8 1.8-.8-1.8-1.8-.8 1.8-.8z"/>',
-        // کتاب روی رحل
-        '<path d="M4.5 9.5l7.5 4 7.5-4M6.5 6.5l5.5 3.2 5.5-3.2"/><path d="M7 19l5-5.5 5 5.5"/>',
+        // قرآن روی رحل (ایستاده و بدون کج‌شدگی)
+        {
+          svg: '<path d="M4.5 9.5l7.5 4 7.5-4M6.5 6.5l5.5 3.2 5.5-3.2"/><path d="M7 19l5-5.5 5 5.5"/>',
+          upright: true,
+        },
         // طاق و محراب
         '<path d="M5.5 20V11.5C5.5 7.5 12 4 12 4s6.5 3.5 6.5 7.5V20z"/><path d="M8.5 20v-7.2C8.5 10.2 12 8 12 8s3.5 2.2 3.5 4.8V20"/>',
         // قلم نی خوشنویسی
@@ -154,8 +157,11 @@
         '<circle cx="12" cy="5.5" r="1.4"/><circle cx="16.5" cy="7.5" r="1.4"/><circle cx="18" cy="12" r="1.4"/><circle cx="15.5" cy="16" r="1.4"/><circle cx="8.5" cy="16" r="1.4"/><circle cx="6" cy="12" r="1.4"/><circle cx="7.5" cy="7.5" r="1.4"/><path d="M12 16.5v4M10.5 19.5l1.5 1 1.5-1"/>',
         // شمسه هندسی
         '<circle cx="12" cy="12" r="7.5"/><polygon points="12,5 14,9.5 19,12 14,14.5 12,19 10,14.5 5,12 10,9.5"/>',
-        // کتاب جلددار با ترنج مرکزی
-        '<rect x="6" y="4" width="12" height="16" rx="1.5"/><path d="M9 4v16"/><polygon points="13.5,9.5 15.5,12 13.5,14.5 11.5,12"/>',
+        // قرآن جلددار با ترنج مرکزی (ایستاده و بدون کج‌شدگی)
+        {
+          svg: '<rect x="6" y="4" width="12" height="16" rx="1.5"/><path d="M9 4v16"/><polygon points="13.5,9.5 15.5,12 13.5,14.5 11.5,12"/>',
+          upright: true,
+        },
         // طاق‌نمای هندسی گره‌چینی
         '<polygon points="12,3.5 20.5,12 12,20.5 3.5,12"/><polygon points="12,7.5 16.5,12 12,16.5 7.5,12"/>',
         // مناره و هلال
@@ -369,7 +375,9 @@
     const parts = [];
 
     COVER_DOODLE_SLOTS.forEach((slot, idx) => {
-      const iconBody = icons[idx % icons.length];
+      const iconEntry = icons[idx % icons.length];
+      const iconBody = typeof iconEntry === 'string' ? iconEntry : iconEntry.svg;
+      const rot = (iconEntry && typeof iconEntry === 'object' && iconEntry.upright) ? 0 : slot.rot;
       const xOffsets = [0];
       const yOffsets = [0];
       if (slot.x < margin) xOffsets.push(size);
@@ -382,7 +390,7 @@
           const cx = slot.x + dx;
           const cy = slot.y + dy;
           parts.push(
-            `<g transform="translate(${cx} ${cy}) rotate(${slot.rot}) scale(${slot.scale}) translate(-12 -12)">${iconBody}</g>`
+            `<g transform="translate(${cx} ${cy}) rotate(${rot}) scale(${slot.scale}) translate(-12 -12)">${iconBody}</g>`
           );
         });
       });

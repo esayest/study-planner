@@ -8,7 +8,7 @@
 * **نقش در پروژه:** طراح محصول، معمار سیستم و توسعه‌دهنده ارشد فرانت‌اند (Lead Product Designer & System Architect)
 * **پروفایل گیت‌هاب:** [@esayest](https://github.com/esayest)
 * **مخزن رسمی پروژه:** [github.com/esayest/study-planner](https://github.com/esayest/study-planner)
-* **نسخه جاری سامانه:** `1.3.1`
+* **نسخه جاری سامانه:** `1.3.6`
 * **مجوز نرم‌افزار:** [MIT License](LICENSE)
 
 ---

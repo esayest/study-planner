@@ -273,7 +273,7 @@
           ${gradeSections.map(g => renderStreamGradeEditorTable(streamKey, g.key, g.title, g.badge)).join('')}
         </div>
       `;
-    } else {
+    } else if (activeGrade !== 'classes') {
       const selected = gradeSections.find(g => g.key === activeGrade) || gradeSections[0];
       tablesHtml = renderStreamGradeEditorTable(streamKey, selected.key, selected.title, selected.badge);
     }
@@ -418,7 +418,7 @@
           <div class="flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-indigo-500 shadow-2xs"></span>
             <span class="text-xs font-bold text-slate-800">پیشروی کلاس‌ها و منابع</span>
-            <span class="text-[10.5px] text-slate-500 font-normal">(${toPersianDigits(rows.length)} از ${toPersianDigits(MAX_VIDEO_CLASSES)} ردیف)</span>
+            <span class="text-[10.5px] text-slate-500 font-normal">(${toPersianDigits(rows.length)} از ${toPersianDigits(MAX_VIDEO_CLASSES)})</span>
           </div>
           <button
             type="button"
@@ -431,13 +431,13 @@
         </div>
         <div class="p-2 sm:p-2.5 space-y-2">
           ${rows.length === 0 ? `
-            <div class="text-center text-[11px] font-medium text-slate-500 py-2">هنوز ردیفی ثبت نشده است. با دکمه «افزودن ردیف» شروع کنید.</div>
+            <div class="text-center text-[11px] font-medium text-slate-500 py-2">هنوز کلاسی ثبت نشده است. با دکمه «افزودن ردیف» شروع کنید.</div>
           ` : ''}
           ${rows.map((row, idx) => `
             <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/40 space-y-2">
               <div class="flex items-center justify-between border-b border-slate-200/80 pb-1.5">
-                <span class="text-[11px] font-bold text-slate-600">ردیف ${toPersianDigits(idx + 1)}</span>
-                <button type="button" class="btn-remove-video-class text-rose-600 hover:text-rose-800 text-[11px] font-semibold transition" data-video-class-id="${sanitizeHtml(row.id)}">حذف ردیف</button>
+                <span class="text-[11px] font-bold text-slate-600">شماره ${toPersianDigits(idx + 1)}</span>
+                <button type="button" class="btn-remove-video-class text-rose-600 hover:text-rose-800 text-[11px] font-semibold transition" data-video-class-id="${sanitizeHtml(row.id)}">حذف</button>
               </div>
               <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
                 <div>
@@ -552,6 +552,8 @@
       `;
     }).join('');
 
+    const showVideoClassesEditor = videoClassesEnabled && (activeGrade === 'classes' || activeGrade === 'all');
+
     return `
       <div class="space-y-2 sm:space-y-3">
         <!-- نوار فشرده انتخاب پایه و تنظیمات کارنامه (بهینه‌شده برای موبایل و دسکتاپ) -->
@@ -571,7 +573,7 @@
         ${activeGrade === 'classes' && videoClassesEnabled ? '' : tablesHtml}
 
         <!-- ویرایشگر اختیاری پیشروی کلاس‌ها -->
-        ${renderVideoClassesEditorHtml()}
+        ${showVideoClassesEditor ? renderVideoClassesEditorHtml() : ''}
       </div>
     `;
   }
