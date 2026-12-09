@@ -1,0 +1,741 @@
+/* ==========================================================================
+   جداول ویرایشگر گزارش وضعیت تحصیلی (انسانی، معارف، تجربی، ریاضی و تیزهوشان)
+   ========================================================================== */
+.humanities-editor-table,
+.maaref-editor-table,
+.tajrobi-editor-table,
+.riyazi-editor-table,
+.tizhooshan-editor-table {
+  min-width: calc(96px + var(--report-subject-cols, 11) * 86px) !important;
+  width: 100% !important;
+  table-layout: fixed !important;
+}
+
+.humanities-editor-table.is-farhangian,
+.maaref-editor-table.is-farhangian,
+.tajrobi-editor-table.is-farhangian,
+.riyazi-editor-table.is-farhangian {
+  min-width: 540px !important;
+}
+
+.humanities-editor-table th,
+.humanities-editor-table td,
+.maaref-editor-table th,
+.maaref-editor-table td,
+.tajrobi-editor-table th,
+.tajrobi-editor-table td,
+.riyazi-editor-table th,
+.riyazi-editor-table td,
+.tizhooshan-editor-table th,
+.tizhooshan-editor-table td {
+  vertical-align: middle !important;
+  box-sizing: border-box !important;
+}
+
+.humanities-editor-table th:first-child,
+.humanities-editor-table td:first-child,
+.maaref-editor-table th:first-child,
+.maaref-editor-table td:first-child,
+.tajrobi-editor-table th:first-child,
+.tajrobi-editor-table td:first-child,
+.riyazi-editor-table th:first-child,
+.riyazi-editor-table td:first-child,
+.tizhooshan-editor-table th:first-child,
+.tizhooshan-editor-table td:first-child {
+  width: 96px !important;
+  min-width: 96px !important;
+  max-width: 96px !important;
+}
+
+.humanities-editor-table th:not(:first-child),
+.humanities-editor-table td:not(:first-child),
+.maaref-editor-table th:not(:first-child),
+.maaref-editor-table td:not(:first-child),
+.tajrobi-editor-table th:not(:first-child),
+.tajrobi-editor-table td:not(:first-child),
+.riyazi-editor-table th:not(:first-child),
+.riyazi-editor-table td:not(:first-child),
+.tizhooshan-editor-table th:not(:first-child),
+.tizhooshan-editor-table td:not(:first-child) {
+  min-width: 86px !important;
+  width: calc((100% - 96px) / var(--report-subject-cols, 11)) !important;
+}
+
+.humanities-editor-table.is-farhangian th:not(:first-child),
+.humanities-editor-table.is-farhangian td:not(:first-child),
+.maaref-editor-table.is-farhangian th:not(:first-child),
+.maaref-editor-table.is-farhangian td:not(:first-child),
+.tajrobi-editor-table.is-farhangian th:not(:first-child),
+.tajrobi-editor-table.is-farhangian td:not(:first-child),
+.riyazi-editor-table.is-farhangian th:not(:first-child),
+.riyazi-editor-table.is-farhangian td:not(:first-child) {
+  width: calc((100% - 96px) / 4) !important;
+}
+
+.humanities-progress-input,
+.maaref-progress-input,
+.tajrobi-progress-input,
+.riyazi-progress-input,
+.tizhooshan-progress-input {
+  display: block !important;
+  width: 100% !important;
+  text-align: center !important;
+  min-height: 28px !important;
+  padding: 4px 6px !important;
+  line-height: 1.35 !important;
+  box-sizing: border-box !important;
+  resize: none !important;
+}
+
+
+/* کارت‌های پلنر تحصیلی: بالانس پدینگ عمودی برای سلول‌های جدول هفتگی */
+.planner-card {
+  padding-top: 7px !important;
+  padding-bottom: 5px !important;
+}
+
+/* خط باریک زینتی پایین اختصاصی فقط برای صفحه جلد (صفحه ۱) */
+.page-cover::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: #1e70bf;
+  background: linear-gradient(90deg, #1e70bf, #f59e0b, #1e70bf);
+  opacity: 1;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+  z-index: 50;
+}
+
+.cover-bottom-bar {
+  background: #1e70bf;
+  background: linear-gradient(90deg, #1e70bf, #f59e0b, #1e70bf);
+}
+
+.page-cover.theme-pink .cover-bottom-bar,
+.theme-pink .cover-bottom-bar {
+  background: #fb7185;
+  background: linear-gradient(90deg, #f43f5e, #fb7185, #f472b6);
+}
+
+.page-cover,
+.page-cover.theme-navy,
+.theme-navy .page-cover {
+  background: #0b1a3d;
+  background: linear-gradient(135deg, #020617 0%, #0b1a3d 50%, #1c1236 100%);
+}
+
+.page-cover.theme-pink,
+.theme-pink .page-cover {
+  background: #270c1d;
+  background: linear-gradient(135deg, #270c1d 0%, #3a112a 50%, #1c0614 100%);
+}
+
+.page-cover.theme-pink::after,
+.theme-pink .page-cover::after {
+  background: #fb7185;
+  background: linear-gradient(90deg, #f43f5e, #fb7185, #f472b6);
+}
+
+.page-cover.theme-autumn,
+.theme-autumn .page-cover {
+  background: #efe2c6;
+  color: #3b1d0d;
+}
+
+.page-cover.theme-autumn .cover-bottom-bar,
+.theme-autumn .cover-bottom-bar,
+.page-cover.theme-autumn::after,
+.theme-autumn .page-cover::after {
+  background: #b33b20;
+  background: linear-gradient(90deg, #446282 0%, #b33b20 35%, #c98929 68%, #556b38 100%);
+}
+
+.cover-autumn-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left center;
+  z-index: 0;
+  pointer-events: none;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.cover-autumn-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(270deg, rgba(61, 31, 14, 0.22) 0%, rgba(247, 236, 212, 0.14) 44%, rgba(255, 255, 255, 0) 68%);
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.cover-autumn-folio {
+  position: relative;
+  background-color: #fcf9f2;
+  border: 1px solid rgba(116, 84, 54, 0.34);
+  border-radius: 3px;
+  box-shadow:
+    0 14px 30px -10px rgba(38, 20, 8, 0.28),
+    0 2px 6px rgba(38, 20, 8, 0.10);
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+/* دکمه‌های انتخاب تم رنگی قالب */
+.theme-picker-btn {
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  user-select: none;
+}
+.theme-picker-btn:hover {
+  transform: translateY(-1px);
+}
+.theme-picker-btn:active {
+  transform: translateY(0);
+}
+
+.a4-page:not(.page-cover)::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* انیمیشن پیام‌های اعلان Toast و پاپ‌آپ‌ها */
+@keyframes toastFadeSlideUp {
+  0% { opacity: 0; transform: translateY(12px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-slide-in,
+.toast-animate-in {
+  animation: toastFadeSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+#toast-container {
+  bottom: max(1.25rem, env(safe-area-inset-bottom, 1.25rem));
+}
+@media (min-width: 640px) {
+  #toast-container {
+    bottom: 1.5rem;
+  }
+}
+
+/* نمایش و مخفی‌سازی هشدارهای اسکرول افقی جداول به‌صورت پویا بر اساس سرریز واقعی مدیریت می‌شود */
+
+@keyframes scaleUp {
+  0% { transform: scale(0.94); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.animate-scale-up {
+  animation: scaleUp 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fadeIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+.animate-fade-in {
+  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+input, select, textarea, button {
+  font-family: inherit;
+  touch-action: manipulation;
+}
+
+/* ==========================================================================
+   بهینه‌سازی برای دستگاه‌های تلفن همراه و تبلت (Responsive & Mobile UI)
+   ========================================================================== */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+:root {
+  --app-height: 100dvh;
+  --app-offset-top: 0px;
+}
+
+/* Lock app shell to viewport on screen (supporting dynamic viewport height, iOS -webkit-fill-available & safe areas) */
+html {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100% !important;
+  text-size-adjust: 100% !important;
+}
+
+body {
+  height: 100%;
+  height: 100vh;
+  height: 100svh;
+  height: 100dvh;
+  height: calc(var(--app-height, 100dvh) + var(--app-offset-top, 0px)) !important;
+  max-height: calc(var(--app-height, 100dvh) + var(--app-offset-top, 0px)) !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  position: relative !important;
+}
+
+@supports (-webkit-touch-callout: none) {
+  body {
+    height: -webkit-fill-available;
+    height: calc(var(--app-height, -webkit-fill-available) + var(--app-offset-top, 0px)) !important;
+    max-height: calc(var(--app-height, -webkit-fill-available) + var(--app-offset-top, 0px)) !important;
+  }
+}
+
+#editor-nav-tabs,
+.editor-nav-tabs-container {
+  flex-shrink: 0 !important;
+  min-height: 48px !important;
+  box-sizing: border-box !important;
+}
+
+#editor-content-panel {
+  min-height: 0 !important;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 24px)) !important;
+}
+
+.editor-tab-btn {
+  flex-shrink: 0 !important;
+}
+
+#pdf-preview-scroll,
+#editor-content-panel {
+  -webkit-overflow-scrolling: touch;
+}
+
+#pdf-preview-scroll {
+  scroll-behavior: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  display: block;
+}
+
+#pdf-preview-container {
+  margin: 0 auto 3rem auto;
+  position: relative;
+  flex-shrink: 0;
+  touch-action: pan-x pan-y;
+}
+
+#pdf-pages-wrapper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1122.5px;
+  transform-origin: top left;
+  transition: transform 0.15s ease-out;
+  touch-action: pan-x pan-y;
+}
+
+.page-jump-btn {
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+
+.page-jump-btn:active {
+  transform: scale(0.94);
+  opacity: 0.85;
+}
+
+@media (max-width: 1023px) {
+  body.mobile-view-editor:not(.auth-locked):not(.is-printing) {
+    background-color: #ffffff !important;
+  }
+  input, textarea, select {
+    scroll-margin-block: 16px;
+  }
+  #app-header {
+    background-color: #020617 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    padding-top: max(0.5rem, env(safe-area-inset-top, 0.5rem)) !important;
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0.75rem)) !important;
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0.75rem)) !important;
+  }
+  #header-secondary-actions {
+    display: none !important;
+  }
+  /* هنگام باز شدن کیبورد مجازی، هدر تیره برنامه و سوییچر شناور پایین فضای فرم را نگیرند */
+  body.keyboard-open #app-header,
+  body.keyboard-open #mobile-view-toggle-bar {
+    display: none !important;
+  }
+  body.keyboard-open #main-app-container {
+    padding-top: max(env(safe-area-inset-top, 0px), var(--app-offset-top, 0px)) !important;
+  }
+  body.keyboard-open #editor-scroll-body,
+  body.keyboard-open #editor-content-panel {
+    padding-bottom: 3rem !important;
+  }
+  #main-app-container {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
+  }
+  #editor-panel-wrapper,
+  #preview-panel-wrapper {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
+  }
+  #editor-nav-tabs,
+  .editor-nav-tabs-container {
+    background-color: #f8fafc !important;
+    padding: 0.4375rem 0.625rem !important;
+    min-height: 0 !important;
+  }
+  #editor-scroll-body {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom, 24px)) !important;
+  }
+  #active-student-bar {
+    margin: 0.75rem 1rem 0 1rem !important;
+    padding: 0.5rem 0.75rem !important;
+    border-radius: 0.875rem !important;
+    border: 1px solid #e2e8f0 !important;
+    background-color: #f8fafc !important;
+    flex-shrink: 0 !important;
+  }
+  #editor-content-panel {
+    flex: 0 0 auto !important;
+    min-height: auto !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    overflow-y: visible !important;
+    padding-top: 0.75rem !important;
+    padding-bottom: 0 !important;
+  }
+  #editor-fullscreen-divider,
+  #btn-editor-fullscreen {
+    display: none !important;
+  }
+  #mobile-view-toggle-bar {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: max(0.875rem, env(safe-area-inset-bottom, 0.875rem)) !important;
+    z-index: 40 !important;
+    display: flex !important;
+    justify-content: center !important;
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0.75rem)) !important;
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0.75rem)) !important;
+    pointer-events: none !important;
+  }
+  body.mobile-view-preview #mobile-view-toggle-bar {
+    display: none !important;
+  }
+  #preview-toolbar {
+    bottom: max(0.875rem, env(safe-area-inset-bottom, 0.875rem)) !important;
+  }
+  body:not(.auth-locked):not(.keyboard-open) #toast-container {
+    bottom: calc(4.25rem + env(safe-area-inset-bottom, 0.875rem)) !important;
+  }
+  #pdf-preview-scroll {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: auto !important;
+    padding: 0.75rem 0.5rem calc(6rem + env(safe-area-inset-bottom, 24px)) 0.5rem !important;
+    touch-action: pan-x pan-y;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+  }
+  #pdf-preview-container {
+    margin: 0 auto calc(6rem + env(safe-area-inset-bottom, 24px)) auto !important;
+  }
+  .a4-page {
+    margin-bottom: 1.25rem !important;
+  }
+  .a4-page:last-child {
+    margin-bottom: 0 !important;
+  }
+}
+
+@media (max-width: 639px) {
+  #editor-nav-tabs .editor-tab-btn {
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
+    padding: 7px 6px !important;
+    font-size: 0.72rem !important;
+  }
+}
+
+@media screen and (min-width: 1024px) {
+  #editor-scroll-body {
+    display: contents !important;
+  }
+  #mobile-view-toggle-bar,
+  #mobile-header-menu-wrapper,
+  #btn-mobile-new-plan,
+  #btn-preview-back-editor,
+  #preview-toolbar-editor-divider {
+    display: none !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #app-header {
+    display: none !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #main-app-container {
+    max-width: none !important;
+    width: 100% !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #preview-panel-wrapper {
+    display: none !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-panel-wrapper {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 1 1 100% !important;
+    height: 100% !important;
+    border-left: none !important;
+    box-shadow: none !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-nav-tabs {
+    gap: 0.375rem !important;
+    justify-content: center !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-nav-tabs .editor-tab-btn {
+    flex: 0 1 180px !important;
+    max-width: 200px !important;
+  }
+  /* نوار ذخیره و وضعیت دانش‌آموز در حالت تمام‌صفحه */
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #active-student-bar {
+    padding: 0.5rem 1rem !important;
+    min-height: 48px !important;
+    background-color: #f8fafc !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    box-sizing: border-box !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #active-student-bar .active-student-bar-inner {
+    max-width: 56rem !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #active-student-bar #active-student-name-label {
+    font-size: 0.8125rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #active-student-bar #cloud-sync-dot {
+    width: 0.6875rem !important;
+    height: 0.6875rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #active-student-bar button {
+    padding: 0.375rem 0.875rem !important;
+    font-size: 0.75rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel {
+    padding: 1.5rem 2rem 3rem 2rem !important;
+  }
+  /* شیوه دورگه (Hybrid): تب‌های فرم‌محور دارای عرض مهارشده و ارگونومیک هستند تا روی مانیتورهای عریض کشیده نشوند */
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .editor-form-constrained {
+    max-width: 58rem !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    width: 100% !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .planner-setup-bar {
+    width: fit-content !important;
+    max-width: 100% !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    flex-direction: row !important;
+    align-items: flex-end !important;
+    justify-content: center !important;
+    gap: 0.75rem !important;
+    padding: 0.5rem 0.75rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .planner-settings-grid {
+    grid-template-columns: repeat(3, minmax(6.5rem, 7.5rem)) !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    gap: 0.5rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .planner-setup-meta {
+    flex: 0 0 auto !important;
+    padding: 0 !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .planner-night-toggle-chip {
+    min-height: 30px !important;
+    padding-left: 0.65rem !important;
+    padding-right: 0.65rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-clipboard-bar {
+    max-width: 56rem !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll {
+    max-width: 106rem !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll:has(thead th:nth-child(4):last-child) {
+    max-width: 50rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll:has(thead th:nth-child(5):last-child) {
+    max-width: 64rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll:has(thead th:nth-child(6):last-child) {
+    max-width: 78rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll:has(thead th:nth-child(7):last-child) {
+    max-width: 90rem !important;
+  }
+  /* جداول عریض (برنامه هفتگی و کارنامه دروس) تمام عرض موجود صفحه را اشغال می‌کنند */
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll > table {
+    width: 100% !important;
+    min-width: calc(92px + var(--planner-part-cols, 6) * 156px) !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll > table col:not(:first-child),
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll > table thead th:not(:first-child),
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #planner-editor-table-scroll > table tbody td:not(:first-child) {
+    width: auto !important;
+    min-width: 140px !important;
+    max-width: none !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .report-setup-bar {
+    width: fit-content !important;
+    max-width: 100% !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.75rem !important;
+    padding: 0.4rem 0.65rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .report-grade-tabs {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-humanities-grade-tab,
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-maaref-grade-tab,
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-tajrobi-grade-tab,
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-riyazi-grade-tab,
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .btn-tizhooshan-grade-tab {
+    flex: 0 0 auto !important;
+    min-width: 4.25rem !important;
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .report-setup-meta {
+    flex: 0 0 auto !important;
+    padding: 0 !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.humanities-editor-table),
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.maaref-editor-table),
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.tajrobi-editor-table),
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.riyazi-editor-table),
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.tizhooshan-editor-table) {
+    width: 100% !important;
+    max-width: 88rem !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #editor-content-panel div.overflow-hidden.bg-white:has(> div > table.is-farhangian) {
+    max-width: 48rem !important;
+  }
+}
+
+@media screen and (min-width: 640px) and (max-width: 1023px) {
+  #active-student-bar {
+    margin: 0.875rem 1.25rem 0 1.25rem !important;
+  }
+  .planner-setup-bar,
+  .report-setup-bar {
+    width: 100%;
+    max-width: 36rem;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* ==========================================================================
+   دکمه‌های کپی، جای‌گذاری و انتخاب پارت‌های برنامه هفتگی
+   ========================================================================== */
+.btn-copy-single-part,
+.btn-clear-single-part,
+.btn-paste-part,
+.btn-toggle-select-part,
+.btn-toggle-select-day,
+.btn-toggle-hide-day {
+  display: inline-flex !important;
+  align-items: center !important;
+  line-height: normal !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+}
+
+/* وضعیت روز تعطیل / مخفی‌شده در جدول ویرایشگر برنامه هفتگی */
+.planner-day-row-hidden td {
+  background-color: #f1f5f9 !important;
+  color: #64748b !important;
+}
+.planner-day-row-hidden .day-badge-pill {
+  background-color: #cbd5e1 !important;
+  color: #475569 !important;
+  border-color: #94a3b8 !important;
+  box-shadow: none !important;
+}
+.planner-day-row-hidden .planner-editor-card {
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  opacity: 0.65;
+  transition: opacity 0.2s ease, background-color 0.2s ease;
+}
+.planner-day-row-hidden:hover .planner-editor-card,
+.planner-day-row-hidden .planner-editor-card:focus-within {
+  opacity: 0.95;
+  background-color: #ffffff !important;
+}
+.planner-day-row-hidden .planner-input-topic,
+.planner-day-row-hidden .planner-input-tests {
+  background-color: #f8fafc !important;
+  color: #64748b !important;
+}
+.planner-day-row-hidden .planner-input-topic:focus,
+.planner-day-row-hidden .planner-input-tests:focus {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+.btn-copy-single-part span,
+.btn-clear-single-part span {
+  line-height: normal !important;
+  overflow: visible !important;
+  display: inline-block !important;
+}
+
+.planner-editor-card {
+  width: 100%;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem; /* replaces space-y-1.5 cleanly inside flexbox */
+  box-sizing: border-box;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+

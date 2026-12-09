@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildDist, DIST_DIR, DIST_INDEX_PATH } from './build.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -101,7 +102,7 @@ function sendText(res, statusCode, text, extraHeaders = {}, isHead = false) {
 }
 
 /** Create a zero-dependency static file server for local and offline usage. */
-export function createStaticServer(rootDir = ROOT_DIR) {
+export function createStaticServer(rootDir = DIST_DIR) {
   return http.createServer(async (req, res) => {
     const method = req.method || 'GET';
     const isHead = method === 'HEAD';
@@ -163,9 +164,12 @@ const isEntryPoint = Boolean(
     : resolvedArgv === __filename)
 );
 if (isEntryPoint) {
+  if (!fs.existsSync(DIST_INDEX_PATH)) {
+    buildDist();
+  }
   const port = parsePort(process.argv.slice(2));
   const host = process.env.HOST || '127.0.0.1';
-  const server = createStaticServer(ROOT_DIR);
+  const server = createStaticServer(DIST_DIR);
 
   server.on('error', (err) => {
     console.error(`Failed to start server on http://${host}:${port}:`, err.message);
@@ -175,7 +179,7 @@ if (isEntryPoint) {
   server.listen(port, host, () => {
     const addr = server.address();
     const activePort = typeof addr === 'object' && addr ? addr.port : port;
-    console.log(`Study Planner local server running at http://${host}:${activePort}/`);
+    console.log(`Study Planner local server running at http://${host}:${activePort}/ (serving dist/)`);
   });
 
   const shutdown = () => server.close(() => process.exit(0));

@@ -1,0 +1,540 @@
+
+  const STORAGE_KEY_CURRENT = 'forootan_kia_current_plan';
+  const STORAGE_KEY_MEASURED_HEIGHTS = 'forootan_kia_measured_heights_v3';
+  const STORAGE_KEY_MOBILE_VIEW = 'forootan_kia_mobile_view';
+  const STORAGE_KEY_CORRUPT_BACKUP_PREFIX = 'forootan_kia_corrupt_backup_';
+  const STORAGE_KEY_ACTIVE_STUDENT_PREFIX = 'forootan_kia_active_student_';
+  const STORAGE_KEY_ACTIVE_STUDENT_NAME_PREFIX = 'forootan_kia_active_student_name_';
+  const STORAGE_KEY_ACTIVE_STUDENT_COUNSELOR_PREFIX = 'forootan_kia_active_student_counselor_';
+  const STORAGE_KEY_ACTIVE_STUDENT_UPDATED_AT_PREFIX = 'forootan_kia_active_student_updated_at_';
+  let lastKeepaliveEditVersion = -1;
+  let keepaliveInFlightVersion = -1;
+  let inFlightCloudSyncVersion = -1;
+  let lastSyncedEditVersion = -1;
+  const STORAGE_KEY_PROFILE_PREFIX = 'forootan_kia_profile_';
+  const STORAGE_KEY_DIRTY_CLOUD_PREFIX = 'forootan_kia_dirty_cloud_';
+
+  const SUPABASE_URL = 'https://ovdkgboxpiretvhfeuzq.supabase.co';
+  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_KMo98gJWgfFIyg7ZydErAw_VSmZ2FJr';
+  const SUPABASE_EMAIL_DOMAIN = 'forootan.local';
+  const AUTH_PERSIST_MODE_KEY = 'forootan_auth_persist_mode';
+
+  let supabaseClient = null;
+  let currentAuthSession = null;
+  let currentUserProfile = null;
+  let activeStudentId = null;
+  let activeStudentCounselorId = null;
+  let activeStudentOriginalName = null;
+  let activeStudentUpdatedAt = null;
+  let isSyncConflictModalOpen = false;
+  let studentsListCache = [];
+  let pendingCloudSync = false;
+  let cloudSaveTimeout = null;
+  let isCloudSyncInFlight = false;
+  let cloudSyncInFlightPromise = null;
+  let isCreatingCloudStudent = false;
+  let isOpeningCloudStudent = false;
+  let isDeletingCloudStudent = false;
+  let openStudentRequestSeq = 0;
+  let authTransitionSeq = 0;
+  let isManualLoginInFlight = false;
+  let studentsFetchSeq = 0;
+  let adminCounselorsFetchSeq = 0;
+  let cloudSyncFailed = false;
+  let lastStudentsFetchSucceeded = false;
+  let localEditVersion = 0;
+  let authReadyPromise = Promise.resolve();
+  let isStudentsListLoading = false;
+  let adminCounselorsCache = [];
+  let isAdminCounselorsLoading = false;
+  let adminCounselorsError = '';
+  let isAdminCreatePanelOpen = false;
+
+  async function waitForInFlightCloudSync() {
+    while (cloudSyncInFlightPromise) {
+      try {
+        await cloudSyncInFlightPromise;
+      } catch (e) {}
+    }
+  }
+
+  function getScopedStorageKey(baseKey) {
+    const uid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : '';
+    return uid ? `${baseKey}_${uid}` : baseKey;
+  }
+
+  function getActiveStudentStorageKey() {
+    const uid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : '';
+    return uid ? `${STORAGE_KEY_ACTIVE_STUDENT_PREFIX}${uid}` : '';
+  }
+
+  function getActiveStudentNameStorageKey() {
+    const uid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : '';
+    return uid ? `${STORAGE_KEY_ACTIVE_STUDENT_NAME_PREFIX}${uid}` : '';
+  }
+
+  function persistActiveStudentOriginalName(name) {
+    const key = getActiveStudentNameStorageKey();
+    if (!key) return;
+    try {
+      if (name) {
+        localStorage.setItem(key, name);
+      } else {
+        localStorage.removeItem(key);
+      }
+    } catch (e) {}
+  }
+
+  function getActiveStudentOriginalName() {
+    if (!activeStudentId) return '';
+    if (activeStudentOriginalName) return activeStudentOriginalName;
+    const cachedRow = studentsListCache.find(s => s.id === activeStudentId);
+    return cachedRow && cachedRow.full_name ? cachedRow.full_name : '';
+  }
+
+  function hasActiveStudentNameChanged() {
+    if (!activeStudentId) return false;
+    const originalKey = normalizeStudentNameKey(getActiveStudentOriginalName());
+    const UNNAMED_KEY = normalizeStudentNameKey('دانش‌آموز بدون نام');
+    if (!originalKey || originalKey === UNNAMED_KEY) return false;
+    const liveName = appState && appState.student ? getStudentFullName(appState.student) : '';
+    const effectiveName = liveName || 'دانش‌آموز بدون نام';
+    return normalizeStudentNameKey(effectiveName) !== originalKey;
+  }
+
+  function getDirtyCloudStorageKey() {
+    const uid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : '';
+    return uid ? `${STORAGE_KEY_DIRTY_CLOUD_PREFIX}${uid}` : '';
+  }
+
+  function getActiveStudentCounselorStorageKey() {
+    const uid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : '';
+    return uid ? `${STORAGE_KEY_ACTIVE_STUDENT_COUNSELOR_PREFIX}${uid}` : '';
+  }
+
+  function persistActiveStudentCounselorId(counselorId) {
+    const key = getActiveStudentCounselorStorageKey();
+    if (!key) return;
+    try {
+      if (counselorId) {
+        localStorage.setItem(key, counselorId);
+      } else {
+        localStorage.removeItem(key);
+      }
+    } catch (e) {}
+  }
+
+  function getActiveStudentUpdatedAtStorageKey() {
+    const uid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : '';
+    return uid ? `${STORAGE_KEY_ACTIVE_STUDENT_UPDATED_AT_PREFIX}${uid}` : '';
+  }
+
+  function persistActiveStudentUpdatedAt(updatedAt) {
+    const key = getActiveStudentUpdatedAtStorageKey();
+    if (!key) return;
+    try {
+      if (updatedAt) {
+        localStorage.setItem(key, String(updatedAt));
+      } else {
+        localStorage.removeItem(key);
+      }
+    } catch (e) {}
+  }
+
+  function isRemoteTimestampNewer(remoteIso, localBaseIso) {
+    if (!remoteIso || !localBaseIso) return false;
+    const remoteMs = Date.parse(remoteIso);
+    const localMs = Date.parse(localBaseIso);
+    if (!Number.isFinite(remoteMs) || !Number.isFinite(localMs)) return false;
+    return (remoteMs - localMs) > 1000;
+  }
+
+  function formatConflictTimestamp(isoStr) {
+    if (!isoStr) return 'نامشخص';
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return 'نامشخص';
+    try {
+      return new Intl.DateTimeFormat('fa-IR', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      }).format(d);
+    } catch (e) {
+      return toPersianDigits(d.toLocaleString());
+    }
+  }
+
+  function setActiveStudentTracking(studentId, counselorId = null, originalName = null, updatedAt = null) {
+    activeStudentId = studentId || null;
+    lastKeepaliveEditVersion = -1;
+    keepaliveInFlightVersion = -1;
+    inFlightCloudSyncVersion = -1;
+    lastSyncedEditVersion = -1;
+    if (activeStudentId) {
+      const cachedRow = studentsListCache.find(s => s.id === activeStudentId);
+      activeStudentCounselorId = counselorId || (cachedRow && cachedRow.counselor_id) || (currentUserProfile ? currentUserProfile.id : null);
+      activeStudentOriginalName = String(
+        originalName || (cachedRow && cachedRow.full_name) || ''
+      ).trim() || null;
+      activeStudentUpdatedAt = String(
+        updatedAt || (cachedRow && cachedRow.updated_at) || ''
+      ).trim() || null;
+    } else {
+      activeStudentCounselorId = null;
+      activeStudentOriginalName = null;
+      activeStudentUpdatedAt = null;
+    }
+    persistActiveStudentCounselorId(activeStudentCounselorId);
+    persistActiveStudentOriginalName(activeStudentOriginalName);
+    persistActiveStudentUpdatedAt(activeStudentUpdatedAt);
+    const key = getActiveStudentStorageKey();
+    if (key) {
+      try {
+        if (activeStudentId) {
+          localStorage.setItem(key, activeStudentId);
+        } else {
+          localStorage.removeItem(key);
+        }
+      } catch (e) {}
+    }
+    if (!activeStudentId) {
+      setCloudDirtyFlag(false);
+    }
+    updateActiveStudentBarUI();
+  }
+
+  function setCloudDirtyFlag(dirty) {
+    pendingCloudSync = Boolean(dirty);
+    if (!pendingCloudSync) {
+      cloudSyncFailed = false;
+    }
+    const key = getDirtyCloudStorageKey();
+    if (key) {
+      try {
+        if (pendingCloudSync) {
+          localStorage.setItem(key, '1');
+        } else {
+          localStorage.removeItem(key);
+        }
+      } catch (e) {}
+    }
+    updateActiveStudentBarUI();
+  }
+
+  let corruptStorageBackupInfo = null;
+  let lastQuotaWarningTime = 0;
+
+  function pruneStorageBackups(keepCount = 2) {
+    try {
+      const backupKeys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(STORAGE_KEY_CORRUPT_BACKUP_PREFIX)) {
+          backupKeys.push(k);
+        }
+      }
+      if (backupKeys.length > keepCount) {
+        backupKeys.sort();
+        const toRemove = backupKeys.slice(0, backupKeys.length - keepCount);
+        toRemove.forEach(k => {
+          try { localStorage.removeItem(k); } catch (e) {}
+        });
+      }
+    } catch (e) {}
+  }
+
+  function saveCurrentToLocalStorage(state) {
+    if (!state) return false;
+    const targetKey = getScopedStorageKey(STORAGE_KEY_CURRENT);
+    try {
+      if (state.meta) {
+        state.meta.updatedAt = new Date().toISOString();
+      }
+      const serialized = JSON.stringify(state);
+      localStorage.setItem(targetKey, serialized);
+      return true;
+    } catch (err) {
+      console.warn('خطا در ذخیره‌سازی اولیه محلی:', err);
+      // تلاش اول برای جبران خطا: پاکسازی کش موقت ارتفاع‌ها و کاهش بکاپ‌های قدیمی
+      try {
+        localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS);
+        pruneStorageBackups(1);
+        const serialized = JSON.stringify(state);
+        localStorage.setItem(targetKey, serialized);
+        console.info('پس از آزادسازی حافظه کش موقت، ذخیره‌سازی محلی با موفقیت انجام شد.');
+        return true;
+      } catch (retryErr) {
+        console.error('خطای بحرانی پر شدن حافظه محلی (Quota Exceeded):', retryErr);
+        const now = Date.now();
+        if (now - lastQuotaWarningTime > 15000) {
+          lastQuotaWarningTime = now;
+          if (typeof showToast === 'function') {
+            showToast('خطای ذخیره‌سازی: حافظه محلی مرورگر پر است! لطفاً از بخش «خروجی JSON» برنامه را ذخیره کنید.', 'error');
+          }
+        }
+        return false;
+      }
+    }
+  }
+
+  let saveStorageTimeout = null;
+
+  function cancelPendingSave() {
+    if (saveStorageTimeout) {
+      clearTimeout(saveStorageTimeout);
+      saveStorageTimeout = null;
+    }
+    if (cloudSaveTimeout) {
+      clearTimeout(cloudSaveTimeout);
+      cloudSaveTimeout = null;
+    }
+  }
+
+  function debouncedSaveToLocalStorage(state, delay = 400) {
+    localEditVersion++;
+    if (saveStorageTimeout) {
+      clearTimeout(saveStorageTimeout);
+    }
+    saveStorageTimeout = setTimeout(() => {
+      saveStorageTimeout = null;
+      saveCurrentToLocalStorage(appState);
+    }, delay);
+
+    if (activeStudentId && currentAuthSession) {
+      cloudSyncFailed = false;
+      setCloudDirtyFlag(true);
+      if (cloudSaveTimeout) {
+        clearTimeout(cloudSaveTimeout);
+        cloudSaveTimeout = null;
+      }
+      // اگر نام دانش‌آموز تغییر کرده باشد، flush ابری زمان‌بندی نمی‌شود تا پرونده اصلی بازنویسی نشود
+      if (!hasActiveStudentNameChanged()) {
+        cloudSaveTimeout = setTimeout(() => {
+          cloudSaveTimeout = null;
+          flushCloudSync({ silent: true });
+        }, 1200);
+      }
+    } else {
+      updateActiveStudentBarUI();
+    }
+  }
+
+  function flushCloudSyncKeepalive() {
+    if (!activeStudentId || !pendingCloudSync || !currentAuthSession || !currentAuthSession.access_token) {
+      return { sent: false, reason: 'none' };
+    }
+    if (hasActiveStudentNameChanged()) {
+      return { sent: false, reason: 'nameChanged' };
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { sent: false, reason: 'offline' };
+    }
+    if (lastSyncedEditVersion === localEditVersion) {
+      return { sent: true, reason: 'alreadySynced' };
+    }
+    if (lastKeepaliveEditVersion === localEditVersion) {
+      return { sent: true, reason: 'alreadySent' };
+    }
+    if (isCloudSyncInFlight && inFlightCloudSyncVersion === localEditVersion) {
+      return { sent: false, reason: 'inFlight' };
+    }
+
+    try {
+      const syncStudentId = activeStudentId;
+      const syncVersion = localEditVersion;
+      const payload = buildStudentRowPayload(appState);
+      const ownerId = activeStudentCounselorId || (currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null);
+      const dupStudent = findDuplicateStudentByName(payload.full_name, { excludeStudentId: syncStudentId, counselorId: ownerId });
+      if (dupStudent) {
+        return { sent: false, reason: 'duplicateName' };
+      }
+
+      const expectedUpdatedAt = activeStudentUpdatedAt;
+      payload.updated_at = new Date().toISOString();
+      const bodyStr = JSON.stringify(payload);
+      const byteLen = typeof TextEncoder !== 'undefined'
+        ? new TextEncoder().encode(bodyStr).length
+        : bodyStr.length * 2;
+      if (byteLen > 60000) {
+        return { sent: false, reason: 'tooLarge' };
+      }
+
+      const conflictFilter = expectedUpdatedAt ? `&updated_at=eq.${encodeURIComponent(expectedUpdatedAt)}` : '';
+      const url = `${SUPABASE_URL}/rest/v1/students?id=eq.${encodeURIComponent(syncStudentId)}${conflictFilter}&select=id,full_name,updated_at`;
+      const fetchPromise = fetch(url, {
+        method: 'PATCH',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_PUBLISHABLE_KEY,
+          'Authorization': `Bearer ${currentAuthSession.access_token}`,
+          'Prefer': 'return=representation',
+        },
+        body: bodyStr,
+      });
+
+      const previousInFlightPromise = cloudSyncInFlightPromise;
+      lastKeepaliveEditVersion = syncVersion;
+      keepaliveInFlightVersion = syncVersion;
+      isCloudSyncInFlight = true;
+      inFlightCloudSyncVersion = syncVersion;
+      updateActiveStudentBarUI();
+
+      let needsRetry = false;
+      const scheduleRetryIfVisible = () => {
+        if (lastKeepaliveEditVersion === syncVersion) {
+          lastKeepaliveEditVersion = -1;
+        }
+        if (
+          activeStudentId === syncStudentId &&
+          pendingCloudSync &&
+          !isCloudSyncInFlight &&
+          !cloudSaveTimeout &&
+          !hasActiveStudentNameChanged() &&
+          typeof document !== 'undefined' &&
+          document.visibilityState === 'visible' &&
+          !(typeof navigator !== 'undefined' && navigator.onLine === false)
+        ) {
+          cloudSaveTimeout = setTimeout(() => {
+            cloudSaveTimeout = null;
+            flushCloudSync({ silent: true });
+          }, 400);
+        }
+      };
+
+      const keepalivePromise = fetchPromise.then(async (res) => {
+        if (keepaliveInFlightVersion === syncVersion) {
+          keepaliveInFlightVersion = -1;
+        }
+        if (res && res.ok) {
+          const rows = await res.json().catch(() => null);
+          if (Array.isArray(rows) && rows.length > 0) {
+            const updatedRow = rows[0];
+            if (syncVersion >= lastSyncedEditVersion) {
+              const idx = studentsListCache.findIndex(item => item.id === syncStudentId);
+              if (idx >= 0) {
+                studentsListCache[idx] = {
+                  ...studentsListCache[idx],
+                  full_name: updatedRow.full_name || payload.full_name,
+                  field_of_study: payload.field_of_study,
+                  weeks_passed: payload.weeks_passed,
+                  school_name: payload.school_name,
+                  updated_at: updatedRow.updated_at || payload.updated_at,
+                };
+              }
+              if (activeStudentId === syncStudentId && (updatedRow.full_name || payload.full_name)) {
+                activeStudentOriginalName = updatedRow.full_name || payload.full_name;
+                persistActiveStudentOriginalName(activeStudentOriginalName);
+              }
+              if (activeStudentId === syncStudentId && (updatedRow.updated_at || payload.updated_at)) {
+                activeStudentUpdatedAt = updatedRow.updated_at || payload.updated_at;
+                persistActiveStudentUpdatedAt(activeStudentUpdatedAt);
+              }
+            }
+            if (activeStudentId === syncStudentId) {
+              lastSyncedEditVersion = Math.max(lastSyncedEditVersion, syncVersion);
+              if (localEditVersion === syncVersion || lastSyncedEditVersion >= localEditVersion) {
+                setCloudDirtyFlag(false);
+              }
+            }
+            return { ok: true, data: updatedRow };
+          }
+        }
+        if (lastKeepaliveEditVersion === syncVersion) {
+          lastKeepaliveEditVersion = -1;
+        }
+        needsRetry = true;
+        return { ok: false };
+      }).catch(() => {
+        if (keepaliveInFlightVersion === syncVersion) {
+          keepaliveInFlightVersion = -1;
+        }
+        if (lastKeepaliveEditVersion === syncVersion) {
+          lastKeepaliveEditVersion = -1;
+        }
+        needsRetry = true;
+        return { ok: false };
+      });
+
+      const trackedInFlightPromise = previousInFlightPromise
+        ? Promise.allSettled([previousInFlightPromise, keepalivePromise])
+        : keepalivePromise;
+      cloudSyncInFlightPromise = trackedInFlightPromise;
+      trackedInFlightPromise.finally(() => {
+        if (cloudSyncInFlightPromise === trackedInFlightPromise) {
+          isCloudSyncInFlight = false;
+          cloudSyncInFlightPromise = null;
+          inFlightCloudSyncVersion = -1;
+          updateActiveStudentBarUI();
+        }
+        if (needsRetry) {
+          scheduleRetryIfVisible();
+        }
+      });
+
+      return { sent: true, reason: 'dispatched' };
+    } catch (err) {
+      console.warn('[Keepalive Cloud Sync]', err);
+      return { sent: false, reason: 'error' };
+    }
+  }
+
+  function flushPendingSave({ forUnload = false } = {}) {
+    cancelPendingSave();
+    saveCurrentToLocalStorage(appState);
+    if (activeStudentId && pendingCloudSync && currentAuthSession) {
+      if (forUnload) {
+        const res = flushCloudSyncKeepalive();
+        if (!res.sent && res.reason === 'tooLarge') {
+          flushCloudSync({ silent: true });
+        }
+        return res;
+      }
+      flushCloudSync({ silent: true });
+    }
+    return { sent: false, reason: 'none' };
+  }
+
+  function loadCurrentFromLocalStorage() {
+    try {
+      const targetKey = getScopedStorageKey(STORAGE_KEY_CURRENT);
+      const raw = localStorage.getItem(targetKey);
+      if (!raw || !raw.trim()) return null;
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          corruptStorageBackupInfo = null;
+          return parsed;
+        }
+        throw new Error('محتوای ذخیره‌شده شیء معتبر برنامه نیست.');
+      } catch (parseErr) {
+        if (corruptStorageBackupInfo && corruptStorageBackupInfo.rawString === raw) {
+          return null;
+        }
+        // داده‌ها آسیب‌دیده‌اند - پشتیبان‌گیری اضطراری فوری
+        pruneStorageBackups(2);
+        const timestamp = Date.now();
+        const backupKey = STORAGE_KEY_CORRUPT_BACKUP_PREFIX + timestamp;
+        try {
+          localStorage.setItem(backupKey, raw);
+        } catch (backupErr) {
+          console.warn('امکان ثبت نسخه پشتیبان در localStorage نبود:', backupErr);
+        }
+        corruptStorageBackupInfo = {
+          backupKey,
+          rawString: raw,
+          errorMessage: parseErr.message,
+          timestamp: new Date().toISOString()
+        };
+        console.error('داده‌های آسیب‌دیده شناسایی شدند و پشتیبان اضطراری ایجاد شد:', corruptStorageBackupInfo);
+        return null;
+      }
+    } catch (err) {
+      console.warn('خطا در دسترسی به localStorage:', err);
+      return null;
+    }
+  }
+

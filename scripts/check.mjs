@@ -3,14 +3,15 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { buildIndexHtmlString, DIST_INDEX_PATH, listOrderedFiles } from './build.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 
 const JSON_FILES = ['package.json', 'manifest.json'];
-const JS_FILES = ['sw.js', 'scripts/serve.mjs', 'scripts/check.mjs'];
-const HTML_FILE = 'index.html';
+const JS_FILES = ['sw.js', 'scripts/serve.mjs', 'scripts/build.mjs', 'scripts/build-standalone.mjs', 'scripts/check.mjs'];
+const HTML_LABEL = 'dist/index.html';
 const APP_BUNDLE_ID = 'custom-app-bundle';
 const ALLOWED_SCRIPT_TYPES = new Set(['', 'text/javascript', 'application/javascript']);
 
@@ -93,12 +94,10 @@ function getErrorLine(err) {
   return match ? Number(match[1]) : null;
 }
 
-function checkInlineScripts() {
-  let html;
-  try {
-    html = readText(HTML_FILE);
-  } catch (err) {
-    reportFail(HTML_FILE, err.message);
+function checkInlineScripts(htmlSource) {
+  const html = htmlSource;
+  if (typeof html !== 'string' || !html) {
+    reportFail(HTML_LABEL, 'compiled HTML is empty');
     return;
   }
 
@@ -130,7 +129,7 @@ function checkInlineScripts() {
     const lineOffset = countLineBreaks(html, bodyStart);
 
     try {
-      new vm.Script(code, { filename: HTML_FILE, lineOffset });
+      new vm.Script(code, { filename: HTML_LABEL, lineOffset });
     } catch (err) {
       const line = getErrorLine(err);
       const location = line ? `near line ${line}` : `inline script #${checkedCount}`;
@@ -139,27 +138,59 @@ function checkInlineScripts() {
   }
 
   if (!appBundleFound) {
-    reportFail(HTML_FILE, `inline script id="${APP_BUNDLE_ID}" was not found`);
+    reportFail(HTML_LABEL, `inline script id="${APP_BUNDLE_ID}" was not found`);
     return;
   }
 
   if (!appBundleNonEmpty) {
-    reportFail(HTML_FILE, `inline script id="${APP_BUNDLE_ID}" is empty`);
+    reportFail(HTML_LABEL, `inline script id="${APP_BUNDLE_ID}" is empty`);
     return;
   }
 
   if (inlineErrors.length > 0) {
-    reportFail(HTML_FILE, inlineErrors.join('; '));
+    reportFail(HTML_LABEL, inlineErrors.join('; '));
     return;
   }
 
   const scriptLabel = checkedCount === 1 ? 'inline script' : 'inline scripts';
-  reportPass(`${HTML_FILE} (${checkedCount} ${scriptLabel} checked, ${APP_BUNDLE_ID} present)`);
+  reportPass(`${HTML_LABEL} (${checkedCount} ${scriptLabel} checked, ${APP_BUNDLE_ID} present)`);
+}
+
+function checkSourceModulesAndBuild() {
+  const srcJsDir = path.join(ROOT_DIR, 'src', 'js');
+  if (!fs.existsSync(srcJsDir)) {
+    reportFail('src/js', 'directory not found');
+    return null;
+  }
+
+  const jsModules = listOrderedFiles(srcJsDir, '.js');
+  for (const mod of jsModules) {
+    checkJsSyntax(path.join('src', 'js', mod));
+  }
+
+  try {
+    const { html, styleFiles, jsFiles } = buildIndexHtmlString();
+    if (fs.existsSync(DIST_INDEX_PATH)) {
+      const existing = fs.readFileSync(DIST_INDEX_PATH, 'utf8').replace(/\r\n/g, '\n');
+      if (existing !== html) {
+        reportFail('src -> dist/index.html sync', 'dist/index.html is out of sync with src/; run "npm run build"');
+      } else {
+        reportPass(`src -> dist/index.html sync (${styleFiles.length} CSS, ${jsFiles.length} JS modules)`);
+      }
+    } else {
+      reportPass(`src build check (${styleFiles.length} CSS, ${jsFiles.length} JS modules; run "npm run build" to populate dist/)`);
+    }
+    return html;
+  } catch (err) {
+    reportFail('src -> dist/index.html build', err.message);
+    return null;
+  }
 }
 
 for (const file of JSON_FILES) checkJson(file);
 for (const file of JS_FILES) checkJsSyntax(file);
-checkInlineScripts();
+const compiledHtml = checkSourceModulesAndBuild();
+if (compiledHtml) checkInlineScripts(compiledHtml);
 
 if (failureCount === 0) {
   console.log('\nPASS all checks');

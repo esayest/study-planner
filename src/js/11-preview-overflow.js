@@ -1,0 +1,743 @@
+  // ===============================================================
+  // ۶. رندر پیش‌نمایش ۴ صفحه A4
+  // ===============================================================
+  function getDayContentSignature(dKey, planner) {
+    if (!planner || !planner.blocks) return '';
+    const parts = [];
+    const count = planner.rowCount || 6;
+    for (let r = 0; r < count; r++) {
+      const item = (planner.blocks[r] && planner.blocks[r][dKey]) || {};
+      const topicStr = (item.topic !== undefined && item.topic !== null) ? String(item.topic) : '';
+      const testsStr = (item.tests !== undefined && item.tests !== null) ? String(item.tests) : '';
+      parts.push(`${topicStr}\x00${testsStr}`);
+    }
+    return `${count}|${planner.hasNightRoutine ? 1 : 0}|${parts.join('\x01')}`;
+  }
+
+  let isAdjustingPlannerDom = false;
+  let measuredPlannerBodyBudget = 684;
+  let lastMeasuredPlannerHeaderH = 0;
+
+  function resetPlannerBudgets() {
+    measuredPlannerBodyBudget = 684;
+    lastMeasuredPlannerHeaderH = 0;
+  }
+  function checkAndFixPlannerDomOverflow(pass = 0, accumulatedSplits = null, budgetOverride = null) {
+    if (isAdjustingPlannerDom) return false;
+    if (typeof document === 'undefined') return false;
+    const container = document.getElementById('pdf-pages-wrapper');
+    if (!container || typeof container.querySelectorAll !== 'function') return false;
+
+    const plannerPages = Array.from(container.querySelectorAll('.page-planner'));
+    if (!plannerPages.length) return false;
+
+    // در صورتی که پنل پیش‌نمایش در صفحه مخفی باشد (مثلاً نمای ویرایشگر در موبایل)، اندازه‌گیری متوقف می‌شود
+    const previewWrapper = document.getElementById('preview-panel-wrapper');
+    if (previewWrapper && (previewWrapper.offsetParent === null || previewWrapper.style.display === 'none')) {
+      return false;
+    }
+    if (plannerPages[0].offsetHeight === 0) return false;
+
+    if (pass === 0 && typeof budgetOverride !== 'number') {
+      const firstWrapper = plannerPages[0].querySelector('.planner-table-wrapper');
+      const firstHeader = firstWrapper && firstWrapper.previousElementSibling;
+      const firstHeaderH = firstHeader ? (firstHeader.offsetHeight || 0) : 0;
+      if (firstHeaderH > 0 && lastMeasuredPlannerHeaderH > 0 && firstHeaderH < lastMeasuredPlannerHeaderH - 4) {
+        measuredPlannerBodyBudget = 684;
+        lastMeasuredPlannerHeaderH = firstHeaderH;
+      }
+    }
+
+    const rowCount = (appState.planner && appState.planner.rowCount) || 6;
+    if (!cachedMeasuredHeights[rowCount]) {
+      cachedMeasuredHeights[rowCount] = {};
+    }
+
+    let effectiveBodyBudget = (typeof budgetOverride === 'number' && budgetOverride > 0)
+      ? budgetOverride
+      : measuredPlannerBodyBudget;
+    let anyMeasurementChanged = false;
+    let anyOverflowDetected = false;
+    const splitBeforeDays = new Set(accumulatedSplits || []);
+    const overflowingPagesInfo = [];
+
+    // ۱. اندازه‌گیری دقیق ارتفاع تمام سطرها مستقیماً بر اساس رندر واقعی مرورگر و ثبت در کش (بدون حدس و دستکاری با perRowInc)
+    plannerPages.forEach((page, pageIndex) => {
+      const rows = page.querySelectorAll('tbody tr[data-day]');
+      rows.forEach(tr => {
+        const dKey = tr.getAttribute('data-day');
+        const rawOffsetH = tr.offsetHeight || 0;
+        // اگر سطر هنوز رندر نشده باشد (ارتفاع ۰)، از ثبت مقدار نامعتبر خودداری می‌شود
+        if (rawOffsetH <= 0) return;
+
+        const domH = Math.max(88, Math.ceil(rawOffsetH));
+        if (dKey && domH > 0) {
+          const sig = getDayContentSignature(dKey, appState.planner);
+          const oldEntry = cachedMeasuredHeights[rowCount][dKey];
+          const oldH = (oldEntry && typeof oldEntry === 'object') ? oldEntry.height : (typeof oldEntry === 'number' ? oldEntry : 0);
+          const oldSig = oldEntry && oldEntry.sig;
+          if (oldSig !== sig || Math.abs(domH - oldH) >= 2) {
+            cachedMeasuredHeights[rowCount][dKey] = { sig, height: domH };
+            anyMeasurementChanged = true;
+          }
+        }
+      });
+
+      // بررسی سرریز صفحه چندسطری: در صورتی که صفحه بیش از ۱ سطر داشته باشد و سرریز رخ دهد، سطر آخر به صفحه بعد منتقل می‌شود
+      const pageRows = Array.from(page.querySelectorAll('tbody tr[data-day]'));
+      if (pageRows.length > 1) {
+        const tbody = page.querySelector('tbody');
+        const tbodyH = tbody ? Math.max(tbody.offsetHeight || 0, tbody.scrollHeight || 0) : 0;
+        const tableWrapper = page.querySelector('.planner-table-wrapper');
+        const tableWrapperH = tableWrapper ? Math.max(tableWrapper.offsetHeight || 0, tableWrapper.scrollHeight || 0) : 0;
+
+        if (page.scrollHeight > 797 || tbodyH > 684 || tableWrapperH > 720) {
+          anyOverflowDetected = true;
+          if (tbodyH > 0) {
+            let tightenedBudget = effectiveBodyBudget;
+            if (page.scrollHeight > 797) {
+              tightenedBudget = Math.min(tightenedBudget, Math.max(200, tbodyH - (page.scrollHeight - 794) - 4));
+            }
+            if (tableWrapperH > 720) {
+              tightenedBudget = Math.min(tightenedBudget, Math.max(200, tbodyH - (tableWrapperH - 720) - 4));
+            }
+            if (tbodyH > 684) {
+              tightenedBudget = Math.min(tightenedBudget, 684);
+            }
+            effectiveBodyBudget = Math.max(200, tightenedBudget);
+            measuredPlannerBodyBudget = Math.min(measuredPlannerBodyBudget, effectiveBodyBudget);
+            const headerEl = tableWrapper && tableWrapper.previousElementSibling;
+            const headerH = headerEl ? (headerEl.offsetHeight || 0) : 0;
+            if (headerH > 0) {
+              lastMeasuredPlannerHeaderH = Math.max(lastMeasuredPlannerHeaderH, headerH);
+            }
+          }
+          const lastTr = pageRows[pageRows.length - 1];
+          const lastDayKey = lastTr.getAttribute('data-day');
+          if (lastDayKey) {
+            overflowingPagesInfo.push({
+              pageIndex,
+              currentKeys: pageRows.map(tr => tr.getAttribute('data-day')).filter(Boolean),
+              lastDayKey,
+            });
+          }
+        }
+      }
+    });
+
+    // ۲. بررسی بازگرداندن روز بعدی به صفحه جاری (Pull-Back) در صورت وجود فضای خالی واقعی در پایین صفحه
+    let canPullBackAnyDay = false;
+    const pullBackBudget = Math.min(676, effectiveBodyBudget - 8);
+    if (!anyOverflowDetected && plannerPages.length > 1 && pullBackBudget > 0) {
+      for (let i = 0; i < plannerPages.length - 1; i++) {
+        const pCurrent = plannerPages[i];
+        const pNext = plannerPages[i + 1];
+        const nextFirstRow = pNext.querySelector('tbody tr[data-day]');
+        if (!nextFirstRow) continue;
+        const nextDayKey = nextFirstRow.getAttribute('data-day');
+        if (nextDayKey && splitBeforeDays.has(nextDayKey)) continue;
+        const nextRowH = nextFirstRow.offsetHeight || 0;
+        if (nextRowH <= 0) continue;
+
+        const currentTbody = pCurrent.querySelector('tbody');
+        const currentTbodyH = currentTbody ? currentTbody.offsetHeight : 0;
+        if (currentTbodyH <= 0) continue;
+
+        const currentRows = pCurrent.querySelectorAll('tbody tr[data-day]');
+        // سقف ارتفاع مفید سطرهای جدول بر اساس ظرفیت واقعی صفحه و حداکثر ۷ روز در هر صفحه
+        if (currentRows.length < 7 && currentTbodyH + nextRowH <= pullBackBudget) {
+          canPullBackAnyDay = true;
+          break;
+        }
+      }
+    }
+
+    if (anyMeasurementChanged || anyOverflowDetected || splitBeforeDays.size > 0 || canPullBackAnyDay) {
+      try {
+        localStorage.setItem(STORAGE_KEY_MEASURED_HEIGHTS, JSON.stringify(cachedMeasuredHeights));
+      } catch (e) {}
+
+      const startDayKey = (appState.planner && appState.planner.startDay) || 'sat';
+      const dayCount = (appState.planner && appState.planner.dayCount) || 7;
+      const orderedDays = getOrderedDays(startDayKey, dayCount);
+      const hiddenDays = Array.isArray(appState.planner && appState.planner.hiddenDays) ? appState.planner.hiddenDays : [];
+      const visibleDays = orderedDays.filter(d => !hiddenDays.includes(d.key));
+      const daysToRender = visibleDays.length > 0 ? visibleDays : orderedDays;
+      let partitions = partitionPlannerDays(
+        daysToRender,
+        appState.planner,
+        rowCount,
+        splitBeforeDays.size > 0 ? splitBeforeDays : null,
+        effectiveBodyBudget
+      );
+
+      if (overflowingPagesInfo.length > 0) {
+        let splitsChanged = false;
+        const removeSplitsAfterKey = (boundaryKey) => {
+          const boundaryIdx = daysToRender.findIndex(d => d.key === boundaryKey);
+          if (boundaryIdx === -1) return;
+          for (let k = boundaryIdx + 1; k < daysToRender.length; k++) {
+            if (splitBeforeDays.delete(daysToRender[k].key)) {
+              splitsChanged = true;
+            }
+          }
+        };
+
+        overflowingPagesInfo.forEach(info => {
+          const newPageDays = partitions[info.pageIndex] || [];
+          const newKeys = newPageDays.map(d => d.key);
+          const didNotShedRow =
+            newKeys.length >= info.currentKeys.length &&
+            info.currentKeys.every((k, idx) => newKeys[idx] === k);
+          if (didNotShedRow && info.lastDayKey && !splitBeforeDays.has(info.lastDayKey)) {
+            removeSplitsAfterKey(info.lastDayKey);
+            splitBeforeDays.add(info.lastDayKey);
+            splitsChanged = true;
+          } else if (!didNotShedRow && newKeys.length > 0) {
+            removeSplitsAfterKey(newKeys[newKeys.length - 1]);
+          }
+        });
+        if (splitsChanged) {
+          partitions = partitionPlannerDays(
+            daysToRender,
+            appState.planner,
+            rowCount,
+            splitBeforeDays.size > 0 ? splitBeforeDays : null,
+            effectiveBodyBudget
+          );
+        }
+      }
+
+      const currentDayDistribution = plannerPages.map(p => 
+        Array.from(p.querySelectorAll('tbody tr[data-day]')).map(tr => tr.getAttribute('data-day')).join(',')
+      ).join('|');
+      const newDayDistribution = partitions.map(p => p.map(d => d.key).join(',')).join('|');
+
+      if (currentDayDistribution !== newDayDistribution) {
+        isAdjustingPlannerDom = true;
+        try {
+          const existingPages = Array.from(container.querySelectorAll('.page-planner'));
+          if (existingPages.length > 0) {
+            const newHtml = partitions.map((pageDays, pageIndex) => 
+              renderSinglePlannerPageHtml(pageDays, pageIndex, partitions.length, appState)
+            ).join('\n');
+            const temp = document.createElement('div');
+            temp.innerHTML = newHtml;
+            const newPages = Array.from(temp.children);
+            if (newPages.length > 0) {
+              const firstExisting = existingPages[0];
+              newPages.forEach(newPage => {
+                container.insertBefore(newPage, firstExisting);
+              });
+              existingPages.forEach(el => el.remove());
+            }
+          }
+        } finally {
+          isAdjustingPlannerDom = false;
+        }
+
+        if (pass < 8) {
+          checkAndFixPlannerDomOverflow(pass + 1, splitBeforeDays, effectiveBodyBudget);
+        }
+        setZoom(currentZoom);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // ===============================================================
+  // رفع سرریز بر اساس DOM واقعی برای صفحه ۳ (نکات و پرونده دانش‌آموز)
+  // ===============================================================
+  let isAdjustingStudentDom = false;
+  let defaultStudentFirstPageBudget = 430;
+  let defaultStudentContinuationBudget = 580;
+  let studentPageBudgets = {};
+
+  function getStudentPageBudget(pageIndex) {
+    if (studentPageBudgets[pageIndex] !== undefined) {
+      return studentPageBudgets[pageIndex];
+    }
+    return pageIndex === 0 ? defaultStudentFirstPageBudget : defaultStudentContinuationBudget;
+  }
+
+  function setStudentPageBudget(pageIndex, value) {
+    studentPageBudgets[pageIndex] = value;
+  }
+
+  function resetStudentBudgets() {
+    defaultStudentFirstPageBudget = 430;
+    defaultStudentContinuationBudget = 580;
+    studentPageBudgets = {};
+  }
+
+  function checkAndFixStudentDomOverflow(pass = 0, shrunkPages = null) {
+    if (isAdjustingStudentDom) return false;
+    if (typeof document === 'undefined') return false;
+    const container = document.getElementById('pdf-pages-wrapper');
+    if (!container || typeof container.querySelectorAll !== 'function') return false;
+
+    const studentPages = Array.from(container.querySelectorAll('.page-student'));
+    if (!studentPages.length) return false;
+
+    const previewWrapper = document.getElementById('preview-panel-wrapper');
+    if (previewWrapper && (previewWrapper.offsetParent === null || previewWrapper.style.display === 'none')) {
+      return false;
+    }
+    if (studentPages[0].offsetHeight === 0) return false;
+
+    const pages = partitionStudentNotes((appState.student && appState.student.extraNotes) || '', (pIdx) => getStudentPageBudget(pIdx));
+    const shrunkSet = new Set(shrunkPages || []);
+    let anyBudgetChanged = false;
+
+    // ۱. بررسی سرریز و کاهش بودجه بر اساس ارتفاع تخمینی واقعی صفحه (حتی در صورت دست‌کم‌گرفتن ارتفاع متن)
+    for (let i = 0; i < studentPages.length; i++) {
+      const page = studentPages[i];
+      const pageNotes = pages[i] || [];
+      const canSplitOrMove = pageNotes.length > 1 || (pageNotes.length === 1 && pageNotes[0].length > 40);
+      // بررسی سرریز بر اساس DOM واقعی مرورگر (با حاشیه امن زیرپیکسل ۷۹۷ پیکسل برای A4 استاندارد)
+      if (page.scrollHeight > 797 && canSplitOrMove) {
+        const overflow = page.scrollHeight - 794;
+        const currentBudget = getStudentPageBudget(i);
+        const estHeight = estimatePageNotesHeight(pageNotes);
+        const baseBudget = estHeight > 0 ? Math.min(currentBudget, estHeight) : currentBudget;
+        const minBudget = 54;
+        const nextBudget = Math.max(minBudget, baseBudget - Math.max(25, overflow + 15));
+        if (nextBudget < currentBudget) {
+          setStudentPageBudget(i, nextBudget);
+          shrunkSet.add(i);
+          anyBudgetChanged = true;
+        }
+      }
+    }
+
+    // ۲. بررسی بازگرداندن یادداشت‌ها به صفحه قبل (Pull-Back) با بررسی فضای خالی واقعی DOM برای جلوگیری از نوسان
+    if (!anyBudgetChanged && studentPages.length > 1) {
+      for (let i = 0; i < studentPages.length - 1; i++) {
+        if (shrunkSet.has(i)) continue;
+        const currentPageEl = studentPages[i];
+        const nextPageEl = studentPages[i + 1];
+        if (!currentPageEl || !nextPageEl || currentPageEl.scrollHeight > 794) continue;
+        const nextNotes = pages[i + 1] || [];
+        if (nextNotes.length === 0) continue;
+        const candidateNote = nextNotes[0];
+        const currentNotes = pages[i] || [];
+        const combinedNotes = [...currentNotes, candidateNote];
+        const combinedHeight = estimatePageNotesHeight(combinedNotes);
+        const maxBudgetForPage = i === 0 ? defaultStudentFirstPageBudget : defaultStudentContinuationBudget;
+        const currentBudget = getStudentPageBudget(i);
+
+        const currentCards = Array.from(currentPageEl.querySelectorAll('.counselor-note-card'));
+        const nextFirstCard = nextPageEl.querySelector('.counselor-note-card');
+        const notesGrid = currentCards.length > 0 ? currentCards[0].parentElement : null;
+        const notesViewport = notesGrid ? notesGrid.parentElement : null;
+        if (notesViewport && notesGrid && nextFirstCard && notesViewport.clientHeight > 0) {
+          const spareDomH = notesViewport.clientHeight - notesGrid.offsetHeight;
+          const nextCardH = nextFirstCard.offsetHeight || 44;
+          const lastCardH = currentCards.length > 0 ? (currentCards[currentCards.length - 1].offsetHeight || 0) : 0;
+          const neededDomH = (currentCards.length % 2 === 1)
+            ? Math.max(0, nextCardH - lastCardH)
+            : (nextCardH + 10);
+          if (spareDomH < neededDomH + 12) {
+            continue;
+          }
+        }
+
+        if (combinedHeight + 20 <= maxBudgetForPage && currentBudget < maxBudgetForPage) {
+          const newBudget = Math.min(maxBudgetForPage, Math.max(currentBudget + 40, combinedHeight + 15));
+          if (newBudget > currentBudget) {
+            setStudentPageBudget(i, newBudget);
+            anyBudgetChanged = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (anyBudgetChanged) {
+      isAdjustingStudentDom = true;
+      try {
+        const existingPages = Array.from(container.querySelectorAll('.page-student'));
+        if (existingPages.length > 0) {
+          const newHtml = renderStudentPreviewPage(appState);
+          const temp = document.createElement('div');
+          temp.innerHTML = newHtml;
+          const newPages = Array.from(temp.children);
+          if (newPages.length > 0) {
+            const firstExisting = existingPages[0];
+            newPages.forEach(newPage => {
+              container.insertBefore(newPage, firstExisting);
+            });
+            existingPages.forEach(el => el.remove());
+          }
+        }
+      } finally {
+        isAdjustingStudentDom = false;
+      }
+
+      if (pass < 8) {
+        checkAndFixStudentDomOverflow(pass + 1, shrunkSet);
+      }
+      setZoom(currentZoom);
+      updateDossierNotesCounter();
+      return true;
+    }
+    return false;
+  }
+
+  // ===============================================================
+  // رفع سرریز بر اساس DOM واقعی برای صفحه ۴ (کارنامه انسانی و عمومی)
+  // ===============================================================
+  let isAdjustingReportDom = false;
+  let defaultHumanitiesPageBudget = 640;
+  let defaultGeneralReportBodyBudget = 650;
+  let humanitiesPageBudget = 640;
+  let generalReportBodyBudget = 650;
+  let humanitiesPageBudgets = {};
+  let generalReportPageBudgets = {};
+
+  function getHumanitiesPageBudget(pageIndex = 0) {
+    if (humanitiesPageBudgets[pageIndex] !== undefined) {
+      return humanitiesPageBudgets[pageIndex];
+    }
+    return pageIndex === 0 ? humanitiesPageBudget : defaultHumanitiesPageBudget;
+  }
+
+  function setHumanitiesPageBudget(pageIndex, value) {
+    humanitiesPageBudgets[pageIndex] = value;
+    if (pageIndex === 0) {
+      humanitiesPageBudget = value;
+    }
+  }
+
+  function getGeneralReportPageBudget(pageIndex = 0) {
+    if (generalReportPageBudgets[pageIndex] !== undefined) {
+      return generalReportPageBudgets[pageIndex];
+    }
+    return pageIndex === 0 ? generalReportBodyBudget : defaultGeneralReportBodyBudget;
+  }
+
+  function setGeneralReportPageBudget(pageIndex, value) {
+    generalReportPageBudgets[pageIndex] = value;
+    if (pageIndex === 0) {
+      generalReportBodyBudget = value;
+    }
+  }
+
+  function resetReportBudgets() {
+    defaultHumanitiesPageBudget = 640;
+    defaultGeneralReportBodyBudget = 650;
+    humanitiesPageBudget = 640;
+    generalReportBodyBudget = 650;
+    humanitiesPageBudgets = {};
+    generalReportPageBudgets = {};
+    resetVideoClassesLayoutState();
+  }
+
+  function getActiveStreamReportPages(state) {
+    const streamCfg = getActiveStreamConfig(state);
+    if (!streamCfg) return null;
+    const includeFarhangian = isFarhangianEnabled(state);
+    const progress = (state.report && state.report[streamCfg.progressKey]) || streamCfg.getInitialProgress();
+    return partitionReportByStream(streamCfg.key, progress, humanitiesPageBudget, includeFarhangian);
+  }
+
+  function checkAndFixReportDomOverflow(pass = 0) {
+    if (isAdjustingReportDom) return false;
+    if (typeof document === 'undefined') return false;
+    const container = document.getElementById('pdf-pages-wrapper');
+    if (!container || typeof container.querySelectorAll !== 'function') return false;
+
+    const reportPages = Array.from(container.querySelectorAll('.page-report'));
+    if (!reportPages.length) return false;
+
+    const previewWrapper = document.getElementById('preview-panel-wrapper');
+    if (previewWrapper && (previewWrapper.offsetParent === null || previewWrapper.style.display === 'none')) {
+      return false;
+    }
+    if (reportPages[0].offsetHeight === 0) return false;
+
+    const streamPages = getActiveStreamReportPages(appState);
+    const isHum = Boolean(streamPages);
+    const renderedStreamPages = isHum ? buildStreamReportPagesWithVideoClasses(appState, streamPages) : null;
+    const generalPages = isHum ? null : partitionReportBooks((appState.report && appState.report.books) || [], generalReportBodyBudget);
+    let anyBudgetChanged = false;
+    let videoLayoutChanged = false;
+
+    if (isVideoClassesEnabled(appState)) {
+      const initialVideoBudget = videoClassesPageBudget;
+      let targetVideoBudget = initialVideoBudget;
+      reportPages.forEach((page, pageIdx) => {
+        if (page.scrollHeight <= 797) return;
+        const videoTable = page.querySelector('.video-classes-table');
+        if (!videoTable) return;
+        const isAttached = videoTable.getAttribute('data-video-attached') === 'true';
+        if (isAttached) {
+          const videoBlock = page.querySelector('.video-classes-block');
+          const videoBlockH = videoBlock ? (videoBlock.offsetHeight + 12) : 0;
+          const pageMeta = isHum ? streamPages[pageIdx] : null;
+          const blockCount = pageMeta ? (pageMeta.grades.length + (pageMeta.hasFarhangian ? 1 : 0)) : 0;
+          // اگر جداول دروس به تنهایی در صفحه سرریز دارند، ابتدا اجازه بده جدول دروس به صفحه ۴.۲ منتقل شود تا جدول کلاس‌ها نیز همراه آن در ۴.۲ قرار بگیرد
+          if (videoBlockH > 0 && (page.scrollHeight - videoBlockH) > 797 && blockCount > 1) {
+            return;
+          }
+          const overflow = page.scrollHeight - 794;
+          const renderedPageMeta = renderedStreamPages ? renderedStreamPages[pageIdx] : null;
+          const attachedRows = (renderedPageMeta && Array.isArray(renderedPageMeta.videoRows)) ? renderedPageMeta.videoRows : [];
+          const lastPageBudget = getHumanitiesPageBudget(pageIdx);
+          const estGradesH = pageMeta ? (Number(pageMeta.estHeight) || 0) : 0;
+          const rawAvailable = Math.max(0, lastPageBudget - estGradesH - 16);
+          const currentAvailable = Math.max(0, rawAvailable - attachedVideoBudgetShrink);
+          const estVideoH = attachedRows.length > 0 ? estimateVideoClassesTableHeight(attachedRows) : 0;
+          const baseAvailable = estVideoH > 0 ? Math.min(currentAvailable, estVideoH) : currentAvailable;
+          const targetAvailable = baseAvailable - Math.max(30, overflow + 16);
+          if (targetAvailable > 0 && (rawAvailable - targetAvailable) <= 640 && !forceVideoClassesNewPage) {
+            attachedVideoBudgetShrink = Math.max(attachedVideoBudgetShrink + 1, rawAvailable - targetAvailable);
+            videoLayoutChanged = true;
+          } else if (!forceVideoClassesNewPage) {
+            forceVideoClassesNewPage = true;
+            videoLayoutChanged = true;
+          }
+        } else {
+          const pageRowCount = page.querySelectorAll('.video-classes-table tbody tr').length;
+          if (pageRowCount <= 1) return;
+          const overflow = page.scrollHeight - 794;
+          const pageMeta = renderedStreamPages ? renderedStreamPages[pageIdx] : null;
+          const estPageH = (pageMeta && Array.isArray(pageMeta.videoRows) && pageMeta.videoRows.length === pageRowCount)
+            ? estimateVideoClassesTableHeight(pageMeta.videoRows)
+            : (58 + pageRowCount * 28);
+          const baseBudget = Math.min(initialVideoBudget, estPageH);
+          const candidateBudget = Math.max(80, baseBudget - Math.max(40, overflow + 20));
+          if (candidateBudget < targetVideoBudget) {
+            targetVideoBudget = candidateBudget;
+          }
+        }
+      });
+      if (targetVideoBudget < videoClassesPageBudget) {
+        videoClassesPageBudget = targetVideoBudget;
+        videoLayoutChanged = true;
+      }
+    }
+    if (videoLayoutChanged) {
+      anyBudgetChanged = true;
+    }
+
+    for (let i = 0; i < reportPages.length; i++) {
+      const page = reportPages[i];
+      const tableRows = page.querySelectorAll('tbody tr');
+      if (videoLayoutChanged && page.querySelector('.video-classes-table')) {
+        continue;
+      }
+      if (isHum) {
+        const pageMeta = streamPages[i];
+        const blockCount = pageMeta ? (pageMeta.grades.length + (pageMeta.hasFarhangian ? 1 : 0)) : 0;
+        const currentBudget = getHumanitiesPageBudget(i);
+        if (page.scrollHeight > 797 && blockCount > 1) {
+          const videoBlock = page.querySelector('.video-classes-block');
+          const videoBlockH = (videoBlock && page.querySelector('.video-classes-table[data-video-attached="true"]'))
+            ? (videoBlock.offsetHeight + 12)
+            : 0;
+          const effectiveScrollH = videoBlockH > 0 ? Math.max(798, page.scrollHeight - videoBlockH) : page.scrollHeight;
+          const overflow = effectiveScrollH - 794;
+          const baseBudget = Math.min(currentBudget, pageMeta.estHeight);
+          const nextBudget = Math.max(100, baseBudget - Math.max(30, overflow + 20));
+          if (nextBudget < currentBudget) {
+            setHumanitiesPageBudget(i, nextBudget);
+            attachedVideoBudgetShrink = 0;
+            forceVideoClassesNewPage = false;
+            anyBudgetChanged = true;
+          }
+        }
+      } else if (page.scrollHeight > 797 && tableRows.length > 1) {
+        const overflow = page.scrollHeight - 794;
+        const pageBooks = (generalPages && generalPages[i]) || [];
+        const currentBudget = getGeneralReportPageBudget(i);
+        const estHeight = estimateGeneralReportPageHeight(pageBooks);
+        const baseBudget = estHeight > 0 ? Math.min(currentBudget, estHeight) : currentBudget;
+        const nextBudget = Math.max(40, baseBudget - Math.max(30, overflow + 20));
+        if (nextBudget < currentBudget) {
+          setGeneralReportPageBudget(i, nextBudget);
+          anyBudgetChanged = true;
+        }
+      }
+    }
+
+    if (anyBudgetChanged) {
+      isAdjustingReportDom = true;
+      try {
+        const existingPages = Array.from(container.querySelectorAll('.page-report'));
+        if (existingPages.length > 0) {
+          const newHtml = renderReportPreviewPage(appState);
+          const temp = document.createElement('div');
+          temp.innerHTML = newHtml;
+          const newPages = Array.from(temp.children);
+          if (newPages.length > 0) {
+            const firstExisting = existingPages[0];
+            newPages.forEach(newPage => {
+              container.insertBefore(newPage, firstExisting);
+            });
+            existingPages.forEach(el => el.remove());
+          }
+        }
+      } finally {
+        isAdjustingReportDom = false;
+      }
+
+      if (pass < 6) {
+        checkAndFixReportDomOverflow(pass + 1);
+      }
+      setZoom(currentZoom);
+      return true;
+    }
+    return false;
+  }
+
+  function checkAndFixAllDomOverflow() {
+    let changed = false;
+    if (checkAndFixPlannerDomOverflow()) changed = true;
+    if (checkAndFixStudentDomOverflow()) changed = true;
+    if (checkAndFixReportDomOverflow()) changed = true;
+    if (changed) {
+      setZoom(currentZoom);
+    }
+    return changed;
+  }
+
+  let patchRafId = null;
+  const pendingPatchPages = new Set();
+  let previewIsDirty = false;
+
+  function patchPreviewPage(pageKey) {
+    const container = document.getElementById('pdf-pages-wrapper');
+    if (!container || typeof container.querySelectorAll !== 'function') return;
+
+    // اگر کانتینر خالی باشد یا هنوز هیچ صفحه‌ای رندر نشده باشد، رندر کامل انجام می‌شود
+    if (!container.querySelector('.a4-page')) {
+      renderPreviewPages();
+      return;
+    }
+
+    let newHtml = '';
+    let selector = '';
+
+    switch (pageKey) {
+      case 'cover':
+        newHtml = renderCoverPreviewPage(appState);
+        selector = '.page-cover';
+        break;
+      case 'planner':
+        newHtml = renderPlannerPreviewPage(appState);
+        selector = '.page-planner';
+        break;
+      case 'student':
+        newHtml = renderStudentPreviewPage(appState);
+        selector = '.page-student';
+        break;
+      case 'report':
+        newHtml = renderReportPreviewPage(appState);
+        selector = '.page-report';
+        break;
+      default:
+        renderPreviewPages();
+        return;
+    }
+
+    const existingPages = Array.from(container.querySelectorAll(selector));
+    if (existingPages.length === 0) {
+      renderPreviewPages();
+      return;
+    }
+
+    const temp = document.createElement('div');
+    temp.innerHTML = newHtml;
+    const newPages = Array.from(temp.children);
+    if (newPages.length === 0) return;
+
+    const firstExisting = existingPages[0];
+    newPages.forEach(newPage => {
+      container.insertBefore(newPage, firstExisting);
+    });
+    existingPages.forEach(el => el.remove());
+
+    // بررسی سرریز DOM بر اساس رندر واقعی در مرورگر
+    let overflowChangedDom = false;
+    if (pageKey === 'planner') {
+      overflowChangedDom = checkAndFixPlannerDomOverflow();
+    } else if (pageKey === 'student') {
+      overflowChangedDom = checkAndFixStudentDomOverflow();
+    } else if (pageKey === 'report') {
+      overflowChangedDom = checkAndFixReportDomOverflow();
+    }
+
+    const previewWrapper = document.getElementById('preview-panel-wrapper');
+    const isMobileHidden = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024 && mobileView === 'editor';
+    const isPrinting = typeof document !== 'undefined' && document.body && document.body.classList.contains('is-printing');
+    if (!isPrinting && (isPcEditorFullscreen() || isMobileHidden) && previewWrapper && (previewWrapper.offsetParent === null || previewWrapper.style.display === 'none')) {
+      previewIsDirty = true;
+    }
+
+    // در صورت تغییر در تعداد صفحات (شکست یا الحاق صفحات ادامه‌دار) یا تغییر DOM توسط سرریز، مقیاس زوم به‌روز می‌شود
+    const currentPages = Array.from(container.querySelectorAll(selector));
+    if (overflowChangedDom || newPages.length !== existingPages.length || currentPages.length !== existingPages.length) {
+      setZoom(currentZoom);
+    }
+    if (pageKey === 'student') {
+      updateDossierNotesCounter();
+    }
+  }
+
+  function requestPagePatch(pageKey) {
+    pendingPatchPages.add(pageKey);
+
+    const isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
+    if ((isMobile && mobileView === 'editor') || isPcEditorFullscreen()) {
+      // هنگام ویرایش در نمای موبایل یا حالت تمام‌صفحه دسکتاپ، پیش‌نمایش مخفی است؛ رندر تا نمایش مجدد به تعویق می‌افتد
+      previewIsDirty = true;
+      return;
+    }
+
+    if (patchRafId) return;
+
+    const executeBatch = () => {
+      patchRafId = null;
+      const pagesToPatch = Array.from(pendingPatchPages);
+      pendingPatchPages.clear();
+      for (const key of pagesToPatch) {
+        patchPreviewPage(key);
+      }
+    };
+
+    if (typeof requestAnimationFrame === 'function') {
+      patchRafId = requestAnimationFrame(executeBatch);
+    } else {
+      patchRafId = setTimeout(executeBatch, 16);
+    }
+  }
+
+  function renderPreviewPages() {
+    previewIsDirty = false;
+    pendingPatchPages.clear();
+    const container = document.getElementById('pdf-pages-wrapper');
+    if (!container || typeof container.querySelectorAll !== 'function') return;
+
+    const themeName = normalizeThemeName(appState.meta && appState.meta.theme);
+    container.setAttribute('data-theme', themeName);
+    container.classList.remove('theme-navy', 'theme-pink', 'theme-autumn');
+    container.classList.add(`theme-${themeName}`);
+
+    container.innerHTML = `
+      ${renderCoverPreviewPage(appState)}
+      ${renderPlannerPreviewPage(appState)}
+      ${renderStudentPreviewPage(appState)}
+      ${renderReportPreviewPage(appState)}
+    `;
+    checkAndFixAllDomOverflow();
+    const previewWrapper = document.getElementById('preview-panel-wrapper');
+    const isMobileHidden = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024 && mobileView === 'editor';
+    const isPrinting = typeof document !== 'undefined' && document.body && document.body.classList.contains('is-printing');
+    if (!isPrinting && (isPcEditorFullscreen() || isMobileHidden) && previewWrapper && (previewWrapper.offsetParent === null || previewWrapper.style.display === 'none')) {
+      previewIsDirty = true;
+    }
+    setZoom(currentZoom);
+  }
+

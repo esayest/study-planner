@@ -5,7 +5,9 @@ on:
     branches:
       - main
     paths:
-      - 'index.html'
+      - 'src/**'
+      - 'scripts/build.mjs'
+      - 'scripts/build-standalone.mjs'
       - 'manifest.json'
       - 'sw.js'
       - 'assets/**'
@@ -29,13 +31,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify build and syntax checks
+        run: npm run build:standalone && npm run check
+
       - name: Setup Pages
         uses: actions/configure-pages@v6
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: '.'
+          path: 'dist'
 
   deploy:
     environment:

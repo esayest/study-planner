@@ -2,6 +2,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..');
 
 const args = process.argv.slice(2);
 function getFlagValue(flag, fallback) {
@@ -9,8 +14,10 @@ function getFlagValue(flag, fallback) {
   return idx !== -1 && args[idx + 1] ? args[idx + 1] : fallback;
 }
 
-const inputFile = path.resolve(process.cwd(), getFlagValue('--input', 'index.html'));
-const outputFile = path.resolve(process.cwd(), getFlagValue('--output', 'index-mobile-standalone.html'));
+const inputArg = getFlagValue('--input', null);
+const outputArg = getFlagValue('--output', null);
+const inputFile = inputArg ? path.resolve(process.cwd(), inputArg) : path.join(ROOT_DIR, 'dist', 'index.html');
+const outputFile = outputArg ? path.resolve(process.cwd(), outputArg) : path.join(ROOT_DIR, 'dist', 'index-mobile-standalone.html');
 const inputDir = path.dirname(inputFile);
 
 const MIME_BY_EXT = {

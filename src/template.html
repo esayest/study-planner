@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="author" content="Mohammad Shakiba">
+  <title>برنامه‌ریزی تحصیلی</title>
+  
+  <!-- فاوآیکون و مشخصات PWA -->
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png?v=2">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png?v=2">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png?v=2">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="برنامه‌ریزی تحصیلی">
+
+  <!-- تایپوگرافی اختصاصی: فونت‌های دانا (Dana) و پیدا (Peyda) -->
+
+  <!-- فریم‌ورک Tailwind CSS -->
+  <script src="js/tailwindcss.js"></script>
+  <!-- کلاینت Supabase -->
+  <script src="js/supabase.min.js"></script>
+  <script>
+    if (window.tailwind) {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Dana', 'Peyda', 'Tahoma', 'sans-serif'],
+              dana: ['Dana', 'sans-serif'],
+              peyda: ['Peyda', 'Dana', 'sans-serif'],
+              heading: ['Peyda', 'Dana', 'sans-serif'],
+            },
+            colors: {
+              academy: {
+                navy: '#0f172a',
+                blue: '#1e70bf',
+                gold: '#d97706',
+                goldLight: '#f59e0b',
+              }
+            }
+          }
+        }
+      };
+    }
+  </script>
+
+  <!-- استایل‌های سفارشی و تنظیمات ابعاد چاپ A4 -->
+  <style id="custom-app-styles">
+/* @INJECT_STYLES */
+  </style>
+</head>
+<body class="auth-locked bg-slate-900 text-slate-800 antialiased overflow-hidden flex flex-col selection:bg-amber-500 selection:text-white">
+
+  <!-- ==================== صفحه ورود اختصاصی آکادمی (SHA-256 Auth) ==================== -->
+  <div id="auth-login-overlay" class="fixed inset-0 z-[80] bg-slate-950 flex items-center justify-center p-4 overflow-y-auto selection:bg-amber-500 selection:text-white" dir="rtl">
+    <div class="relative w-full max-w-md bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl text-white overflow-hidden transition-colors duration-300" id="auth-card">
+      <!-- نوار طلایی-آبی دکوراتیو بالا -->
+      <div id="auth-card-topbar" class="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-blue-600 via-amber-400 to-blue-600"></div>
+
+      <!-- سربرگ نشان و عنوان -->
+      <div class="text-center mb-6 pt-2">
+        <div id="auth-logo-badge" class="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-700/80 flex items-center justify-center shadow-lg shadow-black/40 relative">
+          <div id="auth-logo-glow" class="absolute inset-0 rounded-2xl bg-amber-400/10 blur-md pointer-events-none"></div>
+          <svg id="auth-logo-icon" class="w-8 h-8 sm:w-10 sm:h-10 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
+        </div>
+        <h2 id="auth-title" class="text-lg sm:text-xl font-bold font-peyda text-white tracking-wide">سامانه برنامه‌ریزی تحصیلی</h2>
+        <p id="auth-subtitle" class="text-xs sm:text-sm text-amber-400/90 font-medium mt-1">آکادمی مشاوره دکتر شهروز فروتن کیا</p>
+      </div>
+
+      <!-- کادر نمایش خطای ورود -->
+      <div id="auth-error-alert" class="hidden mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs sm:text-sm flex items-center gap-2 transition-all">
+        <svg class="w-4 h-4 shrink-0 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+        </svg>
+        <span id="auth-error-text">نام کاربری یا رمز عبور نامعتبر است.</span>
+      </div>
+
+      <!-- فرم ورود -->
+      <form id="auth-login-form" class="space-y-4" autocomplete="on">
+        <!-- نام کاربری -->
+        <div>
+          <label for="auth-username" class="auth-field-label block text-xs font-medium text-slate-300 mb-1.5">نام کاربری</label>
+          <div class="relative">
+            <div class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+              </svg>
+            </div>
+            <input type="text" id="auth-username" required class="w-full bg-slate-800/80 border border-slate-700 rounded-xl pr-10 pl-3 py-2.5 text-sm text-white placeholder-slate-500 text-right placeholder:text-right focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 transition" placeholder="نام کاربری خود را وارد کنید" dir="rtl">
+          </div>
+        </div>
+
+        <!-- رمز عبور -->
+        <div>
+          <label for="auth-password" class="auth-field-label block text-xs font-medium text-slate-300 mb-1.5">رمز عبور</label>
+          <div class="relative">
+            <div class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+              </svg>
+            </div>
+            <input type="password" id="auth-password" required class="w-full bg-slate-800/80 border border-slate-700 rounded-xl pr-10 pl-10 py-2.5 text-sm text-white placeholder-slate-500 text-right placeholder:text-right focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400 transition" placeholder="رمز عبور خود را وارد کنید" dir="rtl">
+            <button type="button" id="btn-toggle-password" class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 hover:text-slate-200 transition" title="نمایش/پنهان‌سازی رمز">
+              <svg id="icon-eye-show" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+              <svg id="icon-eye-hide" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- به خاطر سپردن -->
+        <div class="flex items-center justify-between text-xs pt-1">
+          <label id="auth-remember-label" class="flex items-center gap-2 cursor-pointer select-none text-slate-300 hover:text-white transition">
+            <input type="checkbox" id="auth-remember-me" checked class="w-4 h-4 rounded bg-slate-800 border-slate-700 text-amber-500 focus:ring-0 focus:ring-offset-0 cursor-pointer">
+            <span>مرا در این دستگاه به خاطر بسپار</span>
+          </label>
+        </div>
+
+        <!-- دکمه ورود -->
+        <button type="submit" id="btn-submit-login" class="w-full mt-2 py-3 px-4 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-400 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-sm tracking-wide shadow-lg shadow-amber-500/20 active:scale-[0.99] transition flex items-center justify-center gap-2">
+          <span id="btn-login-text">ورود به سامانه</span>
+          <svg id="btn-login-spinner" class="w-4 h-4 animate-spin hidden text-slate-950" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+        </button>
+      </form>
+
+      <!-- پانویس کادر -->
+      <div id="auth-footer-divider" class="mt-6 pt-4 border-t border-slate-800/80 text-center">
+        <p id="auth-footer-text" class="text-[11px] text-slate-400 leading-relaxed">
+          دسترسی به این سامانه اختصاصی بوده و کلیه اطلاعات به صورت محلی در مرورگر شما ذخیره و پردازش می‌گردند.
+        </p>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ==================== هدر اصلی سامانه ==================== -->
+  <header id="app-header" class="relative bg-slate-950/90 backdrop-blur-md border-b border-slate-800 text-white shrink-0 z-50 px-3 sm:px-4 py-2 sm:py-2.5 shadow-lg no-print">
+    <div class="max-w-[1920px] mx-auto flex items-center justify-between gap-2 sm:gap-4">
+      
+      <!-- عنوان برنامه و آکادمی -->
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <h1 class="text-sm sm:text-base font-bold text-white tracking-wide truncate">سامانه برنامه‌ریزی</h1>
+            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۱.۲.۲۱</span>
+          </div>
+          <p class="text-[10px] sm:text-xs text-slate-400 font-medium hidden sm:block">آکادمی مشاوره دکتر فروتن کیا</p>
+        </div>
+      </div>
+
+      <!-- ابزارهای سریع عملیاتی -->
+      <div class="flex items-center gap-1.5 sm:gap-2 text-xs lg:overflow-x-auto no-scrollbar py-0.5 shrink-0 lg:min-w-0">
+        <!-- ابزارهای فرعی (در دسکتاپ خطی، در موبایل داخل منوی سه‌نقطه) -->
+        <div id="header-secondary-actions" class="hidden lg:flex items-center gap-2 shrink-0">
+          <!-- مدیریت مشاوران (فقط مدیر ارشد) -->
+          <button type="button" id="btn-admin-counselors" class="hidden px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-purple-700 hover:bg-purple-600 text-white font-bold transition items-center gap-1 sm:gap-1.5 border border-purple-400/50 shrink-0" title="مدیریت حساب‌های مشاوران">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            <span class="hidden sm:inline">مشاوران</span>
+          </button>
+
+          <!-- پلن جدید -->
+          <button type="button" id="btn-new-plan" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold transition flex items-center gap-1 sm:gap-1.5 border border-slate-700 shrink-0" title="ایجاد برنامه خام جدید">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            <span class="hidden sm:inline">برنامه جدید</span>
+          </button>
+
+          <!-- بارگذاری نمونه (فقط مدیر ارشد) -->
+          <button type="button" id="btn-load-sample" style="display: none !important;" class="hidden px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold transition items-center gap-1 sm:gap-1.5 border border-slate-700 shrink-0" title="بارگذاری اطلاعات نمونه آزمایشی">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+            <span class="hidden sm:inline">داده‌های نمونه</span>
+          </button>
+
+          <div class="h-5 sm:h-6 w-px bg-slate-700 mx-0.5 sm:mx-1 hidden md:block"></div>
+
+          <!-- برون‌بری JSON -->
+          <button type="button" id="btn-export-json" class="p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition border border-slate-700 shrink-0" title="خروجی فایل JSON">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          </button>
+
+          <!-- درون‌ریزی JSON -->
+          <button type="button" id="btn-import-json" class="p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition border border-slate-700 shrink-0" title="ورود فایل JSON">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          </button>
+
+          <!-- دکمه نصب اپلیکیشن PWA -->
+          <button type="button" id="btn-pwa-install" class="hidden p-1.5 sm:px-3 sm:py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold transition items-center justify-center gap-1.5 shadow-xs shrink-0" title="نصب اپلیکیشن روی دستگاه (PWA)" aria-label="نصب اپلیکیشن">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 7v7m-2.5-2.5L12 14l2.5-2.5M12 18.5h.01"/></svg>
+            <span class="hidden sm:inline text-xs">نصب برنامه</span>
+          </button>
+        </div>
+
+        <!-- برنامه جدید (فقط موبایل، سمت راست دکمه چاپ) -->
+        <button type="button" id="btn-mobile-new-plan" class="lg:hidden w-8 h-8 p-0 sm:w-auto sm:h-9 sm:px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-bold transition inline-flex items-center justify-center gap-1 sm:gap-1.5 border border-slate-700 shrink-0 cursor-pointer" title="ایجاد برنامه خام جدید" aria-label="برنامه جدید">
+          <svg class="w-4 h-4 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/></svg>
+          <span class="hidden sm:inline text-xs">برنامه جدید</span>
+        </button>
+
+        <!-- دکمه چاپ و ذخیره PDF -->
+        <button type="button" id="btn-print-pdf" class="h-8 sm:h-auto px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold transition flex items-center justify-center gap-1.5 sm:gap-2 shadow-xs shrink-0 cursor-pointer" title="چاپ فیزیکی یا ذخیره فایل PDF استاندارد" aria-label="چاپ و ذخیره فایل PDF">
+          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-950" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+          <span class="text-[11px] sm:text-xs">چاپ / PDF</span>
+        </button>
+
+        <div id="header-logout-divider" class="h-5 sm:h-6 w-px bg-slate-700 mx-0.5 sm:mx-1 hidden lg:block"></div>
+
+        <!-- خروج از حساب کاربری (فقط دسکتاپ، سمت چپ دکمه چاپ) -->
+        <button type="button" id="btn-logout" class="hidden lg:inline-flex p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-rose-950/80 text-rose-300 hover:text-rose-200 transition border border-slate-700 hover:border-rose-500/40 shrink-0 cursor-pointer items-center justify-center" title="خروج از حساب کاربری" aria-label="خروج از حساب کاربری">
+          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+        </button>
+
+        <!-- منوی ابزارهای بیشتر (فقط موبایل) -->
+        <div id="mobile-header-menu-wrapper" class="lg:hidden relative shrink-0">
+          <button type="button" id="btn-mobile-header-menu" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 flex items-center justify-center transition relative cursor-pointer" title="ابزارهای بیشتر" aria-label="ابزارهای بیشتر" aria-expanded="false" aria-haspopup="menu">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="18.5" r="2"/></svg>
+            <span id="mobile-menu-pwa-dot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-sky-400 ring-2 ring-slate-950"></span>
+          </button>
+          <div id="mobile-header-menu-panel" role="menu" aria-labelledby="btn-mobile-header-menu" class="hidden absolute left-0 top-full mt-2 w-56 rounded-2xl bg-slate-900 border border-slate-700/90 shadow-2xl p-1.5 z-[60] text-right">
+            <div class="px-3 py-2 mb-1 border-b border-slate-800 sm:hidden">
+              <div class="text-[11px] font-bold text-white">سامانه برنامه‌ریزی</div>
+              <div class="text-[10px] text-slate-400">آکادمی مشاوره دکتر فروتن کیا</div>
+            </div>
+            <button type="button" role="menuitem" data-mobile-menu-action="btn-export-json" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 active:bg-slate-800 text-slate-200 font-bold text-xs flex items-center gap-2.5 transition cursor-pointer">
+              <svg class="w-4 h-4 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              <span>خروجی فایل JSON</span>
+            </button>
+            <button type="button" role="menuitem" data-mobile-menu-action="btn-import-json" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 active:bg-slate-800 text-slate-200 font-bold text-xs flex items-center gap-2.5 transition cursor-pointer">
+              <svg class="w-4 h-4 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+              <span>ورود فایل JSON</span>
+            </button>
+            <button type="button" role="menuitem" id="mobile-menu-pwa-install" data-mobile-menu-action="btn-pwa-install" class="hidden w-full px-3 py-2.5 rounded-xl bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 font-bold text-xs items-center gap-2.5 transition cursor-pointer mt-0.5">
+              <svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 7v7m-2.5-2.5L12 14l2.5-2.5M12 18.5h.01"/></svg>
+              <span>نصب اپلیکیشن (PWA)</span>
+            </button>
+            <div id="mobile-menu-admin-section" class="hidden border-t border-slate-800 mt-1 pt-1 space-y-0.5">
+              <button type="button" role="menuitem" id="mobile-menu-admin-counselors" data-mobile-menu-action="btn-admin-counselors" class="hidden w-full px-3 py-2.5 rounded-xl hover:bg-purple-900/50 text-purple-200 font-bold text-xs items-center gap-2.5 transition cursor-pointer">
+                <svg class="w-4 h-4 text-purple-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                <span>مدیریت مشاوران</span>
+              </button>
+              <button type="button" role="menuitem" id="mobile-menu-load-sample" data-mobile-menu-action="btn-load-sample" class="hidden w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 text-amber-300 font-bold text-xs items-center gap-2.5 transition cursor-pointer">
+                <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                <span>داده‌های نمونه</span>
+              </button>
+            </div>
+            <div class="border-t border-slate-800 mt-1 pt-1">
+              <button type="button" role="menuitem" id="mobile-menu-logout" data-mobile-menu-action="btn-logout" class="w-full px-3 py-2.5 rounded-xl hover:bg-rose-950/60 active:bg-rose-950/80 text-rose-300 font-bold text-xs flex items-center gap-2.5 transition cursor-pointer">
+                <svg class="w-4 h-4 text-rose-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                <span>خروج از حساب کاربری</span>
+              </button>
+            </div>
+            <div class="mt-1 pt-1.5 pb-1 px-3 border-t border-slate-800/80 text-[10px] text-slate-500 text-center select-none">
+              © ۲۰۲۶ محمد شکیبا
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== بدنه اصلی برنامه دو ستونه ==================== -->
+  <main id="main-app-container" class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden max-w-[1920px] w-full mx-auto">
+    
+    <!-- ستون اول: پنل فرم ویرایش اطلاعات (ویژه مشاور) -->
+    <section id="editor-panel-wrapper" class="w-full lg:w-[460px] xl:w-[500px] shrink-0 bg-white border-l border-slate-200 flex flex-col flex-1 lg:flex-initial min-h-0 lg:h-full overflow-hidden shadow-2xl z-20 no-print">
+      
+      <!-- تب‌های ناوبری ویرایشگر -->
+      <div id="editor-nav-tabs" class="editor-nav-tabs-container bg-slate-100 p-2 border-b border-slate-200 flex items-center gap-1 overflow-x-auto no-scrollbar text-xs font-bold shrink-0 min-h-[48px]">
+        <button type="button" class="editor-tab-btn flex-1 min-w-0 sm:min-w-[70px] py-2 px-1.5 sm:px-2 xl:px-2.5 rounded-lg bg-blue-600 text-white shadow-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap shrink-0 sm:shrink" data-tab="cover">
+          <span class="sm:hidden">۱. جلد</span>
+          <span class="hidden sm:inline">صفحه ۱: جلد</span>
+        </button>
+        <button type="button" class="editor-tab-btn flex-1 min-w-0 sm:min-w-[70px] py-2 px-1.5 sm:px-2 xl:px-2.5 rounded-lg text-slate-600 hover:bg-slate-200 flex items-center justify-center gap-1.5 transition whitespace-nowrap shrink-0 sm:shrink" data-tab="planner">
+          <span class="sm:hidden">۲. برنامه</span>
+          <span class="hidden sm:inline">صفحه ۲: برنامه</span>
+        </button>
+        <button type="button" class="editor-tab-btn flex-1 min-w-0 sm:min-w-[70px] py-2 px-1.5 sm:px-2 xl:px-2.5 rounded-lg text-slate-600 hover:bg-slate-200 flex items-center justify-center gap-1.5 transition whitespace-nowrap shrink-0 sm:shrink" data-tab="student">
+          <span class="sm:hidden">۳. مشخصات</span>
+          <span class="hidden sm:inline">صفحه ۳: مشخصات</span>
+        </button>
+        <button type="button" class="editor-tab-btn flex-1 min-w-0 sm:min-w-[70px] py-2 px-1.5 sm:px-2 xl:px-2.5 rounded-lg text-slate-600 hover:bg-slate-200 flex items-center justify-center gap-1.5 transition whitespace-nowrap shrink-0 sm:shrink" data-tab="report">
+          <span class="sm:hidden">۴. گزارش</span>
+          <span class="hidden sm:inline">صفحه ۴: گزارش</span>
+        </button>
+        <div id="editor-fullscreen-divider" class="hidden lg:block w-px h-5 bg-slate-300 mx-0.5 shrink-0" aria-hidden="true"></div>
+        <button
+          type="button"
+          id="btn-editor-fullscreen"
+          class="hidden lg:inline-flex items-center justify-center gap-1.5 h-8 px-2 rounded-lg bg-white hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 border border-slate-300 hover:border-indigo-300 shadow-sm transition active:scale-95 shrink-0 cursor-pointer whitespace-nowrap"
+          title="تمام‌صفحه کردن بخش تنظیمات"
+          aria-label="تمام‌صفحه کردن بخش تنظیمات"
+          aria-pressed="false"
+        >
+          <svg id="icon-editor-expand" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0-4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+          </svg>
+          <svg id="icon-editor-compress" class="w-4 h-4 shrink-0 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 9V4m0 5H4m0 0l5-5M15 9V4m0 5h5m0 0l-5-5M9 15v5m0-5H4m0 0l5 5M15 15v5m0-5h5m0 0l-5 5"/>
+          </svg>
+          <span id="btn-editor-fullscreen-label" class="hidden text-xs leading-none">خروج از تمام‌صفحه</span>
+        </button>
+      </div>
+
+      <!-- ناحیه اسکرول موبایل (در دسکتاپ با display: contents بدون تغییر چیدمان) -->
+      <div id="editor-scroll-body" class="lg:contents">
+        <!-- نوار وضعیت دانش‌آموز فعال و همگام‌سازی ابری -->
+        <div id="active-student-bar" class="bg-slate-50 border-b border-slate-200 px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] shrink-0">
+          <div class="active-student-bar-inner w-full flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0 transition-colors duration-300" id="cloud-sync-dot" title="ذخیره نشده"></span>
+              <strong id="active-student-name-label" class="text-slate-900 font-bold truncate">دانش‌آموز بدون نام</strong>
+              <span id="cloud-sync-status-label" class="hidden"></span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="btn-save-student-cloud" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition shadow-2xs cursor-pointer">ذخیره</button>
+              <button type="button" id="btn-switch-student" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold transition cursor-pointer">دانش‌آموزان</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- محتوای فرم پویا -->
+        <div id="editor-content-panel" class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 pb-28 sm:pb-16 space-y-6">
+          <!-- رندر خودکار توسط جاوااسکریپت -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ستون دوم: پنل پیش‌نمایش زنده ۴ صفحه PDF -->
+    <section id="preview-panel-wrapper" class="flex-1 min-h-0 lg:h-full bg-slate-900 hidden lg:flex flex-col overflow-hidden relative">
+
+      <!-- محوطه اسکرول پیش‌نمایش صفحات A4 -->
+      <div id="pdf-preview-scroll" dir="ltr" class="flex-1 min-h-0 overflow-auto px-2 pt-2 sm:px-4 sm:pt-4 md:px-6 md:pt-6 pb-20">
+        <div id="pdf-preview-container" class="mx-auto my-0 relative flex-shrink-0">
+          <div id="pdf-pages-wrapper" class="flex flex-col items-center origin-top-left transition-transform duration-150">
+            <!-- ۴ صفحه استاندارد رندر می‌شوند -->
+          </div>
+        </div>
+      </div>
+
+      <!-- پیل شناور کنترل زوم (و بازگشت به ویرایش در موبایل) در پایین پیش‌نمایش -->
+      <div id="preview-toolbar" data-zoom-pill="floating" class="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-3 no-print" style="bottom: max(1rem, env(safe-area-inset-bottom, 1rem));">
+        <div dir="rtl" class="pointer-events-auto inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1.5 rounded-full bg-slate-950/85 backdrop-blur-xl border border-slate-700/80 shadow-[0_12px_32px_-4px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.06)_inset] text-white select-none max-w-full">
+          <button type="button" id="btn-preview-back-editor" class="lg:hidden h-8 px-2.5 sm:px-3 rounded-full bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-bold text-[11px] flex items-center justify-center gap-1 shadow-xs transition cursor-pointer whitespace-nowrap shrink-0" title="بازگشت به ویرایش" aria-label="بازگشت به ویرایش">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+            <span>ویرایش</span>
+          </button>
+          <span id="preview-toolbar-editor-divider" class="lg:hidden w-px h-4 bg-slate-700/80 mx-0.5 shrink-0" aria-hidden="true"></span>
+          <button type="button" id="btn-zoom-in" class="w-8 h-8 rounded-full bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-200 hover:text-white border border-slate-700/60 transition cursor-pointer shrink-0" title="بزرگ‌نمایی" aria-label="بزرگ‌نمایی">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 5v14m7-7H5"/></svg>
+          </button>
+          <span id="zoom-percentage" class="min-w-[2.6rem] sm:min-w-[3.25rem] px-0.5 sm:px-1 text-center font-bold text-amber-400 text-xs tracking-wide shrink-0">۶۸٪</span>
+          <button type="button" id="btn-zoom-out" class="w-8 h-8 rounded-full bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-200 hover:text-white border border-slate-700/60 transition cursor-pointer shrink-0" title="کوچک‌نمایی" aria-label="کوچک‌نمایی">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 12h14"/></svg>
+          </button>
+          <span class="w-px h-4 bg-slate-700/80 mx-0.5 shrink-0" aria-hidden="true"></span>
+          <button type="button" id="btn-zoom-reset" class="h-8 px-2.5 sm:px-3 rounded-full bg-amber-400/15 hover:bg-amber-400/25 active:scale-95 text-amber-300 hover:text-amber-200 border border-amber-400/35 text-[11px] font-bold transition gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap shrink-0" title="اندازه استاندارد" aria-label="تطبیق با صفحه">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V5a1 1 0 011-1h3m8 0h3a1 1 0 011 1v3m0 8v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3"/></svg>
+            <span>تطبیق</span>
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== نوار سوییچ شناور نمایش در موبایل (فقط موبایل، در کامپیوتر کاملاً مخفی) ==================== -->
+    <div id="mobile-view-toggle-bar" class="lg:hidden no-print">
+      <div dir="rtl" class="pointer-events-auto inline-flex items-center gap-1 p-1 rounded-full bg-slate-950/85 backdrop-blur-xl border border-slate-700/80 shadow-[0_12px_32px_-4px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.06)_inset] text-white select-none">
+        <button type="button" id="mobile-tab-editor" class="h-9 px-3.5 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+          <span>ویرایش</span>
+        </button>
+        <button type="button" id="mobile-tab-preview" class="h-9 px-3.5 rounded-full text-slate-300 hover:text-white hover:bg-slate-800/80 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+          <span>پیش‌نمایش PDF</span>
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- مودال لیست و مدیریت دانش‌آموزان مشاور -->
+  <div id="students-manager-modal" class="hidden fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-hidden overscroll-contain no-print" dir="rtl">
+    <div class="modal-sheet-card bg-white rounded-2xl border border-slate-200/90 shadow-2xl w-full flex flex-col overflow-hidden text-right">
+      <!-- سربرگ فشرده مودال -->
+      <div class="px-3.5 py-2.5 border-b border-slate-200/90 flex items-center justify-between gap-2 bg-slate-50/90 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-indigo-600 shrink-0"></span>
+          <h3 id="students-modal-title" class="text-xs sm:text-sm font-bold text-slate-900 truncate">لیست دانش‌آموزان من</h3>
+          <span id="students-count-badge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/80 shrink-0"></span>
+        </div>
+        <button type="button" id="btn-close-students-modal" class="w-7 h-7 rounded-lg bg-slate-200/70 hover:bg-slate-200 active:scale-95 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer shrink-0" aria-label="بستن">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- نوار ابزار و جستجوی فشرده -->
+      <div class="p-2.5 border-b border-slate-200/90 space-y-2 bg-white shrink-0">
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btn-create-new-student" class="flex-1 h-8 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95">
+            <span>+ دانش‌آموز جدید</span>
+          </button>
+          <button type="button" id="btn-save-current-as-student" class="flex-1 h-8 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95">
+            <span>ذخیره فعلی</span>
+          </button>
+          <button type="button" id="btn-refresh-students" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-slate-600 border border-slate-200/90 transition cursor-pointer flex items-center justify-center shrink-0 active:scale-95" title="بروزرسانی">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          </button>
+        </div>
+        <div class="flex gap-1.5">
+          <div class="relative flex-1 min-w-0">
+            <div class="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none text-slate-400">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </div>
+            <input type="text" id="students-search-input" placeholder="جستجو نام دانش‌آموز..." class="w-full h-8 pr-8 pl-7 rounded-xl border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:outline-none bg-slate-50/70 focus:bg-white transition">
+            <button type="button" id="btn-clear-students-search" class="hidden absolute inset-y-0 left-0 pl-2 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer" title="پاک کردن">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <select id="students-counselor-filter" class="hidden w-32 sm:w-40 h-8 px-2 rounded-xl border border-slate-200 text-[11px] font-semibold text-slate-700 bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:outline-none shrink-0">
+            <option value="">همه مشاوران</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- لیست فشرده دانش‌آموزان -->
+      <div id="students-modal-list" class="flex-1 min-h-0 overflow-y-auto p-2 space-y-1.5 bg-slate-50/70 overscroll-contain">
+        <!-- رندر خودکار -->
+      </div>
+    </div>
+  </div>
+
+  <!-- مودال مدیریت مشاوران (ویژه مدیر ارشد) -->
+  <div id="admin-counselors-modal" class="hidden fixed inset-0 z-[75] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-hidden overscroll-contain no-print" dir="rtl">
+    <div class="modal-sheet-card bg-white rounded-2xl border border-slate-200/90 shadow-2xl w-full flex flex-col overflow-hidden text-right">
+      <!-- سربرگ فشرده مودال -->
+      <div class="px-3.5 py-2.5 border-b border-slate-200/90 flex items-center justify-between gap-2 bg-purple-50/60 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-purple-600 shrink-0"></span>
+          <h3 class="text-xs sm:text-sm font-bold text-purple-950 truncate">مدیریت مشاوران</h3>
+          <span id="admin-counselors-count-badge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-purple-100/80 text-purple-800 border border-purple-200/80 shrink-0"></span>
+        </div>
+        <button type="button" id="btn-close-admin-modal" class="w-7 h-7 rounded-lg bg-purple-100/70 hover:bg-purple-200/80 active:scale-95 text-purple-700 flex items-center justify-center transition cursor-pointer shrink-0" aria-label="بستن">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- نوار ابزار و جستجوی مشاوران -->
+      <div class="p-2.5 border-b border-slate-200/90 bg-white shrink-0">
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btn-toggle-create-counselor" aria-expanded="false" class="h-8 px-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95 shrink-0">
+            <span id="label-toggle-create-counselor" class="whitespace-nowrap">+ مشاور جدید</span>
+          </button>
+          <div class="relative flex-1 min-w-0">
+            <div class="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none text-slate-400">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </div>
+            <input type="text" id="admin-counselors-search-input" placeholder="جستجو نام کاربری..." class="w-full h-8 pr-8 pl-7 rounded-xl border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 focus:outline-none bg-slate-50/70 focus:bg-white transition">
+            <button type="button" id="btn-clear-admin-search" class="hidden absolute inset-y-0 left-0 pl-2 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer" title="پاک کردن">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <button type="button" id="btn-refresh-counselors" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-slate-600 border border-slate-200/90 transition cursor-pointer flex items-center justify-center shrink-0 active:scale-95" title="بروزرسانی">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- فرم تاشوی افزودن مشاور -->
+      <div id="admin-create-counselor-panel" class="hidden border-b border-purple-200/80 bg-purple-50/40 shrink-0">
+        <form id="admin-create-counselor-form" class="p-2.5 sm:p-3 grid grid-cols-2 gap-2 text-xs">
+          <input type="text" id="new-counselor-username" required pattern="[A-Za-z0-9._-]{2,40}" title="فقط حروف انگلیسی، اعداد و کاراکترهای . _ - (۲ تا ۴۰ کاراکتر بدون فاصله)" placeholder="نام کاربری (لاتین)" dir="ltr" class="h-8.5 px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs text-left placeholder:text-right focus:ring-2 focus:ring-purple-500/25 focus:border-purple-500 focus:outline-none">
+          <input type="text" id="new-counselor-display" required placeholder="نام نمایشی" class="h-8.5 px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs focus:ring-2 focus:ring-purple-500/25 focus:border-purple-500 focus:outline-none">
+          <div class="relative">
+            <input type="password" id="new-counselor-password" required minlength="6" autocomplete="new-password" placeholder="رمز عبور (حداقل ۶)" dir="ltr" class="w-full h-8.5 pl-2.5 pr-8 py-1.5 rounded-xl border border-slate-300 bg-white text-xs text-left placeholder:text-right focus:ring-2 focus:ring-purple-500/25 focus:border-purple-500 focus:outline-none">
+            <button type="button" id="btn-toggle-new-counselor-pass" class="absolute inset-y-0 right-0 pr-2 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer" title="نمایش رمز">
+              <svg class="icon-eye-show w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+              <svg class="icon-eye-hide w-3.5 h-3.5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/></svg>
+            </button>
+          </div>
+          <div class="flex gap-1.5">
+            <select id="new-counselor-role" class="flex-1 min-w-0 h-8.5 px-2 py-1.5 rounded-xl border border-slate-300 bg-white text-xs focus:ring-2 focus:ring-purple-500/25 focus:border-purple-500 focus:outline-none">
+              <option value="counselor">مشاور</option>
+              <option value="admin">مدیر</option>
+            </select>
+            <button type="submit" id="btn-submit-new-counselor" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold transition cursor-pointer shrink-0 text-xs shadow-2xs active:scale-95">ثبت</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- لیست فشرده مشاوران -->
+      <div id="admin-counselors-list" class="flex-1 min-h-0 overflow-y-auto p-2 space-y-1.5 bg-slate-50/70 overscroll-contain">
+        <!-- رندر خودکار -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ورودی فایل JSON -->
+  <input type="file" id="file-input-json" accept=".json,application/json" class="hidden">
+
+  <!-- کانتینر اعلان‌های Toast -->
+  <div id="toast-container" class="fixed bottom-5 sm:bottom-6 inset-x-0 sm:inset-x-auto sm:left-6 z-[100] flex flex-col items-center sm:items-start gap-2 pointer-events-none no-print px-4 sm:px-0 sm:max-w-sm"></div>
+
+  <!-- اسکریپت اصلی اجرایی (سازگار ۱۰۰٪ با باز کردن محلی بدون مشکل CORS) -->
+  <script id="custom-app-bundle">
+/**
+ * سامانه هوشمند برنامه‌ریزی تحصیلی آکادمی دکتر فروتن کیا
+ * طراح و پدیدآورنده (Author): Mohammad Shakiba (محمد شکیبا)
+ * نسخه استاندارد A4 (ابعاد: 297mm در 210mm)
+ * با چیدمان جابجا شده (Transposed Grid): پارت‌ها در سرفصل ستون‌ها و روزهای هفته در سطرها
+ */
+(function () {
+  'use strict';
+/* @INJECT_APP_SCRIPT */
+})();
+
+  </script>
+</body>
+</html>

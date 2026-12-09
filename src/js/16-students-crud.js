@@ -1,0 +1,747 @@
+  async function loadCurrentUserProfile(user) {
+    if (!user || !user.id) return null;
+    const targetUid = user.id;
+    const isStillCurrentUser = () => Boolean(currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === targetUid);
+    const cacheKey = `${STORAGE_KEY_PROFILE_PREFIX}${targetUid}`;
+    const sb = initSupabaseClient();
+    if (sb && !(typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      try {
+        const { data, error } = await sb
+          .from('profiles')
+          .select('id, username, display_name, role')
+          .eq('id', targetUid)
+          .maybeSingle();
+        if (!isStillCurrentUser()) return null;
+        if (!error && data) {
+          currentUserProfile = data;
+          try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch (e) {}
+          return data;
+        }
+      } catch (e) {
+        if (!isStillCurrentUser()) return null;
+      }
+    }
+
+    if (!isStillCurrentUser()) return null;
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        currentUserProfile = JSON.parse(cached);
+        return currentUserProfile;
+      }
+    } catch (e) {}
+
+    const emailStr = String(user.email || '');
+    const fallbackUsername = emailStr.includes('@') ? emailStr.split('@')[0] : emailStr;
+    currentUserProfile = {
+      id: targetUid,
+      username: fallbackUsername,
+      display_name: (user.user_metadata && user.user_metadata.display_name) || fallbackUsername || 'مشاور',
+      role: 'counselor',
+    };
+    return currentUserProfile;
+  }
+
+  async function fetchStudentsList() {
+    const sb = initSupabaseClient();
+    if (!sb || !currentAuthSession || !currentAuthSession.user) {
+      lastStudentsFetchSucceeded = false;
+      return [];
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      lastStudentsFetchSucceeded = false;
+      return studentsListCache;
+    }
+
+    const fetchSeq = ++studentsFetchSeq;
+    const authUid = currentAuthSession.user.id;
+    const isCurrentFetchValid = () => Boolean(
+      fetchSeq === studentsFetchSeq &&
+      currentAuthSession &&
+      currentAuthSession.user &&
+      currentAuthSession.user.id === authUid
+    );
+
+    const refreshBtn = document.getElementById('btn-refresh-students');
+    const refreshIcon = refreshBtn ? refreshBtn.querySelector('svg') : null;
+    isStudentsListLoading = true;
+    if (refreshBtn) refreshBtn.disabled = true;
+    if (refreshIcon) refreshIcon.classList.add('animate-spin');
+    if (studentsListCache.length === 0) {
+      renderStudentsModalList();
+    }
+
+    try {
+      const { data, error } = await sb
+        .from('students')
+        .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, updated_at, counselor:profiles(username, display_name)')
+        .order('updated_at', { ascending: false });
+      if (!isCurrentFetchValid()) return studentsListCache;
+      if (error) throw error;
+      lastStudentsFetchSucceeded = true;
+      studentsListCache = Array.isArray(data) ? data : [];
+      if (activeStudentId) {
+        const activeRow = studentsListCache.find(s => s.id === activeStudentId);
+        if (activeRow) {
+          if (activeRow.counselor_id) {
+            activeStudentCounselorId = activeRow.counselor_id;
+            persistActiveStudentCounselorId(activeStudentCounselorId);
+          }
+          const isUnnamedOriginal = normalizeStudentNameKey(activeStudentOriginalName) === normalizeStudentNameKey('دانش‌آموز بدون نام');
+          const isTypingInitialFullName = Boolean(
+            isUnnamedOriginal &&
+            typeof document !== 'undefined' &&
+            document.activeElement &&
+            typeof document.activeElement.getAttribute === 'function' &&
+            document.activeElement.getAttribute('data-prop') === 'fullName'
+          );
+          if (activeRow.full_name && !isTypingInitialFullName && !(isUnnamedOriginal && (pendingCloudSync || isCloudSyncInFlight))) {
+            activeStudentOriginalName = activeRow.full_name;
+            persistActiveStudentOriginalName(activeStudentOriginalName);
+          }
+        }
+      }
+      updateActiveStudentBarUI();
+      populateStudentsCounselorFilter();
+      return studentsListCache;
+    } catch (err) {
+      if (isCurrentFetchValid()) {
+        lastStudentsFetchSucceeded = false;
+      }
+      console.warn('[Students Fetch]', err);
+      return studentsListCache;
+    } finally {
+      if (fetchSeq === studentsFetchSeq) {
+        isStudentsListLoading = false;
+        if (refreshBtn) refreshBtn.disabled = false;
+        if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+        if (currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === authUid) {
+          renderStudentsModalList();
+        }
+      }
+    }
+  }
+
+  function populateStudentsCounselorFilter() {
+    const filterSelect = document.getElementById('students-counselor-filter');
+    if (!filterSelect) return;
+    const isAdmin = Boolean(currentUserProfile && currentUserProfile.role === 'admin');
+    filterSelect.classList.toggle('hidden', !isAdmin);
+    if (!isAdmin) return;
+
+    const currentVal = filterSelect.value || '';
+    const map = new Map();
+    studentsListCache.forEach(item => {
+      if (item.counselor_id) {
+        const label = (item.counselor && item.counselor.display_name) || item.counselor_id;
+        map.set(item.counselor_id, label);
+      }
+    });
+    filterSelect.innerHTML = `<option value="">همه مشاوران (${toPersianDigits(studentsListCache.length)})</option>` +
+      Array.from(map.entries()).map(([cid, label]) => (
+        `<option value="${sanitizeHtml(cid)}" ${cid === currentVal ? 'selected' : ''}>${sanitizeHtml(label)}</option>`
+      )).join('');
+  }
+
+  function formatRelativeUpdateTime(isoStr) {
+    if (!isoStr) return '';
+    try {
+      const dt = new Date(isoStr);
+      if (Number.isNaN(dt.getTime())) return '';
+      return dt.toLocaleDateString('fa-IR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function renderStudentsModalList() {
+    const listEl = document.getElementById('students-modal-list');
+    if (!listEl) return;
+
+    const searchInput = document.getElementById('students-search-input');
+    const clearSearchBtn = document.getElementById('btn-clear-students-search');
+    const countBadge = document.getElementById('students-count-badge');
+    const counselorSelect = document.getElementById('students-counselor-filter');
+    const rawQ = searchInput ? searchInput.value : '';
+    const q = toLatinDigits(normalizePersianText(rawQ)).toLowerCase();
+    const filterCounselorId = (counselorSelect && !counselorSelect.classList.contains('hidden')) ? (counselorSelect.value || '') : '';
+
+    if (clearSearchBtn) {
+      clearSearchBtn.classList.toggle('hidden', !rawQ);
+    }
+
+    if (isStudentsListLoading && studentsListCache.length === 0) {
+      if (countBadge) countBadge.classList.add('hidden');
+      listEl.innerHTML = Array.from({ length: 3 }).map(() => `
+        <div class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 animate-pulse flex items-center justify-between gap-2">
+          <div class="space-y-1.5 flex-1">
+            <div class="h-3 bg-slate-200 rounded w-2/5"></div>
+            <div class="h-2.5 bg-slate-100 rounded w-1/4"></div>
+          </div>
+          <div class="h-7 w-24 bg-slate-100 rounded-lg shrink-0"></div>
+        </div>
+      `).join('');
+      return;
+    }
+
+    const filtered = studentsListCache.filter(item => {
+      if (filterCounselorId && item.counselor_id !== filterCounselorId) return false;
+      if (!q) return true;
+      const formattedWeek = (item.weeks_passed && String(item.weeks_passed).trim())
+        ? formatWeekDisplay(item.weeks_passed)
+        : '';
+      const haystack = toLatinDigits(normalizePersianText([
+        item.full_name,
+        item.weeks_passed,
+        formattedWeek,
+        item.field_of_study,
+        item.school_name,
+      ].filter(Boolean).join(' '))).toLowerCase();
+      return haystack.includes(q);
+    });
+
+    if (countBadge) {
+      const hasFilter = Boolean(q || filterCounselorId);
+      countBadge.textContent = hasFilter
+        ? `${toPersianDigits(filtered.length)}/${toPersianDigits(studentsListCache.length)}`
+        : toPersianDigits(studentsListCache.length);
+      countBadge.classList.remove('hidden');
+    }
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = studentsListCache.length === 0
+        ? `
+          <div class="text-center py-7 px-3 bg-white rounded-xl border border-dashed border-slate-300 text-xs text-slate-500">
+            هنوز دانش‌آموزی ثبت نشده است.
+          </div>
+        `
+        : `
+          <div class="text-center py-6 px-3 bg-white rounded-xl border border-dashed border-slate-300 space-y-2">
+            <p class="text-xs text-slate-500">موردی یافت نشد.</p>
+            <button type="button" id="btn-reset-students-filters" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition cursor-pointer">
+              نمایش همه
+            </button>
+          </div>
+        `;
+      return;
+    }
+
+    const actionsLocked = Boolean(isDeletingCloudStudent || isCreatingCloudStudent);
+    const openLocked = Boolean(actionsLocked || isOpeningCloudStudent);
+    const openDisabledAttr = openLocked ? 'disabled' : '';
+    const openDisabledCls = openLocked ? ' opacity-60 pointer-events-none' : '';
+    const delDisabledAttr = actionsLocked ? 'disabled' : '';
+    const delDisabledCls = actionsLocked ? ' opacity-60 pointer-events-none' : '';
+
+    listEl.innerHTML = filtered.map(item => {
+      const isCurrent = item.id === activeStudentId;
+      const fullName = item.full_name || 'دانش‌آموز بدون نام';
+      const cardBorder = isCurrent
+        ? 'border-indigo-500 bg-indigo-50/40 ring-1 ring-indigo-500/20'
+        : 'border-slate-200/90 bg-white hover:border-indigo-300';
+      const weekText = (item.weeks_passed && String(item.weeks_passed).trim())
+        ? formatWeekDisplay(item.weeks_passed)
+        : 'بدون هفته';
+
+      return `
+        <div class="rounded-xl border ${cardBorder} px-2.5 py-2 transition flex items-center justify-between gap-2">
+          <div class="min-w-0 flex-1 flex items-center gap-2 flex-wrap">
+            <strong class="text-xs sm:text-[13px] font-bold text-slate-900 truncate">${sanitizeHtml(fullName)}</strong>
+            <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80 font-medium text-[10px] shrink-0">${sanitizeHtml(weekText)}</span>
+            ${isCurrent ? '<span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-indigo-600 text-white font-bold shrink-0">فعال</span>' : ''}
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-student-action="open" data-student-id="${sanitizeHtml(item.id)}" ${openDisabledAttr} class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer active:scale-95${openDisabledCls}">باز کردن</button>
+            <button type="button" data-student-action="delete" data-student-id="${sanitizeHtml(item.id)}" ${delDisabledAttr} class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-[11px] font-bold transition cursor-pointer active:scale-95${delDisabledCls}" title="حذف">حذف</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function openStudentsModal() {
+    const modal = document.getElementById('students-manager-modal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    renderStudentsModalList();
+    fetchStudentsList();
+  }
+
+  function closeStudentsModal() {
+    const modal = document.getElementById('students-manager-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function setStudentsModalOpenButtonsDisabled(disabled) {
+    const listEl = document.getElementById('students-modal-list');
+    if (!listEl) return;
+    listEl.querySelectorAll('[data-student-action="open"]').forEach((btn) => {
+      btn.disabled = Boolean(disabled);
+      btn.classList.toggle('opacity-60', Boolean(disabled));
+      btn.classList.toggle('pointer-events-none', Boolean(disabled));
+    });
+  }
+
+  function setStudentsModalActionsDisabled(disabled) {
+    const isDisabled = Boolean(disabled);
+    const listEl = document.getElementById('students-modal-list');
+    if (listEl) {
+      listEl.querySelectorAll('[data-student-action="open"], [data-student-action="delete"]').forEach((btn) => {
+        btn.disabled = isDisabled;
+        btn.classList.toggle('opacity-60', isDisabled);
+        btn.classList.toggle('pointer-events-none', isDisabled);
+      });
+    }
+    ['btn-create-new-student', 'btn-save-current-as-student', 'btn-save-student-cloud'].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.disabled = isDisabled;
+    });
+  }
+
+  function areNormalizedStatesEquivalent(stateA, stateB) {
+    if (stateA === stateB) return true;
+    if (!stateA || !stateB || typeof stateA !== 'object' || typeof stateB !== 'object') return false;
+    try {
+      const stripMetaTimestamp = (state) => ({
+        ...state,
+        meta: state.meta ? { ...state.meta, updatedAt: '' } : state.meta,
+      });
+      return JSON.stringify(stripMetaTimestamp(stateA)) === JSON.stringify(stripMetaTimestamp(stateB));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function openStudentById(studentId, { silent = false, abortOnLocalEdit = false, skipRenderIfUnchanged = false, skipPreFlush = false } = {}) {
+    const sb = initSupabaseClient();
+    if (!sb || !studentId) return false;
+    const isExplicitOpen = !abortOnLocalEdit;
+    if (isCreatingCloudStudent || isDeletingCloudStudent) {
+      if (isExplicitOpen) {
+        showToast('لطفاً تا پایان عملیات فعلی صبر کنید.', 'warning');
+      }
+      return false;
+    }
+    if (isOpeningCloudStudent) {
+      return false;
+    }
+
+    const reqSeq = ++openStudentRequestSeq;
+    const authUid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null;
+    const initialEditVersion = localEditVersion;
+    if (isExplicitOpen) {
+      isOpeningCloudStudent = true;
+      setStudentsModalOpenButtonsDisabled(true);
+    }
+
+    try {
+      const canProceed = skipPreFlush ? true : await flushActiveStudentBeforeReset();
+      if (reqSeq !== openStudentRequestSeq) return false;
+      if (authUid && (!currentAuthSession || !currentAuthSession.user || currentAuthSession.user.id !== authUid)) {
+        return false;
+      }
+      if (!canProceed) return false;
+      if (abortOnLocalEdit && (localEditVersion !== initialEditVersion || pendingCloudSync)) {
+        return false;
+      }
+
+      const preFetchEditVersion = localEditVersion;
+      const { data, error } = await sb
+        .from('students')
+        .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at')
+        .eq('id', studentId)
+        .single();
+
+      if (reqSeq !== openStudentRequestSeq) return false;
+      if (authUid && (!currentAuthSession || !currentAuthSession.user || currentAuthSession.user.id !== authUid)) {
+        return false;
+      }
+      if (error || !data) throw error || new Error('پرونده یافت نشد');
+      if (abortOnLocalEdit && (localEditVersion !== preFetchEditVersion || pendingCloudSync)) {
+        // کاربر در حین دریافت از سرور مشغول ویرایش بوده است؛ تغییرات محلی حفظ می‌شوند
+        return false;
+      }
+
+      const nextState = normalizeState(data.plan_data);
+      const previewContainer = typeof document !== 'undefined' ? document.getElementById('pdf-pages-wrapper') : null;
+      const hasRenderedPreview = Boolean(
+        previewContainer &&
+        typeof previewContainer.querySelector === 'function' &&
+        previewContainer.querySelector('.a4-page')
+      );
+      const canSkipRender = Boolean(
+        skipRenderIfUnchanged &&
+        hasRenderedPreview &&
+        activeStudentId === data.id &&
+        areNormalizedStatesEquivalent(appState, nextState)
+      );
+
+      cancelPendingSave();
+      appState = nextState;
+      setActiveStudentTracking(data.id, data.counselor_id, data.full_name, data.updated_at);
+      setCloudDirtyFlag(false);
+      if (!canSkipRender) {
+        cachedMeasuredHeights = {};
+        resetPlannerBudgets();
+        resetStudentBudgets();
+        resetReportBudgets();
+        try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
+        resetPlannerCopying();
+        renderAll();
+      }
+      updateActiveStudentBarUI();
+      closeStudentsModal();
+      if (!silent) {
+        showToast(`پرونده «${data.full_name || 'دانش‌آموز'}» بارگذاری شد.`, 'success');
+      }
+      return true;
+    } catch (err) {
+      if (reqSeq === openStudentRequestSeq && !silent) {
+        showToast('خطا در بارگذاری پرونده دانش‌آموز: ' + (err.message || err), 'error');
+      }
+      return false;
+    } finally {
+      if (isExplicitOpen && reqSeq === openStudentRequestSeq) {
+        isOpeningCloudStudent = false;
+        setStudentsModalOpenButtonsDisabled(false);
+      }
+    }
+  }
+
+  async function createNewCloudStudent({ fromCurrentState = false } = {}) {
+    const sb = initSupabaseClient();
+    if (!sb || !currentAuthSession || !currentAuthSession.user || isCreatingCloudStudent || isDeletingCloudStudent) return null;
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      showToast('اتصال اینترنت برقرار نیست؛ امکان ذخیره پرونده در سایت وجود ندارد.', 'warning');
+      return null;
+    }
+
+    const authUid = currentAuthSession.user.id;
+    const isSameSession = () => Boolean(currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === authUid);
+
+    isCreatingCloudStudent = true;
+    const busyButtons = [
+      document.getElementById('btn-save-student-cloud'),
+      document.getElementById('btn-create-new-student'),
+      document.getElementById('btn-save-current-as-student'),
+    ];
+    busyButtons.forEach((btn) => {
+      if (!btn) return;
+      btn.disabled = true;
+      btn.setAttribute('aria-busy', 'true');
+    });
+
+    try {
+      const baseState = fromCurrentState ? normalizeState(appState) : getInitialState();
+      if (!fromCurrentState && currentUserProfile && baseState.student) {
+        if (currentUserProfile.role === 'counselor') {
+          baseState.student.counselorName = currentUserProfile.display_name || baseState.student.counselorName || '';
+        }
+        if (!baseState.student.supervisorCounselor) {
+          baseState.student.supervisorCounselor = 'دکتر شهروز فروتن کیا';
+        }
+      }
+      const insertPayload = buildStudentRowPayload(baseState, authUid);
+      const dupStudent = findDuplicateStudentByName(insertPayload.full_name, { counselorId: authUid });
+      if (dupStudent) {
+        if (fromCurrentState) {
+          await waitForInFlightCloudSync();
+          if (!isSameSession()) return null;
+
+          const updatePayload = buildStudentRowPayload(baseState);
+          updatePayload.updated_at = new Date().toISOString();
+          const { data, error } = await sb
+            .from('students')
+            .update(updatePayload)
+            .eq('id', dupStudent.id)
+            .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
+            .single();
+          if (!isSameSession()) return null;
+          if (error || !data) throw error || new Error('خطا در به‌روزرسانی دانش‌آموز');
+
+          cancelPendingSave();
+          cloudSyncFailed = false;
+          studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
+          appState = normalizeState(data.plan_data);
+          setActiveStudentTracking(data.id, data.counselor_id, data.full_name, data.updated_at);
+          setCloudDirtyFlag(false);
+          renderAll();
+          closeStudentsModal();
+          showToast(`برنامه «${data.full_name || 'دانش‌آموز'}» به‌روزرسانی و ذخیره شد.`, 'success');
+          return data;
+        }
+        const msg = insertPayload.full_name === 'دانش‌آموز بدون نام'
+          ? 'یک پرونده «دانش‌آموز بدون نام» از قبل در لیست شما وجود دارد؛ ابتدا نام آن را ثبت کنید.'
+          : `دانش‌آموزی با نام «${insertPayload.full_name}» از قبل در لیست شما وجود دارد.`;
+        showToast(msg, 'error');
+        return null;
+      }
+
+      const canProceed = await flushActiveStudentBeforeReset();
+      if (!canProceed || !isSameSession()) return null;
+      const { data, error } = await sb
+        .from('students')
+        .insert(insertPayload)
+        .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
+        .single();
+      if (!isSameSession()) return null;
+      if (error || !data) throw error || new Error('خطا در ثبت دانش‌آموز');
+
+      cancelPendingSave();
+      cloudSyncFailed = false;
+      studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
+      appState = normalizeState(data.plan_data);
+      setActiveStudentTracking(data.id, data.counselor_id, data.full_name, data.updated_at);
+      setCloudDirtyFlag(false);
+      renderAll();
+      if (!fromCurrentState) {
+        switchTab('student');
+      }
+      closeStudentsModal();
+      showToast(fromCurrentState ? 'برنامه فعلی در لیست دانش‌آموزان شما ذخیره شد.' : 'پرونده دانش‌آموز جدید ایجاد شد.', 'success');
+      return data;
+    } catch (err) {
+      if (isSameSession()) {
+        const isDupErr = err && (err.code === '23505' || String(err.message || '').includes('duplicate key'));
+        showToast(isDupErr ? 'دانش‌آموزی با این نام از قبل در لیست شما وجود دارد.' : ('خطا در ایجاد دانش‌آموز جدید: ' + (err.message || err)), 'error');
+      }
+      return null;
+    } finally {
+      isCreatingCloudStudent = false;
+      busyButtons.forEach((btn) => {
+        if (!btn) return;
+        btn.disabled = false;
+        btn.removeAttribute('aria-busy');
+      });
+    }
+  }
+
+  async function syncImportedJsonWithServer(importedState, { confirmOverwrite = true } = {}) {
+    const sb = initSupabaseClient();
+    if (!sb || !currentAuthSession || !currentAuthSession.user) {
+      setActiveStudentTracking(null);
+      updateActiveStudentBarUI();
+      return null;
+    }
+    const ownerId = currentAuthSession.user.id;
+    const isSameSession = () => Boolean(currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === ownerId);
+
+    await waitForInFlightCloudSync();
+    if (!isSameSession()) return null;
+
+    setActiveStudentTracking(null);
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      updateActiveStudentBarUI();
+      showToast('برنامه در مرورگر بارگذاری شد؛ به دلیل آفلاین بودن، پس از اتصال به اینترنت با دکمه «ذخیره» آن را در سایت ذخیره کنید.', 'info');
+      return null;
+    }
+
+    try {
+      // همیشه فهرست سرور را تازه می‌کنیم تا پرونده‌های تکراری به‌دقت تشخیص داده شوند
+      await fetchStudentsList();
+      if (!isSameSession()) return null;
+      if (!lastStudentsFetchSucceeded) {
+        setActiveStudentTracking(null);
+        updateActiveStudentBarUI();
+        showToast('برنامه در مرورگر بارگذاری شد، اما ارتباط با سرور برقرار نشد. پس از اتصال، روی «ذخیره» کلیک کنید.', 'warning');
+        return null;
+      }
+
+      const clean = normalizeState(importedState);
+      const studentName = getStudentFullName(clean.student) || 'دانش‌آموز بدون نام';
+      const isCounselor = !currentUserProfile || currentUserProfile.role === 'counselor';
+
+      // اولویت با بررسی پرونده‌های متعلق به خود کاربر؛ برای مدیر فقط در صورت تطابق دقیق نام مشاور پرونده سایرین بررسی می‌شود
+      let dupStudent = findDuplicateStudentByName(studentName, {
+        counselorId: ownerId,
+      });
+      if (!dupStudent && !isCounselor) {
+        const importedCounselorKey = normalizeStudentNameKey(clean.student && clean.student.counselorName);
+        if (importedCounselorKey) {
+          const targetNameKey = normalizeStudentNameKey(studentName);
+          dupStudent = studentsListCache.find(item =>
+            normalizeStudentNameKey(item.full_name) === targetNameKey &&
+            item.counselor &&
+            normalizeStudentNameKey(item.counselor.display_name) === importedCounselorKey
+          ) || null;
+        }
+      }
+
+      if (dupStudent && confirmOverwrite) {
+        const ownerLabel = (dupStudent.counselor_id && dupStudent.counselor_id !== ownerId && dupStudent.counselor && dupStudent.counselor.display_name)
+          ? ` (متعلق به مشاور «${dupStudent.counselor.display_name}»)`
+          : '';
+        const approved = await new Promise((resolve) => {
+          showConfirmModal({
+            title: 'تأیید جایگزینی پرونده موجود',
+            message: [
+              'دانش‌آموزی با نام ',
+              { strong: `«${dupStudent.full_name || studentName}»${ownerLabel}` },
+              ' از قبل در سایت وجود دارد. آیا اطلاعات فایل ورودی جایگزین پرونده موجود در سایت شود؟',
+            ],
+            subMessage: 'در صورت انصراف، برنامه فقط به‌صورت محلی در مرورگر باز می‌ماند و پرونده موجود در سایت تغییر نمی‌کند.',
+            subMessageType: 'warning',
+            confirmText: 'بله، جایگزین شود',
+            cancelText: 'انصراف (فقط نمایش محلی)',
+            type: 'warning',
+            icon: '⚠️',
+            onConfirm: () => resolve(true),
+            onCancel: () => resolve(false),
+          });
+        });
+
+        if (!isSameSession()) return null;
+        if (!approved) {
+          setActiveStudentTracking(null);
+          updateActiveStudentBarUI();
+          showToast('برنامه فقط به‌صورت محلی بارگذاری شد و پرونده موجود در سایت بدون تغییر ماند.', 'info');
+          return null;
+        }
+      }
+
+      if (isCreatingCloudStudent || isDeletingCloudStudent) {
+        showToast('عملیات ذخیره‌سازی یا حذف دیگری در حال انجام است؛ لطفاً مجدداً روی «ذخیره» کلیک کنید.', 'warning');
+        return null;
+      }
+
+      isCreatingCloudStudent = true;
+      try {
+        if (dupStudent) {
+          // ۱. دانش‌آموز با این نام از قبل در سرور وجود دارد: به‌روزرسانی پس از تأیید کاربر
+          const updatePayload = buildStudentRowPayload(clean);
+          updatePayload.updated_at = new Date().toISOString();
+          const { data, error } = await sb
+            .from('students')
+            .update(updatePayload)
+            .eq('id', dupStudent.id)
+            .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
+            .single();
+
+          if (!isSameSession()) return null;
+          if (error || !data) throw error || new Error('خطا در به‌روزرسانی پرونده دانش‌آموز در سرور');
+
+          cloudSyncFailed = false;
+          studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
+          setActiveStudentTracking(data.id, data.counselor_id, data.full_name, data.updated_at);
+          setCloudDirtyFlag(false);
+          appState = normalizeState(data.plan_data);
+          saveCurrentToLocalStorage(appState);
+          renderAll();
+          updateActiveStudentBarUI();
+          renderStudentsModalList();
+          populateStudentsCounselorFilter();
+          showToast(`برنامه «${data.full_name || studentName}» در سایت به‌روزرسانی و بارگذاری شد.`, 'success');
+          return data;
+        } else {
+          // ۲. دانش‌آموز با این نام در سرور وجود ندارد: ایجاد پرونده جدید در سرور با محتوای JSON
+          const insertPayload = buildStudentRowPayload(clean, ownerId);
+          const { data, error } = await sb
+            .from('students')
+            .insert(insertPayload)
+            .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
+            .single();
+
+          if (!isSameSession()) return null;
+          if (error || !data) throw error || new Error('خطا در ایجاد پرونده جدید در سرور');
+
+          cloudSyncFailed = false;
+          studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
+          setActiveStudentTracking(data.id, data.counselor_id, data.full_name, data.updated_at);
+          setCloudDirtyFlag(false);
+          appState = normalizeState(data.plan_data);
+          saveCurrentToLocalStorage(appState);
+          renderAll();
+          updateActiveStudentBarUI();
+          renderStudentsModalList();
+          populateStudentsCounselorFilter();
+          showToast(`پرونده جدید «${data.full_name || studentName}» در سایت ایجاد و بارگذاری شد.`, 'success');
+          return data;
+        }
+      } finally {
+        isCreatingCloudStudent = false;
+      }
+    } catch (err) {
+      console.warn('[Sync Imported JSON]', err);
+      if (isSameSession()) {
+        if (activeStudentId) setCloudDirtyFlag(true);
+        updateActiveStudentBarUI();
+        showToast('برنامه در مرورگر اعمال شد؛ خطا در ذخیره سرور: ' + (err.message || err), 'warning');
+      }
+      return null;
+    }
+  }
+
+  function deleteCloudStudent(studentId) {
+    if (isCreatingCloudStudent || isDeletingCloudStudent) {
+      showToast('لطفاً تا پایان عملیات فعلی صبر کنید.', 'warning');
+      return;
+    }
+    if (isOpeningCloudStudent) {
+      return;
+    }
+    const item = studentsListCache.find(s => s.id === studentId);
+    const label = (item && item.full_name) ? item.full_name : 'این دانش‌آموز';
+    showConfirmModal({
+      title: `حذف پرونده «${label}»`,
+      message: ['آیا از حذف کامل پرونده ', { strong: `«${label}»` }, ' از سرور اطمینان دارید؟ این عملیات قابل بازگشت نیست.'],
+      confirmText: 'بله، حذف شود',
+      cancelText: 'انصراف',
+      type: 'danger',
+      icon: '🗑️',
+      onConfirm: async () => {
+        if (isCreatingCloudStudent || isOpeningCloudStudent || isDeletingCloudStudent) {
+          showToast('لطفاً تا پایان عملیات فعلی صبر کنید.', 'warning');
+          return;
+        }
+        const sb = initSupabaseClient();
+        if (!sb || !currentAuthSession || !currentAuthSession.user) return;
+        const authUid = currentAuthSession.user.id;
+        const isSameSession = () => Boolean(currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === authUid);
+        isDeletingCloudStudent = true;
+        setStudentsModalActionsDisabled(true);
+        try {
+          if (activeStudentId === studentId) {
+            cancelPendingSave();
+            await waitForInFlightCloudSync();
+            if (!isSameSession()) return;
+          }
+          const { data: deletedRows, error } = await sb
+            .from('students')
+            .delete()
+            .eq('id', studentId)
+            .select('id');
+          if (!isSameSession()) return;
+          if (error) throw error;
+          if (!Array.isArray(deletedRows) || deletedRows.length === 0) {
+            throw new Error('حذف پرونده در سرور تأیید نشد (ممکن است دسترسی کافی نداشته باشید یا پرونده قبلاً حذف شده باشد).');
+          }
+          studentsListCache = studentsListCache.filter(s => s.id !== studentId);
+          if (activeStudentId === studentId) {
+            cancelPendingSave();
+            cloudSyncFailed = false;
+            cachedMeasuredHeights = {};
+            try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
+            appState = getInitialState();
+            if (currentUserProfile && currentUserProfile.role === 'counselor' && appState.student) {
+              appState.student.counselorName = currentUserProfile.display_name || '';
+            }
+            setActiveStudentTracking(null);
+            renderAll();
+          }
+          updateActiveStudentBarUI();
+          populateStudentsCounselorFilter();
+          renderStudentsModalList();
+          showToast(`پرونده «${label}» حذف شد.`, 'info');
+        } catch (err) {
+          if (isSameSession()) {
+            showToast('خطا در حذف دانش‌آموز: ' + (err.message || err), 'error');
+          }
+        } finally {
+          isDeletingCloudStudent = false;
+          setStudentsModalActionsDisabled(false);
+        }
+      }
+    });
+  }
+
