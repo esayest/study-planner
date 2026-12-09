@@ -9,35 +9,15 @@
     const quoteMaxLen = FIELD_MAX_LENGTHS.meta.coverQuote;
     const hasQuoteContent = Boolean(coverQuote.trim() || coverQuoteAuthor.trim());
 
-    const quoteAccent = currentTheme === 'pink'
-      ? {
-          toggleOn: 'border-pink-200 bg-pink-50/55 text-pink-950',
-          checkbox: 'text-pink-600 focus:ring-pink-500 accent-pink-600',
-          composerBorder: 'border-pink-200/90',
-          composerFocus: 'focus-within:border-pink-500 focus-within:ring-2 focus-within:ring-pink-500/20',
-          bar: 'bg-pink-500/80',
-          footerBg: 'bg-pink-50/60 border-pink-200/70',
-          authorLabel: 'text-pink-700',
-        }
-      : (currentTheme === 'autumn'
-        ? {
-            toggleOn: 'border-[#dfcaa0] bg-[#fdf5e6]/85 text-[#4a2511]',
-            checkbox: 'text-[#b45309] focus:ring-[#b45309] accent-[#b45309]',
-            composerBorder: 'border-[#d9c193]',
-            composerFocus: 'focus-within:border-[#b45309] focus-within:ring-2 focus-within:ring-[#d97706]/20',
-            bar: 'bg-[#c98929]',
-            footerBg: 'bg-[#faf3e5] border-[#e4d2ae]',
-            authorLabel: 'text-[#9a4a12]',
-          }
-        : {
-            toggleOn: 'border-indigo-200 bg-indigo-50/55 text-indigo-950',
-            checkbox: 'text-indigo-600 focus:ring-indigo-500 accent-indigo-600',
-            composerBorder: 'border-indigo-200/90',
-            composerFocus: 'focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20',
-            bar: 'bg-indigo-500/80',
-            footerBg: 'bg-indigo-50/60 border-indigo-200/70',
-            authorLabel: 'text-indigo-700',
-          });
+    const quoteAccent = {
+      toggleOn: 'border-indigo-200 bg-indigo-50/55 text-indigo-950',
+      checkbox: 'text-indigo-600 focus:ring-indigo-500 accent-indigo-600',
+      composerBorder: 'border-indigo-200/90',
+      composerFocus: 'focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20',
+      bar: 'bg-indigo-500/80',
+      footerBg: 'bg-indigo-50/60 border-indigo-200/70',
+      authorLabel: 'text-indigo-700',
+    };
 
     return `
       <div class="space-y-5 editor-form-constrained">
