@@ -2216,7 +2216,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 <body class="auth-locked bg-slate-900 text-slate-800 antialiased overflow-hidden flex flex-col selection:bg-amber-500 selection:text-white">
 
   <!-- ==================== صفحه ورود اختصاصی آکادمی (SHA-256 Auth) ==================== -->
-  <div id="auth-login-overlay" class="fixed inset-0 z-[99999] bg-slate-950 flex items-center justify-center p-4 overflow-y-auto selection:bg-amber-500 selection:text-white" dir="rtl">
+  <div id="auth-login-overlay" class="fixed inset-0 z-[80] bg-slate-950 flex items-center justify-center p-4 overflow-y-auto selection:bg-amber-500 selection:text-white" dir="rtl">
     <div class="relative w-full max-w-md bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl text-white overflow-hidden transition-colors duration-300" id="auth-card">
       <!-- نوار طلایی-آبی دکوراتیو بالا -->
       <div id="auth-card-topbar" class="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-blue-600 via-amber-400 to-blue-600"></div>
@@ -2307,7 +2307,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 sm:gap-2">
             <h1 class="text-sm sm:text-base font-bold text-white tracking-wide truncate">سامانه برنامه‌ریزی</h1>
-            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۱.۲.۱۶</span>
+            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۱.۱.۱۸</span>
           </div>
           <p class="text-[10px] sm:text-xs text-slate-400 font-medium hidden sm:block">آکادمی مشاوره دکتر فروتن کیا</p>
         </div>
@@ -2758,6 +2758,42 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }, delay);
   }
 
+  const maxMobileViewportHeightByOrientation = { portrait: 0, landscape: 0 };
+
+  function getMobileOrientationKey(currentWidth, layoutHeight) {
+    try {
+      const orientType = window.screen && window.screen.orientation && typeof window.screen.orientation.type === 'string'
+        ? window.screen.orientation.type
+        : '';
+      if (orientType.startsWith('landscape')) return 'landscape';
+      if (orientType.startsWith('portrait')) return 'portrait';
+      if (typeof window.orientation === 'number') {
+        return Math.abs(window.orientation) === 90 ? 'landscape' : 'portrait';
+      }
+      if (typeof window.matchMedia === 'function') {
+        return window.matchMedia('(orientation: landscape)').matches ? 'landscape' : 'portrait';
+      }
+    } catch (e) {}
+    return currentWidth > layoutHeight ? 'landscape' : 'portrait';
+  }
+
+  function getFallbackOrientationHeight(orientationKey) {
+    try {
+      const scr = window.screen;
+      if (!scr) return 0;
+      const w = Number(scr.availWidth || scr.width) || 0;
+      const h = Number(scr.availHeight || scr.height) || 0;
+      if (w <= 0 || h <= 0) return 0;
+      const shortSide = Math.min(w, h);
+      const longSide = Math.max(w, h);
+      return orientationKey === 'landscape'
+        ? Math.max(0, shortSide - 56)
+        : Math.max(0, longSide - 100);
+    } catch (e) {
+      return 0;
+    }
+  }
+
   // تشخیص باز بودن کیبورد مجازی موبایل (تفاوت ارتفاع بصری با ارتفاع چیدمان)
   function syncMobileKeyboardState() {
     if (typeof document === 'undefined' || !document.body) return;
@@ -2765,8 +2801,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const layoutHeight = typeof window.innerHeight === 'number' ? window.innerHeight : 0;
     const currentWidth = typeof window.innerWidth === 'number' ? window.innerWidth : 0;
     const visualHeight = vv && typeof vv.height === 'number' ? vv.height : layoutHeight;
+    const orientationKey = getMobileOrientationKey(currentWidth, layoutHeight);
     if (lastMobileViewportWidth > 0 && Math.abs(currentWidth - lastMobileViewportWidth) > 40) {
-      maxMobileViewportHeight = 0;
+      maxMobileViewportHeight = maxMobileViewportHeightByOrientation[orientationKey] || 0;
     }
     lastMobileViewportWidth = currentWidth;
     const editableFocused = isEditableField(document.activeElement);
@@ -2775,8 +2812,18 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       if (candidateHeight > maxMobileViewportHeight) {
         maxMobileViewportHeight = candidateHeight;
       }
+      if (candidateHeight > maxMobileViewportHeightByOrientation[orientationKey]) {
+        maxMobileViewportHeightByOrientation[orientationKey] = candidateHeight;
+      }
     }
-    const referenceHeight = Math.max(layoutHeight, maxMobileViewportHeight);
+    const rememberedHeight = Math.max(
+      maxMobileViewportHeight,
+      maxMobileViewportHeightByOrientation[orientationKey] || 0
+    );
+    const fallbackHeight = (rememberedHeight === 0 && editableFocused)
+      ? getFallbackOrientationHeight(orientationKey)
+      : 0;
+    const referenceHeight = Math.max(layoutHeight, rememberedHeight, fallbackHeight);
     const keyboardOpen = isMobileLayout() &&
       editableFocused &&
       (referenceHeight - visualHeight) > 120;
@@ -2957,7 +3004,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '1.2.16';
+  const APP_VERSION = '1.1.18';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {
@@ -4700,6 +4747,15 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
     if (!isPlainObject(data)) return {};
 
+    // اگر ورودی درون پوشه { data: { meta, student, planner, report } } کپسوله شده باشد، ابتدا آن را باز می‌کنیم
+    const isStateEnvelope = (obj) => isPlainObject(obj) && Boolean(
+      obj.student || obj.planner || obj.report || obj.meta ||
+      obj.studentInfo || obj.student_info || obj.profile || obj.studentData
+    );
+    if (isPlainObject(data.data) && !data.student && !data.planner && !data.report && isStateEnvelope(data.data)) {
+      data = data.data;
+    }
+
     const wrapper = data.studentInfo || data.student_info || data.profile || data.data || data.studentData;
     if (isPlainObject(wrapper) && !data.student) {
       data = { ...data, student: wrapper };
@@ -4731,15 +4787,16 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
 
     if ((data.blocks || data.schedule || data.rows || data.table) && (!data.planner || !data.planner.blocks)) {
+      const existingPlanner = isPlainObject(data.planner) ? data.planner : {};
       data = {
         ...data,
         planner: {
-          ...(isPlainObject(data.planner) ? data.planner : {}),
+          ...existingPlanner,
           blocks: data.blocks || data.schedule || data.rows || data.table,
-          startDay: data.startDay || data.start_day,
-          dayCount: data.dayCount || data.day_count,
-          rowCount: data.rowCount || data.row_count,
-          hasNightRoutine: data.hasNightRoutine ?? data.nightRoutine,
+          startDay: existingPlanner.startDay ?? data.startDay ?? data.start_day,
+          dayCount: existingPlanner.dayCount ?? data.dayCount ?? data.day_count,
+          rowCount: existingPlanner.rowCount ?? data.rowCount ?? data.row_count,
+          hasNightRoutine: existingPlanner.hasNightRoutine ?? data.hasNightRoutine ?? data.nightRoutine,
         }
       };
     }
@@ -4904,27 +4961,35 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   function migrateState(raw) {
     if (!isPlainObject(raw)) return getInitialState();
 
-    let version = Number(raw.meta && raw.meta.schemaVersion) || 0;
+    const rawVersion = Number(raw.meta && raw.meta.schemaVersion);
+    let version = Number.isFinite(rawVersion) ? rawVersion : 0;
 
     // هشدار در صورت باز شدن فایل ساخته‌شده با نسخه جدیدتر سامانه
     if (version > CURRENT_SCHEMA_VERSION) {
       if (typeof showToast === 'function') {
         showToast('این فایل با نسخه جدیدتری از سامانه ساخته شده است و ممکن است برخی بخش‌ها نمایش داده نشوند.', 'warning');
       }
-      return raw;
+      return clonePlainData(raw);
     }
 
-    if (version >= CURRENT_SCHEMA_VERSION || !MIGRATIONS[version]) {
-      return raw;
+    if (version < 0) {
+      version = 0;
+    } else if (!Number.isInteger(version)) {
+      version = Math.floor(version);
     }
 
-    // یک‌بار کلون عمیق پیش از زنجیره مهاجرت تا ورودی اصلی تغییر نکند و در هر گام کپی تکراری انجام نشود
+    // یک‌بار کلون عمیق تا ورودی اصلی در هیچ مسیری (چه نیازمند مهاجرت و چه به‌روز) تغییر نکند
     let current = clonePlainData(raw);
+    if (version >= CURRENT_SCHEMA_VERSION || !MIGRATIONS[version]) {
+      return current;
+    }
+
     while (version < CURRENT_SCHEMA_VERSION) {
       const migrateFn = MIGRATIONS[version];
       if (!migrateFn) break;
       current = migrateFn(current);
-      version = Number(current.meta && current.meta.schemaVersion) || (version + 1);
+      const nextVer = Number(current.meta && current.meta.schemaVersion);
+      version = (Number.isInteger(nextVer) && nextVer > version) ? nextVer : (version + 1);
     }
 
     return current;
@@ -5299,6 +5364,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   let isOpeningCloudStudent = false;
   let isDeletingCloudStudent = false;
   let openStudentRequestSeq = 0;
+  let authTransitionSeq = 0;
+  let isManualLoginInFlight = false;
+  let studentsFetchSeq = 0;
+  let adminCounselorsFetchSeq = 0;
+  let cloudSyncFailed = false;
   let lastStudentsFetchSucceeded = false;
   let localEditVersion = 0;
   let authReadyPromise = Promise.resolve();
@@ -5418,6 +5488,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   function setCloudDirtyFlag(dirty) {
     pendingCloudSync = Boolean(dirty);
+    if (!pendingCloudSync) {
+      cloudSyncFailed = false;
+    }
     const key = getDirtyCloudStorageKey();
     if (key) {
       try {
@@ -5511,6 +5584,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }, delay);
 
     if (activeStudentId && currentAuthSession) {
+      cloudSyncFailed = false;
       setCloudDirtyFlag(true);
       if (cloudSaveTimeout) {
         clearTimeout(cloudSaveTimeout);
@@ -5745,26 +5819,26 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const errors = [];
     const warnings = [];
 
-    if (!state || typeof state !== 'object') {
+    if (!isPlainObject(state)) {
       return { isValid: false, errors: ['داده‌های برنامه معتبر نیستند.'], warnings: [] };
     }
 
-    const student = state.student || {};
+    const student = isPlainObject(state.student) ? state.student : {};
     const fullName = getStudentFullName(student);
     if (!fullName) {
       errors.push('لطفاً «نام و نام خانوادگی دانش‌آموز» را وارد نمایید.');
     }
-    if (!student.counselorName || !student.counselorName.trim()) {
+    if (typeof student.counselorName !== 'string' || !student.counselorName.trim()) {
       errors.push('لطفاً «نام مشاور» را وارد نمایید.');
     }
-    if (!student.supervisorCounselor || !student.supervisorCounselor.trim()) {
+    if (typeof student.supervisorCounselor !== 'string' || !student.supervisorCounselor.trim()) {
       errors.push('لطفاً «مشاور ناظر» را وارد نمایید.');
     }
-    if (!student.fieldOfStudy || !student.fieldOfStudy.trim()) {
+    if (typeof student.fieldOfStudy !== 'string' || !student.fieldOfStudy.trim()) {
       errors.push('لطفاً «رشته تحصیلی» را مشخص کنید.');
     }
 
-    const planner = state.planner || {};
+    const planner = isPlainObject(state.planner) ? state.planner : {};
     const rowCountRaw = planner.rowCount;
     const rowCount = (rowCountRaw === '' || rowCountRaw === null || rowCountRaw === undefined || typeof rowCountRaw === 'boolean')
       ? NaN
@@ -6841,16 +6915,22 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         }
         flushPendingSave();
         const printSnapshot = enterPrintLayoutState();
+        const cleanup = attachPrintCleanupHandlers(printSnapshot, {
+          armDelayMs: 500,
+          fallbackDelayMs: 60000,
+          removePrintToast: false,
+        });
 
-        if (previewIsDirty || pendingPatchPages.size > 0) {
-          renderPreviewPages();
-        } else {
-          checkAndFixAllDomOverflow();
+        try {
+          if (previewIsDirty || pendingPatchPages.size > 0) {
+            renderPreviewPages();
+          } else {
+            checkAndFixAllDomOverflow();
+          }
+        } catch (err) {
+          console.error('Error preparing print layout in beforeprint:', err);
+          cleanup();
         }
-
-        window.addEventListener('afterprint', () => {
-          restorePrintLayoutState(printSnapshot);
-        }, { once: true });
       });
 
       // ذخیره فوری در هنگام خروج، تغییر تب یا معلق شدن مرورگر با keepalive (پشتیبانی کامل موبایل)
@@ -9775,9 +9855,6 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         if (effect.resetReport) {
           resetReportBudgets();
         }
-        if (prop === 'fieldOfStudy' && activeTab === 'report') {
-          renderEditorPanel();
-        }
         if (effect.resetPlanner) {
           resetPlannerBudgets();
         }
@@ -9786,8 +9863,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         }
         debouncedSaveToLocalStorage(appState);
       };
-      input.addEventListener('input', updateField);
-      input.addEventListener('change', updateField);
+      const tag = input.tagName ? input.tagName.toUpperCase() : '';
+      const inputType = tag === 'INPUT' ? (input.getAttribute('type') || 'text').toLowerCase() : '';
+      const useChangeOnly = tag === 'SELECT' || inputType === 'checkbox' || inputType === 'radio';
+      input.addEventListener(useChangeOnly ? 'change' : 'input', updateField);
       if (input.getAttribute('data-prop') === 'fullName') {
         input.addEventListener('blur', () => {
           if (!activeStudentId) return;
@@ -12605,6 +12684,14 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   let isLoggingOut = false;
 
   function resetWorkspaceOnSignOut() {
+    authTransitionSeq++;
+    studentsFetchSeq++;
+    adminCounselorsFetchSeq++;
+    cancelActivePrintSession();
+    // ذخیره فوری آخرین ویرایش‌های در صف دیبونس قبل از پاک کردن نشست تا تغییرات ۴۰۰ میلی‌ثانیه آخر از دست نرود
+    if (saveStorageTimeout && appState && appState.student) {
+      try { saveCurrentToLocalStorage(appState); } catch (e) {}
+    }
     currentAuthSession = null;
     currentUserProfile = null;
     activeStudentId = null;
@@ -12622,6 +12709,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     isAdminCreatePanelOpen = false;
     lastStudentsFetchSucceeded = false;
     pendingCloudSync = false;
+    cloudSyncFailed = false;
+    cloudSyncRetryCount = 0;
     isCreatingCloudStudent = false;
     isOpeningCloudStudent = false;
     isDeletingCloudStudent = false;
@@ -13149,30 +13238,22 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     setZoom(snapshot.prevZoom);
   }
 
-  // خروجی چاپ و ذخیره فایل PDF از طریق پنجره استاندارد مرورگر
-  function handlePrintPdf() {
-    if (document.body.classList.contains('is-printing')) {
-      return;
+  let activePrintCleanup = null;
+  let activePrintDelayTimer = null;
+
+  function cancelActivePrintSession() {
+    if (activePrintDelayTimer) {
+      clearTimeout(activePrintDelayTimer);
+      activePrintDelayTimer = null;
     }
-    flushPendingSave();
-    const val = validateState(appState);
-    if (!val.isValid) {
-      showToast('خطا در اعتبارسنجی: ' + val.errors[0], 'error');
-      return;
+    if (typeof activePrintCleanup === 'function') {
+      const fn = activePrintCleanup;
+      activePrintCleanup = null;
+      fn();
     }
-    if (Array.isArray(val.warnings) && val.warnings.length > 0) {
-      showToast(val.warnings[0], 'warning');
-    }
+  }
 
-    showToast('در حال باز کردن پنجره چاپ و ذخیره PDF...', 'info');
-
-    // ۱–۳. ذخیره وضعیت فعلی، تغییر عنوان سند برای Save as PDF و فعال‌سازی حالت چاپ
-    const printSnapshot = enterPrintLayoutState();
-
-    // ۴. رندر کامل و محاسبه دقیق سرریز DOM روی ابعاد واقعی و بدون مقیاس A4
-    renderPreviewPages();
-
-    // ۵. تابع پاک‌سازی و بازگردانی وضعیت برنامه پس از پایان چاپ
+  function attachPrintCleanupHandlers(printSnapshot, { armDelayMs = 500, fallbackDelayMs = 60000, removePrintToast = false } = {}) {
     let cleanedUp = false;
     let fallbackTimer = null;
     let armInteractionTimer = null;
@@ -13207,6 +13288,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const cleanup = () => {
       if (cleanedUp) return;
       cleanedUp = true;
+      if (activePrintCleanup === cleanup) {
+        activePrintCleanup = null;
+      }
+      if (activePrintDelayTimer) {
+        clearTimeout(activePrintDelayTimer);
+        activePrintDelayTimer = null;
+      }
       if (fallbackTimer) {
         clearTimeout(fallbackTimer);
         fallbackTimer = null;
@@ -13228,43 +13316,99 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       if (typeof document !== 'undefined') {
         document.removeEventListener('pointerdown', onUserInteraction, true);
         document.removeEventListener('keydown', onUserInteraction, true);
-        const toastContainer = document.getElementById('toast-container');
-        if (toastContainer) {
-          toastContainer.querySelectorAll('.toast').forEach((t) => {
-            if ((t.textContent || '').includes('پنجره چاپ و ذخیره PDF')) {
-              t.remove();
-            }
-          });
+        if (removePrintToast) {
+          const toastContainer = document.getElementById('toast-container');
+          if (toastContainer) {
+            toastContainer.querySelectorAll('.toast').forEach((t) => {
+              if ((t.textContent || '').includes('پنجره چاپ و ذخیره PDF')) {
+                t.remove();
+              }
+            });
+          }
         }
       }
 
       restorePrintLayoutState(printSnapshot);
     };
 
-    // ۶. فراخوانی پنجره استاندارد پرینت با مهلت کافی جهت محاسبه لی‌آوت و فونت‌ها توسط مرورگر
-    setTimeout(() => {
-      if (cleanedUp) return;
+    activePrintCleanup = cleanup;
 
-      checkAndFixAllDomOverflow();
-
-      if (typeof window !== 'undefined') {
-        window.addEventListener('afterprint', cleanup, { once: true });
-        if (typeof window.matchMedia === 'function') {
-          try {
-            printMql = window.matchMedia('print');
-            if (printMql) {
-              if (typeof printMql.addEventListener === 'function') {
-                printMql.addEventListener('change', onPrintMediaChange);
-              } else if (typeof printMql.addListener === 'function') {
-                printMql.addListener(onPrintMediaChange);
-              }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('afterprint', cleanup, { once: true });
+      if (typeof window.matchMedia === 'function') {
+        try {
+          printMql = window.matchMedia('print');
+          if (printMql) {
+            if (typeof printMql.addEventListener === 'function') {
+              printMql.addEventListener('change', onPrintMediaChange);
+            } else if (typeof printMql.addListener === 'function') {
+              printMql.addListener(onPrintMediaChange);
             }
-          } catch (e) {}
-        }
+          }
+        } catch (e) {}
       }
-      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-        document.addEventListener('pointerdown', onUserInteraction, true);
-        document.addEventListener('keydown', onUserInteraction, true);
+    }
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('pointerdown', onUserInteraction, true);
+      document.addEventListener('keydown', onUserInteraction, true);
+    }
+
+    // در مرورگرهای بدون پشتیبانی کامل از afterprint، اولین تعامل کاربر پس از بسته شدن دیالوگ چاپ یا مهلت ایمنی طولانی پاک‌سازی را انجام می‌دهد
+    armInteractionTimer = setTimeout(() => {
+      interactionArmed = true;
+    }, armDelayMs);
+    scheduleFallbackCleanup(fallbackDelayMs);
+
+    return cleanup;
+  }
+
+  // خروجی چاپ و ذخیره فایل PDF از طریق پنجره استاندارد مرورگر
+  function handlePrintPdf() {
+    if (document.body.classList.contains('is-printing')) {
+      return;
+    }
+    flushPendingSave();
+    const val = validateState(appState);
+    if (!val.isValid) {
+      showToast('خطا در اعتبارسنجی: ' + val.errors[0], 'error');
+      return;
+    }
+    if (Array.isArray(val.warnings) && val.warnings.length > 0) {
+      showToast(val.warnings[0], 'warning');
+    }
+
+    showToast('در حال باز کردن پنجره چاپ و ذخیره PDF...', 'info');
+
+    // ۱–۳. ذخیره وضعیت فعلی، تغییر عنوان سند برای Save as PDF و فعال‌سازی حالت چاپ
+    const printSnapshot = enterPrintLayoutState();
+    const cleanup = attachPrintCleanupHandlers(printSnapshot, {
+      armDelayMs: 850,
+      fallbackDelayMs: 60000,
+      removePrintToast: true,
+    });
+
+    // ۴. رندر کامل و محاسبه دقیق سرریز DOM روی ابعاد واقعی و بدون مقیاس A4
+    try {
+      renderPreviewPages();
+    } catch (err) {
+      console.error('Error rendering preview for print:', err);
+      cleanup();
+      showToast('خطا در آماده‌سازی چاپ. لطفاً دوباره تلاش کنید.', 'error');
+      return;
+    }
+
+    // ۵–۶. فراخوانی پنجره استاندارد پرینت با مهلت کافی جهت محاسبه لی‌آوت و فونت‌ها توسط مرورگر
+    activePrintDelayTimer = setTimeout(() => {
+      activePrintDelayTimer = null;
+      if (activePrintCleanup !== cleanup) return;
+
+      try {
+        checkAndFixAllDomOverflow();
+      } catch (err) {
+        console.error('Error checking DOM overflow before print:', err);
+        cleanup();
+        showToast('خطا در تنظیم صفحه‌بندی چاپ. لطفاً دوباره تلاش کنید.', 'error');
+        return;
       }
 
       try {
@@ -13272,14 +13416,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       } catch (err) {
         console.error('Error during window.print:', err);
         cleanup();
-        return;
       }
-
-      // در مرورگرهای بدون پشتیبانی کامل از afterprint، اولین تعامل کاربر پس از بسته شدن دیالوگ چاپ یا مهلت ایمنی طولانی پاک‌سازی را انجام می‌دهد
-      armInteractionTimer = setTimeout(() => {
-        interactionArmed = true;
-      }, 500);
-      scheduleFallbackCleanup(60000);
     }, 350);
   }
 
@@ -13451,10 +13588,38 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       const isHttps = window.location.protocol === 'https:';
 
       if (isHttps || isLocalhost) {
+        const hadExistingController = Boolean(navigator.serviceWorker.controller);
+        let updateToastShown = false;
+        const notifySwUpdateReady = () => {
+          if (updateToastShown) return;
+          updateToastShown = true;
+          if (typeof showToast === 'function') {
+            showToast('نسخه جدید سامانه آماده شد؛ برای اعمال تغییرات صفحه را تازه‌سازی کنید.', 'info');
+          }
+        };
+
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (hadExistingController) {
+            notifySwUpdateReady();
+          }
+        });
+
         const registerSW = () => {
           navigator.serviceWorker.register('./sw.js')
             .then((reg) => {
               console.log('[PWA] Service Worker registered with scope:', reg.scope);
+              if (reg.waiting && navigator.serviceWorker.controller) {
+                notifySwUpdateReady();
+              }
+              reg.addEventListener('updatefound', () => {
+                const newWorker = reg.installing;
+                if (!newWorker) return;
+                newWorker.addEventListener('statechange', () => {
+                  if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                    notifySwUpdateReady();
+                  }
+                });
+              });
             })
             .catch((err) => {
               console.warn('[PWA] Service Worker registration failed:', err);
@@ -13496,14 +13661,17 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     if (pwaInstallBtn) {
       pwaInstallBtn.addEventListener('click', async () => {
         if (!deferredPrompt) return;
+        const promptEvent = deferredPrompt;
         try {
-          deferredPrompt.prompt();
-          const choiceResult = await deferredPrompt.userChoice;
+          await promptEvent.prompt();
+          const choiceResult = await promptEvent.userChoice;
           if (choiceResult && choiceResult.outcome === 'accepted') {
             console.log('[PWA] User accepted the install prompt');
           } else {
             console.log('[PWA] User dismissed the install prompt');
           }
+        } catch (err) {
+          console.warn('[PWA] Install prompt failed:', err);
         } finally {
           deferredPrompt = null;
           setPwaInstallVisible(false);
@@ -13521,29 +13689,40 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   // ==================== احراز هویت سرورمحور و همگام‌سازی Supabase ====================
   function createSwitchableAuthStorage() {
+    const memoryFallback = new Map();
+    const getTabPersistMode = () => {
+      try {
+        const tabMode = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(AUTH_PERSIST_MODE_KEY) : null;
+        if (tabMode === 'session' || tabMode === 'local') return tabMode;
+        const globalMode = typeof localStorage !== 'undefined' ? localStorage.getItem(AUTH_PERSIST_MODE_KEY) : null;
+        if (globalMode === 'session' || globalMode === 'local') return globalMode;
+      } catch (e) {}
+      return 'local';
+    };
+
     return {
       getItem(key) {
         try {
-          const mode = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(AUTH_PERSIST_MODE_KEY)) ||
-            (typeof localStorage !== 'undefined' && localStorage.getItem(AUTH_PERSIST_MODE_KEY));
+          const mode = getTabPersistMode();
           if (mode === 'session' && typeof sessionStorage !== 'undefined') {
-            return sessionStorage.getItem(key);
+            const v = sessionStorage.getItem(key);
+            if (v !== null && v !== undefined) return v;
+            return memoryFallback.has(key) ? memoryFallback.get(key) : null;
           }
           const fromLocal = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
           if (fromLocal !== null && fromLocal !== undefined) return fromLocal;
-          return typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(key) : null;
-        } catch (e) {
-          return null;
-        }
+          const fromSession = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(key) : null;
+          if (fromSession !== null && fromSession !== undefined) return fromSession;
+        } catch (e) {}
+        return memoryFallback.has(key) ? memoryFallback.get(key) : null;
       },
       setItem(key, value) {
+        memoryFallback.set(key, String(value));
         try {
-          const mode = (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(AUTH_PERSIST_MODE_KEY)) ||
-            (typeof localStorage !== 'undefined' && localStorage.getItem(AUTH_PERSIST_MODE_KEY)) ||
-            'local';
+          const mode = getTabPersistMode();
           if (mode === 'session') {
+            // فقط در sessionStorage همین تب ذخیره شود تا نشست ماندگار تب‌های دیگر در localStorage پاک نشود
             if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(key, value);
-            if (typeof localStorage !== 'undefined') localStorage.removeItem(key);
           } else {
             if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);
             if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(key);
@@ -13551,8 +13730,14 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         } catch (e) {}
       },
       removeItem(key) {
-        try { if (typeof localStorage !== 'undefined') localStorage.removeItem(key); } catch (e) {}
+        memoryFallback.delete(key);
+        const tabMode = (() => {
+          try { return typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(AUTH_PERSIST_MODE_KEY) : null; } catch (e) { return null; }
+        })();
         try { if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(key); } catch (e) {}
+        if (tabMode !== 'session') {
+          try { if (typeof localStorage !== 'undefined') localStorage.removeItem(key); } catch (e) {}
+        }
       }
     };
   }
@@ -13707,6 +13892,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       } else if (nameChanged) {
         dotEl.className = 'w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0 transition-colors duration-300';
         dotEl.title = 'نام دانش‌آموز تغییر کرده و ذخیره نشده است';
+      } else if (cloudSyncFailed && !isCloudSyncInFlight) {
+        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0 transition-colors duration-300';
+        dotEl.title = 'خطا در همگام‌سازی با سرور؛ برای تلاش مجدد روی «اعمال» کلیک کنید';
       } else if (isCloudSyncInFlight || pendingCloudSync) {
         dotEl.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 sync-dot-saving shrink-0';
         dotEl.title = 'در حال ذخیره...';
@@ -13789,18 +13977,37 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
 
     // منتظر پایان هرگونه همگام‌سازی ابری در حال اجرا می‌مانیم تا از مسابقه همزمانی جلوگیری شود
+    let lastInFlightResult = null;
     while (cloudSyncInFlightPromise) {
       try {
-        await cloudSyncInFlightPromise;
-      } catch (e) {}
+        lastInFlightResult = await cloudSyncInFlightPromise;
+      } catch (e) {
+        lastInFlightResult = { ok: false, error: e };
+      }
+      if (!currentAuthSession) {
+        return { ok: false, skipped: true };
+      }
       if (hasActiveStudentNameChanged()) {
         return { ok: false, skipped: true, nameChanged: true };
       }
-      if (!pendingCloudSync || !activeStudentId) {
-        if (!silent) {
-          showToast('برنامه با موفقیت در سایت ذخیره شد.', 'success');
+      if (!activeStudentId) {
+        if (lastInFlightResult && lastInFlightResult.notFound) {
+          if (!silent) {
+            showToast('پرونده این دانش‌آموز در سرور یافت نشد (ممکن است حذف شده باشد). برای ثبت مجدد روی «ذخیره» کلیک کنید.', 'warning');
+          }
+          return { ok: false, notFound: true };
         }
-        return { ok: true, alreadySynced: true };
+        return { ok: false, skipped: true };
+      }
+      if (!pendingCloudSync) {
+        const actuallySynced = lastSyncedEditVersion >= localEditVersion && (!lastInFlightResult || lastInFlightResult.ok !== false);
+        if (actuallySynced) {
+          if (!silent) {
+            showToast('برنامه با موفقیت در سایت ذخیره شد.', 'success');
+          }
+          return { ok: true, alreadySynced: true };
+        }
+        return lastInFlightResult || { ok: false, skipped: true };
       }
     }
 
@@ -13822,11 +14029,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     const syncStudentId = activeStudentId;
     const syncVersion = localEditVersion;
-    if (syncStudentId !== cloudSyncRetryStudentId || syncVersion !== cloudSyncRetryVersion) {
+    if (!silent || syncStudentId !== cloudSyncRetryStudentId || syncVersion !== cloudSyncRetryVersion) {
       cloudSyncRetryCount = 0;
       cloudSyncRetryStudentId = syncStudentId;
       cloudSyncRetryVersion = syncVersion;
     }
+    cloudSyncFailed = false;
     let syncSettled = false;
     let shouldScheduleRetry = false;
     inFlightCloudSyncVersion = syncVersion;
@@ -13844,6 +14052,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         const dupStudent = findDuplicateStudentByName(payload.full_name, { excludeStudentId: syncStudentId, counselorId: ownerId });
         if (dupStudent) {
           if (activeStudentId === syncStudentId) {
+            cloudSyncFailed = true;
             setCloudDirtyFlag(true);
           }
           showToast(`دانش‌آموزی با نام «${payload.full_name}» از قبل در لیست شما وجود دارد.`, 'warning');
@@ -13863,6 +14072,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           studentsListCache = studentsListCache.filter(item => item.id !== syncStudentId);
           // فقط در صورتی که پرونده فعال جاری هنوز همان پرونده در حال ارسال باشد ردگیری پاک شود
           if (activeStudentId === syncStudentId) {
+            cloudSyncFailed = false;
             setActiveStudentTracking(null);
           }
           if (!silent) {
@@ -13895,6 +14105,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         // فقط در صورت انطباق شناسه پرونده فعال و نسخه ویرایش محلی، نشانگر ابری پاک شود
         if (activeStudentId === syncStudentId) {
           cloudSyncRetryCount = 0;
+          cloudSyncFailed = false;
           lastSyncedEditVersion = Math.max(lastSyncedEditVersion, syncVersion);
           if (localEditVersion === syncVersion || lastSyncedEditVersion >= localEditVersion) {
             setCloudDirtyFlag(false);
@@ -13928,13 +14139,17 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         const errStatus = Number(err && (err.status || err.statusCode)) || 0;
         const isNonRetryableClientErr = errStatus >= 400 && errStatus < 500 && errStatus !== 408 && errStatus !== 429;
         if (isDuplicateErr) {
+          if (activeStudentId === syncStudentId) cloudSyncFailed = true;
           showToast('دانش‌آموزی با این نام از قبل در لیست شما وجود دارد.', 'warning');
         } else {
-          if (!silent && !alreadySupersededByNewerSync) {
-            showToast('خطا در همگام‌سازی با سرور: تغییرات به‌صورت محلی ذخیره شدند.', 'warning');
-          }
           if (!alreadySupersededByNewerSync && !isNonRetryableClientErr && cloudSyncRetryCount < 3) {
             shouldScheduleRetry = true;
+            if (!silent) {
+              showToast('خطا در همگام‌سازی با سرور: تغییرات به‌صورت محلی ذخیره شدند.', 'warning');
+            }
+          } else if (!alreadySupersededByNewerSync && activeStudentId === syncStudentId) {
+            cloudSyncFailed = true;
+            showToast('همگام‌سازی با سرور ناموفق بود؛ تغییرات به‌صورت محلی ذخیره شده‌اند. برای تلاش مجدد روی «اعمال» کلیک کنید.', 'warning');
           }
         }
         return { ok: false, error: err };
@@ -13982,23 +14197,29 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   async function loadCurrentUserProfile(user) {
     if (!user || !user.id) return null;
-    const cacheKey = `${STORAGE_KEY_PROFILE_PREFIX}${user.id}`;
+    const targetUid = user.id;
+    const isStillCurrentUser = () => Boolean(currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === targetUid);
+    const cacheKey = `${STORAGE_KEY_PROFILE_PREFIX}${targetUid}`;
     const sb = initSupabaseClient();
     if (sb && !(typeof navigator !== 'undefined' && navigator.onLine === false)) {
       try {
         const { data, error } = await sb
           .from('profiles')
           .select('id, username, display_name, role')
-          .eq('id', user.id)
+          .eq('id', targetUid)
           .maybeSingle();
+        if (!isStillCurrentUser()) return null;
         if (!error && data) {
           currentUserProfile = data;
           try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch (e) {}
           return data;
         }
-      } catch (e) {}
+      } catch (e) {
+        if (!isStillCurrentUser()) return null;
+      }
     }
 
+    if (!isStillCurrentUser()) return null;
     try {
       const cached = localStorage.getItem(cacheKey);
       if (cached) {
@@ -14010,7 +14231,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     const emailStr = String(user.email || '');
     const fallbackUsername = emailStr.includes('@') ? emailStr.split('@')[0] : emailStr;
     currentUserProfile = {
-      id: user.id,
+      id: targetUid,
       username: fallbackUsername,
       display_name: (user.user_metadata && user.user_metadata.display_name) || fallbackUsername || 'مشاور',
       role: 'counselor',
@@ -14020,7 +14241,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   async function fetchStudentsList() {
     const sb = initSupabaseClient();
-    if (!sb || !currentAuthSession) {
+    if (!sb || !currentAuthSession || !currentAuthSession.user) {
       lastStudentsFetchSucceeded = false;
       return [];
     }
@@ -14028,6 +14249,15 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       lastStudentsFetchSucceeded = false;
       return studentsListCache;
     }
+
+    const fetchSeq = ++studentsFetchSeq;
+    const authUid = currentAuthSession.user.id;
+    const isCurrentFetchValid = () => Boolean(
+      fetchSeq === studentsFetchSeq &&
+      currentAuthSession &&
+      currentAuthSession.user &&
+      currentAuthSession.user.id === authUid
+    );
 
     const refreshBtn = document.getElementById('btn-refresh-students');
     const refreshIcon = refreshBtn ? refreshBtn.querySelector('svg') : null;
@@ -14043,6 +14273,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         .from('students')
         .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, updated_at, counselor:profiles(username, display_name)')
         .order('updated_at', { ascending: false });
+      if (!isCurrentFetchValid()) return studentsListCache;
       if (error) throw error;
       lastStudentsFetchSucceeded = true;
       studentsListCache = Array.isArray(data) ? data : [];
@@ -14053,7 +14284,15 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             activeStudentCounselorId = activeRow.counselor_id;
             persistActiveStudentCounselorId(activeStudentCounselorId);
           }
-          if (activeRow.full_name) {
+          const isUnnamedOriginal = normalizeStudentNameKey(activeStudentOriginalName) === normalizeStudentNameKey('دانش‌آموز بدون نام');
+          const isTypingInitialFullName = Boolean(
+            isUnnamedOriginal &&
+            typeof document !== 'undefined' &&
+            document.activeElement &&
+            typeof document.activeElement.getAttribute === 'function' &&
+            document.activeElement.getAttribute('data-prop') === 'fullName'
+          );
+          if (activeRow.full_name && !isTypingInitialFullName && !(isUnnamedOriginal && (pendingCloudSync || isCloudSyncInFlight))) {
             activeStudentOriginalName = activeRow.full_name;
             persistActiveStudentOriginalName(activeStudentOriginalName);
           }
@@ -14063,14 +14302,20 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       populateStudentsCounselorFilter();
       return studentsListCache;
     } catch (err) {
-      lastStudentsFetchSucceeded = false;
+      if (isCurrentFetchValid()) {
+        lastStudentsFetchSucceeded = false;
+      }
       console.warn('[Students Fetch]', err);
       return studentsListCache;
     } finally {
-      isStudentsListLoading = false;
-      if (refreshBtn) refreshBtn.disabled = false;
-      if (refreshIcon) refreshIcon.classList.remove('animate-spin');
-      renderStudentsModalList();
+      if (fetchSeq === studentsFetchSeq) {
+        isStudentsListLoading = false;
+        if (refreshBtn) refreshBtn.disabled = false;
+        if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+        if (currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === authUid) {
+          renderStudentsModalList();
+        }
+      }
     }
   }
 
@@ -14178,6 +14423,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       return;
     }
 
+    const actionsLocked = Boolean(isDeletingCloudStudent || isCreatingCloudStudent);
+    const openLocked = Boolean(actionsLocked || isOpeningCloudStudent);
+    const openDisabledAttr = openLocked ? 'disabled' : '';
+    const openDisabledCls = openLocked ? ' opacity-60 pointer-events-none' : '';
+    const delDisabledAttr = actionsLocked ? 'disabled' : '';
+    const delDisabledCls = actionsLocked ? ' opacity-60 pointer-events-none' : '';
+
     listEl.innerHTML = filtered.map(item => {
       const isCurrent = item.id === activeStudentId;
       const fullName = item.full_name || 'دانش‌آموز بدون نام';
@@ -14196,8 +14448,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             ${isCurrent ? '<span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-indigo-600 text-white font-bold shrink-0">فعال</span>' : ''}
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <button type="button" data-student-action="open" data-student-id="${sanitizeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer active:scale-95">باز کردن</button>
-            <button type="button" data-student-action="delete" data-student-id="${sanitizeHtml(item.id)}" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-[11px] font-bold transition cursor-pointer active:scale-95" title="حذف">حذف</button>
+            <button type="button" data-student-action="open" data-student-id="${sanitizeHtml(item.id)}" ${openDisabledAttr} class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer active:scale-95${openDisabledCls}">باز کردن</button>
+            <button type="button" data-student-action="delete" data-student-id="${sanitizeHtml(item.id)}" ${delDisabledAttr} class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-[11px] font-bold transition cursor-pointer active:scale-95${delDisabledCls}" title="حذف">حذف</button>
           </div>
         </div>
       `;
@@ -14358,12 +14610,15 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   async function createNewCloudStudent({ fromCurrentState = false } = {}) {
     const sb = initSupabaseClient();
-    if (!sb || !currentAuthSession || isCreatingCloudStudent || isDeletingCloudStudent) return null;
+    if (!sb || !currentAuthSession || !currentAuthSession.user || isCreatingCloudStudent || isDeletingCloudStudent) return null;
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       showToast('اتصال اینترنت برقرار نیست؛ امکان ذخیره پرونده در سایت وجود ندارد.', 'warning');
       return null;
     }
+
+    const authUid = currentAuthSession.user.id;
+    const isSameSession = () => Boolean(currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === authUid);
 
     isCreatingCloudStudent = true;
     const busyButtons = [
@@ -14387,10 +14642,13 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           baseState.student.supervisorCounselor = 'دکتر شهروز فروتن کیا';
         }
       }
-      const insertPayload = buildStudentRowPayload(baseState, currentAuthSession.user.id);
-      const dupStudent = findDuplicateStudentByName(insertPayload.full_name, { counselorId: currentAuthSession.user.id });
+      const insertPayload = buildStudentRowPayload(baseState, authUid);
+      const dupStudent = findDuplicateStudentByName(insertPayload.full_name, { counselorId: authUid });
       if (dupStudent) {
         if (fromCurrentState) {
+          await waitForInFlightCloudSync();
+          if (!isSameSession()) return null;
+
           const updatePayload = buildStudentRowPayload(baseState);
           updatePayload.updated_at = new Date().toISOString();
           const { data, error } = await sb
@@ -14399,9 +14657,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             .eq('id', dupStudent.id)
             .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
             .single();
+          if (!isSameSession()) return null;
           if (error || !data) throw error || new Error('خطا در به‌روزرسانی دانش‌آموز');
 
           cancelPendingSave();
+          cloudSyncFailed = false;
           studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
           appState = normalizeState(data.plan_data);
           setActiveStudentTracking(data.id, data.counselor_id, data.full_name);
@@ -14419,15 +14679,17 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       }
 
       const canProceed = await flushActiveStudentBeforeReset();
-      if (!canProceed) return null;
+      if (!canProceed || !isSameSession()) return null;
       const { data, error } = await sb
         .from('students')
         .insert(insertPayload)
         .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
         .single();
+      if (!isSameSession()) return null;
       if (error || !data) throw error || new Error('خطا در ثبت دانش‌آموز');
 
       cancelPendingSave();
+      cloudSyncFailed = false;
       studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
       appState = normalizeState(data.plan_data);
       setActiveStudentTracking(data.id, data.counselor_id, data.full_name);
@@ -14440,8 +14702,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       showToast(fromCurrentState ? 'برنامه فعلی در لیست دانش‌آموزان شما ذخیره شد.' : 'پرونده دانش‌آموز جدید ایجاد شد.', 'success');
       return data;
     } catch (err) {
-      const isDupErr = err && (err.code === '23505' || String(err.message || '').includes('duplicate key'));
-      showToast(isDupErr ? 'دانش‌آموزی با این نام از قبل در لیست شما وجود دارد.' : ('خطا در ایجاد دانش‌آموز جدید: ' + (err.message || err)), 'error');
+      if (isSameSession()) {
+        const isDupErr = err && (err.code === '23505' || String(err.message || '').includes('duplicate key'));
+        showToast(isDupErr ? 'دانش‌آموزی با این نام از قبل در لیست شما وجود دارد.' : ('خطا در ایجاد دانش‌آموز جدید: ' + (err.message || err)), 'error');
+      }
       return null;
     } finally {
       isCreatingCloudStudent = false;
@@ -14460,7 +14724,12 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       updateActiveStudentBarUI();
       return null;
     }
+    const ownerId = currentAuthSession.user.id;
+    const isSameSession = () => Boolean(currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === ownerId);
+
     await waitForInFlightCloudSync();
+    if (!isSameSession()) return null;
+
     setActiveStudentTracking(null);
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       updateActiveStudentBarUI();
@@ -14471,6 +14740,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     try {
       // همیشه فهرست سرور را تازه می‌کنیم تا پرونده‌های تکراری به‌دقت تشخیص داده شوند
       await fetchStudentsList();
+      if (!isSameSession()) return null;
       if (!lastStudentsFetchSucceeded) {
         setActiveStudentTracking(null);
         updateActiveStudentBarUI();
@@ -14480,7 +14750,6 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
       const clean = normalizeState(importedState);
       const studentName = getStudentFullName(clean.student) || 'دانش‌آموز بدون نام';
-      const ownerId = currentAuthSession.user.id;
       const isCounselor = !currentUserProfile || currentUserProfile.role === 'counselor';
 
       // اولویت با بررسی پرونده‌های متعلق به خود کاربر؛ برای مدیر فقط در صورت تطابق دقیق نام مشاور پرونده سایرین بررسی می‌شود
@@ -14522,13 +14791,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           });
         });
 
+        if (!isSameSession()) return null;
         if (!approved) {
           setActiveStudentTracking(null);
           updateActiveStudentBarUI();
           showToast('برنامه فقط به‌صورت محلی بارگذاری شد و پرونده موجود در سایت بدون تغییر ماند.', 'info');
-          return null;
-        }
-        if (!currentAuthSession || !currentAuthSession.user || currentAuthSession.user.id !== ownerId) {
           return null;
         }
       }
@@ -14551,8 +14818,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
             .single();
 
+          if (!isSameSession()) return null;
           if (error || !data) throw error || new Error('خطا در به‌روزرسانی پرونده دانش‌آموز در سرور');
 
+          cloudSyncFailed = false;
           studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
           setActiveStudentTracking(data.id, data.counselor_id, data.full_name);
           setCloudDirtyFlag(false);
@@ -14573,8 +14842,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
             .single();
 
+          if (!isSameSession()) return null;
           if (error || !data) throw error || new Error('خطا در ایجاد پرونده جدید در سرور');
 
+          cloudSyncFailed = false;
           studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
           setActiveStudentTracking(data.id, data.counselor_id, data.full_name);
           setCloudDirtyFlag(false);
@@ -14592,9 +14863,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       }
     } catch (err) {
       console.warn('[Sync Imported JSON]', err);
-      if (activeStudentId) setCloudDirtyFlag(true);
-      updateActiveStudentBarUI();
-      showToast('برنامه در مرورگر اعمال شد؛ خطا در ذخیره سرور: ' + (err.message || err), 'warning');
+      if (isSameSession()) {
+        if (activeStudentId) setCloudDirtyFlag(true);
+        updateActiveStudentBarUI();
+        showToast('برنامه در مرورگر اعمال شد؛ خطا در ذخیره سرور: ' + (err.message || err), 'warning');
+      }
       return null;
     }
   }
@@ -14623,19 +14896,31 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           return;
         }
         const sb = initSupabaseClient();
-        if (!sb) return;
+        if (!sb || !currentAuthSession || !currentAuthSession.user) return;
+        const authUid = currentAuthSession.user.id;
+        const isSameSession = () => Boolean(currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === authUid);
         isDeletingCloudStudent = true;
         setStudentsModalActionsDisabled(true);
         try {
           if (activeStudentId === studentId) {
             cancelPendingSave();
             await waitForInFlightCloudSync();
+            if (!isSameSession()) return;
           }
-          const { error } = await sb.from('students').delete().eq('id', studentId);
+          const { data: deletedRows, error } = await sb
+            .from('students')
+            .delete()
+            .eq('id', studentId)
+            .select('id');
+          if (!isSameSession()) return;
           if (error) throw error;
+          if (!Array.isArray(deletedRows) || deletedRows.length === 0) {
+            throw new Error('حذف پرونده در سرور تأیید نشد (ممکن است دسترسی کافی نداشته باشید یا پرونده قبلاً حذف شده باشد).');
+          }
           studentsListCache = studentsListCache.filter(s => s.id !== studentId);
           if (activeStudentId === studentId) {
             cancelPendingSave();
+            cloudSyncFailed = false;
             cachedMeasuredHeights = {};
             try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
             appState = getInitialState();
@@ -14650,7 +14935,9 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           renderStudentsModalList();
           showToast(`پرونده «${label}» حذف شد.`, 'info');
         } catch (err) {
-          showToast('خطا در حذف دانش‌آموز: ' + (err.message || err), 'error');
+          if (isSameSession()) {
+            showToast('خطا در حذف دانش‌آموز: ' + (err.message || err), 'error');
+          }
         } finally {
           isDeletingCloudStudent = false;
           setStudentsModalActionsDisabled(false);
@@ -14662,8 +14949,11 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
   async function callManageCounselors(bodyPayload) {
     const sb = initSupabaseClient();
     if (!sb || !currentAuthSession) throw new Error('نشست کاربری فعال نیست.');
-    const { data: sessionRes } = await sb.auth.getSession();
-    const token = (sessionRes && sessionRes.session && sessionRes.session.access_token) || currentAuthSession.access_token;
+    const { data: sessionRes, error: sessionErr } = await sb.auth.getSession();
+    const token = sessionRes && sessionRes.session && sessionRes.session.access_token;
+    if (sessionErr || !token) {
+      throw new Error('نشست کاربری منقضی شده است؛ لطفاً مجدداً وارد شوید.');
+    }
     const res = await fetch(`${SUPABASE_URL}/functions/v1/manage-counselors`, {
       method: 'POST',
       headers: {
@@ -14814,7 +15104,16 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
   async function refreshAdminCounselorsList() {
     const listEl = document.getElementById('admin-counselors-list');
-    if (!listEl) return;
+    if (!listEl || !currentAuthSession || !currentAuthSession.user) return;
+
+    const fetchSeq = ++adminCounselorsFetchSeq;
+    const authUid = currentAuthSession.user.id;
+    const isCurrentFetchValid = () => Boolean(
+      fetchSeq === adminCounselorsFetchSeq &&
+      currentAuthSession &&
+      currentAuthSession.user &&
+      currentAuthSession.user.id === authUid
+    );
 
     const refreshBtn = document.getElementById('btn-refresh-counselors');
     const refreshIcon = refreshBtn ? refreshBtn.querySelector('svg') : null;
@@ -14828,14 +15127,23 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     try {
       const { counselors = [] } = await callManageCounselors({ action: 'list' });
+      if (!isCurrentFetchValid()) return;
       adminCounselorsCache = Array.isArray(counselors) ? counselors : [];
     } catch (err) {
+      if (!isCurrentFetchValid()) return;
       adminCounselorsError = err && err.message ? String(err.message) : String(err);
+      if (adminCounselorsCache.length > 0) {
+        showToast('خطا در به‌روزرسانی لیست مشاوران: ' + adminCounselorsError, 'error');
+      }
     } finally {
-      isAdminCounselorsLoading = false;
-      if (refreshBtn) refreshBtn.disabled = false;
-      if (refreshIcon) refreshIcon.classList.remove('animate-spin');
-      renderAdminCounselorsList();
+      if (fetchSeq === adminCounselorsFetchSeq) {
+        isAdminCounselorsLoading = false;
+        if (refreshBtn) refreshBtn.disabled = false;
+        if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+        if (currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === authUid) {
+          renderAdminCounselorsList();
+        }
+      }
     }
   }
 
@@ -14998,7 +15306,10 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     });
 
     function showAdminPasswordResetModal(username) {
-      document.querySelectorAll('#admin-reset-pass-modal-overlay').forEach((el) => el.remove());
+      document.querySelectorAll('#admin-reset-pass-modal-overlay').forEach((el) => {
+        if (typeof el._closeModal === 'function') el._closeModal(true);
+        else el.remove();
+      });
 
       const overlay = document.createElement('div');
       overlay.id = 'admin-reset-pass-modal-overlay';
@@ -15045,11 +15356,16 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       const formEl = overlay.querySelector('#admin-reset-pass-form');
 
       let isSubmitting = false;
-      const closeModal = () => {
-        if (isSubmitting) return;
+      let isClosed = false;
+      const closeModal = (force = false) => {
+        if (isClosed) return;
+        if (isSubmitting && !force) return;
+        isClosed = true;
         document.removeEventListener('keydown', onKeyDown);
+        overlay._closeModal = null;
         overlay.remove();
       };
+      overlay._closeModal = closeModal;
       const onKeyDown = (ev) => {
         if (ev.key === 'Escape') {
           ev.preventDefault();
@@ -15058,8 +15374,8 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       };
       document.addEventListener('keydown', onKeyDown);
 
-      closeXBtn?.addEventListener('click', closeModal);
-      cancelBtn?.addEventListener('click', closeModal);
+      closeXBtn?.addEventListener('click', () => closeModal());
+      cancelBtn?.addEventListener('click', () => closeModal());
       overlay.addEventListener('click', (ev) => {
         if (ev.target === overlay) closeModal();
       });
@@ -15191,7 +15507,14 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
               await callManageCounselors({ action: 'delete', username });
               showToast(`حساب ${username} حذف شد.`, 'info');
               refreshAdminCounselorsList();
-              fetchStudentsList();
+              const updatedList = await fetchStudentsList();
+              if (activeStudentId && lastStudentsFetchSucceeded && !updatedList.some(s => s.id === activeStudentId)) {
+                cancelPendingSave();
+                cloudSyncFailed = false;
+                setActiveStudentTracking(null);
+                updateActiveStudentBarUI();
+                showToast('پرونده باز فعلی متعلق به مشاور حذف‌شده بود و از حالت اتصال به سرور خارج شد.', 'warning');
+              }
             } catch (err) {
               btn.disabled = false;
               showToast('خطا در حذف حساب: ' + (err.message || err), 'error');
@@ -15202,11 +15525,19 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     });
 
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      window.addEventListener('online', () => {
-        if (currentAuthSession && activeStudentId && pendingCloudSync) {
+      const retryFailedOrPendingSync = () => {
+        if (currentAuthSession && activeStudentId && (pendingCloudSync || cloudSyncFailed) && !isCloudSyncInFlight) {
+          cloudSyncRetryCount = 0;
+          cloudSyncFailed = false;
           flushCloudSync({ silent: true });
         }
         updateActiveStudentBarUI();
+      };
+      window.addEventListener('online', retryFailedOrPendingSync);
+      window.addEventListener('focus', () => {
+        if (cloudSyncFailed && currentAuthSession && activeStudentId && pendingCloudSync && !isCloudSyncInFlight) {
+          retryFailedOrPendingSync();
+        }
       });
       window.addEventListener('offline', () => {
         updateActiveStudentBarUI();
@@ -15357,14 +15688,26 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
   }
 
-  async function applyAuthenticatedUI(session) {
-    currentAuthSession = session || currentAuthSession;
-    const preexistingLocalDraft = (currentAuthSession && currentAuthSession.user)
-      ? (loadCurrentFromLocalStorage() || false)
-      : false;
-    if (currentAuthSession && currentAuthSession.user) {
-      await loadCurrentUserProfile(currentAuthSession.user);
+  async function applyAuthenticatedUI(session, expectedSeq = null) {
+    const mySeq = expectedSeq === null ? ++authTransitionSeq : expectedSeq;
+    const nextSession = session || currentAuthSession;
+    const targetUid = nextSession && nextSession.user ? nextSession.user.id : null;
+    if (!targetUid) return false;
+
+    currentAuthSession = nextSession;
+    const preexistingLocalDraft = loadCurrentFromLocalStorage() || false;
+    await loadCurrentUserProfile(currentAuthSession.user);
+
+    // بررسی مجدد پس از await تا در صورت خروج یا ورود جدید در میانه کار، رابط کاربری باز نشود
+    if (
+      mySeq !== authTransitionSeq ||
+      !currentAuthSession ||
+      !currentAuthSession.user ||
+      currentAuthSession.user.id !== targetUid
+    ) {
+      return false;
     }
+
     document.body.classList.remove('auth-locked');
     document.body.classList.remove('auth-light');
     const overlay = document.getElementById('auth-login-overlay');
@@ -15377,6 +15720,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
 
     startApplication({ deferInitialRender: true });
     await loadWorkspaceForCurrentUser(preexistingLocalDraft);
+    return mySeq === authTransitionSeq;
   }
 
   function applyLockedUI() {
@@ -15386,6 +15730,14 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
     }
     closeStudentsModal();
     closeAdminCounselorsModal();
+    document.querySelectorAll('#admin-reset-pass-modal-overlay').forEach((el) => {
+      if (typeof el._closeModal === 'function') el._closeModal(true);
+      else el.remove();
+    });
+    document.querySelectorAll('#app-confirm-modal-overlay').forEach((el) => {
+      if (typeof el._closeModal === 'function') el._closeModal(true);
+      else el.remove();
+    });
     document.body.classList.add('auth-locked');
     document.body.classList.remove('mobile-view-editor', 'mobile-view-preview');
     const overlay = document.getElementById('auth-login-overlay');
@@ -15439,7 +15791,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
       loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const usernameVal = (userInput ? userInput.value : '').trim();
-        const passwordVal = (passInput ? passInput.value : '').trim();
+        const passwordVal = passInput ? passInput.value : '';
 
         if (!usernameVal || !passwordVal) {
           if (errAlert && errText) {
@@ -15464,15 +15816,27 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
         }
         if (btnSubmit) btnSubmit.disabled = true;
 
+        const loginSeq = ++authTransitionSeq;
+        isManualLoginInFlight = true;
+        let prevTabPersistMode = null;
+        let tabPersistModeUpdated = false;
+        const restoreTabPersistMode = () => {
+          if (!tabPersistModeUpdated) return;
+          try {
+            if (prevTabPersistMode === null) {
+              sessionStorage.removeItem(AUTH_PERSIST_MODE_KEY);
+            } else {
+              sessionStorage.setItem(AUTH_PERSIST_MODE_KEY, prevTabPersistMode);
+            }
+          } catch (errStorage) {}
+        };
+
         try {
           const persistMode = (rememberMe && !rememberMe.checked) ? 'session' : 'local';
           try {
+            prevTabPersistMode = sessionStorage.getItem(AUTH_PERSIST_MODE_KEY);
             sessionStorage.setItem(AUTH_PERSIST_MODE_KEY, persistMode);
-            if (persistMode === 'local') {
-              localStorage.setItem(AUTH_PERSIST_MODE_KEY, 'local');
-            } else {
-              localStorage.removeItem(AUTH_PERSIST_MODE_KEY);
-            }
+            tabPersistModeUpdated = true;
           } catch (errStorage) {}
 
           const email = resolveUserLoginEmail(usernameVal);
@@ -15524,11 +15888,17 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             }
           }
 
+          if (loginSeq !== authTransitionSeq) return;
+
           if (!error && data && data.session) {
+            if (persistMode === 'local') {
+              try { localStorage.setItem(AUTH_PERSIST_MODE_KEY, 'local'); } catch (errStorage) {}
+            }
             if (errAlert) errAlert.classList.add('hidden');
             if (btnText) btnText.textContent = 'ورود موفقیت‌آمیز...';
-            await applyAuthenticatedUI(data.session);
+            await applyAuthenticatedUI(data.session, loginSeq);
           } else {
+            restoreTabPersistMode();
             if (errAlert && errText) {
               if (error && error.message === 'RATE_LIMITED') {
                 errText.textContent = 'تلاش‌های ناموفق زیاد بوده است. لطفاً ۱۵ دقیقه دیگر تلاش کنید.';
@@ -15550,12 +15920,14 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             }
           }
         } catch (err) {
+          restoreTabPersistMode();
           console.error('[Auth Error]', err);
           if (errAlert && errText) {
             errText.textContent = 'خطا در برقراری ارتباط با سرور احراز هویت.';
             errAlert.classList.remove('hidden');
           }
         } finally {
+          isManualLoginInFlight = false;
           if (btnText) btnText.textContent = 'ورود به سامانه';
           if (btnSpinner) btnSpinner.classList.add('hidden');
           if (btnSubmit) btnSubmit.disabled = false;
@@ -15583,19 +15955,28 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           // فقط در صورتی که کاربری واقعاً در حال حاضر نشست معتبر داشته باشد عملیات خروج انجام شود
           if (!currentAuthSession) return;
           resetWorkspaceOnSignOut();
+        } else if (event === 'SIGNED_IN' && session && session.user) {
+          // همگام‌سازی ورود از تب دیگر زمانی که این تب روی صفحه ورود مانده است
+          if (!currentAuthSession && !isManualLoginInFlight) {
+            applyAuthenticatedUI(session);
+          }
         } else if (event === 'TOKEN_REFRESHED' && session) {
-          currentAuthSession = session;
+          if (currentAuthSession && currentAuthSession.user && session.user && currentAuthSession.user.id === session.user.id) {
+            currentAuthSession = session;
+          }
         }
       });
     }
 
     authReadyPromise = (async () => {
+      const startupSeq = ++authTransitionSeq;
       if (!sb || !sb.auth) {
-        applyLockedUI();
+        if (startupSeq === authTransitionSeq) applyLockedUI();
         return false;
       }
       try {
         const { data } = await sb.auth.getSession();
+        if (startupSeq !== authTransitionSeq) return false;
         const session = data && data.session ? data.session : null;
         if (!session) {
           applyLockedUI();
@@ -15611,6 +15992,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           } catch (fetchErr) {
             userErr = fetchErr;
           }
+          if (startupSeq !== authTransitionSeq) return false;
 
           if (userErr) {
             // تفکیک خطاهای قطعی احراز هویت (۴۰۱ / ۴۰۳) از خطاهای گذرا، شبکه، سرور ۵xx یا خطاهای تلاش مجدد Supabase
@@ -15638,6 +16020,7 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
             if (isDefinitiveAuth) {
               console.warn('[Auth] Definitive authentication error:', userErr);
               try { await sb.auth.signOut(); } catch (e) {}
+              if (startupSeq !== authTransitionSeq) return false;
               applyLockedUI();
               return false;
             } else {
@@ -15647,22 +16030,23 @@ body.auth-locked #auth-login-overlay:not(.hidden) {
           } else if (!userCheck || !userCheck.user) {
             console.warn('[Auth] User object missing from server response. Signing out.');
             try { await sb.auth.signOut(); } catch (e) {}
+            if (startupSeq !== authTransitionSeq) return false;
             applyLockedUI();
             return false;
           }
         }
-        await applyAuthenticatedUI(session);
-        return true;
+        return await applyAuthenticatedUI(session, startupSeq);
       } catch (e) {
+        if (startupSeq !== authTransitionSeq) return false;
         console.warn('[Auth] Unexpected error during authentication startup:', e);
         try {
           const { data } = await sb.auth.getSession();
+          if (startupSeq !== authTransitionSeq) return false;
           if (data && data.session) {
-            await applyAuthenticatedUI(data.session);
-            return true;
+            return await applyAuthenticatedUI(data.session, startupSeq);
           }
         } catch (innerErr) {}
-        applyLockedUI();
+        if (startupSeq === authTransitionSeq) applyLockedUI();
         return false;
       }
     })();

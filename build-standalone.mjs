@@ -25,7 +25,8 @@ const MIME_BY_EXT = {
 
 const isRemoteOrData = (href) => /^(?:https?:|\/\/|data:|blob:)/i.test(href.trim());
 
-const escapeInlineScript = (code) => code.replace(/<(\/script)/gi, '<\\$1');
+const escapeInlineScript = (code) =>
+  code.replace(/<\/(script)\b/gi, '<\\/$1');
 
 function applyStandaloneHardening(html) {
   // 1. Add in-memory fallback in createSwitchableAuthStorage for restricted mobile file:// / content:// WebViews
@@ -112,12 +113,15 @@ function applyStandaloneHardening(html) {
     "  }",
   ].join('\n');
 
-  if (!html.includes(authStorageFind)) {
+  if (html.includes('function createSwitchableAuthStorage() {\n    const memoryFallback = new Map();')) {
+    console.log('[HARDENED] Auth storage in-memory fallback already present.');
+  } else if (html.includes(authStorageFind)) {
+    html = html.replace(authStorageFind, () => authStorageReplace);
+    console.log('[HARDENED] Added in-memory fallback to auth storage.');
+  } else {
     console.error('[ABORTED] Could not locate createSwitchableAuthStorage() for standalone hardening.');
     process.exit(1);
   }
-  html = html.replace(authStorageFind, () => authStorageReplace);
-  console.log('[HARDENED] Added in-memory fallback to auth storage.');
 
   // 2. Guard sessionStorage read in initApp against SecurityError on opaque mobile origins
   const mobileViewFind =
@@ -146,31 +150,8 @@ function main() {
 
   let html = fs.readFileSync(inputFile, 'utf8').replace(/\r\n/g, '\n');
 
-  // 1. Inline all local <script src="..."> tags (tailwindcss.js, supabase.min.js, etc.)
-  const missingScripts = [];
-  html = html.replace(
-    /<script\b([^>]*?)\bsrc=(["'])([^"']+)\2([^>]*)>\s*<\/script>/gi,
-    (fullMatch, before, _quote, src, after) => {
-      if (isRemoteOrData(src)) return fullMatch;
-      const assetPath = path.resolve(inputDir, src);
-      if (!fs.existsSync(assetPath)) {
-        missingScripts.push(src);
-        return fullMatch;
-      }
-      const code = escapeInlineScript(fs.readFileSync(assetPath, 'utf8'));
-      const extraAttrs = `${before} ${after}`.replace(/\s+/g, ' ').trim();
-      const attrStr = extraAttrs ? ` ${extraAttrs}` : '';
-      console.log(`[INLINED JS] ${src} (${(Buffer.byteLength(code) / 1024).toFixed(1)} KB)`);
-      return `<script${attrStr} data-inlined-src="${src}">\n${code}\n</script>`;
-    }
-  );
-
-  if (missingScripts.length > 0) {
-    console.error(`[ABORTED] Missing required JS asset(s): ${missingScripts.join(', ')}`);
-    process.exit(1);
-  }
-
-  // 2. Remove external manifest.json link and inline local icon <link> tags as base64 data URIs
+  // 1. Remove external manifest.json link and inline local icon <link> tags as base64 data URIs
+  //    (Done BEFORE inlining external JS so script bundles are never touched by HTML/CSS regexes.)
   html = html.replace(/^[ \t]*<link\b([^>]*?)>[ \t]*\n?/gim, (fullMatch, attrs) => {
     if (/\brel=(["'])manifest\1/i.test(attrs)) {
       console.log('[REMOVED] External manifest.json link (not needed in standalone file).');
@@ -179,7 +160,7 @@ function main() {
     const hrefMatch = attrs.match(/\bhref=(["'])([^"']+)\1/i);
     if (!hrefMatch || isRemoteOrData(hrefMatch[2])) return fullMatch;
 
-    const href = hrefMatch[2];
+    const href = hrefMatch[2].replace(/[?#].*$/, '');
     const assetPath = path.resolve(inputDir, href);
     if (!fs.existsSync(assetPath)) {
       console.warn(`[WARN] Icon not found, removing link: ${href}`);
@@ -192,25 +173,30 @@ function main() {
     return fullMatch.replace(hrefMatch[0], () => `href="${dataUri}"`);
   });
 
-  // 3. Re-inline local font/logo references so the standalone file stays fully self-contained
+  // 2. Re-inline local font/logo references inside <style> blocks and JS asset constants
   //    (index.html loads these from assets/ to keep the HTML small)
   const INLINEABLE_EXT = /\.(?:woff2|png|jpe?g|webp|svg)$/i;
 
   const inlineLocalAsset = (ref, label) => {
-    const assetPath = path.resolve(inputDir, ref);
+    const cleanRef = ref.replace(/[?#].*$/, '');
+    const assetPath = path.resolve(inputDir, cleanRef);
     if (!fs.existsSync(assetPath)) {
       console.error(`[ABORTED] Missing required asset: ${ref}`);
       process.exit(1);
     }
     const mime = MIME_BY_EXT[path.extname(assetPath).toLowerCase()] || 'application/octet-stream';
     const b64 = fs.readFileSync(assetPath).toString('base64');
-    console.log(`[INLINED ${label}] ${ref} (${(b64.length / 1024).toFixed(1)} KB)`);
+    console.log(`[INLINED ${label}] ${cleanRef} (${(b64.length / 1024).toFixed(1)} KB)`);
     return `data:${mime};base64,${b64}`;
   };
 
-  html = html.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (fullMatch, _quote, ref) => {
-    if (isRemoteOrData(ref) || !INLINEABLE_EXT.test(ref)) return fullMatch;
-    return `url('${inlineLocalAsset(ref, 'FONT')}')`;
+  html = html.replace(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi, (styleFull, attrs, cssBody) => {
+    const inlinedCss = cssBody.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (fullMatch, _quote, ref) => {
+      const cleanRef = ref.replace(/[?#].*$/, '');
+      if (isRemoteOrData(ref) || !INLINEABLE_EXT.test(cleanRef)) return fullMatch;
+      return `url('${inlineLocalAsset(ref, 'FONT')}')`;
+    });
+    return `<style${attrs}>${inlinedCss}</style>`;
   });
 
   const inlinedFontCount = (html.match(/data:font\/woff2;base64,/g) || []).length;
@@ -234,6 +220,30 @@ function main() {
       console.error(`[ABORTED] Could not inline local asset into ${name}.`);
       process.exit(1);
     }
+  }
+
+  // 3. Inline all local <script src="..."> tags (tailwindcss.js, supabase.min.js, etc.)
+  const missingScripts = [];
+  html = html.replace(
+    /<script\b([^>]*?)\bsrc=(["'])([^"']+)\2([^>]*)>\s*<\/script>/gi,
+    (fullMatch, before, _quote, src, after) => {
+      if (isRemoteOrData(src)) return fullMatch;
+      const assetPath = path.resolve(inputDir, src.replace(/[?#].*$/, ''));
+      if (!fs.existsSync(assetPath)) {
+        missingScripts.push(src);
+        return fullMatch;
+      }
+      const code = escapeInlineScript(fs.readFileSync(assetPath, 'utf8'));
+      const extraAttrs = `${before} ${after}`.replace(/\s+/g, ' ').trim();
+      const attrStr = extraAttrs ? ` ${extraAttrs}` : '';
+      console.log(`[INLINED JS] ${src} (${(Buffer.byteLength(code) / 1024).toFixed(1)} KB)`);
+      return `<script${attrStr} data-inlined-src="${src}">\n${code}\n</script>`;
+    }
+  );
+
+  if (missingScripts.length > 0) {
+    console.error(`[ABORTED] Missing required JS asset(s): ${missingScripts.join(', ')}`);
+    process.exit(1);
   }
 
   // 4. Apply mobile file:// / content:// compatibility hardening

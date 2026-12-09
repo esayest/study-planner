@@ -2,10 +2,10 @@
  * Service Worker for Study Planner PWA
  * آکادمی دکتر شهروز فروتن کیا
  * طراح و توسعه‌دهنده: محمد شکیبا (Mohammad Shakiba)
- * نسخه: 1.2.16
+ * نسخه: 1.1.18
  */
 
-const CACHE_NAME = 'study-planner-pwa-v1.2.16';
+const CACHE_NAME = 'study-planner-pwa-v1.1.18';
 
 // فایل‌های حیاتی مورد نیاز برنامه در حالت آفلاین
 const CORE_ASSETS = [
@@ -40,10 +40,13 @@ const OPTIONAL_ASSETS = [];
 async function cleanRedirectedResponse(response) {
   if (!response || !response.redirected) return response;
   const body = await response.arrayBuffer();
+  const headers = new Headers(response.headers);
+  headers.delete('content-encoding');
+  headers.delete('content-length');
   return new Response(body, {
     status: response.status,
     statusText: response.statusText,
-    headers: new Headers(response.headers),
+    headers,
   });
 }
 
@@ -103,59 +106,60 @@ self.addEventListener('fetch', (event) => {
     const rootPath = new URL('./', self.location).pathname;
     const indexPath = new URL('./index.html', self.location).pathname;
     const isShellRoute = url.pathname === rootPath || url.pathname === indexPath;
-    event.respondWith(
-      fetch(event.request).then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-          const responseToCache = networkResponse.clone();
-          event.waitUntil((async () => {
-            try {
-              const cache = await caches.open(CACHE_NAME);
-              const clean = await cleanRedirectedResponse(responseToCache);
-              if (isShellRoute) {
-                await cache.put('./', clean.clone());
-                await cache.put('./index.html', clean.clone());
-              }
-              await cache.put(event.request, clean);
-            } catch (err) {
-              console.warn('[SW] Navigate cache update failed:', err);
+    let backgroundWork = Promise.resolve();
+    const responsePromise = fetch(event.request).then((networkResponse) => {
+      if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+        const responseToCache = networkResponse.clone();
+        backgroundWork = (async () => {
+          try {
+            const cache = await caches.open(CACHE_NAME);
+            const clean = await cleanRedirectedResponse(responseToCache);
+            if (isShellRoute) {
+              await cache.put('./', clean.clone());
+              await cache.put('./index.html', clean.clone());
             }
-          })());
-        }
-        return networkResponse;
-      }).catch(async () => {
-        const cached =
-          (await caches.match(event.request)) ||
-          (await caches.match(event.request, { ignoreSearch: true })) ||
-          (await caches.match('./index.html')) ||
-          (await caches.match('./'));
+            await cache.put(event.request, clean);
+          } catch (err) {
+            console.warn('[SW] Navigate cache update failed:', err);
+          }
+        })();
+      }
+      return networkResponse;
+    }).catch(async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const cached =
+        (await cache.match(event.request)) ||
+        (await cache.match(event.request, { ignoreSearch: true })) ||
+        (await cache.match('./index.html')) ||
+        (await cache.match('./'));
 
-        if (cached) {
-          return cleanRedirectedResponse(cached);
-        }
+      if (cached) {
+        return cleanRedirectedResponse(cached);
+      }
 
-        return new Response('در حالت آفلاین، نسخه ذخیره‌شده صفحه در دسترس نیست.', {
-          status: 503,
-          statusText: 'Service Unavailable',
-          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-        });
-      })
-    );
+      return new Response('در حالت آفلاین، نسخه ذخیره‌شده صفحه در دسترس نیست.', {
+        status: 503,
+        statusText: 'Service Unavailable',
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+      });
+    });
+
+    event.respondWith(responsePromise);
+    event.waitUntil(responsePromise.then(() => backgroundWork, () => {}));
     return;
   }
 
   // برای فایل‌های استاتیک دیگر (فونت‌ها، تصاویر، آیکون‌ها): Cache-First با Fallback به شبکه
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
+  let staticBackgroundWork = Promise.resolve();
+  const staticResponsePromise = caches.open(CACHE_NAME).then((cache) =>
+    cache.match(event.request).then((cachedResponse) => {
       if (cachedResponse) {
         // بازگردانی از کش و به‌روزرسانی نامحسوس در پس‌زمینه (Stale-While-Revalidate)
-        event.waitUntil(
-          fetch(event.request).then(async (networkResponse) => {
-            if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-              const cache = await caches.open(CACHE_NAME);
-              await cache.put(event.request, await cleanRedirectedResponse(networkResponse));
-            }
-          }).catch(() => {/* وضعیت آفلاین */})
-        );
+        staticBackgroundWork = fetch(event.request).then(async (networkResponse) => {
+          if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+            await cache.put(event.request, await cleanRedirectedResponse(networkResponse));
+          }
+        }).catch(() => {/* وضعیت آفلاین */});
 
         return cachedResponse;
       }
@@ -167,16 +171,15 @@ self.addEventListener('fetch', (event) => {
         }
 
         const responseToCache = networkResponse.clone();
-        event.waitUntil((async () => {
+        staticBackgroundWork = (async () => {
           try {
-            const cache = await caches.open(CACHE_NAME);
             await cache.put(event.request, await cleanRedirectedResponse(responseToCache));
           } catch (err) {}
-        })());
+        })();
 
         return networkResponse;
       }).catch(async () => {
-        const fallback = await caches.match(event.request, { ignoreSearch: true });
+        const fallback = await cache.match(event.request, { ignoreSearch: true });
         if (fallback) {
           return fallback;
         }
@@ -188,4 +191,7 @@ self.addEventListener('fetch', (event) => {
       });
     })
   );
+
+  event.respondWith(staticResponsePromise);
+  event.waitUntil(staticResponsePromise.then(() => staticBackgroundWork, () => {}));
 });
