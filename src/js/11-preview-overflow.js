@@ -294,7 +294,7 @@
     for (let i = 0; i < studentPages.length; i++) {
       const page = studentPages[i];
       const pageNotes = pages[i] || [];
-      const canSplitOrMove = pageNotes.length > 1 || (pageNotes.length === 1 && pageNotes[0].length > 40);
+      const canSplitOrMove = pageNotes.length > 1 || (pageNotes.length === 1 && getVisibleTextLength(pageNotes[0]) > 40);
       // بررسی سرریز بر اساس DOM واقعی مرورگر (با حاشیه امن زیرپیکسل ۷۹۷ پیکسل برای A4 استاندارد)
       if (page.scrollHeight > 797 && canSplitOrMove) {
         const overflow = page.scrollHeight - 794;
@@ -721,6 +721,7 @@
     if (!container || typeof container.querySelectorAll !== 'function') return;
 
     const themeName = normalizeThemeName(appState.meta && appState.meta.theme);
+    syncHighlightThemeAttribute(themeName);
     container.setAttribute('data-theme', themeName);
     container.classList.remove('theme-navy', 'theme-pink', 'theme-autumn');
     container.classList.add(`theme-${themeName}`);

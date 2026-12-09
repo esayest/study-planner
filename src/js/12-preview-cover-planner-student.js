@@ -1,11 +1,41 @@
   // -------------------------------------------------------------
   // صفحه ۱ پیش‌نمایش: طرح جلد فاخر و اصیل آکادمیک با حفظ رنگ‌های زنده و شاداب
   // -------------------------------------------------------------
+  function getActiveCoverQuote(state) {
+    if (!state || !state.meta || !state.meta.showCoverQuote) return null;
+    const rawText = typeof state.meta.coverQuote === 'string' ? state.meta.coverQuote : '';
+    const lines = rawText
+      .replace(/\r\n?/g, '\n')
+      .split('\n')
+      .map(line => line.trim())
+      .filter(Boolean)
+      .slice(0, 3);
+    if (lines.length === 0) return null;
+    const text = lines.join('\n');
+    const author = typeof state.meta.coverQuoteAuthor === 'string'
+      ? state.meta.coverQuoteAuthor.trim()
+      : '';
+    return {
+      lines,
+      text,
+      author,
+      isShort: text.length <= 85 && lines.length <= 2,
+    };
+  }
+
+  function renderCoverQuoteLinesHtml(lines) {
+    return lines
+      .map(line => `<span class="block">${sanitizeHtml(toPersianDigits(line))}</span>`)
+      .join('');
+  }
+
   function renderCoverPreviewPage(state) {
     const student = state.student;
     const fullName = getStudentFullName(student);
     const themeName = normalizeThemeName(state.meta && state.meta.theme);
     const cfg = getThemeConfig(themeName);
+    const coverQuote = getActiveCoverQuote(state);
+    const coverDoodleHtml = renderCoverDoodleLayerHtml(state, themeName);
 
     if (themeName === 'autumn') {
       const autumnMetaRows = [
@@ -14,15 +44,46 @@
         { label: 'بازه زمانی', value: toPersianDigits(student.timeframe) || '-', textClass: cfg.coverTimeframeText },
         { label: 'نام مدرسه', value: student.schoolName ? toPersianDigits(student.schoolName) : '-', textClass: cfg.coverSchoolText },
       ];
+      const autumnRowPy = coverQuote ? 'py-1.5' : 'py-2';
+      const autumnLastRowPy = coverQuote ? 'pt-1.5 pb-0.5' : 'pt-2 pb-0.5';
       const autumnMetaHtml = autumnMetaRows.map((row, idx) => {
         const safeValue = sanitizeHtml(row.value) || '-';
-        const rowBorderClass = idx === 0 ? 'py-2' : (idx === autumnMetaRows.length - 1 ? 'pt-2 pb-0.5 border-t border-[#ece2d0]' : 'py-2 border-t border-[#ece2d0]');
+        const rowBorderClass = idx === 0
+          ? autumnRowPy
+          : (idx === autumnMetaRows.length - 1
+            ? `${autumnLastRowPy} border-t border-[#ece2d0]`
+            : `${autumnRowPy} border-t border-[#ece2d0]`);
         return `
                   <div class="flex items-baseline justify-between gap-4 ${rowBorderClass}">
                     <dt class="text-[#7c6650] font-medium shrink-0">${row.label}</dt>
                     <dd class="${row.textClass} font-bold text-left min-w-0 truncate" title="${safeValue}">${safeValue}</dd>
                   </div>`;
       }).join('');
+
+      const autumnQuoteHtml = coverQuote ? `
+                <!-- جمله انگیزشی مشاور -->
+                <div class="mt-3 pt-3 border-t border-[#e5dac6]">
+                  <div class="${cfg.coverQuoteWrap} px-3.5 py-2.5 text-center">
+                    <div class="flex items-center justify-center gap-2 mb-1">
+                      <span class="h-px w-8 ${cfg.coverQuoteRule}"></span>
+                      <svg class="w-3.5 h-3.5 ${cfg.coverQuoteIcon} shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M9.5 7.5C7.015 7.5 5 9.515 5 12v4.5A1.5 1.5 0 0 0 6.5 18h3a1.5 1.5 0 0 0 1.5-1.5v-3A1.5 1.5 0 0 0 9.5 12H7.6c.24-1.36 1.24-2.3 2.65-2.52a.75.75 0 0 0 .63-.74V8.25a.75.75 0 0 0-.75-.75h-.63Zm8 0c-2.485 0-4.5 2.015-4.5 4.5v4.5a1.5 1.5 0 0 0 1.5 1.5h3a1.5 1.5 0 0 0 1.5-1.5v-3a1.5 1.5 0 0 0-1.5-1.5h-1.9c.24-1.36 1.24-2.3 2.65-2.52a.75.75 0 0 0 .63-.74V8.25a.75.75 0 0 0-.75-.75h-.63Z"/>
+                      </svg>
+                      <span class="h-px w-8 ${cfg.coverQuoteRule}"></span>
+                    </div>
+                    <blockquote class="cover-quote-text font-peyda ${coverQuote.isShort ? 'text-[12px]' : 'text-[11px]'} font-semibold ${cfg.coverQuoteText} leading-[1.75] text-center">
+                      ${renderCoverQuoteLinesHtml(coverQuote.lines)}
+                    </blockquote>
+                    ${coverQuote.author ? `
+                      <div class="cover-quote-author mt-1 inline-flex items-center justify-center gap-1.5 text-[10px] font-medium ${cfg.coverQuoteAuthor}">
+                        <span class="w-2.5 h-px ${cfg.coverQuoteRule} inline-block"></span>
+                        <span>${sanitizeHtml(toPersianDigits(coverQuote.author))}</span>
+                        <span class="w-2.5 h-px ${cfg.coverQuoteRule} inline-block"></span>
+                      </div>
+                    ` : ''}
+                  </div>
+                </div>
+      ` : '';
 
       return `
         <div class="a4-page page-cover theme-autumn flex flex-col justify-between ${cfg.coverBg} relative overflow-hidden" id="pdf-page-1">
@@ -35,18 +96,19 @@
           <!-- چیدمان یکپارچه و مینیمال اطلاعات روی جلد -->
           <div class="relative z-10 flex-1 flex items-center justify-start px-4">
             <div class="w-[42%] max-w-[428px]">
-              <div class="${cfg.coverCardBg} px-6 py-5">
+              <div class="${cfg.coverCardBg} px-6 ${coverQuote ? 'py-4' : 'py-5'}">${coverDoodleHtml}
+                <div class="relative z-10">
                 <!-- لوگوی آکادمی -->
-                <div class="flex items-center justify-center pb-3.5 border-b border-[#e5dac6]">
+                <div class="flex items-center justify-center ${coverQuote ? 'pb-3' : 'pb-3.5'} border-b border-[#e5dac6]">
                   <img
                     src="${LIGHT_LOGO_SRC}"
                     alt="آکادمی مشاوره دکتر فروتن کیا"
-                    class="h-12 w-auto object-contain"
+                    class="${coverQuote ? 'h-11' : 'h-12'} w-auto object-contain"
                   />
                 </div>
 
                 <!-- عنوان دفترچه، هفته و سال تحصیلی -->
-                <div class="text-center py-4">
+                <div class="text-center ${coverQuote ? 'py-3' : 'py-4'}">
                   <span class="font-peyda text-[10.5px] font-medium ${cfg.coverCardSubtitle} block mb-1">
                     دفترچه اختصاصی برنامه‌ریزی
                   </span>
@@ -61,7 +123,7 @@
                 </div>
 
                 <!-- نام دانش‌آموز -->
-                <div class="border-t border-b ${cfg.coverNameBorder} py-2.5">
+                <div class="border-t border-b ${cfg.coverNameBorder} ${coverQuote ? 'py-2' : 'py-2.5'}">
                   <span class="text-[10px] font-medium text-[#7c6650] block mb-0.5">دانش‌آموز</span>
                   <div class="font-peyda text-[19px] font-bold text-[#24160c] text-right truncate leading-snug" title="${sanitizeHtml(fullName) || 'نام و نام خانوادگی'}">
                     ${sanitizeHtml(fullName) || 'نام و نام خانوادگی'}
@@ -70,7 +132,8 @@
 
                 <!-- فهرست خط‌کشی‌شده مشخصات -->
                 <dl class="text-[11px]">${autumnMetaHtml}
-                </dl>
+                </dl>${autumnQuoteHtml}
+                </div>
               </div>
             </div>
           </div>
@@ -81,12 +144,38 @@
       `;
     }
 
-    return `
-      <div class="a4-page page-cover theme-${themeName} flex flex-col justify-between ${cfg.coverBg} text-white relative overflow-hidden" id="pdf-page-1">
-        <!-- کادر حاشیه‌ای ظریف هندسی درون صفحه -->
-        <div class="absolute inset-4 border ${cfg.coverBorder} rounded-2xl pointer-events-none"></div>
+    const darkCoverQuoteHtml = coverQuote ? `
+        <!-- کادر جمله انگیزشی روی جلد -->
+        <div class="relative z-10 px-6 pb-4 pt-1 flex justify-center">
+          <div class="cover-quote-card ${cfg.coverQuoteWrap} relative w-full max-w-[790px] rounded-2xl px-8 py-3.5 text-center overflow-hidden">
+            <div class="cover-quote-top-line" aria-hidden="true"></div>
+            <div class="flex items-center justify-center gap-3 mb-1.5">
+              <span class="h-px w-12 ${cfg.coverQuoteRule} rounded-full"></span>
+              <svg class="w-4 h-4 ${cfg.coverQuoteIcon} shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9.5 7.5C7.015 7.5 5 9.515 5 12v4.5A1.5 1.5 0 0 0 6.5 18h3a1.5 1.5 0 0 0 1.5-1.5v-3A1.5 1.5 0 0 0 9.5 12H7.6c.24-1.36 1.24-2.3 2.65-2.52a.75.75 0 0 0 .63-.74V8.25a.75.75 0 0 0-.75-.75h-.63Zm8 0c-2.485 0-4.5 2.015-4.5 4.5v4.5a1.5 1.5 0 0 0 1.5 1.5h3a1.5 1.5 0 0 0 1.5-1.5v-3a1.5 1.5 0 0 0-1.5-1.5h-1.9c.24-1.36 1.24-2.3 2.65-2.52a.75.75 0 0 0 .63-.74V8.25a.75.75 0 0 0-.75-.75h-.63Z"/>
+              </svg>
+              <span class="h-px w-12 ${cfg.coverQuoteRule} rounded-full"></span>
+            </div>
+            <blockquote class="cover-quote-text font-peyda ${coverQuote.isShort ? 'text-[14.5px]' : 'text-[13px]'} font-medium ${cfg.coverQuoteText} leading-[1.85] text-center">
+              ${renderCoverQuoteLinesHtml(coverQuote.lines)}
+            </blockquote>
+            ${coverQuote.author ? `
+              <div class="cover-quote-author mt-1.5 inline-flex items-center justify-center gap-2 text-[11px] font-semibold ${cfg.coverQuoteAuthor}">
+                <span class="w-3.5 h-px ${cfg.coverQuoteRule} inline-block"></span>
+                <span>${sanitizeHtml(toPersianDigits(coverQuote.author))}</span>
+                <span class="w-3.5 h-px ${cfg.coverQuoteRule} inline-block"></span>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+    ` : '';
 
-        <div class="relative z-10 flex-1 flex items-center justify-between gap-10 px-6">
+    return `
+      <div class="a4-page page-cover theme-${themeName} flex flex-col justify-between ${cfg.coverBg} text-white relative overflow-hidden" id="pdf-page-1">${coverDoodleHtml}
+        <!-- کادر حاشیه‌ای ظریف هندسی درون صفحه -->
+        <div class="absolute inset-4 border ${cfg.coverBorder} rounded-2xl pointer-events-none z-[2]"></div>
+
+        <div class="relative z-10 flex-1 flex items-center justify-between gap-10 px-6 ${coverQuote ? 'pt-3 pb-1' : ''}">
           <div class="w-1/2 flex flex-col items-center text-center">
             
             <div class="mb-5 flex items-center justify-center">
@@ -153,7 +242,7 @@
             </div>
           </div>
 
-        </div>
+        </div>${darkCoverQuoteHtml}
 
         <!-- خط زینتی پایین صفحه ۱ برای نمایش تمیز در چاپ و مانیتور -->
         <div class="cover-bottom-bar absolute bottom-0 left-0 right-0 h-[4px] z-50 pointer-events-none" style="${cfg.coverBottomBar} -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;"></div>
@@ -190,8 +279,8 @@
     for (let r = 0; r < rowCount; r++) {
       const block = (planner.blocks && planner.blocks[r]) || createEmptyBlock();
       const item = block[dKey] || { topic: '', tests: '' };
-      const topic = (item.topic !== undefined && item.topic !== null) ? item.topic.toString().trim() : '';
-      const tests = (item.tests !== undefined && item.tests !== null) ? item.tests.toString().trim() : '';
+      const topic = (item.topic !== undefined && item.topic !== null) ? stripHighlightMarkup(item.topic).trim() : '';
+      const tests = (item.tests !== undefined && item.tests !== null) ? stripHighlightMarkup(item.tests).trim() : '';
 
       let topicLines = 0;
       if (topic) {
@@ -414,8 +503,8 @@
                       const isNight = Boolean(hasNightRoutine && isLast);
                       const block = state.planner.blocks[r] || createEmptyBlock();
                       const item = block[d.key] || { topic: '', tests: '' };
-                      const hasTests = item.tests !== undefined && item.tests !== null && item.tests.toString().trim() !== '';
-                      const hasTopic = item.topic !== undefined && item.topic !== null && item.topic.toString().trim() !== '';
+                      const hasTests = item.tests !== undefined && item.tests !== null && stripHighlightMarkup(item.tests).trim() !== '';
+                      const hasTopic = item.topic !== undefined && item.topic !== null && stripHighlightMarkup(item.topic).trim() !== '';
                       const cardNightClass = isNight
                         ? cfg.plannerNightCard
                         : `${theme.cardBg} border ${theme.border} shadow-2xs`;
@@ -428,13 +517,13 @@
                           <div class="planner-card ${cardNightClass} rounded-lg ${cardPaddingClass} transition-colors">
                             <!-- سطر ۱ درون سلول: عنوان مبحث یا نام کتاب -->
                             <div class="planner-topic-wrapper" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;width:100%;min-height:38px;">
-                              <div class="planner-topic-text ${topicFontSizeClass}" style="text-align:center;-webkit-box-align:center;-webkit-box-pack:center;margin:0 auto;width:100%;" title="${sanitizeHtml(toPersianDigits(item.topic))}">
-                                <div class="planner-topic-inner" style="text-align:center;margin:0 auto;width:100%;">${hasTopic ? sanitizeHtml(toPersianDigits(item.topic)).replace(/\r?\n/g, '<br>') : '<span class="text-slate-300 font-normal text-[10px]">-</span>'}</div>
+                              <div class="planner-topic-text ${topicFontSizeClass}" style="text-align:center;-webkit-box-align:center;-webkit-box-pack:center;margin:0 auto;width:100%;" title="${sanitizeHtml(toPersianDigits(stripHighlightMarkup(item.topic)))}">
+                                <div class="planner-topic-inner" style="text-align:center;margin:0 auto;width:100%;">${hasTopic ? renderPreviewHighlightedHtml(item.topic) : '<span class="text-slate-300 font-normal text-[10px]">-</span>'}</div>
                               </div>
                             </div>
                             <!-- سطر ۲ درون سلول: نمایش فشرده و استاندارد بخش تست بدون اشغال فضای اضافی -->
                             <div class="planner-test-bar">
-                              ${hasTests ? `<span class="planner-test-badge ${testBadgeClass} px-1.5 py-0.5 rounded w-full ${testFontSizeClass} shadow-2xs" title="${sanitizeHtml(toPersianDigits(item.tests))}"><span class="w-full text-center">${sanitizeHtml(toPersianDigits(item.tests)).replace(/\r?\n/g, '<br>')}</span></span>` : `<span class="planner-test-badge text-slate-300 font-bold w-full ${testFontSizeClass}">-</span>`}
+                              ${hasTests ? `<span class="planner-test-badge ${testBadgeClass} px-1.5 py-0.5 rounded w-full ${testFontSizeClass} shadow-2xs" title="${sanitizeHtml(toPersianDigits(stripHighlightMarkup(item.tests)))}"><span class="w-full text-center">${renderPreviewHighlightedHtml(item.tests)}</span></span>` : `<span class="planner-test-badge text-slate-300 font-bold w-full ${testFontSizeClass}">-</span>`}
                             </div>
                           </div>
                         </td>
@@ -469,9 +558,10 @@
   // صفحه ۳ پیش‌نمایش: اطلاعات تحصیلی و پرونده دانش‌آموز (با چیدمان هوشمند و صفحه‌بندی ضد سرریز)
   // -------------------------------------------------------------
   function estimateNoteItemHeight(text, isCompact = false, useTwoColumns = true) {
-    if (!text) return isCompact ? 36 : 44;
+    const plainLen = stripHighlightMarkup(text).length;
+    if (!plainLen) return isCompact ? 36 : 44;
     const charsPerLine = useTwoColumns ? 77 : 155;
-    const lines = Math.max(1, Math.ceil(text.length / charsPerLine));
+    const lines = Math.max(1, Math.ceil(plainLen / charsPerLine));
     const baseH = isCompact ? 36 : 44;
     const lineH = isCompact ? 16 : 19;
     return baseH + (lines - 1) * lineH;
@@ -488,70 +578,101 @@
   }
 
   function splitTextAtWordBoundaries(text, maxChars = 350) {
-    if (!text || text.length <= maxChars) return [text];
+    const plain = stripHighlightMarkup(text);
+    if (!plain || plain.length <= maxChars) return [text];
     const safeMaxChars = Math.max(1, maxChars);
-    const words = text.split(/\s+/);
-    const chunks = [];
-    let current = '';
+    const hasHl = hasHighlightMarkup(text);
 
-    for (const w of words) {
-      if (!w) continue;
-      if (w.length > safeMaxChars) {
-        if (current) {
-          chunks.push(current);
-          current = '';
-        }
-        let idx = 0;
-        while (idx < w.length) {
-          let end = Math.min(w.length, idx + safeMaxChars);
-          if (end < w.length) {
-            end = clampSurrogateSplit(w, end);
-            if (end <= idx) {
-              end = Math.min(w.length, idx + 2);
+    if (!hasHl) {
+      const words = plain.split(/\s+/);
+      const chunks = [];
+      let current = '';
+
+      for (const w of words) {
+        if (!w) continue;
+        if (w.length > safeMaxChars) {
+          if (current) {
+            chunks.push(current);
+            current = '';
+          }
+          let idx = 0;
+          while (idx < w.length) {
+            let end = Math.min(w.length, idx + safeMaxChars);
+            if (end < w.length) {
+              end = clampSurrogateSplit(w, end);
+              if (end <= idx) {
+                end = Math.min(w.length, idx + 2);
+              }
+            }
+            const piece = w.slice(idx, end);
+            idx = end;
+            if (idx < w.length) {
+              chunks.push(piece);
+            } else {
+              current = piece;
             }
           }
-          const piece = w.slice(idx, end);
-          idx = end;
-          if (idx < w.length) {
-            chunks.push(piece);
-          } else {
-            current = piece;
-          }
+        } else if (!current) {
+          current = w;
+        } else if (current.length + 1 + w.length <= safeMaxChars) {
+          current += ' ' + w;
+        } else {
+          chunks.push(current);
+          current = w;
         }
-      } else if (!current) {
-        current = w;
-      } else if (current.length + 1 + w.length <= safeMaxChars) {
-        current += ' ' + w;
-      } else {
-        chunks.push(current);
-        current = w;
       }
+      if (current) chunks.push(current);
+      return chunks.length > 0 ? chunks : [text];
     }
-    if (current) chunks.push(current);
+
+    // تقسیم هوشمند با حفظ دقیق تگ‌های هایلایت در مرز کلمات
+    const chunks = [];
+    let start = 0;
+    while (start < plain.length) {
+      while (start < plain.length && /\s/.test(plain[start])) start++;
+      if (start >= plain.length) break;
+      if (plain.length - start <= safeMaxChars) {
+        const piece = trimHighlightedText(sliceHighlightedByVisibleRange(text, start, plain.length));
+        if (piece) chunks.push(piece);
+        break;
+      }
+      let end = start + safeMaxChars;
+      const lastSpace = plain.lastIndexOf(' ', end);
+      if (lastSpace > start) {
+        end = lastSpace;
+      } else {
+        end = clampSurrogateSplit(plain, end);
+        if (end <= start) end = Math.min(plain.length, start + 2);
+      }
+      const piece = trimHighlightedText(sliceHighlightedByVisibleRange(text, start, end));
+      if (piece) chunks.push(piece);
+      start = end;
+    }
     return chunks.length > 0 ? chunks : [text];
   }
 
   function splitNoteToFitBudget(text, budget) {
-    if (!text || text.length <= 40) return { part1: text, part2: '' };
+    const plain = stripHighlightMarkup(text);
+    if (!plain || plain.length <= 40) return { part1: text, part2: '' };
     const availableH = Math.max(44, budget - 10);
     const maxLines = Math.max(1, Math.floor((availableH - 44) / 19) + 1);
     let targetChars = maxLines * 77;
-    if (targetChars >= text.length) {
-      targetChars = Math.floor(text.length / 2);
+    if (targetChars >= plain.length) {
+      targetChars = Math.floor(plain.length / 2);
     }
-    targetChars = Math.max(20, Math.min(targetChars, text.length - 20));
+    targetChars = Math.max(20, Math.min(targetChars, plain.length - 20));
 
-    let splitIdx = text.lastIndexOf(' ', targetChars);
+    let splitIdx = plain.lastIndexOf(' ', targetChars);
     if (splitIdx <= 0 || splitIdx < targetChars * 0.4) {
-      splitIdx = clampSurrogateSplit(text, targetChars);
+      splitIdx = clampSurrogateSplit(plain, targetChars);
     }
-    if (splitIdx <= 0 || splitIdx >= text.length) {
-      splitIdx = clampSurrogateSplit(text, Math.floor(text.length / 2));
+    if (splitIdx <= 0 || splitIdx >= plain.length) {
+      splitIdx = clampSurrogateSplit(plain, Math.floor(plain.length / 2));
     }
 
-    const part1 = text.slice(0, splitIdx).trim();
-    const part2 = text.slice(splitIdx).trim();
-    if (!part1) return { part1: text, part2: '' };
+    const part1 = trimHighlightedText(sliceHighlightedByVisibleRange(text, 0, splitIdx));
+    const part2 = trimHighlightedText(sliceHighlightedByVisibleRange(text, splitIdx, plain.length));
+    if (!stripHighlightMarkup(part1)) return { part1: text, part2: '' };
     return { part1, part2 };
   }
 
@@ -587,11 +708,13 @@
   }
 
   function partitionStudentNotes(notesText, maxFirstPageH = null, maxContinuationPageH = 580) {
-    if (!notesText || !notesText.trim()) {
+    if (!notesText || !stripHighlightMarkup(notesText).trim()) {
       return [[]];
     }
 
-    const rawLines = notesText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const rawLines = splitHighlightedByLines(notesText)
+      .map(l => trimHighlightedText(l))
+      .filter(l => stripHighlightMarkup(l).length > 0);
     if (rawLines.length === 0) {
       return [[]];
     }
@@ -599,13 +722,33 @@
     const notes = [];
     const rxBullet = /^(?:[۰-۹0-9]+(?:[.)](?![۰-۹0-9])|-(?![۰-۹0-9]))\s*|[•—–]\s*|[-*]\s+)/;
     for (const raw of rawLines) {
-      const cleaned = raw.replace(rxBullet, '').trim() || raw;
-      if (cleaned.length > 350) {
-        if (/[.!?؟؛]/.test(cleaned)) {
-          const sentences = cleaned.split(/(?<=[.!?؟؛])\s+/).map(s => s.trim()).filter(Boolean);
+      const cleaned = stripBulletPreservingHighlight(raw, rxBullet);
+      const cleanedPlain = stripHighlightMarkup(cleaned);
+      if (cleanedPlain.length > 350) {
+        if (/[.!?؟؛]/.test(cleanedPlain)) {
+          // تفکیک جملات بر اساس آفست‌های متن مرئی تا هایلایت‌ها دقیقاً حفظ شوند
+          const sentenceRanges = [];
+          const sentenceBoundaryRx = /(?<=[.!?؟؛])\s+/g;
+          let lastIdx = 0;
+          let m;
+          while ((m = sentenceBoundaryRx.exec(cleanedPlain)) !== null) {
+            if (m.index > lastIdx) {
+              sentenceRanges.push([lastIdx, m.index]);
+            }
+            lastIdx = m.index + m[0].length;
+          }
+          if (lastIdx < cleanedPlain.length) {
+            sentenceRanges.push([lastIdx, cleanedPlain.length]);
+          }
+          const sentences = sentenceRanges
+            .map(([a, b]) => trimHighlightedText(sliceHighlightedByVisibleRange(cleaned, a, b)))
+            .filter(s => stripHighlightMarkup(s).length > 0);
+
           let sentenceChunk = '';
           for (const s of sentences) {
-            if (s.length > 350) {
+            const sLen = getVisibleTextLength(s);
+            const chunkLen = getVisibleTextLength(sentenceChunk);
+            if (sLen > 350) {
               if (sentenceChunk) {
                 notes.push(sentenceChunk);
                 sentenceChunk = '';
@@ -613,7 +756,7 @@
               notes.push(...splitTextAtWordBoundaries(s, 350));
             } else if (!sentenceChunk) {
               sentenceChunk = s;
-            } else if (sentenceChunk.length + 1 + s.length <= 350) {
+            } else if (chunkLen + 1 + sLen <= 350) {
               sentenceChunk += ' ' + s;
             } else {
               notes.push(sentenceChunk);
@@ -626,7 +769,7 @@
         } else {
           notes.push(...splitTextAtWordBoundaries(cleaned, 350));
         }
-      } else if (cleaned) {
+      } else if (cleanedPlain) {
         notes.push(cleaned);
       }
     }
@@ -651,9 +794,9 @@
 
       // اگر اولین یادداشت باقیمانده به تنهایی از بودجه صفحه بیشتر باشد، شکستن آن در لایه نمایشی انجام می‌شود
       let splitGuard = 0;
-      while (splitGuard++ < 10 && estimatePageNotesHeight([notes[startIndex]]) > limit && notes[startIndex].length > 40) {
+      while (splitGuard++ < 10 && estimatePageNotesHeight([notes[startIndex]]) > limit && getVisibleTextLength(notes[startIndex]) > 40) {
         const splitResult = splitNoteToFitBudget(notes[startIndex], limit);
-        if (!splitResult.part1 || !splitResult.part2) break;
+        if (!stripHighlightMarkup(splitResult.part1) || !stripHighlightMarkup(splitResult.part2)) break;
         notes.splice(startIndex, 1, splitResult.part1, splitResult.part2);
       }
 
@@ -700,7 +843,7 @@
             <div class="${colSpanClass} counselor-note-card flex items-start gap-2.5 ${paddingClass} rounded-lg ${cfg.noteCardBg} border ${cfg.noteCardBorder} shadow-2xs transition">
               <span class="counselor-note-num w-5 h-5 rounded-md ${cfg.noteCardNum} border text-[10px] font-bold shrink-0 mt-0.5" dir="ltr">${toPersianDigits(startOffset + idx + 1)}</span>
               <p class="${fontClass} font-medium text-slate-800 flex-1 min-w-0 break-words [overflow-wrap:anywhere]">
-                ${sanitizeHtml(toPersianDigits(note, true))}
+                ${renderPreviewHighlightedHtml(note, { preserveUrls: true, convertNewlines: false })}
               </p>
             </div>
           `;

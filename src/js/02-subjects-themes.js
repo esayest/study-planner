@@ -774,6 +774,32 @@
         'border-[#ece2d0] text-[#7c6650]'
       ),
       coverSchoolText: pick('text-purple-100', 'text-pink-100', 'text-[#2b1d12]'),
+      // Cover motivational quote
+      coverQuoteWrap: pick(
+        'cover-quote-navy',
+        'cover-quote-pink',
+        'cover-quote-autumn'
+      ),
+      coverQuoteIcon: pick(
+        'text-amber-400/80',
+        'text-pink-300/85',
+        'text-[#9b3b21]/85'
+      ),
+      coverQuoteText: pick(
+        'text-amber-50/95',
+        'text-pink-50/95',
+        'text-[#331e10]'
+      ),
+      coverQuoteAuthor: pick(
+        'text-amber-300/95',
+        'text-pink-300/95',
+        'text-[#8a5136]'
+      ),
+      coverQuoteRule: pick(
+        'bg-amber-400/40',
+        'bg-pink-400/45',
+        'bg-[#cbbda5]'
+      ),
 
       // Page 2 (Planner Table & Header Pills)
       plannerHeaderPills: isAutumn

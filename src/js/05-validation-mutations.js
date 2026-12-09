@@ -47,13 +47,21 @@
     if (metaYear !== undefined && metaYear !== null && String(metaYear).length > FIELD_MAX_LENGTHS.meta.academicYear) {
       lengthIssues.push({ label: FIELD_LENGTH_LABELS.academicYear, maxLen: FIELD_MAX_LENGTHS.meta.academicYear, actualLen: String(metaYear).length });
     }
+    const metaQuote = state.meta && state.meta.coverQuote;
+    if (metaQuote !== undefined && metaQuote !== null && String(metaQuote).length > FIELD_MAX_LENGTHS.meta.coverQuote) {
+      lengthIssues.push({ label: FIELD_LENGTH_LABELS.coverQuote, maxLen: FIELD_MAX_LENGTHS.meta.coverQuote, actualLen: String(metaQuote).length });
+    }
+    const metaQuoteAuthor = state.meta && state.meta.coverQuoteAuthor;
+    if (metaQuoteAuthor !== undefined && metaQuoteAuthor !== null && String(metaQuoteAuthor).length > FIELD_MAX_LENGTHS.meta.coverQuoteAuthor) {
+      lengthIssues.push({ label: FIELD_LENGTH_LABELS.coverQuoteAuthor, maxLen: FIELD_MAX_LENGTHS.meta.coverQuoteAuthor, actualLen: String(metaQuoteAuthor).length });
+    }
     STUDENT_STRING_LIMITS.forEach(([prop, maxLen, label]) => {
       if (hasStudentFullName && (prop === 'firstName' || prop === 'lastName')) return;
       const val = student[prop];
       if (val !== undefined && val !== null) {
-        const str = String(val);
-        if (str.length > maxLen) {
-          lengthIssues.push({ label, maxLen, actualLen: str.length });
+        const visibleLen = prop === 'extraNotes' ? getVisibleTextLength(val) : String(val).length;
+        if (visibleLen > maxLen) {
+          lengthIssues.push({ label, maxLen, actualLen: visibleLen });
         }
       }
     });
@@ -64,7 +72,7 @@
         ALL_PLANNER_DAY_KEYS.forEach(dayKey => {
           const cell = block[dayKey];
           if (typeof cell === 'string') {
-            const trimmedLen = cell.trim().length;
+            const trimmedLen = stripHighlightMarkup(cell).trim().length;
             if (trimmedLen > FIELD_MAX_LENGTHS.planner.topic) {
               lengthIssues.push({
                 label: FIELD_LENGTH_LABELS.topic,
@@ -73,18 +81,18 @@
               });
             }
           } else if (isPlainObject(cell)) {
-            if (cell.topic !== undefined && cell.topic !== null && String(cell.topic).length > FIELD_MAX_LENGTHS.planner.topic) {
+            if (cell.topic !== undefined && cell.topic !== null && getVisibleTextLength(cell.topic) > FIELD_MAX_LENGTHS.planner.topic) {
               lengthIssues.push({
                 label: FIELD_LENGTH_LABELS.topic,
                 maxLen: FIELD_MAX_LENGTHS.planner.topic,
-                actualLen: String(cell.topic).length,
+                actualLen: getVisibleTextLength(cell.topic),
               });
             }
-            if (cell.tests !== undefined && cell.tests !== null && String(cell.tests).length > FIELD_MAX_LENGTHS.planner.tests) {
+            if (cell.tests !== undefined && cell.tests !== null && getVisibleTextLength(cell.tests) > FIELD_MAX_LENGTHS.planner.tests) {
               lengthIssues.push({
                 label: FIELD_LENGTH_LABELS.tests,
                 maxLen: FIELD_MAX_LENGTHS.planner.tests,
-                actualLen: String(cell.tests).length,
+                actualLen: getVisibleTextLength(cell.tests),
               });
             }
           }
@@ -140,11 +148,11 @@
         if (!isPlainObject(vc)) return;
         videoClassLimits.forEach(([prop, maxLen, label]) => {
           const val = vc[prop];
-          if (val !== undefined && val !== null && String(val).length > maxLen) {
+          if (val !== undefined && val !== null && getVisibleTextLength(val) > maxLen) {
             lengthIssues.push({
               label,
               maxLen,
-              actualLen: String(val).length,
+              actualLen: getVisibleTextLength(val),
             });
           }
         });

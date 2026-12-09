@@ -172,6 +172,16 @@ body.is-printing #pdf-pages-wrapper {
     background: linear-gradient(90deg, #446282 0%, #b33b20 35%, #c98929 68%, #556b38 100%) !important;
   }
 
+  .cover-doodle-layer,
+  .cover-quote-card,
+  .cover-quote-navy,
+  .cover-quote-pink,
+  .cover-quote-autumn,
+  .cover-quote-top-line {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   .page-planner {
     background-color: #ffffff !important;
     color: #0f172a !important;

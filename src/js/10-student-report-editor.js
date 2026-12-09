@@ -74,7 +74,18 @@
               <label class="block font-bold text-indigo-900">توضیحات تکمیلی و نکات مهم:</label>
               <span id="dossier-notes-counter" class="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200"></span>
             </div>
-            <textarea data-prop="extraNotes" id="dossier-extra-notes-textarea" rows="5" maxlength="${FIELD_MAX_LENGTHS.student.extraNotes}" data-maxlength-label="${FIELD_LENGTH_LABELS.extraNotes}" placeholder="نکات راهبردی مشاور برای این هفته (هر نکته در یک سطر)..." class="student-field w-full p-2.5 rounded-xl border border-indigo-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none leading-relaxed text-xs bg-indigo-50/20 font-medium">${sanitizeHtml(s.extraNotes)}</textarea>
+            <div
+              contenteditable="true"
+              role="textbox"
+              aria-multiline="true"
+              data-highlightable="true"
+              data-prop="extraNotes"
+              id="dossier-extra-notes-textarea"
+              data-maxlength="${FIELD_MAX_LENGTHS.student.extraNotes}"
+              data-maxlength-label="${FIELD_LENGTH_LABELS.extraNotes}"
+              data-placeholder="نکات راهبردی مشاور برای این هفته (هر نکته در یک سطر)..."
+              class="hl-editable student-field w-full p-2.5 rounded-xl border border-indigo-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none leading-relaxed text-xs bg-indigo-50/20 font-medium"
+            >${renderEditorHighlightedHtml(s.extraNotes || '')}</div>
           </div>
         </div>
       </div>
@@ -89,8 +100,8 @@
     const pageCount = pages.length;
     const totalRenderedCards = pages.reduce((sum, pageNotes) => sum + (Array.isArray(pageNotes) ? pageNotes.length : 0), 0);
     const notesTextarea = document.getElementById('dossier-extra-notes-textarea');
-    if (notesTextarea && document.activeElement !== notesTextarea && notesTextarea.value !== text) {
-      notesTextarea.value = text;
+    if (notesTextarea && document.activeElement !== notesTextarea && getEditableFieldValue(notesTextarea) !== text) {
+      setEditableFieldValue(notesTextarea, text);
     }
     if (totalRenderedCards === 0) {
       counter.textContent = 'بدون نکته';
@@ -126,13 +137,14 @@
     document.querySelectorAll('.student-field').forEach(input => {
       const updateField = (e) => {
         const prop = e.target.getAttribute('data-prop');
+        const nextVal = getEditableFieldValue(e.target);
         if (prop === 'fullName') {
-          appState.student.fullName = e.target.value;
-          const parts = e.target.value.trim().split(/\s+/);
+          appState.student.fullName = nextVal;
+          const parts = nextVal.trim().split(/\s+/);
           appState.student.firstName = parts[0] || '';
           appState.student.lastName = parts.slice(1).join(' ') || '';
         } else {
-          appState.student[prop] = e.target.value;
+          appState.student[prop] = nextVal;
         }
         const effect = STUDENT_FIELD_EFFECTS[prop] || DEFAULT_STUDENT_FIELD_EFFECT;
         if (effect.resetStudent) {
@@ -216,7 +228,7 @@
                     const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
                     return `
                       <td class="p-1 ${colMinWCls} align-middle">
-                        <textarea rows="1" style="text-align: center !important;" class="${streamCfg.inputClass} w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 resize-none overflow-hidden leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" placeholder="-">${sanitizeHtml(val)}</textarea>
+                        <div contenteditable="true" role="textbox" aria-multiline="true" data-highlightable="true" style="text-align: center !important;" class="hl-editable ${streamCfg.inputClass} w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" data-placeholder="-">${renderEditorHighlightedHtml(val)}</div>
                       </td>
                     `;
                   }).join('')}
@@ -285,17 +297,27 @@
     if (!tr) return;
     const inputs = Array.from(tr.querySelectorAll(inputSelector));
     if (inputs.length === 0) return;
-    inputs.forEach(el => { el.style.height = 'auto'; });
+    inputs.forEach(el => {
+      el.style.minHeight = '';
+      el.style.height = 'auto';
+    });
     let maxH = 32;
     inputs.forEach(el => {
-      if (el.value && el.value.trim() !== '') {
-        if (el.scrollHeight > maxH) {
-          maxH = el.scrollHeight;
+      const val = stripHighlightMarkup(getEditableFieldValue(el));
+      if (val && val.trim() !== '') {
+        const h = Math.max(el.scrollHeight || 0, el.offsetHeight || 0);
+        if (h > maxH) {
+          maxH = h;
         }
       }
     });
     inputs.forEach(el => {
-      el.style.height = maxH + 'px';
+      if (isHighlightEditableElement(el)) {
+        el.style.minHeight = maxH + 'px';
+        el.style.height = 'auto';
+      } else {
+        el.style.height = maxH + 'px';
+      }
     });
   }
 
@@ -340,7 +362,7 @@
         if (!appState.report[streamCfg.progressKey][grade][subject]) {
           appState.report[streamCfg.progressKey][grade][subject] = { status: '', r1: '', r2: '', r3: '' };
         }
-        appState.report[streamCfg.progressKey][grade][subject][row] = e.target.value;
+        appState.report[streamCfg.progressKey][grade][subject][row] = getEditableFieldValue(e.target);
         requestPagePatch('report');
         debouncedSaveToLocalStorage(appState);
       });
@@ -420,42 +442,48 @@
               <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
                 <div>
                   <label class="block font-bold text-slate-700 mb-1">نام درس:</label>
-                  <input
-                    type="text"
-                    class="video-class-input w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs"
+                  <div
+                    contenteditable="true"
+                    role="textbox"
+                    data-highlightable="true"
+                    data-single-line="true"
+                    class="hl-editable video-class-input w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs bg-white"
                     data-video-class-id="${sanitizeHtml(row.id)}"
                     data-field="subject"
-                    maxlength="${FIELD_MAX_LENGTHS.report.videoClassSubject}"
+                    data-maxlength="${FIELD_MAX_LENGTHS.report.videoClassSubject}"
                     data-maxlength-label="${sanitizeHtml(FIELD_LENGTH_LABELS.videoClassSubject)}"
-                    value="${sanitizeHtml(row.subject)}"
-                    placeholder="${subjectPlaceholder}"
-                  />
+                    data-placeholder="${subjectPlaceholder}"
+                  >${renderEditorHighlightedHtml(row.subject, { singleLine: true })}</div>
                 </div>
                 <div>
                   <label class="block font-bold text-slate-700 mb-1">منبع:</label>
-                  <input
-                    type="text"
-                    class="video-class-input w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs"
+                  <div
+                    contenteditable="true"
+                    role="textbox"
+                    data-highlightable="true"
+                    data-single-line="true"
+                    class="hl-editable video-class-input w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs bg-white"
                     data-video-class-id="${sanitizeHtml(row.id)}"
                     data-field="source"
-                    maxlength="${FIELD_MAX_LENGTHS.report.videoClassSource}"
+                    data-maxlength="${FIELD_MAX_LENGTHS.report.videoClassSource}"
                     data-maxlength-label="${sanitizeHtml(FIELD_LENGTH_LABELS.videoClassSource)}"
-                    value="${sanitizeHtml(row.source)}"
-                    placeholder="مثال: کلاس آنلاین استاد احمدی"
-                  />
+                    data-placeholder="مثال: کلاس آنلاین استاد احمدی"
+                  >${renderEditorHighlightedHtml(row.source, { singleLine: true })}</div>
                 </div>
                 <div>
                   <label class="block font-bold text-slate-700 mb-1">پیشروی کلاس:</label>
-                  <input
-                    type="text"
-                    class="video-class-input w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs"
+                  <div
+                    contenteditable="true"
+                    role="textbox"
+                    data-highlightable="true"
+                    data-single-line="true"
+                    class="hl-editable video-class-input w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs bg-white"
                     data-video-class-id="${sanitizeHtml(row.id)}"
                     data-field="progress"
-                    maxlength="${FIELD_MAX_LENGTHS.report.videoClassProgress}"
+                    data-maxlength="${FIELD_MAX_LENGTHS.report.videoClassProgress}"
                     data-maxlength-label="${sanitizeHtml(FIELD_LENGTH_LABELS.videoClassProgress)}"
-                    value="${sanitizeHtml(row.progress)}"
-                    placeholder="مثال: جلسات ۱ تا ۶؛ مرور فصل ۲"
-                  />
+                    data-placeholder="مثال: جلسات ۱ تا ۶؛ مرور فصل ۲"
+                  >${renderEditorHighlightedHtml(row.progress, { singleLine: true })}</div>
                 </div>
               </div>
             </div>
@@ -585,17 +613,17 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                   <div>
                     <label class="block font-bold text-slate-700 mb-1">نام کتاب / منبع:</label>
-                    <input type="text" class="report-input-field w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none" data-book-id="${sanitizeHtml(book.id)}" data-field="name" value="${sanitizeHtml(book.name)}" placeholder="مثال: زیست جامع خیلی سبز" />
+                    <div contenteditable="true" role="textbox" data-highlightable="true" data-single-line="true" class="hl-editable report-input-field w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white" data-book-id="${sanitizeHtml(book.id)}" data-field="name" data-placeholder="مثال: زیست جامع خیلی سبز">${renderEditorHighlightedHtml(book.name, { singleLine: true })}</div>
                   </div>
                   <div>
                     <label class="block font-bold text-slate-700 mb-1">مباحث خوانده‌شده:</label>
-                    <input type="text" class="report-input-field w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none" data-book-id="${sanitizeHtml(book.id)}" data-field="topicsCovered" value="${sanitizeHtml(book.topicsCovered)}" placeholder="مثال: فصل ۱ و ۲ دوازدهم" />
+                    <div contenteditable="true" role="textbox" data-highlightable="true" data-single-line="true" class="hl-editable report-input-field w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white" data-book-id="${sanitizeHtml(book.id)}" data-field="topicsCovered" data-placeholder="مثال: فصل ۱ و ۲ دوازدهم">${renderEditorHighlightedHtml(book.topicsCovered, { singleLine: true })}</div>
                   </div>
                 </div>
 
                 <div>
                   <label class="block font-bold text-slate-700 mb-1 text-xs">یادداشت:</label>
-                  <input type="text" class="report-input-field w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs" data-book-id="${sanitizeHtml(book.id)}" data-field="notes" value="${sanitizeHtml(book.notes)}" placeholder="مثال: تسلط مطلوب، مرور شکل‌ها لازم است" />
+                  <div contenteditable="true" role="textbox" data-highlightable="true" data-single-line="true" class="hl-editable report-input-field w-full p-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs bg-white" data-book-id="${sanitizeHtml(book.id)}" data-field="notes" data-placeholder="مثال: تسلط مطلوب، مرور شکل‌ها لازم است">${renderEditorHighlightedHtml(book.notes, { singleLine: true })}</div>
                 </div>
               </div>
             `;
@@ -689,9 +717,10 @@
         };
         const limit = fieldLimits[field];
         if (!limit) return;
-        row[field] = truncateWithWarning(target.value, limit[0], limit[1]);
-        if (target.value !== row[field]) {
-          target.value = row[field];
+        const rawVal = getEditableFieldValue(target);
+        row[field] = truncateWithWarning(rawVal, limit[0], limit[1]);
+        if (rawVal !== row[field]) {
+          setEditableFieldValue(target, row[field]);
         }
         requestPagePatch('report');
         debouncedSaveToLocalStorage(appState);
@@ -738,7 +767,7 @@
         const field = e.target.getAttribute('data-field');
         const book = appState.report.books.find(b => b.id === bookId);
         if (book) {
-          book[field] = e.target.value;
+          book[field] = getEditableFieldValue(e.target);
           requestPagePatch('report');
           debouncedSaveToLocalStorage(appState);
         }

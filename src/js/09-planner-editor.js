@@ -180,7 +180,7 @@
             const topicPlaceholder = 'مبحث / کتاب...';
             const partLabelText = isNight ? 'روتین شبانه' : ('پارت ' + toPersianDigits(r + 1));
             const isLocked = Boolean(isCopyMode || isMultiSelectMode);
-            const lockAttrs = isLocked ? 'tabindex="-1" readonly' : '';
+            const lockAttrs = isLocked ? 'contenteditable="false" tabindex="-1"' : 'contenteditable="true"';
             const lockClass = isLocked ? 'pointer-events-none' : '';
 
             return `
@@ -195,36 +195,40 @@
                     ${renderPartCardHeaderHtml(d.key, r, isNight, isSelected, isCopyMode, selectedParts.size)}
                   </div>
                   <div>
-                    <textarea 
-                      rows="1" 
-                      data-row="${r}" 
-                      data-day="${d.key}" 
-                      data-field="topic" 
-                      maxlength="${FIELD_MAX_LENGTHS.planner.topic}"
+                    <div
+                      role="textbox"
+                      aria-multiline="true"
+                      data-highlightable="true"
+                      data-row="${r}"
+                      data-day="${d.key}"
+                      data-field="topic"
+                      data-maxlength="${FIELD_MAX_LENGTHS.planner.topic}"
                       data-maxlength-label="${FIELD_LENGTH_LABELS.topic}"
                       enterkeyhint="enter"
                       ${lockAttrs}
                       aria-label="${d.label} - ${partLabelText} - مبحث"
-                      placeholder="${topicPlaceholder}" 
-                      style="text-align: center !important; -webkit-appearance: none; resize: none;" 
-                      class="planner-input-topic ${lockClass} w-full text-xs text-center px-2.5 py-1.5 rounded-lg border border-slate-300 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-400 focus:outline-none transition bg-white font-medium shadow-2xs placeholder:text-slate-400 resize-none overflow-hidden block leading-normal" 
-                    >${sanitizeHtml(item.topic || '')}</textarea>
+                      data-placeholder="${topicPlaceholder}"
+                      style="text-align: center !important;"
+                      class="hl-editable planner-input-topic ${lockClass} w-full text-xs text-center px-2.5 py-1.5 rounded-lg border border-slate-300 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-400 focus:outline-none transition bg-white font-medium shadow-2xs block leading-normal"
+                    >${renderEditorHighlightedHtml(item.topic || '')}</div>
                   </div>
                   <div>
-                    <textarea 
-                      rows="1" 
-                      data-row="${r}" 
-                      data-day="${d.key}" 
-                      data-field="tests" 
-                      maxlength="${FIELD_MAX_LENGTHS.planner.tests}"
+                    <div
+                      role="textbox"
+                      aria-multiline="true"
+                      data-highlightable="true"
+                      data-row="${r}"
+                      data-day="${d.key}"
+                      data-field="tests"
+                      data-maxlength="${FIELD_MAX_LENGTHS.planner.tests}"
                       data-maxlength-label="${FIELD_LENGTH_LABELS.tests}"
                       enterkeyhint="enter"
                       ${lockAttrs}
                       aria-label="${d.label} - ${partLabelText} - تست"
-                      placeholder="توضیحات..." 
-                      style="text-align: center !important; -webkit-appearance: none; resize: none;" 
-                      class="planner-input-tests ${lockClass} w-full text-xs text-center py-1 px-2 rounded-lg border border-slate-300 focus:border-amber-500 focus:ring-1 focus:ring-amber-400 focus:outline-none transition font-bold bg-amber-50 text-amber-950 shadow-2xs placeholder:text-slate-300 resize-none overflow-hidden block leading-normal" 
-                    >${sanitizeHtml(item.tests || '')}</textarea>
+                      data-placeholder="توضیحات..."
+                      style="text-align: center !important;"
+                      class="hl-editable planner-input-tests ${lockClass} w-full text-xs text-center py-1 px-2 rounded-lg border border-slate-300 focus:border-amber-500 focus:ring-1 focus:ring-amber-400 focus:outline-none transition font-bold bg-amber-50 text-amber-950 shadow-2xs block leading-normal"
+                    >${renderEditorHighlightedHtml(item.tests || '')}</div>
                   </div>
                 </div>
               </td>
@@ -250,6 +254,10 @@
     const isTests = el.classList.contains('planner-input-tests');
     const isTopic = el.classList.contains('planner-input-topic');
     if (!isTopic && !isTests) return;
+    if (isHighlightEditableElement(el)) {
+      el.style.height = 'auto';
+      return;
+    }
     el.style.height = 'auto';
     const minH = isTests ? 24 : 32;
     const targetH = Math.max(minH, el.scrollHeight);
@@ -433,11 +441,11 @@
       const focusPlannerCellInput = (targetEl, { selectAll = false } = {}) => {
         if (!targetEl) return false;
         targetEl.focus({ preventScroll: true });
-        if (selectAll && typeof targetEl.select === 'function') {
-          targetEl.select();
-        } else if (typeof targetEl.setSelectionRange === 'function') {
-          const endPos = String(targetEl.value || '').length;
-          try { targetEl.setSelectionRange(endPos, endPos); } catch (err) {}
+        if (selectAll) {
+          selectAllEditableContent(targetEl);
+        } else {
+          const endPos = stripHighlightMarkup(getEditableFieldValue(targetEl)).length;
+          setEditableSelectionOffsets(targetEl, endPos, endPos);
         }
         targetEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
         return true;
@@ -508,9 +516,10 @@
           (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
           !e.ctrlKey && !e.metaKey && !e.shiftKey
         ) {
-          const val = String(activeInput.value || '');
-          const selStart = typeof activeInput.selectionStart === 'number' ? activeInput.selectionStart : 0;
-          const selEnd = typeof activeInput.selectionEnd === 'number' ? activeInput.selectionEnd : 0;
+          const val = stripHighlightMarkup(getEditableFieldValue(activeInput));
+          const selOffsets = getEditableSelectionOffsets(activeInput);
+          const selStart = selOffsets.start;
+          const selEnd = selOffsets.end;
           const hasSelection = selStart !== selEnd;
           const forceJump = Boolean(e.altKey);
 
@@ -679,7 +688,7 @@
           if (!appState.planner.blocks[row][day]) {
             appState.planner.blocks[row][day] = { topic: '', tests: '' };
           }
-          appState.planner.blocks[row][day][field] = e.target.value;
+          appState.planner.blocks[row][day][field] = getEditableFieldValue(e.target);
           if (cachedMeasuredHeights[appState.planner.rowCount]) {
             delete cachedMeasuredHeights[appState.planner.rowCount][day];
           }

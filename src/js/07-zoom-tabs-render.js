@@ -309,6 +309,7 @@
 
   function switchTab(tabName) {
     flushPendingSave();
+    hideHighlightToolbar();
     activeTab = tabName;
     updateEditorTabButtons(tabName);
     if (tabName !== 'planner' && (isCopyMode || isMultiSelectMode)) {
@@ -405,6 +406,8 @@
   function renderEditorPanel(preserveScroll = true) {
     const panel = document.getElementById('editor-content-panel');
     if (!panel) return;
+    hideHighlightToolbar();
+    syncHighlightThemeAttribute(appState && appState.meta && appState.meta.theme);
     const scrollTarget = (isMobileLayout() && document.getElementById('editor-scroll-body')) || panel;
 
     // ثبت دقیق موقعیت اسکرول‌های عمودی و افقی پنل و کانتینرهای درونی جدول پیش از بازسازی DOM

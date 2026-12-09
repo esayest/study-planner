@@ -14,6 +14,9 @@
 
   function isEditableField(el) {
     if (!el || !el.tagName) return false;
+    if (el.isContentEditable || (typeof el.getAttribute === 'function' && el.getAttribute('contenteditable') === 'true')) {
+      return true;
+    }
     const tag = el.tagName.toUpperCase();
     if (tag === 'TEXTAREA') return true;
     if (tag !== 'INPUT') return false;
@@ -327,7 +330,7 @@
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '1.2.21';
+  const APP_VERSION = '1.3.0';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {
@@ -579,6 +582,8 @@
   const FIELD_MAX_LENGTHS = Object.freeze({
     meta: Object.freeze({
       academicYear: 40,
+      coverQuote: 180,
+      coverQuoteAuthor: 60,
     }),
     student: Object.freeze({
       fullName: 100,
@@ -611,6 +616,8 @@
 
   const FIELD_LENGTH_LABELS = Object.freeze({
     academicYear: 'سال تحصیلی',
+    coverQuote: 'جمله انگیزشی روی جلد',
+    coverQuoteAuthor: 'گوینده جمله انگیزشی',
     fullName: 'نام و نام خانوادگی',
     firstName: 'نام',
     lastName: 'نام خانوادگی',
@@ -655,15 +662,18 @@
   function truncateWithWarning(value, maxLen, fieldLabel, truncations = null) {
     if (value === undefined || value === null) return '';
     const str = String(value);
-    if (Number.isFinite(maxLen) && maxLen > 0 && str.length > maxLen) {
+    const visibleLen = typeof getVisibleTextLength === 'function' ? getVisibleTextLength(str) : str.length;
+    if (Number.isFinite(maxLen) && maxLen > 0 && visibleLen > maxLen) {
       if (Array.isArray(truncations)) {
         truncations.push({
           label: fieldLabel || 'این فیلد',
           maxLen,
-          actualLen: str.length,
+          actualLen: visibleLen,
         });
       }
-      return str.slice(0, maxLen);
+      return typeof truncateHighlightedText === 'function'
+        ? truncateHighlightedText(str, maxLen)
+        : str.slice(0, maxLen);
     }
     return str;
   }
@@ -720,8 +730,9 @@
   function getInputMaxLengthInfo(target) {
     if (!target || typeof target.getAttribute !== 'function') return null;
     const tag = target.tagName;
-    if (tag !== 'INPUT' && tag !== 'TEXTAREA') return null;
-    const rawMax = target.getAttribute('maxlength');
+    const isHighlightable = target.getAttribute('data-highlightable') === 'true';
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !isHighlightable) return null;
+    const rawMax = target.getAttribute('maxlength') || target.getAttribute('data-maxlength');
     if (rawMax === null || rawMax === '') return null;
     const maxLen = parseInt(rawMax, 10);
     if (!Number.isFinite(maxLen) || maxLen <= 0) return null;

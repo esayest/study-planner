@@ -244,6 +244,7 @@
           syncVisibleEditorRowHeights();
         }
       } else {
+        hideHighlightToolbar();
         editor.style.display = 'none';
         preview.style.display = 'flex';
 
@@ -448,6 +449,30 @@
     const rawMeta = isPlainObject(migrated.meta) ? migrated.meta : (isPlainObject(payload.meta) ? payload.meta : {});
     const academicYear = rawMeta.academicYear || payload.academicYear || payload['سال_تحصیلی'] || defaults.meta.academicYear;
     const theme = normalizeThemeName(rawMeta.theme || payload.theme);
+    const rawCoverQuote = rawMeta.coverQuote !== undefined
+      ? rawMeta.coverQuote
+      : (payload.coverQuote !== undefined ? payload.coverQuote : defaults.meta.coverQuote);
+    const rawCoverQuoteAuthor = rawMeta.coverQuoteAuthor !== undefined
+      ? rawMeta.coverQuoteAuthor
+      : (payload.coverQuoteAuthor !== undefined ? payload.coverQuoteAuthor : defaults.meta.coverQuoteAuthor);
+    const coverQuote = truncateWithWarning(
+      String(rawCoverQuote ?? ''),
+      FIELD_MAX_LENGTHS.meta.coverQuote,
+      FIELD_LENGTH_LABELS.coverQuote,
+      truncations
+    );
+    const coverQuoteAuthor = truncateWithWarning(
+      String(rawCoverQuoteAuthor ?? ''),
+      FIELD_MAX_LENGTHS.meta.coverQuoteAuthor,
+      FIELD_LENGTH_LABELS.coverQuoteAuthor,
+      truncations
+    );
+    const showCoverDoodles = rawMeta.showCoverDoodles !== undefined
+      ? Boolean(rawMeta.showCoverDoodles)
+      : (payload.showCoverDoodles !== undefined ? Boolean(payload.showCoverDoodles) : true);
+    const showCoverQuote = rawMeta.showCoverQuote !== undefined
+      ? Boolean(rawMeta.showCoverQuote)
+      : (payload.showCoverQuote !== undefined ? Boolean(payload.showCoverQuote) : Boolean(coverQuote.trim()));
 
     const normalized = {
       meta: {
@@ -460,6 +485,10 @@
           truncations
         ),
         theme,
+        showCoverDoodles,
+        showCoverQuote,
+        coverQuote,
+        coverQuoteAuthor,
         schemaVersion: CURRENT_SCHEMA_VERSION,
       },
       student,
@@ -497,6 +526,7 @@
       }
 
       bindGlobalEvents();
+      syncHighlightThemeAttribute(appState && appState.meta && appState.meta.theme);
       activeTab = 'cover';
       updateEditorTabButtons('cover');
       resetPlannerBudgets();
@@ -587,6 +617,7 @@
   }
 
   function bindGlobalEvents() {
+    initHighlightSystem();
     document.getElementById('btn-new-plan')?.addEventListener('click', handleNewPlan);
     document.getElementById('btn-logout')?.addEventListener('click', handleLogout);
     document.getElementById('btn-load-sample')?.addEventListener('click', handleLoadSample);
@@ -729,6 +760,7 @@
       });
       window.addEventListener('beforeprint', () => {
         setMobileHeaderMenuOpen(false);
+        hideHighlightToolbar();
         if (typeof document !== 'undefined' && document.body && (document.body.classList.contains('is-printing') || document.body.classList.contains('auth-locked'))) {
           return;
         }
@@ -1037,6 +1069,7 @@
     if (editorPanel) {
       editorPanel.addEventListener('paste', (e) => {
         const target = e.target;
+        if (isHighlightEditableElement(target)) return;
         const info = getInputMaxLengthInfo(target);
         if (!info || target.readOnly || target.disabled) return;
         const clipText = e.clipboardData && typeof e.clipboardData.getData === 'function'
@@ -1057,6 +1090,7 @@
 
       editorPanel.addEventListener('beforeinput', (e) => {
         const target = e.target;
+        if (isHighlightEditableElement(target)) return;
         const info = getInputMaxLengthInfo(target);
         if (!info || target.readOnly || target.disabled) return;
         const inputType = e.inputType || '';

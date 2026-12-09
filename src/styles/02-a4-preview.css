@@ -273,7 +273,7 @@
 }
 
 /* تنظیم متوازن پدینگ فیلدهای ورودی فرم ادیتور */
-.student-field:not(textarea),
+.student-field:not(textarea):not(#dossier-extra-notes-textarea),
 .report-input-field,
 #cover-academic-year-input {
   padding-top: 10px !important;

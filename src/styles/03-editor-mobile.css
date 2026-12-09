@@ -179,6 +179,7 @@
 
 .cover-autumn-folio {
   position: relative;
+  overflow: hidden;
   background-color: #fcf9f2;
   border: 1px solid rgba(116, 84, 54, 0.34);
   border-radius: 3px;
@@ -187,6 +188,91 @@
     0 2px 6px rgba(38, 20, 8, 0.10);
   -webkit-print-color-adjust: exact !important;
   print-color-adjust: exact !important;
+}
+
+/* لایه وکتور طرح پس‌زمینه اختصاصی رشته روی جلد */
+.cover-doodle-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+  display: block;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.page-cover.theme-navy .cover-doodle-layer,
+.theme-navy .page-cover .cover-doodle-layer {
+  color: #fde68a;
+  opacity: 0.085;
+}
+
+.page-cover.theme-pink .cover-doodle-layer,
+.theme-pink .page-cover .cover-doodle-layer {
+  color: #fbcfe8;
+  opacity: 0.095;
+}
+
+.cover-autumn-folio .cover-doodle-layer-autumn {
+  z-index: 0;
+  color: #7a4b2a;
+  opacity: 0.075;
+}
+
+/* کادر جمله انگیزشی صفحه جلد در هر سه تم (سرمه‌ای، صورتی و پاییزی) */
+.cover-quote-card {
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.cover-quote-top-line {
+  position: absolute;
+  top: 0;
+  left: 16%;
+  right: 16%;
+  height: 1.5px;
+  pointer-events: none;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.cover-quote-navy {
+  background: linear-gradient(180deg, rgba(19, 34, 72, 0.84) 0%, rgba(11, 22, 50, 0.92) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.30);
+  box-shadow:
+    0 12px 28px -12px rgba(2, 6, 23, 0.7),
+    inset 0 1px 0 rgba(251, 191, 36, 0.22);
+}
+
+.cover-quote-navy .cover-quote-top-line {
+  background: linear-gradient(90deg, transparent 0%, rgba(251, 191, 36, 0.75) 50%, transparent 100%);
+}
+
+.cover-quote-pink {
+  background: linear-gradient(180deg, rgba(68, 21, 47, 0.84) 0%, rgba(43, 11, 29, 0.92) 100%);
+  border: 1px solid rgba(244, 114, 182, 0.36);
+  box-shadow:
+    0 12px 28px -12px rgba(24, 5, 16, 0.7),
+    inset 0 1px 0 rgba(249, 168, 212, 0.24);
+}
+
+.cover-quote-pink .cover-quote-top-line {
+  background: linear-gradient(90deg, transparent 0%, rgba(249, 168, 212, 0.78) 50%, transparent 100%);
+}
+
+.cover-quote-autumn {
+  background-color: #f6efe0;
+  border: 1px solid #e4d6bc;
+  border-radius: 3px;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.cover-quote-text {
+  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 /* دکمه‌های انتخاب تم رنگی قالب */

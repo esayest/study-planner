@@ -3,8 +3,9 @@
   // -------------------------------------------------------------
   function estimateReportBookRowHeight(b) {
     const calcLines = (txt, cpl) => {
-      if (!txt) return 1;
-      const parts = String(txt).split(/\r?\n/);
+      const plain = stripHighlightMarkup(txt);
+      if (!plain) return 1;
+      const parts = plain.split(/\r?\n/);
       let count = 0;
       for (const p of parts) {
         count += Math.max(1, Math.ceil(p.length / cpl));
@@ -54,7 +55,7 @@
   }
 
   function estimateProgressCellLines(val, charsPerLine) {
-    const str = (val !== undefined && val !== null) ? String(val).trim() : '';
+    const str = (val !== undefined && val !== null) ? stripHighlightMarkup(val).trim() : '';
     if (!str) return 1;
     const explicitLines = str.split(/\r?\n/);
     let totalLines = 0;
@@ -289,12 +290,15 @@
               const subject = row && row.subject ? row.subject : '';
               const source = row && row.source ? row.source : '';
               const progress = row && row.progress ? row.progress : '';
+              const hasSubject = Boolean(stripHighlightMarkup(subject).trim());
+              const hasSource = Boolean(stripHighlightMarkup(source).trim());
+              const hasProgress = Boolean(stripHighlightMarkup(progress).trim());
               const rowBg = index % 2 === 0 ? 'bg-white' : cfg.reportRowAlt;
               return `
                 <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} text-[11px] leading-snug">
-                  <td class="py-1.5 px-1.5 font-bold ${cfg.reportBookName} break-words text-right">${subject ? sanitizeHtml(toPersianDigits(subject)).replace(/\r?\n/g, '<br>') : '-'}</td>
-                  <td class="py-1.5 px-1.5 text-slate-700 font-medium break-words text-right">${source ? sanitizeHtml(toPersianDigits(source)).replace(/\r?\n/g, '<br>') : '-'}</td>
-                  <td class="py-1.5 px-1.5 text-slate-700 font-medium break-words text-right">${progress ? sanitizeHtml(toPersianDigits(progress)).replace(/\r?\n/g, '<br>') : '-'}</td>
+                  <td class="py-1.5 px-1.5 font-bold ${cfg.reportBookName} break-words text-right">${hasSubject ? renderPreviewHighlightedHtml(subject) : '-'}</td>
+                  <td class="py-1.5 px-1.5 text-slate-700 font-medium break-words text-right">${hasSource ? renderPreviewHighlightedHtml(source) : '-'}</td>
+                  <td class="py-1.5 px-1.5 text-slate-700 font-medium break-words text-right">${hasProgress ? renderPreviewHighlightedHtml(progress) : '-'}</td>
                 </tr>
               `;
             }).join('')}
@@ -385,9 +389,9 @@
                 <td class="py-1.5 px-1 ${firstColW} font-bold ${headerBg}">${row.label}</td>
                 ${subjects.map(s => {
                   const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
-                  const hasVal = Boolean(val !== '' && String(val).trim() !== '');
+                  const hasVal = Boolean(val !== '' && stripHighlightMarkup(val).trim() !== '');
                   const cellCls = hasVal ? (statusCell + ' ' + cfg.reportActiveCellBg + ' ' + cellValTextCls) : 'text-slate-300 font-normal';
-                  return `<td class="${cellPadCls} ${colWidth} font-bold text-center break-words whitespace-normal align-middle ${cellCls}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
+                  return `<td class="${cellPadCls} ${colWidth} font-bold text-center break-words whitespace-normal align-middle ${cellCls}">${hasVal ? renderPreviewHighlightedHtml(val) : '-'}</td>`;
                 }).join('')}
               </tr>
             `;
@@ -444,8 +448,8 @@
                     <td class="py-2 px-1.5 font-bold ${headerBg}">${row.label}</td>
                     ${farhangianSubjects.map(s => {
                       const val = (progress.farhangian && progress.farhangian[s.id] && progress.farhangian[s.id][row.key] !== undefined && progress.farhangian[s.id][row.key] !== null) ? progress.farhangian[s.id][row.key] : '';
-                      const hasVal = Boolean(val !== '' && String(val).trim() !== '');
-                      return `<td class="py-2 px-1 font-bold text-center break-words whitespace-normal align-middle ${hasVal ? cfg.humanitiesFarhangianCellActive + ' text-[11.5px]' : 'text-slate-300 font-normal'}">${hasVal ? sanitizeHtml(toPersianDigits(val)).replace(/\r?\n/g, '<br>') : '-'}</td>`;
+                      const hasVal = Boolean(val !== '' && stripHighlightMarkup(val).trim() !== '');
+                      return `<td class="py-2 px-1 font-bold text-center break-words whitespace-normal align-middle ${hasVal ? cfg.humanitiesFarhangianCellActive + ' text-[11.5px]' : 'text-slate-300 font-normal'}">${hasVal ? renderPreviewHighlightedHtml(val) : '-'}</td>`;
                     }).join('')}
                   </tr>
                 `;
@@ -587,10 +591,10 @@
                           </span>
                         </td>
                         <td class="py-2 px-3 font-bold ${cfg.reportBookName} break-words">
-                          ${b.name ? sanitizeHtml(toPersianDigits(b.name)) : '-'}
+                          ${b.name && stripHighlightMarkup(b.name).trim() ? renderPreviewHighlightedHtml(b.name, { convertNewlines: false }) : '-'}
                         </td>
-                        <td class="py-2 px-3 text-slate-700 font-medium break-words">${b.topicsCovered ? sanitizeHtml(toPersianDigits(b.topicsCovered)) : '-'}</td>
-                        <td class="py-2 px-3 text-[11px] text-slate-600 leading-snug break-words">${b.notes ? sanitizeHtml(toPersianDigits(b.notes)) : '-'}</td>
+                        <td class="py-2 px-3 text-slate-700 font-medium break-words">${b.topicsCovered && stripHighlightMarkup(b.topicsCovered).trim() ? renderPreviewHighlightedHtml(b.topicsCovered, { convertNewlines: false }) : '-'}</td>
+                        <td class="py-2 px-3 text-[11px] text-slate-600 leading-snug break-words">${b.notes && stripHighlightMarkup(b.notes).trim() ? renderPreviewHighlightedHtml(b.notes, { convertNewlines: false }) : '-'}</td>
                       </tr>
                     `;
                   }).join('')}

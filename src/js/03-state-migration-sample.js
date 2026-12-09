@@ -407,7 +407,7 @@
     return data;
   }
 
-  const CURRENT_SCHEMA_VERSION = 5;
+  const CURRENT_SCHEMA_VERSION = 6;
 
   function clonePlainData(value) {
     if (typeof structuredClone === 'function') {
@@ -559,6 +559,23 @@
       }
       return next;
     },
+    // ارتقای داده‌های نسخه ۵ به نسخه ۶: افزودن جمله انگیزشی اختیاری روی صفحه جلد
+    5: (data) => {
+      const next = isPlainObject(data) ? data : {};
+      next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 6 } : { schemaVersion: 6 };
+      const rawQuote = (next.meta.coverQuote !== undefined && next.meta.coverQuote !== null)
+        ? String(next.meta.coverQuote)
+        : '';
+      const rawAuthor = (next.meta.coverQuoteAuthor !== undefined && next.meta.coverQuoteAuthor !== null)
+        ? String(next.meta.coverQuoteAuthor)
+        : '';
+      if (next.meta.showCoverQuote === undefined) {
+        next.meta.showCoverQuote = Boolean(rawQuote.trim());
+      }
+      next.meta.coverQuote = rawQuote;
+      next.meta.coverQuoteAuthor = rawAuthor;
+      return next;
+    },
   };
 
   function migrateState(raw) {
@@ -612,6 +629,10 @@
         updatedAt: new Date().toISOString(),
         academicYear: getDefaultAcademicYear(),
         theme: 'navy',
+        showCoverDoodles: true,
+        showCoverQuote: false,
+        coverQuote: '',
+        coverQuoteAuthor: '',
       },
       student: {
         fullName: '',
@@ -678,10 +699,14 @@
     const sample = {
         "meta": {
             "id": "plan_1794089894761",
-            "schemaVersion": 1,
+            "schemaVersion": 6,
             "updatedAt": "2026-11-10T20:56:36.542Z",
             "academicYear": "۱۴۰۵ - ۱۴۰۶",
-            "theme": "navy"
+            "theme": "navy",
+            "showCoverDoodles": true,
+            "showCoverQuote": true,
+            "coverQuote": "رهرو آن نیست که گهی تند و گهی خسته رود\nرهرو آن است که آهسته و پیوسته رود",
+            "coverQuoteAuthor": "سعدی"
         },
         "student": {
             "fullName": "علیرضا محمدی",
