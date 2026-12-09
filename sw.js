@@ -2,10 +2,10 @@
  * Service Worker for Study Planner PWA
  * آکادمی دکتر شهروز فروتن کیا
  * طراح و توسعه‌دهنده: محمد شکیبا (Mohammad Shakiba)
- * نسخه: 1.2.19
+ * نسخه: 1.2.20
  */
 
-const CACHE_NAME = 'study-planner-pwa-v1.2.19';
+const CACHE_NAME = 'study-planner-pwa-v1.2.20';
 
 // فایل‌های حیاتی مورد نیاز برنامه در حالت آفلاین
 const CORE_ASSETS = [
@@ -14,11 +14,11 @@ const CORE_ASSETS = [
   './manifest.json',
   './js/tailwindcss.js',
   './js/supabase.min.js',
-  './assets/icons/icon-192.png',
-  './assets/icons/icon-512.png',
-  './assets/icons/icon-maskable-512.png',
-  './assets/icons/apple-touch-icon.png',
-  './assets/icons/favicon-32.png',
+  './assets/icons/icon-192.png?v=2',
+  './assets/icons/icon-512.png?v=2',
+  './assets/icons/icon-maskable-512.png?v=2',
+  './assets/icons/apple-touch-icon.png?v=2',
+  './assets/icons/favicon-32.png?v=2',
   // فونت‌های دانا و پیدا (از assets بارگذاری می‌شوند تا حجم index.html کاهش یابد)
   './assets/fonts/dana-regular.woff2',
   './assets/fonts/dana-medium.woff2',
