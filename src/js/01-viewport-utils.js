@@ -330,7 +330,7 @@
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '1.3.14';
+  const APP_VERSION = '1.3.15';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {
@@ -598,6 +598,7 @@
       exams: 100,
       weeksPassed: 50,
       extraNotes: 15000,
+      counselorPrivateNotes: 15000,
     }),
     planner: Object.freeze({
       topic: 500,
@@ -630,6 +631,7 @@
     exams: 'آزمون‌های آزمایشی',
     weeksPassed: 'هفته',
     extraNotes: 'توضیحات تکمیلی و نکات مهم',
+    counselorPrivateNotes: 'یادداشت‌ها (برای مشاور)',
     topic: 'مبحث / کتاب',
     tests: 'توضیحات / تست',
     bookName: 'نام کتاب / منبع',
@@ -654,6 +656,7 @@
     ['exams', FIELD_MAX_LENGTHS.student.exams, FIELD_LENGTH_LABELS.exams],
     ['weeksPassed', FIELD_MAX_LENGTHS.student.weeksPassed, FIELD_LENGTH_LABELS.weeksPassed],
     ['extraNotes', FIELD_MAX_LENGTHS.student.extraNotes, FIELD_LENGTH_LABELS.extraNotes],
+    ['counselorPrivateNotes', FIELD_MAX_LENGTHS.student.counselorPrivateNotes, FIELD_LENGTH_LABELS.counselorPrivateNotes],
   ];
 
   const PROGRESS_GRADE_KEYS = ['grade10', 'grade11', 'grade12', 'farhangian'];

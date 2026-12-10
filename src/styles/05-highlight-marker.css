@@ -98,7 +98,8 @@ mark.marker-hl {
   line-height: 1.4;
 }
 
-#dossier-extra-notes-textarea.hl-editable {
+#dossier-extra-notes-textarea.hl-editable,
+#dossier-counselor-notes-textarea.hl-editable {
   min-height: 118px;
   max-height: 360px;
   overflow-y: auto;
@@ -129,6 +130,11 @@ mark.marker-hl {
 #dossier-extra-notes-textarea.hl-editable:focus {
   border-color: #6366f1 !important;
   box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.35) !important;
+}
+
+#dossier-counselor-notes-textarea.hl-editable:focus {
+  border-color: #d97706 !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.32) !important;
 }
 
 .video-class-input.hl-editable:focus,

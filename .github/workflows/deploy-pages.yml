@@ -7,7 +7,6 @@ on:
     paths:
       - 'src/**'
       - 'scripts/build.mjs'
-      - 'scripts/build-standalone.mjs'
       - 'manifest.json'
       - 'sw.js'
       - 'assets/**'

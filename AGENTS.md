@@ -7,8 +7,9 @@
 
 ## Commands
 - `npm run build` — compiles `src/` + static assets → `dist/` (`dist/index.html`, `manifest.json`, `sw.js`, `assets/`, `js/`)
-- `npm run build:standalone` — compiles `dist/` + `dist/index-mobile-standalone.html`
-- `npm run check` — validates JSON, syntax-checks all `src/js/*.js` + scripts + `sw.js`, and verifies `src/` compiles cleanly (and matches `dist/index.html` if present)
+- `npm run build:standalone` — compiles `dist/` + `dist/index-mobile-standalone.html` (`scripts/build.mjs --standalone`)
+- `npm run bump -- <X.Y.Z|patch|minor|major> [--dry-run] [--build]` — updates all 7 versioned files in one command (add `--build` to also run standalone build + check)
+- `npm run check` (alias: `npm test`) — validates JSON, syntax-checks all `src/js/*.js` + scripts + `sw.js`, verifies `src/` → `dist/index.html` sync, and runs headless VM runtime tests (`scripts/check.mjs`, exporting `createAppTestContext()`)
 - `npm run dev` — builds `dist/` and starts local server on port 3000 (`scripts/serve.mjs`)
 
 ## Source File Map (`src/`)
@@ -20,27 +21,35 @@
 - `src/styles/05-highlight-marker.css` — Theme-synced text highlight marker styling, `.hl-editable` fields, and floating marker toolbar
 - `src/js/01-viewport-utils.js` — Mobile viewport/keyboard height, `APP_VERSION`, Persian digits, Jalali dates, `sanitizeHtml`, `showToast`, input limits
 - `src/js/01b-text-highlight.js` — Text highlight markup (`[[hl]]...[[/hl]]`), `contenteditable` serialization/selection offsets, floating marker toolbar, `Ctrl+Shift+H` & highlight undo
-- `src/js/02-subjects-themes.js` — Subject lists (Humanities, Tajrobi, Riyazi, Tizhooshan, Maaref, Farhangian), ordered days, color themes
+- `src/js/02-subjects.js` — Subject lists (Humanities, Tajrobi, Riyazi, Tizhooshan, Maaref, Farhangian), stream configs, ordered days
+- `src/js/02a-themes.js` — Day/theme palettes (`DAY_THEMES`, `AUTUMN_DAY_THEMES`, `getThemeConfig`), `createEmptyBlock`
 - `src/js/02b-cover-doodles.js` — Field-specific SVG cover doodle patterns (`renderCoverDoodleLayerHtml`, `getCoverDoodleInfo`)
-- `src/js/03-state-migration-sample.js` — Legacy schema migration, `getInitialState`, `getSampleState`
+- `src/js/03a-state-migration.js` — Legacy schema migration (`CURRENT_SCHEMA_VERSION`, `MIGRATIONS`), `getInitialState`
+- `src/js/03b-sample-state.js` — Sample Persian plan payload (`getSampleState`)
 - `src/js/04-storage-tracking.js` — Active student tracking (`activeStudentId`, `activeStudentUpdatedAt`), `localStorage`, debounced save, dirty-flag persistence caching, conditional `flushPendingSave`, keepalive sync
 - `src/js/05-validation-mutations.js` — `validateState`, planner row/day/nightRoutine mutations, books & video classes mutations
 - `src/js/06-app-init-events.js` — `normalizeState`, PC fullscreen & mobile view, `initApp`, `bindGlobalEvents` (`Ctrl+S`, `Ctrl+P`, `Ctrl+Z`, cross-tab sync)
 - `src/js/07-zoom-tabs-render.js` — Zoom & pinch-to-zoom, tab switching, `renderAll`, `renderEditorPanel`
-- `src/js/08-cover-clipboard.js` — Page 1 Cover editor + Page 2 clipboard, multi-select, undo, holiday toggle, clear actions
+- `src/js/08a-cover-editor.js` — Page 1 Cover editor (`renderCoverEditorHtml`, quote controls, `bindCoverEditorEvents`)
+- `src/js/08b-planner-clipboard.js` — Page 2 clipboard, multi-select, undo, holiday toggle, clear actions
 - `src/js/09-planner-editor.js` — Page 2 Weekly Planner editor, spreadsheet keyboard nav (`Tab`, RTL arrows, `Ctrl+Enter`), `showConfirmModal`
-- `src/js/10-student-report-editor.js` — Page 3 Student Dossier editor + Page 4 Progress Matrix & Video Classes editor
+- `src/js/10a-student-editor.js` — Page 3 Student Dossier editor (`extraNotes`, `counselorPrivateNotes`, counters, `STUDENT_FIELD_EFFECTS`)
+- `src/js/10b-report-editor.js` — Page 4 Progress Matrix, Farhangian toggle, Video Classes & General Books editor
 - `src/js/11-preview-overflow.js` — DOM overflow measurement & budget auto-adjustment, debounced `STORAGE_KEY_MEASURED_HEIGHTS` persistence, surgical direct cell preview patching (`patchPlannerPreviewCellDirect` / `patchReportPreviewCellDirect`) with next-rAF overflow checks, throttled `requestPagePatch`, `patchPreviewPage` / `renderPreviewPages`
-- `src/js/12-preview-cover-planner-student.js` — A4 preview renderers for Cover, Weekly Planner pagination, and Student Dossier notes splitting
+- `src/js/12a-preview-cover.js` — A4 preview renderer for Page 1 Cover (navy, pink, autumn, quote & doodles)
+- `src/js/12b-preview-planner.js` — A4 preview renderer & row height estimation / pagination for Page 2 Weekly Planner
+- `src/js/12c-preview-student.js` — A4 preview renderer & note splitting / pagination for Page 3 Student Dossier
 - `src/js/13-preview-report.js` — A4 preview renderers for Report greedy pagination, Farhangian, and Video Classes
-- `src/js/14-export-print-pwa.js` — Logout/new/sample actions, JSON export/import, A4 Print engine (`handlePrintPdf`), PWA (`initPWA`)
+- `src/js/14a-export-import.js` — Logout/new/sample actions, JSON export/import & key sanitization
+- `src/js/14b-print-pwa.js` — A4 Print engine (`handlePrintPdf`), `window.StudyPlannerApp` exports, PWA (`initPWA`)
 - `src/js/15-supabase-sync.js` — Supabase client, switchable auth storage, conflict modal (`showSyncConflictModal`), `flushCloudSync`
 - `src/js/16-students-crud.js` — Profile load, students modal, `openStudentById`, `createNewCloudStudent`, `syncImportedJsonWithServer`, `deleteCloudStudent`
-- `src/js/17-admin-auth-init.js` — Admin counselors modal, `saveCurrentPlanAsStudent`, `bindCloudAndModalEvents`, `loadWorkspaceForCurrentUser`, `initAuthSystem`, bootstrap
+- `src/js/17a-admin-counselors.js` — Admin counselors modal, `saveCurrentPlanAsStudent`, `bindCloudAndModalEvents`
+- `src/js/17b-auth-bootstrap.js` — `startApplication`, `loadWorkspaceForCurrentUser`, `initAuthSystem`, bootstrap
 
 ## Data Shapes (`appState` & Supabase)
 - **`appState.meta`**: `{ id, schemaVersion, updatedAt, academicYear, theme ('navy'|'pink'|'autumn'), showCoverDoodles, showCoverQuote, coverQuote, coverQuoteAuthor }`
-- **`appState.student`**: `{ fullName, firstName, lastName, schoolName, exams, phone, supervisorCounselor, counselorName, fieldOfStudy, weeksPassed, timeframe, extraNotes }`
+- **`appState.student`**: `{ fullName, firstName, lastName, schoolName, exams, phone, supervisorCounselor, counselorName, fieldOfStudy, weeksPassed, timeframe, extraNotes, counselorPrivateNotes }`
 - **`appState.planner`**: `{ rowCount (3–11), startDay ('sat'..), dayCount (2–14), hasNightRoutine, hiddenDays: string[], blocks: Array<{ [dayKey]: { topic, tests } }> }`
 - **`appState.report`**: `{ showFarhangian, showVideoClasses, videoClasses: Array<{ id, subject, source, progress }>, books: Array<{ id, name, topicsCovered, notes }>, humanitiesProgress, maarefProgress, tajrobiProgress, riyaziProgress, tizhooshanProgress }`
   - Each `*Progress` matrix maps grade/section keys (`grade10`, `grade11`, `grade12`, `farhangian`, etc.) → `{ [subjectId]: { status, r1, r2, r3 } }`.
@@ -51,4 +60,4 @@
 ## Conventions & Version Bumps
 - RTL Persian (`dir="rtl"`, `lang="fa"`), zero external CDN dependencies, offline-first PWA (`sw.js`, `manifest.json`).
 - All `src/js/*.js` files are concatenated inside one IIFE in numeric order, while remaining individually syntax-checkable via `node --check`.
-- When bumping versions, update: `package.json`, `package-lock.json`, `sw.js`, `src/template.html` (`#app-version-badge`), `src/js/01-viewport-utils.js` (`APP_VERSION`), `README.md`, and `AUTHOR.md`, then run `npm run build:standalone && npm run check`.
+- **Version bumps**: NEVER manually read or edit the 7 versioned files — run `npm run bump -- <X.Y.Z|patch|minor|major> --build` instead (handles `package.json`, `package-lock.json`, `sw.js`, `src/template.html`, `src/js/01-viewport-utils.js`, `README.md`, and `AUTHOR.md`, then runs standalone build & check).

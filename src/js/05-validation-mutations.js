@@ -59,7 +59,9 @@
       if (hasStudentFullName && (prop === 'firstName' || prop === 'lastName')) return;
       const val = student[prop];
       if (val !== undefined && val !== null) {
-        const visibleLen = prop === 'extraNotes' ? getVisibleTextLength(val) : String(val).length;
+        const visibleLen = (prop === 'extraNotes' || prop === 'counselorPrivateNotes')
+          ? getVisibleTextLength(val)
+          : String(val).length;
         if (visibleLen > maxLen) {
           lengthIssues.push({ label, maxLen, actualLen: visibleLen });
         }

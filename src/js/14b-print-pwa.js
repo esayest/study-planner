@@ -1,0 +1,527 @@
+  function getSuggestedPdfTitle() {
+    const student = (appState && appState.student) || {};
+    const studentName = getStudentFullName(student) || 'برنامه مطالعاتی';
+    const rawWeek = (student.weeksPassed || '').trim();
+    const latinWeek = toLatinDigits(rawWeek).replace(/[^0-9]/g, '').trim();
+    const weekSuffix = latinWeek || rawWeek;
+    const rawTitle = weekSuffix ? `${studentName} ${weekSuffix}` : studentName;
+    return rawTitle.replace(/[\\/:*?"<>|]/g, '').trim();
+  }
+
+  function enterPrintLayoutState() {
+    const pagesWrapper = document.getElementById('pdf-pages-wrapper');
+    const previewWrapper = document.getElementById('preview-panel-wrapper');
+    const editorWrapper = document.getElementById('editor-panel-wrapper');
+    const parentContainer = document.getElementById('pdf-preview-container');
+    const snapshot = {
+      prevZoom: currentZoom,
+      prevMobileView: mobileView,
+      prevPreviewDisplay: previewWrapper ? previewWrapper.style.display : '',
+      prevEditorDisplay: editorWrapper ? editorWrapper.style.display : '',
+      originalTitle: document.title,
+    };
+
+    const pdfName = getSuggestedPdfTitle();
+    if (pdfName) {
+      document.title = pdfName;
+    }
+
+    document.documentElement.classList.add('is-printing');
+    document.body.classList.add('is-printing');
+    if (pagesWrapper) {
+      pagesWrapper.style.transform = 'none';
+      pagesWrapper.style.position = '';
+      pagesWrapper.style.top = '';
+      pagesWrapper.style.left = '';
+      pagesWrapper.style.transformOrigin = '';
+      pagesWrapper.style.width = '';
+      pagesWrapper.style.height = '';
+    }
+    if (parentContainer) {
+      parentContainer.style.width = '';
+      parentContainer.style.height = '';
+      parentContainer.style.position = '';
+      parentContainer.style.margin = '';
+    }
+    if (previewWrapper) {
+      previewWrapper.style.display = 'block';
+    }
+    return snapshot;
+  }
+
+  function restorePrintLayoutState(snapshot) {
+    if (!snapshot) return;
+    const previewWrapper = document.getElementById('preview-panel-wrapper');
+    const editorWrapper = document.getElementById('editor-panel-wrapper');
+
+    document.documentElement.classList.remove('is-printing');
+    document.body.classList.remove('is-printing');
+    document.title = snapshot.originalTitle;
+
+    const isMobileNow = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
+    if (isMobileNow) {
+      if (previewWrapper) {
+        previewWrapper.style.display = snapshot.prevPreviewDisplay || (snapshot.prevMobileView === 'editor' ? 'none' : 'flex');
+      }
+      if (editorWrapper) {
+        editorWrapper.style.display = snapshot.prevEditorDisplay || (snapshot.prevMobileView === 'editor' ? 'flex' : 'none');
+      }
+    } else {
+      if (previewWrapper) {
+        previewWrapper.style.display = '';
+      }
+      if (editorWrapper) {
+        editorWrapper.style.display = '';
+      }
+    }
+    setZoom(snapshot.prevZoom);
+  }
+
+  let activePrintCleanup = null;
+  let activePrintDelayTimer = null;
+
+  function cancelActivePrintSession() {
+    if (activePrintDelayTimer) {
+      clearTimeout(activePrintDelayTimer);
+      activePrintDelayTimer = null;
+    }
+    if (typeof activePrintCleanup === 'function') {
+      const fn = activePrintCleanup;
+      activePrintCleanup = null;
+      fn();
+    }
+  }
+
+  function attachPrintCleanupHandlers(printSnapshot, { armDelayMs = 500, fallbackDelayMs = 60000, removePrintToast = false } = {}) {
+    let cleanedUp = false;
+    let fallbackTimer = null;
+    let armInteractionTimer = null;
+    let printMql = null;
+    let interactionArmed = false;
+
+    const onPrintMediaChange = (e) => {
+      if (!e.matches) {
+        cleanup();
+      }
+    };
+
+    const onUserInteraction = () => {
+      if (!interactionArmed) return;
+      if (printMql && printMql.matches) return;
+      cleanup();
+    };
+
+    const scheduleFallbackCleanup = (delayMs) => {
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      fallbackTimer = setTimeout(() => {
+        fallbackTimer = null;
+        if (cleanedUp) return;
+        if (printMql && printMql.matches) {
+          scheduleFallbackCleanup(5000);
+          return;
+        }
+        cleanup();
+      }, delayMs);
+    };
+
+    const cleanup = () => {
+      if (cleanedUp) return;
+      cleanedUp = true;
+      if (activePrintCleanup === cleanup) {
+        activePrintCleanup = null;
+      }
+      if (activePrintDelayTimer) {
+        clearTimeout(activePrintDelayTimer);
+        activePrintDelayTimer = null;
+      }
+      if (fallbackTimer) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+      if (armInteractionTimer) {
+        clearTimeout(armInteractionTimer);
+        armInteractionTimer = null;
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('afterprint', cleanup);
+        if (printMql) {
+          if (typeof printMql.removeEventListener === 'function') {
+            printMql.removeEventListener('change', onPrintMediaChange);
+          } else if (typeof printMql.removeListener === 'function') {
+            printMql.removeListener(onPrintMediaChange);
+          }
+        }
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('pointerdown', onUserInteraction, true);
+        document.removeEventListener('keydown', onUserInteraction, true);
+        if (removePrintToast) {
+          const toastContainer = document.getElementById('toast-container');
+          if (toastContainer) {
+            toastContainer.querySelectorAll('.toast').forEach((t) => {
+              if ((t.textContent || '').includes('پنجره چاپ و ذخیره PDF')) {
+                t.remove();
+              }
+            });
+          }
+        }
+      }
+
+      restorePrintLayoutState(printSnapshot);
+    };
+
+    activePrintCleanup = cleanup;
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('afterprint', cleanup, { once: true });
+      if (typeof window.matchMedia === 'function') {
+        try {
+          printMql = window.matchMedia('print');
+          if (printMql) {
+            if (typeof printMql.addEventListener === 'function') {
+              printMql.addEventListener('change', onPrintMediaChange);
+            } else if (typeof printMql.addListener === 'function') {
+              printMql.addListener(onPrintMediaChange);
+            }
+          }
+        } catch (e) {}
+      }
+    }
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('pointerdown', onUserInteraction, true);
+      document.addEventListener('keydown', onUserInteraction, true);
+    }
+
+    // در مرورگرهای بدون پشتیبانی کامل از afterprint، اولین تعامل کاربر پس از بسته شدن دیالوگ چاپ یا مهلت ایمنی طولانی پاک‌سازی را انجام می‌دهد
+    armInteractionTimer = setTimeout(() => {
+      interactionArmed = true;
+    }, armDelayMs);
+    scheduleFallbackCleanup(fallbackDelayMs);
+
+    return cleanup;
+  }
+
+  // خروجی چاپ و ذخیره فایل PDF از طریق پنجره استاندارد مرورگر
+  function handlePrintPdf() {
+    if (document.body.classList.contains('is-printing')) {
+      return;
+    }
+    flushPendingSave();
+    const val = validateState(appState);
+    if (!val.isValid) {
+      showToast('خطا در اعتبارسنجی: ' + val.errors[0], 'error');
+      return;
+    }
+    if (Array.isArray(val.warnings) && val.warnings.length > 0) {
+      showToast(val.warnings[0], 'warning');
+    }
+
+    // ۱–۳. ذخیره وضعیت فعلی، تغییر عنوان سند برای Save as PDF و فعال‌سازی حالت چاپ
+    const printSnapshot = enterPrintLayoutState();
+    const cleanup = attachPrintCleanupHandlers(printSnapshot, {
+      armDelayMs: 850,
+      fallbackDelayMs: 60000,
+      removePrintToast: true,
+    });
+
+    // ۴. رندر کامل و محاسبه دقیق سرریز DOM روی ابعاد واقعی و بدون مقیاس A4
+    try {
+      renderPreviewPages();
+    } catch (err) {
+      console.error('Error rendering preview for print:', err);
+      cleanup();
+      showToast('خطا در آماده‌سازی چاپ. لطفاً دوباره تلاش کنید.', 'error');
+      return;
+    }
+
+    // ۵–۶. فراخوانی پنجره استاندارد پرینت با مهلت کافی جهت محاسبه لی‌آوت و فونت‌ها توسط مرورگر
+    activePrintDelayTimer = setTimeout(() => {
+      activePrintDelayTimer = null;
+      if (activePrintCleanup !== cleanup) return;
+
+      try {
+        checkAndFixAllDomOverflow();
+      } catch (err) {
+        console.error('Error checking DOM overflow before print:', err);
+        cleanup();
+        showToast('خطا در تنظیم صفحه‌بندی چاپ. لطفاً دوباره تلاش کنید.', 'error');
+        return;
+      }
+
+      try {
+        window.print();
+      } catch (err) {
+        console.error('Error during window.print:', err);
+        cleanup();
+      }
+    }, 350);
+  }
+
+  // شناسنامه و مشخصات نرم‌افزار
+  if (typeof window !== 'undefined') {
+    window.StudyPlannerApp = {
+      name: 'Dr. Forootan Kia Study Planner',
+      version: APP_VERSION,
+      author: 'Mohammad Shakiba',
+      getState: () => appState,
+      setState: (s) => {
+        cachedMeasuredHeights = {};
+        resetPlannerBudgets();
+        resetStudentBudgets();
+        resetReportBudgets();
+        try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
+        appState = normalizeState(s);
+        resetPlannerCopying();
+        renderAll();
+      },
+      renderAll: () => renderAll(),
+      validateState: function (s) { return validateState(arguments.length > 0 ? s : appState); },
+      normalizeState: (s, t) => normalizeState(s, t),
+      fieldMaxLengths: FIELD_MAX_LENGTHS,
+      sanitizeObjectKeys: (o, m) => sanitizeObjectKeys(o, m),
+      patchPreviewPage: (p) => patchPreviewPage(p),
+      switchTab: (t) => switchTab(t),
+      flushPendingSave: () => flushPendingSave(),
+      cancelPendingSave: () => cancelPendingSave(),
+      getActiveStudentOriginalName: () => getActiveStudentOriginalName(),
+      hasActiveStudentNameChanged: () => hasActiveStudentNameChanged(),
+      getCorruptBackupInfo: () => (corruptStorageBackupInfo ? { ...corruptStorageBackupInfo } : null),
+      saveCurrentToLocalStorage: (s) => saveCurrentToLocalStorage(s || appState),
+      pruneStorageBackups: (keep) => pruneStorageBackups(keep),
+      get officialLogo() { return getOfficialLogoUri(); },
+      darkLogo: DARK_LOGO_SRC,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      migrateState: (s) => migrateState(s),
+      showToast: (m, t, d) => showToast(m, t, d),
+      checkAndFixPlannerDomOverflow: (pass) => checkAndFixPlannerDomOverflow(pass),
+      checkAndFixStudentDomOverflow: (pass) => checkAndFixStudentDomOverflow(pass),
+      checkAndFixReportDomOverflow: (pass) => checkAndFixReportDomOverflow(pass),
+      checkAndFixAllDomOverflow: () => checkAndFixAllDomOverflow(),
+      updateDossierNotesCounter: () => updateDossierNotesCounter(),
+      updateCounselorPrivateNotesCounter: () => updateCounselorPrivateNotesCounter(),
+      resetPlannerBudgets: () => resetPlannerBudgets(),
+      resetStudentBudgets: () => resetStudentBudgets(),
+      resetReportBudgets: () => resetReportBudgets(),
+      getStudentBudgets: () => ({
+        firstPage: getStudentPageBudget(0),
+        continuation: getStudentPageBudget(1),
+        pageBudgets: { ...studentPageBudgets }
+      }),
+      getStudentPageBudget: (pIdx) => getStudentPageBudget(pIdx),
+      setStudentPageBudget: (pIdx, v) => setStudentPageBudget(pIdx, v),
+      getReportBudgets: () => ({ humanities: humanitiesPageBudget, general: generalReportBodyBudget }),
+      setBudgetsForTest: (s, r) => {
+        if (s) {
+          if (s.firstPage !== undefined) {
+            defaultStudentFirstPageBudget = s.firstPage;
+            setStudentPageBudget(0, s.firstPage);
+          }
+          if (s.continuation !== undefined) {
+            defaultStudentContinuationBudget = s.continuation;
+            setStudentPageBudget(1, s.continuation);
+          }
+        }
+        if (r) {
+          if (r.humanities !== undefined) {
+            humanitiesPageBudget = r.humanities;
+            defaultHumanitiesPageBudget = r.humanities;
+            humanitiesPageBudgets = {};
+          }
+          if (r.general !== undefined) {
+            generalReportBodyBudget = r.general;
+            defaultGeneralReportBodyBudget = r.general;
+            generalReportPageBudgets = {};
+          }
+        }
+      },
+      partitionStudentNotes: (t, m1, m2) => partitionStudentNotes(t, m1, m2),
+      estimateNoteItemHeight: (t, c, u) => estimateNoteItemHeight(t, c, u),
+      isFarhangianEnabled: () => isFarhangianEnabled(appState),
+      partitionHumanitiesReport: (p, b = 640, f = true) => partitionReportByStream('humanities', p, b, f),
+      shouldSplitHumanitiesReport: (p, f = true) => partitionReportByStream('humanities', p, humanitiesPageBudget, f).length > 1,
+      estimateHumanitiesGradeHeight: (p, g) => estimateStreamReportGradeHeight('humanities', p, g),
+      estimateFarhangianHeight: (p) => estimateFarhangianHeight(p),
+      toPersianDigits: (i, p) => toPersianDigits(i, p),
+      toLatinDigits: (i) => toLatinDigits(i),
+      sanitizeHtml: (s) => sanitizeHtml(s),
+      generateUniqueBookId: () => generateUniqueBookId(),
+      addBookToReport: (s) => addBookToReport(s),
+      isZoomManuallyLocked: () => isZoomManuallyLocked,
+      setZoomManuallyLocked: (val) => { isZoomManuallyLocked = Boolean(val); },
+      getAutoFitZoom: () => getAutoFitZoom(),
+      zoomCenter: (d, a) => zoomCenter(d, a),
+      zoomAtPoint: (x, y, z) => zoomAtPoint(x, y, z),
+      setZoom: (z) => setZoom(z),
+      showConfirmModal: (opts) => showConfirmModal(opts),
+      renderModalBody: (c, m, s, st) => renderModalBody(c, m, s, st),
+      getSampleState: () => getSampleState(),
+      getInitialState: () => getInitialState(),
+      partitionPlannerDays: (d, p, r, s) => partitionPlannerDays(d, p, r, s),
+      getCachedMeasuredHeights: () => cachedMeasuredHeights,
+      copySinglePart: (d, r) => copySinglePart(d, r),
+      pasteClipboardAt: (d, r) => pasteClipboardAt(d, r),
+      togglePartSelection: (d, r, s) => togglePartSelection(d, r, s),
+      toggleDaySelection: (d) => toggleDaySelection(d),
+      togglePartColumnSelection: (r) => togglePartColumnSelection(r),
+      toggleDayCopy: (d) => toggleDaySelection(d),
+      togglePartColCopy: (r) => togglePartColumnSelection(r),
+      copySelectedParts: (keys) => copySelectedParts(keys),
+      pasteSinglePartToSelected: (d, r) => pasteSinglePartToSelected(d, r),
+      pasteToSelectedParts: (d, r) => pasteToSelectedParts(d, r),
+      getDayLabel: (k) => getDayLabel(k),
+      getPartClipboard: () => ({ count: selectedParts.size, items: getSelectedPartsPayload() }),
+      isCopyMode: () => isCopyMode,
+      hasPushedCopyHistory: () => hasPushedCopyHistory,
+      resetPlannerCopying: () => resetPlannerCopying(),
+      updateClipboardBar: () => updateClipboardBar(),
+      undoPastedContent: () => undoPastedContent(),
+      getLastPastedUndoAction: () => (lastPastedUndoAction ? { ...lastPastedUndoAction } : null),
+      getSelectedParts: () => Array.from(selectedParts),
+      isMultiSelectMode: () => isMultiSelectMode,
+      setMultiSelectMode: (v) => {
+        const next = Boolean(v);
+        if (!next) {
+          resetPlannerCopying();
+          return;
+        }
+        isMultiSelectMode = true;
+        selectedParts.clear();
+        lastSelectedCoord = null;
+        updatePlannerInteractionModeVisuals();
+      },
+      clearDay: (dayKey, dayLabel) => handleClearDay(dayKey, dayLabel),
+      toggleDayVisibility: (dayKey, dayLabel) => toggleDayVisibility(dayKey, dayLabel),
+      isDayHidden: (dayKey) => Array.isArray(appState.planner && appState.planner.hiddenDays) && appState.planner.hiddenDays.includes(dayKey),
+      clearPartColumn: (r, title) => handleClearPartColumn(r, title),
+      clearSinglePart: (dayKey, r) => handleClearSinglePart(dayKey, r),
+      isPcEditorFullscreen: () => isPcEditorFullscreen(),
+      setPcEditorFullscreen: (v) => setPcEditorFullscreen(v),
+      getLastActivePlannerInput: () => lastActivePlannerInput,
+      getLastActiveInputInfo: () => ({ ...lastActiveInputInfo }),
+      getAuthReadyPromise: () => authReadyPromise,
+      getCurrentUserProfile: () => (currentUserProfile ? { ...currentUserProfile } : null),
+      getActiveStudentId: () => activeStudentId,
+      getStudentsList: () => studentsListCache.slice(),
+      openStudentsModal: () => openStudentsModal(),
+      createNewStudent: (opts) => createNewCloudStudent(opts),
+      openStudentById: (id, opts) => openStudentById(id, opts),
+      flushCloudSync: (opts) => flushCloudSync(opts),
+      syncImportedJsonWithServer: (s, opts) => syncImportedJsonWithServer(s, opts)
+    };
+  }
+
+    // ==================== پشتیبانی از Progressive Web App (PWA) ====================
+  function initPWA() {
+    if (initPWA._initialized) return;
+    initPWA._initialized = true;
+
+    if ('serviceWorker' in navigator && typeof window !== 'undefined' && window.location) {
+      const hostname = window.location.hostname || '';
+      const isLocalhost = Boolean(
+        hostname === 'localhost' ||
+        hostname === '127.0.0.1' ||
+        hostname === '[::1]' ||
+        hostname.endsWith('.localhost')
+      );
+      const isHttps = window.location.protocol === 'https:';
+
+      if (isHttps || isLocalhost) {
+        const hadExistingController = Boolean(navigator.serviceWorker.controller);
+        let updateToastShown = false;
+        const notifySwUpdateReady = () => {
+          if (updateToastShown) return;
+          updateToastShown = true;
+          if (typeof showToast === 'function') {
+            showToast('نسخه جدید سامانه آماده شد؛ برای اعمال تغییرات صفحه را تازه‌سازی کنید.', 'info');
+          }
+        };
+
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (hadExistingController) {
+            notifySwUpdateReady();
+          }
+        });
+
+        const registerSW = () => {
+          navigator.serviceWorker.register('./sw.js')
+            .then((reg) => {
+              console.log('[PWA] Service Worker registered with scope:', reg.scope);
+              if (reg.waiting && navigator.serviceWorker.controller) {
+                notifySwUpdateReady();
+              }
+              reg.addEventListener('updatefound', () => {
+                const newWorker = reg.installing;
+                if (!newWorker) return;
+                newWorker.addEventListener('statechange', () => {
+                  if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                    notifySwUpdateReady();
+                  }
+                });
+              });
+            })
+            .catch((err) => {
+              console.warn('[PWA] Service Worker registration failed:', err);
+            });
+        };
+
+        if (document.readyState === 'complete') {
+          registerSW();
+        } else {
+          window.addEventListener('load', registerSW);
+        }
+      }
+    }
+
+    let deferredPrompt = null;
+    const pwaInstallBtn = document.getElementById('btn-pwa-install');
+    const mobilePwaInstallBtn = document.getElementById('mobile-menu-pwa-install');
+    const mobilePwaDot = document.getElementById('mobile-menu-pwa-dot');
+    const setPwaInstallVisible = (visible) => {
+      if (pwaInstallBtn) {
+        pwaInstallBtn.classList.toggle('hidden', !visible);
+        pwaInstallBtn.classList.toggle('flex', Boolean(visible));
+      }
+      if (mobilePwaInstallBtn) {
+        mobilePwaInstallBtn.classList.toggle('hidden', !visible);
+        mobilePwaInstallBtn.classList.toggle('flex', Boolean(visible));
+      }
+      if (mobilePwaDot) {
+        mobilePwaDot.classList.toggle('hidden', !visible);
+      }
+    };
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      setPwaInstallVisible(true);
+    });
+
+    if (pwaInstallBtn) {
+      pwaInstallBtn.addEventListener('click', async () => {
+        if (!deferredPrompt) return;
+        const promptEvent = deferredPrompt;
+        try {
+          await promptEvent.prompt();
+          const choiceResult = await promptEvent.userChoice;
+          if (choiceResult && choiceResult.outcome === 'accepted') {
+            console.log('[PWA] User accepted the install prompt');
+          } else {
+            console.log('[PWA] User dismissed the install prompt');
+          }
+        } catch (err) {
+          console.warn('[PWA] Install prompt failed:', err);
+        } finally {
+          deferredPrompt = null;
+          setPwaInstallVisible(false);
+        }
+      });
+    }
+
+    window.addEventListener('appinstalled', () => {
+      console.log('[PWA] Study Planner installed successfully');
+      deferredPrompt = null;
+      setPwaInstallVisible(false);
+    });
+  }
+
+

@@ -1,9 +1,9 @@
 # سامانه هوشمند برنامه‌ریزی تحصیلی آکادمی دکتر فروتن کیا
-### Dr. Forootan Kia Study Planner — نسخه ۱.۳.۱۴ (Web & PWA Edition)
+### Dr. Forootan Kia Study Planner — نسخه ۱.۳.۱۵ (Web & PWA Edition)
 
 [![Live Web App](https://img.shields.io/badge/Web%20App-Online%20Platform-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](https://esayest.github.io/study-planner/)
 [![PWA Ready](https://img.shields.io/badge/PWA-Installable%20%26%20Offline-059669?style=for-the-badge&logo=pwa&logoColor=white)](https://esayest.github.io/study-planner/)
-[![Version](https://img.shields.io/badge/Version-1.3.14-blueviolet?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/Version-1.3.15-blueviolet?style=for-the-badge)](package.json)
 [![Database](https://img.shields.io/badge/Database-Supabase%20Cloud-3ecf8e?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber?style=for-the-badge)](LICENSE)
 
@@ -41,7 +41,7 @@
   - **سوئیچ تعطیلات با آیکون چشم (Holiday Toggle):** امکان علامت‌گذاری و پنهان/نمایان‌سازی بصری روزهای تعطیل و جمعه‌ها با حفظ ۱۰۰٪ داده‌های پارت‌ها و سازگاری کامل با نسخه‌های گذشته.
 - **صفحه ۳ (شناسنامه آموزشی دانش‌آموز و استراتژی مشاوره):**
   - جدول تفصیلی مشخصات تحصیلی، اطلاعات تماس دانش‌آموز و اولیاء، سوابق تراز و درصد آزمون‌های آزمایشی.
-  - کادرهای اختصاصی توصیه‌های کلیدی، استراتژی مشاور و نکات طلایی مطالعه.
+  - کادرهای اختصاصی توصیه‌های کلیدی، استراتژی مشاور و نکات طلایی مطالعه (قابل چاپ در PDF) در کنار بخش مجزای **«یادداشت‌ها (برای مشاور)»** (محرمانه، فقط در ویرایشگر و خارج از خروجی PDF).
   - الگوریتم هوشمند سنجش بودجه متنی و شکست کلمات در مرز واژگان (`splitTextAtWordBoundaries`) جهت جلوگیری از سرریز یادداشت‌ها به صفحات ناخواسته.
 - **صفحه ۴ (ماتریس جامع پایش مباحث و منابع تخصصی):**
   - جدول پایش وضعیت مطالعه و میزان تسلط بر مباحث به تفکیک پایه‌های دهم، یازدهم و دوازدهم متناسب با رشته داوطلب.
@@ -113,7 +113,7 @@
 - **طراحی و استایل‌دهی:** Tailwind CSS نسخه بومی‌سازی‌شده و مستقل از اینترنت به همراه کدهای CSS3 اختصاصی.
 - **پایگاه داده و احراز هویت:** Supabase (PostgreSQL) جهت همگام‌سازی ابری پرونده‌ها و حساب‌های مشاوران.
 - **تایپوگرافی اختصاصی فارسی:** قلم‌های رسمی **دانا (Dana)** و **پیدا (Peyda)** با تراز عمودی دقیق و تبدیل هوشمند اعداد لاتین به فارسی.
-- **ابزارهای بومی Node.js:** اسکریپت `scripts/build.mjs` برای تجمیع ماژول‌های `src/` و دارایی‌ها به پوشه خروجی `dist/`، اسکریپت `scripts/serve.mjs` برای اجرای سرور محلی، `scripts/check.mjs` برای اعتبارسنجی نحو و همگام‌بودن بیلد، و `scripts/build-standalone.mjs` برای تولید نسخه تک‌فایلی موبایل (`dist/index-mobile-standalone.html`) بدون نیاز به پکیج‌های خارجی `node_modules`.
+- **ابزارهای بومی Node.js:** اسکریپت `scripts/build.mjs` برای تجمیع ماژول‌های `src/` و دارایی‌ها به پوشه خروجی `dist/` (و تولید نسخه تک‌فایلی موبایل `dist/index-mobile-standalone.html` با پرچم `--standalone`)، اسکریپت `scripts/check.mjs` برای اعتبارسنجی نحو، همگام‌بودن بیلد و اجرای آزمون‌های خودکار، اسکریپت `scripts/bump-version.mjs` برای به‌روزرسانی یکپارچه نسخه و `scripts/serve.mjs` برای اجرای سرور محلی بدون نیاز به پکیج‌های خارجی `node_modules`.
 - **انتشار خودکار (CI/CD):** گردش کار خودکار GitHub Actions برای استقرار مستقیم روی [GitHub Pages](https://esayest.github.io/study-planner/).
 
 ---
@@ -134,14 +134,14 @@ Study Planner Redesign/
 │   ├── supabase.min.js              # کتابخانه کلاینت رسمی Supabase
 │   └── tailwindcss.js               # کتابخانه سبک استایل‌دهی Tailwind CSS
 ├── scripts/
-│   ├── build.mjs                    # کامپایل ماژول‌های src/ و دارایی‌ها به پوشه dist/
-│   ├── build-standalone.mjs         # ابزار ساخت نسخه تک‌فایلی موبایل (dist/index-mobile-standalone.html)
-│   ├── check.mjs                    # اعتبارسنج نحو فایل‌های JSON، ماژول‌های src/js/، اسکریپت‌ها و بیلد
+│   ├── build.mjs                    # کامپایل ماژول‌های src/ به dist/ (و نسخه تک‌فایلی موبایل با --standalone)
+│   ├── bump-version.mjs             # به‌روزرسانی یکپارچه شماره نسخه در تمامی فایل‌های پروژه
+│   ├── check.mjs                    # اعتبارسنج نحو، سلامت بیلد و آزمون‌های خودکار VM (npm run check / npm test)
 │   └── serve.mjs                    # سرور محلی سبک، ایمن و مستقل از پیش‌نیازها (از پوشه dist/)
 ├── src/
 │   ├── template.html                # پوسته HTML، سربرگ‌ها، مودال‌ها و نشانگرهای تزریق بیلد
-│   ├── styles/                      # ماژول‌های تفکیک‌شده CSS (فونت، پیش‌نمایش A4، ویرایشگر/موبایل، چاپ/ورود)
-│   └── js/                          # ۱۷ ماژول تفکیک‌شده جاوااسکریپت (وضعیت، ویرایشگر، پیش‌نمایش، چاپ، همگام‌سازی Supabase)
+│   ├── styles/                      # ماژول‌های تفکیک‌شده CSS (فونت، پیش‌نمایش A4، ویرایشگر/موبایل، چاپ/ورود، هایلایت)
+│   └── js/                          # ماژول‌های تفکیک‌شده جاوااسکریپت (وضعیت، ویرایشگر، پیش‌نمایش، چاپ، همگام‌سازی Supabase)
 ├── dist/                            # خروجی ساخته‌شده (gitignored — تولیدشده در بیلد محلی و GitHub Actions)
 │   ├── index.html                   # نسخه اصلی وب و PWA
 │   └── index-mobile-standalone.html # نسخه تک‌فایلی بهینه‌سازی‌شده برای تلفن همراه
@@ -173,7 +173,7 @@ cd study-planner
 
 ۲. اجرای سرور داخلی:
 ```bash
-npm start
+npm run dev
 ```
 
 ۳. مشاهده در مرورگر:  

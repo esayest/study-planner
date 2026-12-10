@@ -144,7 +144,7 @@
       out.timeframe = String(rawTimeframe).trim();
     }
 
-    // ۹. یادداشت‌ها و استراتژی مشاور
+    // ۹. توضیحات تکمیلی و نکات مهم (قابل نمایش در PDF)
     const rawExtraNotes = getFirst([
       'extraNotes', 'extra_notes', 'notes', 'description', 'strategy', 'advice',
       'counselorNotes', 'counselor_notes', 'comments', 'توضیحات', 'یادداشت',
@@ -152,6 +152,21 @@
     ]);
     if (rawExtraNotes !== undefined) {
       out.extraNotes = String(rawExtraNotes).trim();
+    }
+
+    // ۱۰. یادداشت‌های اختصاصی مشاور (فقط در ویرایشگر و خارج از خروجی PDF)
+    const hasExplicitExtraNotes =
+      (s.extraNotes !== undefined && s.extraNotes !== null) ||
+      (s.extra_notes !== undefined && s.extra_notes !== null);
+    const rawCounselorPrivateNotes = getFirst([
+      'counselorPrivateNotes', 'counselor_private_notes',
+      'privateNotes', 'private_notes',
+      'internalNotes', 'internal_notes',
+      'یادداشت_مشاور', 'یادداشت مشاور', 'یادداشت‌های_مشاور', 'یادداشت‌های مشاور',
+      ...(hasExplicitExtraNotes ? ['counselorNotes', 'counselor_notes'] : []),
+    ]);
+    if (rawCounselorPrivateNotes !== undefined) {
+      out.counselorPrivateNotes = String(rawCounselorPrivateNotes).trim();
     }
 
     return out;
@@ -407,7 +422,7 @@
     return data;
   }
 
-  const CURRENT_SCHEMA_VERSION = 6;
+  const CURRENT_SCHEMA_VERSION = 7;
 
   function clonePlainData(value) {
     if (typeof structuredClone === 'function') {
@@ -576,6 +591,28 @@
       next.meta.coverQuoteAuthor = rawAuthor;
       return next;
     },
+    // ارتقای داده‌های نسخه ۶ به نسخه ۷: افزودن یادداشت اختصاصی مشاور (خارج از خروجی PDF)
+    6: (data) => {
+      const next = isPlainObject(data) ? data : {};
+      next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 7 } : { schemaVersion: 7 };
+      next.student = isPlainObject(next.student) ? next.student : {};
+      const s = next.student;
+      if (s.counselorPrivateNotes === undefined || s.counselorPrivateNotes === null) {
+        const hasExplicitExtra =
+          (s.extraNotes !== undefined && s.extraNotes !== null) ||
+          (s.extra_notes !== undefined && s.extra_notes !== null);
+        const existingAlias = getFirstDefinedProp(s, [
+          'counselor_private_notes', 'privateNotes', 'private_notes',
+          'internalNotes', 'internal_notes',
+          'یادداشت_مشاور', 'یادداشت مشاور', 'یادداشت‌های_مشاور', 'یادداشت‌های مشاور',
+          ...(hasExplicitExtra ? ['counselorNotes', 'counselor_notes'] : []),
+        ]);
+        s.counselorPrivateNotes = existingAlias !== undefined ? String(existingAlias) : '';
+      } else {
+        s.counselorPrivateNotes = String(s.counselorPrivateNotes);
+      }
+      return next;
+    },
   };
 
   function migrateState(raw) {
@@ -647,6 +684,7 @@
         weeksPassed: '۱',
         timeframe: getDefaultJalaliRange(),
         extraNotes: '۱. مطالعه دقیق کتاب درسی و درسنامه پیش از شروع تست‌زنی الزامی است.\n۲. تحلیل آزمون‌ها در روزهای جمعه بلافاصله پس از دریافت کارنامه انجام شود.\n۳. تست‌های نشان‌دار هفته‌های گذشته در روز پنج‌شنبه مرور گردند.',
+        counselorPrivateNotes: '',
       },
       planner: {
         rowCount: rowCount, // تعداد پارت‌های مطالعاتی (ستون‌ها) بین ۳ تا ۱۱
@@ -693,267 +731,4 @@
         ],
       },
     };
-  }
-
-  function getSampleState() {
-    const sample = {
-        "meta": {
-            "id": "plan_1794089894761",
-            "schemaVersion": 6,
-            "updatedAt": "2026-11-10T20:56:36.542Z",
-            "academicYear": "۱۴۰۵ - ۱۴۰۶",
-            "theme": "navy",
-            "showCoverDoodles": true,
-            "showCoverQuote": true,
-            "coverQuote": "رهرو آن نیست که گهی تند و گهی خسته رود\nرهرو آن است که آهسته و پیوسته رود",
-            "coverQuoteAuthor": "سعدی"
-        },
-        "student": {
-            "fullName": "علیرضا محمدی",
-            "firstName": "علیرضا",
-            "lastName": "محمدی",
-            "schoolName": "شیخ انصاری (تیزهوشان) - دزفول",
-            "exams": "قلم‌چی، آکادمی",
-            "phone": "09160174812",
-            "supervisorCounselor": "دکتر شهروز فروتن کیا",
-            "counselorName": "محمد شکیبا",
-            "fieldOfStudy": "ادبیات و علوم انسانی",
-            "weeksPassed": "1",
-            "timeframe": "۱۷ آبان تا ۲۳ آبان",
-            "extraNotes": "لطفا گزارش کار خود را هر شب برای مشاور خود ارسال کنید.\nزدن حاضری صبح فراموش نشود.\nگزارش هفتگی خود را در روز اتمام برنامه ارسال کنید.\nتست‌های آموزشی را بلافاصله بعد از مطالعه درس بزنید.\nدر تست‌های مروری ابتدا تست بزنید و تحلیل کنید، سپس کتاب درسی را مرور کنید.\nسوالات و ابهامات خود را به مشاور منتقل کنید."
-        },
-        "planner": {
-            "rowCount": 6,
-            "startDay": "sun",
-            "dayCount": 7,
-            "hasNightRoutine": true,
-            "hiddenDays": [],
-            "blocks": [
-                {
-                    "sat": {
-                        "topic": "عربی",
-                        "tests": "فلاح جلسه ۲"
-                    },
-                    "sun": {
-                        "topic": "علوم و فنون",
-                        "tests": "جلسه ۱ عطری"
-                    },
-                    "mon": {
-                        "topic": "علوم و فنون",
-                        "tests": "مرور ج۱ + ۱۵ تست مروری"
-                    },
-                    "tue": {
-                        "topic": "عربی",
-                        "tests": "فلاح جلسه ۱"
-                    },
-                    "wed": {
-                        "topic": "عربی",
-                        "tests": "مرور ج۱ + ۱۵ تست مروری"
-                    },
-                    "thu": {
-                        "topic": "علوم و فنون",
-                        "tests": "عطری جلسه ۲"
-                    },
-                    "fri": {
-                        "topic": "علوم و فنون",
-                        "tests": "مرور ج۲ + ۱۵ تست مروری"
-                    }
-                },
-                {
-                    "sat": {
-                        "topic": "عربی",
-                        "tests": "ادامه جلسه ۲"
-                    },
-                    "sun": {
-                        "topic": "علوم و فنون",
-                        "tests": "ادامه جلسه ۱"
-                    },
-                    "mon": {
-                        "topic": "ریاضی",
-                        "tests": "کرمی جلسه ۱"
-                    },
-                    "tue": {
-                        "topic": "عربی",
-                        "tests": "ادامه جلسه ۱"
-                    },
-                    "wed": {
-                        "topic": "ریاضی",
-                        "tests": "مرور ج۱ + ۱۰ تست مروری"
-                    },
-                    "thu": {
-                        "topic": "علوم و فنون",
-                        "tests": "ادامه جلسه ۲"
-                    },
-                    "fri": {
-                        "topic": "ریاضی",
-                        "tests": "کرمی جلسه ۲"
-                    }
-                },
-                {
-                    "sat": {
-                        "topic": "جامعه دوازدهم",
-                        "tests": "درس ۱ + ۱۵ تست آموزشی"
-                    },
-                    "sun": {
-                        "topic": "جامعه دهم درس ۱",
-                        "tests": "۱۵ تست آموزشی"
-                    },
-                    "mon": {
-                        "topic": "منطق درس ۱",
-                        "tests": "۱۵ تست آموزشی"
-                    },
-                    "tue": {
-                        "topic": "جامعه دهم درس ۲",
-                        "tests": "۱۵ تست آموزشی"
-                    },
-                    "wed": {
-                        "topic": "منطق درس ۱",
-                        "tests": "۲۰ تست مروری"
-                    },
-                    "thu": {
-                        "topic": "جامعه دهم مرور ۱و۲",
-                        "tests": "۳۰ تست مروری"
-                    },
-                    "fri": {
-                        "topic": "منطق درس ۲",
-                        "tests": "۱۵ تست آموزشی"
-                    }
-                },
-                {
-                    "sat": {
-                        "topic": "تاریخ دوازدهم درس ۱",
-                        "tests": "۱۵ تست آموزشی"
-                    },
-                    "sun": {
-                        "topic": "تاریخ دهم درس ۱",
-                        "tests": "۱۵ تست آموزشی"
-                    },
-                    "mon": {
-                        "topic": "جغرافیا دهم درس ۱",
-                        "tests": "۱۵ تست آموزشی"
-                    },
-                    "tue": {
-                        "topic": "تاریخ دهم درس ۱",
-                        "tests": "۱۵ تست آموزشی"
-                    },
-                    "wed": {
-                        "topic": "جغرافیا دهم درس ۱",
-                        "tests": "۲۰ تست مروری"
-                    },
-                    "thu": {
-                        "topic": "تاریخ دهم مرور ۱و۲",
-                        "tests": "۳۰ تست مروری"
-                    },
-                    "fri": {
-                        "topic": "جغرافیا دهم درس ۲",
-                        "tests": "۱۵ تست آموزشی"
-                    }
-                },
-                {
-                    "sat": {
-                        "topic": "اقتصاد درس ۳",
-                        "tests": "۱۵ تست آموزشی"
-                    },
-                    "sun": {
-                        "topic": "اقتصاد درس ۱",
-                        "tests": "۱۵ تست آموزشی"
-                    },
-                    "mon": {
-                        "topic": "روانشناسی درس ۱",
-                        "tests": "مطالعه درس ۱ تا نیمه"
-                    },
-                    "tue": {
-                        "topic": "اقتصاد درس ۲",
-                        "tests": "۱۵ تست آموزشی"
-                    },
-                    "wed": {
-                        "topic": "روانشناسی درس ۱",
-                        "tests": "تکمیل ۱ + ۱۵ تست آ"
-                    },
-                    "thu": {
-                        "topic": "اقتصاد مرور ۱و۲",
-                        "tests": "۳۰ تست مروری"
-                    },
-                    "fri": {
-                        "topic": "روانشناسی مرور ۱",
-                        "tests": "۳۰ تست مروری"
-                    }
-                },
-                {
-                    "sat": {
-                        "topic": "تست قرابت",
-                        "tests": "۵ تست + تحلیل"
-                    },
-                    "sun": {
-                        "topic": "تست قرابت",
-                        "tests": "۵ تست + تحلیل"
-                    },
-                    "mon": {
-                        "topic": "لغات عربی",
-                        "tests": "درس ۱ دهم"
-                    },
-                    "tue": {
-                        "topic": "تست قرابت",
-                        "tests": "۵ تست + تحلیل"
-                    },
-                    "wed": {
-                        "topic": "لغات عربی",
-                        "tests": "درس ۲ دهم"
-                    },
-                    "thu": {
-                        "topic": "تست قرابت",
-                        "tests": "۵ تست + تحلیل"
-                    },
-                    "fri": {
-                        "topic": "لغات عربی",
-                        "tests": "مرور لغات سخت"
-                    }
-                }
-            ]
-        },
-        "report": {
-            "showFarhangian": true,
-            "humanitiesProgress": getInitialHumanitiesProgress(),
-            "maarefProgress": getInitialMaarefProgress(),
-            "tajrobiProgress": getInitialTajrobiProgress(),
-            "riyaziProgress": getInitialRiyaziProgress(),
-            "tizhooshanProgress": getInitialTizhooshanProgress(),
-            "books": [
-                {
-                    "id": "b1",
-                    "name": "زیست‌شناسی جامع (خیلی سبز)",
-                    "topicsCovered": "فصل ۱ و ۲ دوازدهم کامل",
-                    "notes": "تسلط ۸۰٪، نیازمند مرور شکل‌ها و قیدها"
-                },
-                {
-                    "id": "b2",
-                    "name": "فیزیک دوازدهم (میکرو گاج)",
-                    "topicsCovered": "حرکت بر خط راست تا انتهای شتاب ثابت",
-                    "notes": "مسائل نمودار سرعت-زمان نیاز به تست بیشتر دارد"
-                },
-                {
-                    "id": "b3",
-                    "name": "شیمی جامع (مبتکران)",
-                    "topicsCovered": "ساختار اتم و جدول تناوبی + اسید و باز",
-                    "notes": "وضعیت تسلط بسیار مطلوب، بازدهی عالی"
-                },
-                {
-                    "id": "b4",
-                    "name": "ریاضیات تجربی (نشر الگو)",
-                    "topicsCovered": "تابع و معادلات مثلثاتی",
-                    "notes": "فرمول‌های مثلثاتی مرور شوند"
-                }
-            ]
-        }
-    };
-    if (sample && sample.planner && Array.isArray(sample.planner.blocks)) {
-      sample.planner.blocks.forEach(block => {
-        ALL_PLANNER_DAY_KEYS.forEach(key => {
-          if (!block[key]) {
-            block[key] = { topic: '', tests: '' };
-          }
-        });
-      });
-    }
-    return sample;
   }

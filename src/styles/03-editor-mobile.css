@@ -297,6 +297,13 @@
   transform: translateY(0);
 }
 
+/* چیدمان تفکیک‌شده بخش توضیحات تکمیلی و یادداشت اختصاصی مشاور در پرونده دانش‌آموز */
+.dossier-notes-split-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+}
+
 .a4-page:not(.page-cover)::after {
   display: none !important;
   content: none !important;
@@ -650,6 +657,16 @@ body {
     margin-left: auto !important;
     margin-right: auto !important;
     width: 100% !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .dossier-notes-split-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 1rem !important;
+    align-items: stretch !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #dossier-extra-notes-textarea.hl-editable,
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #dossier-counselor-notes-textarea.hl-editable {
+    min-height: 220px;
+    max-height: 440px;
   }
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .planner-setup-bar {
     width: fit-content !important;

@@ -308,7 +308,7 @@
 }
 
 /* تنظیم متوازن پدینگ فیلدهای ورودی فرم ادیتور */
-.student-field:not(textarea):not(#dossier-extra-notes-textarea),
+.student-field:not(textarea):not(#dossier-extra-notes-textarea):not(#dossier-counselor-notes-textarea),
 .report-input-field,
 #cover-academic-year-input {
   padding-top: 10px !important;
@@ -487,9 +487,11 @@
   box-sizing: border-box !important;
 }
 
-/* سنتر نوری نشان منبع کتاب و شمارنده یادداشت‌ها */
+/* سنتر نوری نشان منبع کتاب، بج‌های پرونده و شمارنده یادداشت‌ها */
 .book-source-badge,
-#dossier-notes-counter {
+.dossier-visibility-badge,
+#dossier-notes-counter,
+#dossier-counselor-notes-counter {
   display: inline-flex !important;
   align-items: center !important;
   padding-top: 2.5px !important;

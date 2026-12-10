@@ -1,15 +1,15 @@
 {
   "name": "forootan-kia-study-planner",
-  "version": "1.3.14",
+  "version": "1.3.15",
   "description": "سامانه هوشمند طراحی و صدور دفترچه برنامه‌ریزی تحصیلی ویژه آکادمی دکتر فروتن کیا",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "build:standalone": "node scripts/build.mjs && node scripts/build-standalone.mjs",
+    "build:standalone": "node scripts/build.mjs --standalone",
+    "bump": "node scripts/bump-version.mjs",
     "check": "node scripts/check.mjs",
-    "start": "node scripts/build.mjs && node scripts/serve.mjs --port 3000",
-    "dev": "node scripts/build.mjs && node scripts/serve.mjs --port 3000",
-    "serve": "node scripts/serve.mjs"
+    "test": "node scripts/check.mjs",
+    "dev": "node scripts/build.mjs && node scripts/serve.mjs --port 3000"
   },
   "keywords": [
     "study-planner",
