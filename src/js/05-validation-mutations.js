@@ -29,8 +29,8 @@
     const rowCount = (rowCountRaw === '' || rowCountRaw === null || rowCountRaw === undefined || typeof rowCountRaw === 'boolean')
       ? NaN
       : Number(rowCountRaw);
-    if (!Number.isInteger(rowCount) || rowCount < 3 || rowCount > 9) {
-      errors.push('تعداد پارت‌های مطالعه در روز باید بین ۳ تا ۹ پارت باشد.');
+    if (!Number.isInteger(rowCount) || rowCount < 3 || rowCount > 11) {
+      errors.push('تعداد پارت‌های مطالعه در روز باید بین ۳ تا ۱۱ پارت باشد.');
     }
 
     const dayCountRaw = planner.dayCount;
@@ -206,7 +206,7 @@
     cachedMeasuredHeights = {};
     resetPlannerBudgets();
     try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
-    const count = Math.min(9, Math.max(3, parseInt(newCount, 10) || 6));
+    const count = Math.min(11, Math.max(3, parseInt(newCount, 10) || 6));
     if (!state || !state.planner) return;
     if (!Array.isArray(state.planner.blocks)) {
       state.planner.blocks = [];

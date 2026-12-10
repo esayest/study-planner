@@ -190,6 +190,10 @@ body.is-printing #pdf-pages-wrapper {
     print-color-adjust: exact !important;
   }
 
+  .page-planner.planner-dense {
+    padding: 4.5mm 7mm 3.5mm 7mm !important;
+  }
+
   .page-student,
   .page-report {
     background-color: #ffffff !important;

@@ -41,7 +41,7 @@
 ## Data Shapes (`appState` & Supabase)
 - **`appState.meta`**: `{ id, schemaVersion, updatedAt, academicYear, theme ('navy'|'pink'|'autumn'), showCoverDoodles, showCoverQuote, coverQuote, coverQuoteAuthor }`
 - **`appState.student`**: `{ fullName, firstName, lastName, schoolName, exams, phone, supervisorCounselor, counselorName, fieldOfStudy, weeksPassed, timeframe, extraNotes }`
-- **`appState.planner`**: `{ rowCount (3–9), startDay ('sat'..), dayCount (2–14), hasNightRoutine, hiddenDays: string[], blocks: Array<{ [dayKey]: { topic, tests } }> }`
+- **`appState.planner`**: `{ rowCount (3–11), startDay ('sat'..), dayCount (2–14), hasNightRoutine, hiddenDays: string[], blocks: Array<{ [dayKey]: { topic, tests } }> }`
 - **`appState.report`**: `{ showFarhangian, showVideoClasses, videoClasses: Array<{ id, subject, source, progress }>, books: Array<{ id, name, topicsCovered, notes }>, humanitiesProgress, maarefProgress, tajrobiProgress, riyaziProgress, tizhooshanProgress }`
   - Each `*Progress` matrix maps grade/section keys (`grade10`, `grade11`, `grade12`, `farhangian`, etc.) → `{ [subjectId]: { status, r1, r2, r3 } }`.
 - **Supabase `students` table**: `id`, `counselor_id`, `full_name`, `field_of_study`, `weeks_passed`, `school_name`, `plan_data` (full `appState` JSON), `updated_at` (used for sync conflict detection via `activeStudentUpdatedAt`).

@@ -255,7 +255,7 @@
     if (!DAYS_OF_WEEK.some(d => d.key === startDay)) startDay = 'sat';
 
     const dayCount = Math.max(2, Math.min(14, parseInt(p.dayCount || p.day_count || p.daysCount || p.totalDays, 10) || 7));
-    const rowCount = Math.max(3, Math.min(9, parseInt(p.rowCount || p.row_count || p.partCount || cleanBlocks.length, 10) || 6));
+    const rowCount = Math.max(3, Math.min(11, parseInt(p.rowCount || p.row_count || p.partCount || cleanBlocks.length, 10) || 6));
     const hasNightRoutine = Boolean(p.hasNightRoutine ?? p.nightRoutine ?? p.routine ?? false);
     const hiddenDays = Array.isArray(p.hiddenDays)
       ? p.hiddenDays.filter(k => typeof k === 'string' && ALL_PLANNER_DAY_KEYS.includes(k))
@@ -264,7 +264,7 @@
     while (cleanBlocks.length < rowCount) {
       cleanBlocks.push(createEmptyBlock());
     }
-    while (cleanBlocks.length > 9) {
+    while (cleanBlocks.length > 11) {
       cleanBlocks.pop();
     }
 
@@ -649,7 +649,7 @@
         extraNotes: '۱. مطالعه دقیق کتاب درسی و درسنامه پیش از شروع تست‌زنی الزامی است.\n۲. تحلیل آزمون‌ها در روزهای جمعه بلافاصله پس از دریافت کارنامه انجام شود.\n۳. تست‌های نشان‌دار هفته‌های گذشته در روز پنج‌شنبه مرور گردند.',
       },
       planner: {
-        rowCount: rowCount, // تعداد پارت‌های مطالعاتی (ستون‌ها) بین ۳ تا ۹
+        rowCount: rowCount, // تعداد پارت‌های مطالعاتی (ستون‌ها) بین ۳ تا ۱۱
         startDay: 'sat', // روز شروع در جدول برنامه‌ریزی
         dayCount: 7, // تعداد روزهای برنامه (بین ۲ تا ۱۴ روز - پیش‌فرض: ۷ روز)
         hasNightRoutine: false, // تبدیل پارت آخر به روتین شبانه

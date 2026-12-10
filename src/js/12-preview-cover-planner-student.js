@@ -260,21 +260,35 @@
       return cached.height;
     }
 
-    let maxCellHeight = 78;
-    const colWidth = 965 / rowCount;
+    const isDense = rowCount >= 10;
+    const minCardH = isDense ? 72 : 78;
+    const baseTopicH = isDense ? 34 : 38;
+    const baseTestsH = isDense ? 20 : 22;
+    const cardOverhead = isDense ? 13 : 17;
+    const minRowH = isDense ? 80 : 88;
+
+    let maxCellHeight = minCardH;
+    const tablePartAreaWidth = isDense ? 988 : 965;
+    const colWidth = tablePartAreaWidth / rowCount;
 
     // عرض مفید درون سلول با استفاده بهینه و حداکثری از فضا
-    const horizontalPadding = rowCount >= 8 ? 16 : 24;
-    const usableTopicWidth = Math.max(75, colWidth - horizontalPadding);
-    const usableTestWidth = Math.max(65, colWidth - (horizontalPadding - 4));
+    const horizontalPadding = isDense ? 11 : (rowCount >= 8 ? 16 : 24);
+    const usableTopicWidth = Math.max(55, colWidth - horizontalPadding);
+    const usableTestWidth = Math.max(50, colWidth - (horizontalPadding - 3));
 
     // ابعاد نویسه‌های فونت در ضخامت بولد
-    const charWidth = rowCount <= 5 ? 6.7 : (rowCount <= 7 ? 5.6 : 5.1);
-    const topicCharsPerLine = Math.max(10, Math.floor(usableTopicWidth / charWidth));
-    const testCharsPerLine = Math.max(10, Math.floor(usableTestWidth / charWidth));
+    const charWidth = rowCount <= 5
+      ? 6.7
+      : (rowCount <= 7 ? 5.6 : (rowCount <= 9 ? 5.1 : (rowCount === 10 ? 4.6 : 4.35)));
+    const topicCharsPerLine = Math.max(8, Math.floor(usableTopicWidth / charWidth));
+    const testCharsPerLine = Math.max(8, Math.floor(usableTestWidth / charWidth));
 
-    const topicLineHeight = rowCount <= 5 ? 18 : (rowCount <= 7 ? 17 : 15.5);
-    const testLineHeight = rowCount <= 5 ? 16 : (rowCount <= 7 ? 15 : 13.5);
+    const topicLineHeight = rowCount <= 5
+      ? 18
+      : (rowCount <= 7 ? 17 : (rowCount <= 9 ? 15.5 : (rowCount === 10 ? 14 : 13.5)));
+    const testLineHeight = rowCount <= 5
+      ? 16
+      : (rowCount <= 7 ? 15 : (rowCount <= 9 ? 13.5 : (rowCount === 10 ? 12.5 : 12)));
 
     for (let r = 0; r < rowCount; r++) {
       const block = (planner.blocks && planner.blocks[r]) || createEmptyBlock();
@@ -356,19 +370,18 @@
         }
       }
 
-      // ارتفاع مفید مبحث: تا ۲ خط به راحتی در ۳۸ پیکسل جا می‌شود
-      const topicH = topicLines <= 2 ? 38 : (38 + (topicLines - 2) * topicLineHeight);
-      // ارتفاع مفید تست: ۱ خط در ۲۲ پیکسل به راحتی جا می‌شود
-      const testsH = testsLines <= 1 ? 22 : (22 + (testsLines - 1) * testLineHeight);
+      // ارتفاع مفید مبحث و تست بر اساس چگالی ستون‌ها
+      const topicH = topicLines <= 2 ? baseTopicH : (baseTopicH + (topicLines - 2) * topicLineHeight);
+      const testsH = testsLines <= 1 ? baseTestsH : (baseTestsH + (testsLines - 1) * testLineHeight);
 
-      // مجموع سربارهای درون کارت: پدینگ (12px) + بوردر (2px) + مارجین (3px) = 17px
-      const cardContentH = Math.max(78, 17 + topicH + testsH);
+      // مجموع سربارهای درون کارت: پدینگ + بوردر + مارجین
+      const cardContentH = Math.max(minCardH, cardOverhead + topicH + testsH);
       if (cardContentH > maxCellHeight) {
         maxCellHeight = cardContentH;
       }
     }
 
-    return Math.max(88, Math.ceil(maxCellHeight + 9));
+    return Math.max(minRowH, Math.ceil(maxCellHeight + (isDense ? 7 : 9)));
   }
 
   function partitionPlannerDays(orderedDays, planner, rowCount, splitBeforeDays = null, maxPageHeight = measuredPlannerBodyBudget) {
@@ -401,23 +414,37 @@
     const rowCount = state.planner.rowCount;
     const dayCount = (state.planner && state.planner.dayCount) || 7;
     const hasNightRoutine = Boolean(state.planner && state.planner.hasNightRoutine);
-    const dayColWidthStyle = 'width: 92px;';
+    const isDense = rowCount >= 10;
+    const dayColWidthStyle = isDense ? 'width: 80px;' : 'width: 92px;';
     const student = state.student;
     const fullName = getStudentFullName(student) || '-';
     const themeName = normalizeThemeName(state.meta && state.meta.theme);
     const cfg = getThemeConfig(themeName);
-    const tdPaddingClass = rowCount >= 8 ? 'p-0.5' : 'p-1';
-    const cardPaddingClass = rowCount >= 8 ? 'px-1.5 py-1.5' : 'px-2 py-1.5';
+    const tdPaddingClass = isDense ? 'p-[1.5px]' : (rowCount >= 8 ? 'p-0.5' : 'p-1');
+    const cardPaddingClass = isDense ? 'px-1 py-1' : (rowCount >= 8 ? 'px-1.5 py-1.5' : 'px-2 py-1.5');
+    const dayCellPaddingClass = isDense ? 'py-1 px-1' : 'py-1.5 px-2';
+    const headerFontClass = rowCount >= 11 ? 'text-[10px]' : (isDense ? 'text-[10.5px]' : 'text-xs');
+    const headerGapClass = isDense ? 'gap-0.5' : 'gap-1';
+    const headerMoonClass = isDense ? 'text-[10px]' : 'text-xs';
+    const topicWrapperMinH = isDense ? 34 : 38;
     const topicFontSizeClass = rowCount <= 5 
       ? 'text-[12.5px] leading-[18px]' 
       : rowCount <= 7 
         ? 'text-[11.5px] leading-[17px]' 
-        : 'text-[10.5px] leading-[15.5px]';
+        : rowCount <= 9
+          ? 'text-[10.5px] leading-[15.5px]'
+          : rowCount === 10
+            ? 'text-[9.5px] leading-[14px]'
+            : 'text-[9px] leading-[13.5px]';
     const testFontSizeClass = rowCount <= 5 
       ? 'text-[12px]' 
       : rowCount <= 7 
         ? 'text-[11px]' 
-        : 'text-[10.5px]';
+        : rowCount <= 9
+          ? 'text-[10.5px]'
+          : rowCount === 10
+            ? 'text-[9.5px]'
+            : 'text-[9px]';
 
     const pageId = pageIndex === 0 ? 'pdf-page-2' : ('pdf-page-2-part-' + (pageIndex + 1));
     const badgeLabel = totalPlannerPages > 1 ? toPersianDigits('2.' + (pageIndex + 1)) : '۲';
@@ -428,7 +455,7 @@
           : ('برنامه مطالعاتی (' + toPersianDigits(dayCount) + ' روزه) - بخش ' + toPersianDigits(pageIndex + 1) + ' از ' + toPersianDigits(totalPlannerPages)));
 
     return `
-      <div class="a4-page page-planner theme-${themeName} flex flex-col justify-start bg-white text-slate-900 relative" id="${pageId}">
+      <div class="a4-page page-planner ${isDense ? 'planner-dense ' : ''}theme-${themeName} flex flex-col justify-start bg-white text-slate-900 relative" id="${pageId}">
         <!-- سربرگ رسمی و شکیل صفحه با نشان‌های رنگی هماهنگ -->
         <div class="flex items-center justify-between ${cfg.pageHeaderBorder} pb-1 mb-1.5 shrink-0">
           <div class="flex items-center gap-2.5">
@@ -466,16 +493,16 @@
             </colgroup>
             <thead>
               <tr class="${cfg.plannerTheadRow}">
-                <th style="${dayColWidthStyle}" class="${cfg.plannerDayColTh}">روز / پارت</th>
+                <th style="${dayColWidthStyle}" class="${cfg.plannerDayColTh}${isDense ? ' !text-[10.5px] !py-1.5' : ''}">روز / پارت</th>
                 ${Array.from({ length: rowCount }).map((_, r) => {
                   const isLast = r === rowCount - 1;
                   const isNight = Boolean(hasNightRoutine && isLast);
                   const title = isNight ? 'روتین شبانه' : `پارت ${toPersianDigits(r + 1)}`;
                   const thClass = isNight ? cfg.plannerNightTh : cfg.plannerNormalTh;
                   return `
-                    <th class="${thClass}">
-                      <div class="text-xs font-bold tracking-wide text-white flex items-center justify-center gap-1">
-                        ${isNight ? `<span class="${cfg.plannerNightMoon} text-xs shrink-0">🌙</span>` : ''}
+                    <th class="${thClass}${isDense ? ' !py-1.5 !px-0.5' : ''}">
+                      <div class="${headerFontClass} font-bold ${isDense ? 'tracking-normal' : 'tracking-wide'} text-white flex items-center justify-center ${headerGapClass} whitespace-nowrap">
+                        ${isNight ? `<span class="${cfg.plannerNightMoon} ${headerMoonClass} shrink-0">🌙</span>` : ''}
                         <span class="text-white">${title}</span>
                       </div>
                     </th>
@@ -489,7 +516,7 @@
                 return `
                   <tr class="${theme.rowBg} divide-x divide-x-reverse ${cfg.plannerTableDivide}" data-day="${d.key}">
                     <!-- ستون اول: روزهای هفته به ترتیب اصلی با نشان رنگی اختصاصی -->
-                    <td class="text-center font-bold text-slate-800 ${cfg.plannerDayColCellBg} py-1.5 px-2 align-middle">
+                    <td class="text-center font-bold text-slate-800 ${cfg.plannerDayColCellBg} ${dayCellPaddingClass} align-middle">
                       <div class="flex flex-col items-center justify-center gap-1">
                         <span class="day-badge-pill inline-block px-3.5 py-1.5 rounded-xl ${theme.badge} font-bold text-xs shadow-xs tracking-wide" title="${sanitizeHtml(d.label)}">
                           ${d.baseLabel || d.label}
@@ -516,7 +543,7 @@
                         <td class="${tdPaddingClass} align-middle" data-row="${r}">
                           <div class="planner-card ${cardNightClass} rounded-lg ${cardPaddingClass} transition-colors">
                             <!-- سطر ۱ درون سلول: عنوان مبحث یا نام کتاب -->
-                            <div class="planner-topic-wrapper" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;width:100%;min-height:38px;">
+                            <div class="planner-topic-wrapper" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;width:100%;min-height:${topicWrapperMinH}px;">
                               <div class="planner-topic-text ${topicFontSizeClass}" style="text-align:center;-webkit-box-align:center;-webkit-box-pack:center;margin:0 auto;width:100%;" title="${sanitizeHtml(toPersianDigits(stripHighlightMarkup(item.topic)))}">
                                 <div class="planner-topic-inner" style="text-align:center;margin:0 auto;width:100%;">${hasTopic ? renderPreviewHighlightedHtml(item.topic) : '<span class="text-slate-300 font-normal text-[10px]">-</span>'}</div>
                               </div>

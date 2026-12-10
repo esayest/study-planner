@@ -47,7 +47,7 @@
                 id="planner-row-select"
                 class="planner-setting-select w-full"
               >
-                ${[3, 4, 5, 6, 7, 8, 9].map(num => `
+                ${[3, 4, 5, 6, 7, 8, 9, 10, 11].map(num => `
                   <option value="${num}" ${num === rowCount ? 'selected' : ''}>${toPersianDigits(num)} پارت</option>
                 `).join('')}
               </select>

@@ -840,7 +840,11 @@
           ? 'text-[12px]'
           : rowCount <= 7
             ? 'text-[11px]'
-            : 'text-[10.5px]';
+            : rowCount <= 9
+              ? 'text-[10.5px]'
+              : rowCount === 10
+                ? 'text-[9.5px]'
+                : 'text-[9px]';
         const testBadgeClass = (isNight && hasTests)
           ? cfg.plannerNightTestBadge
           : (hasTests ? `${cfg.isAutumn ? '' : 'bg-white '}border ${theme.testBadge} font-bold` : '');

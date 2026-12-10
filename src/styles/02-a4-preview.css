@@ -30,6 +30,10 @@
   padding: 4.5mm 10mm 3.5mm 10mm !important;
 }
 
+.page-planner.planner-dense {
+  padding: 4.5mm 7mm 3.5mm 7mm !important;
+}
+
 .page-student,
 .page-report {
   padding: 6mm 10mm;
@@ -154,6 +158,37 @@
   letter-spacing: -0.15px !important;
   white-space: normal !important;
   box-sizing: border-box !important;
+}
+
+/* چیدمان فشرده‌تر برای برنامه‌های ۱۰ و ۱۱ پارته جهت حفظ خوانایی و عدم سرریز در A4 افقی */
+.page-planner.planner-dense .planner-card {
+  min-height: 72px !important;
+}
+
+.page-planner.planner-dense .planner-topic-wrapper {
+  min-height: 34px !important;
+  margin-bottom: 2px !important;
+}
+
+.page-planner.planner-dense .planner-test-bar {
+  min-height: 22px !important;
+  padding-top: 2px !important;
+  padding-bottom: 1.5px !important;
+}
+
+.page-planner.planner-dense .planner-test-badge {
+  min-height: 17px !important;
+  padding: 1.5px 2px !important;
+  line-height: 1.15 !important;
+  letter-spacing: -0.2px !important;
+}
+
+.page-planner.planner-dense .day-badge-pill {
+  font-size: 11px !important;
+  min-width: 60px !important;
+  min-height: 26px !important;
+  padding: 4.5px 8px !important;
+  border-radius: 8px !important;
 }
 
 /* سنتر نوری پیل‌های شماره‌دار توصیه‌های مشاور و ردیف‌های جدول */
