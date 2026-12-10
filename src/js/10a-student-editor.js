@@ -72,16 +72,18 @@
           <div class="md:col-span-2 dossier-notes-split-grid pt-1">
             <!-- بخش ۱: توضیحات تکمیلی و نکات مهم (قابل چاپ در PDF) -->
             <div class="dossier-note-section-card rounded-xl border border-indigo-200/90 bg-indigo-50/35 p-3 flex flex-col gap-2 shadow-2xs">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+              <div class="flex flex-col gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
                   <span class="w-2 h-2 rounded-full bg-indigo-600 shrink-0" aria-hidden="true"></span>
-                  <span id="dossier-extra-notes-label" class="font-bold text-indigo-950 text-xs">توضیحات تکمیلی و نکات مهم</span>
-                  <span class="dossier-visibility-badge inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-white/90 px-1.5 py-0.5 rounded-md border border-indigo-200/90 shrink-0" title="این بخش در صفحه ۳ پیش‌نمایش و فایل PDF دانش‌آموز چاپ می‌شود">
+                  <span id="dossier-extra-notes-label" class="font-bold text-indigo-950 text-xs truncate">توضیحات تکمیلی و نکات مهم</span>
+                </div>
+                <div class="flex items-center justify-between gap-2 flex-nowrap">
+                  <span class="dossier-visibility-badge inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-white/90 px-1.5 py-0.5 rounded-md border border-indigo-200/90 shrink-0 whitespace-nowrap" title="این بخش در صفحه ۳ پیش‌نمایش و فایل PDF دانش‌آموز چاپ می‌شود">
                     <svg class="w-3 h-3 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     <span>در PDF</span>
                   </span>
+                  <span id="dossier-notes-counter" class="text-[11px] font-bold text-indigo-700 bg-white px-2 py-0.5 rounded-md border border-indigo-200 shrink-0 whitespace-nowrap"></span>
                 </div>
-                <span id="dossier-notes-counter" class="text-[11px] font-bold text-indigo-700 bg-white px-2 py-0.5 rounded-md border border-indigo-200 shrink-0"></span>
               </div>
               <div
                 contenteditable="true"
@@ -100,16 +102,18 @@
 
             <!-- بخش ۲: یادداشت‌ها (برای مشاور) — فقط در ویرایشگر و خارج از خروجی PDF -->
             <div class="dossier-note-section-card rounded-xl border border-amber-300/80 bg-amber-50/45 p-3 flex flex-col gap-2 shadow-2xs">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+              <div class="flex flex-col gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
                   <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true"></span>
-                  <span id="dossier-counselor-notes-label" class="font-bold text-amber-950 text-xs">یادداشت‌ها (برای مشاور)</span>
-                  <span class="dossier-visibility-badge inline-flex items-center gap-1 text-[10px] font-bold text-amber-900 bg-amber-100/90 px-1.5 py-0.5 rounded-md border border-amber-300/90 shrink-0" title="این بخش فقط در ویرایشگر نمایش داده می‌شود و در پیش‌نمایش و فایل PDF چاپ نمی‌شود">
+                  <span id="dossier-counselor-notes-label" class="font-bold text-amber-950 text-xs truncate">یادداشت‌ها (برای مشاور)</span>
+                </div>
+                <div class="flex items-center justify-between gap-2 flex-nowrap">
+                  <span class="dossier-visibility-badge inline-flex items-center gap-1 text-[10px] font-bold text-amber-900 bg-amber-100/90 px-1.5 py-0.5 rounded-md border border-amber-300/90 shrink-0 whitespace-nowrap" title="این بخش فقط در ویرایشگر نمایش داده می‌شود و در پیش‌نمایش و فایل PDF چاپ نمی‌شود">
                     <svg class="w-3 h-3 text-amber-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                     <span>خارج از PDF</span>
                   </span>
+                  <span id="dossier-counselor-notes-counter" class="text-[11px] font-bold text-amber-800 bg-white px-2 py-0.5 rounded-md border border-amber-200 shrink-0 whitespace-nowrap"></span>
                 </div>
-                <span id="dossier-counselor-notes-counter" class="text-[11px] font-bold text-amber-800 bg-white px-2 py-0.5 rounded-md border border-amber-200 shrink-0"></span>
               </div>
               <div
                 contenteditable="true"
@@ -160,11 +164,11 @@
     }
     if (totalRenderedCards === 0) {
       counter.textContent = 'بدون نکته';
-      counter.className = 'text-[11px] font-bold text-slate-400 bg-white/80 px-2 py-0.5 rounded-md border border-slate-200 shrink-0';
+      counter.className = 'text-[11px] font-bold text-slate-400 bg-white/80 px-2 py-0.5 rounded-md border border-slate-200 shrink-0 whitespace-nowrap';
     } else {
-      const pageInfo = pageCount > 1 ? ` (${toPersianDigits(pageCount)} صفحه A4)` : '';
-      counter.textContent = `${toPersianDigits(totalRenderedCards)} نکته ثبت شده${pageInfo}`;
-      counter.className = 'text-[11px] font-bold text-indigo-700 bg-white px-2 py-0.5 rounded-md border border-indigo-200 shrink-0';
+      const pageInfo = pageCount > 1 ? ` • ${toPersianDigits(pageCount)} صفحه` : '';
+      counter.textContent = `${toPersianDigits(totalRenderedCards)} نکته${pageInfo}`;
+      counter.className = 'text-[11px] font-bold text-indigo-700 bg-white px-2 py-0.5 rounded-md border border-indigo-200 shrink-0 whitespace-nowrap';
     }
   }
 
@@ -190,10 +194,10 @@
     const lineCount = countCounselorPrivateNoteLines(text);
     if (lineCount === 0) {
       counter.textContent = 'بدون یادداشت';
-      counter.className = 'text-[11px] font-bold text-slate-400 bg-white/80 px-2 py-0.5 rounded-md border border-slate-200 shrink-0';
+      counter.className = 'text-[11px] font-bold text-slate-400 bg-white/80 px-2 py-0.5 rounded-md border border-slate-200 shrink-0 whitespace-nowrap';
     } else {
-      counter.textContent = `${toPersianDigits(lineCount)} یادداشت ثبت شده`;
-      counter.className = 'text-[11px] font-bold text-amber-800 bg-white px-2 py-0.5 rounded-md border border-amber-200 shrink-0';
+      counter.textContent = `${toPersianDigits(lineCount)} یادداشت`;
+      counter.className = 'text-[11px] font-bold text-amber-800 bg-white px-2 py-0.5 rounded-md border border-amber-200 shrink-0 whitespace-nowrap';
     }
   }
 

@@ -246,7 +246,7 @@ const runtimeTests = [
     const editorHtml = ctx.getEditorHtml();
     assert.ok(editorHtml.includes('id="dossier-counselor-notes-textarea"'));
     assert.ok(editorHtml.includes('<mark class="marker-hl">SECRET_COUNSELOR_999</mark>'));
-    assert.equal(ctx.counselorCounter.textContent, '۲ یادداشت ثبت شده');
+    assert.equal(ctx.counselorCounter.textContent, '۲ یادداشت');
 
     state.student.counselorPrivateNotes = '  \n  ';
     app.setState(state);
