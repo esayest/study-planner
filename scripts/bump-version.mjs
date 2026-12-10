@@ -81,17 +81,13 @@ function resolveNextVersion(currentVersion, rawTarget) {
   return normalized;
 }
 
-function applyExactRule(content, regex, replacement, expectedCount, label) {
+function applyExactRule(content, regex, replacementFn, expectedCount, label) {
   const flags = regex.flags.includes('g') ? regex.flags : `${regex.flags}g`;
   const globalRegex = new RegExp(regex.source, flags);
   let matchCount = 0;
   const updated = content.replace(globalRegex, (...args) => {
     matchCount += 1;
-    if (typeof replacement === 'function') {
-      return replacement(...args);
-    }
-    const groups = args.slice(1, -2);
-    return replacement.replace(/\$(\d+)/g, (_, n) => groups[Number(n) - 1] ?? '');
+    return replacementFn(...args);
   });
 
   if (matchCount !== expectedCount) {
@@ -104,6 +100,8 @@ function applyExactRule(content, regex, replacement, expectedCount, label) {
 
 function buildUpdatePlan(nextVersion) {
   const persianVersion = toPersianDigits(nextVersion);
+  const wrapLatin = (_, before, after = '') => `${before}${nextVersion}${after}`;
+  const wrapPersian = (_, before, after = '') => `${before}${persianVersion}${after}`;
 
   const fileSpecs = [
     {
@@ -112,7 +110,7 @@ function buildUpdatePlan(nextVersion) {
         {
           label: 'package.json version',
           regex: /("name"\s*:\s*"forootan-kia-study-planner",\r?\n\s*"version"\s*:\s*")\d+\.\d+\.\d+(")/,
-          replacement: `$1${nextVersion}$2`,
+          replacement: wrapLatin,
           expectedCount: 1,
         },
       ],
@@ -123,7 +121,7 @@ function buildUpdatePlan(nextVersion) {
         {
           label: 'package-lock.json root & workspace versions',
           regex: /("name"\s*:\s*"forootan-kia-study-planner",\r?\n\s*"version"\s*:\s*")\d+\.\d+\.\d+(")/,
-          replacement: `$1${nextVersion}$2`,
+          replacement: wrapLatin,
           expectedCount: 2,
         },
       ],
@@ -134,13 +132,13 @@ function buildUpdatePlan(nextVersion) {
         {
           label: 'sw.js header comment version',
           regex: /(\*\s*نسخه:\s*)\d+\.\d+\.\d+/,
-          replacement: `$1${nextVersion}`,
+          replacement: wrapLatin,
           expectedCount: 1,
         },
         {
           label: 'sw.js CACHE_NAME',
           regex: /(const\s+CACHE_NAME\s*=\s*'study-planner-pwa-v)\d+\.\d+\.\d+(')/,
-          replacement: `$1${nextVersion}$2`,
+          replacement: wrapLatin,
           expectedCount: 1,
         },
       ],
@@ -151,7 +149,7 @@ function buildUpdatePlan(nextVersion) {
         {
           label: 'src/template.html #app-version-badge',
           regex: /(id="app-version-badge"[^>]*>)[۰-۹0-9]+\.[۰-۹0-9]+\.[۰-۹0-9]+(<\/span>)/,
-          replacement: `$1${persianVersion}$2`,
+          replacement: wrapPersian,
           expectedCount: 1,
         },
       ],
@@ -162,7 +160,7 @@ function buildUpdatePlan(nextVersion) {
         {
           label: 'src/js/01-viewport-utils.js APP_VERSION',
           regex: /(const\s+APP_VERSION\s*=\s*')\d+\.\d+\.\d+(')/,
-          replacement: `$1${nextVersion}$2`,
+          replacement: wrapLatin,
           expectedCount: 1,
         },
       ],
@@ -173,13 +171,13 @@ function buildUpdatePlan(nextVersion) {
         {
           label: 'README.md Persian heading version',
           regex: /(Dr\. Forootan Kia Study Planner — نسخه )[۰-۹0-9]+\.[۰-۹0-9]+\.[۰-۹0-9]+/,
-          replacement: `$1${persianVersion}`,
+          replacement: wrapPersian,
           expectedCount: 1,
         },
         {
           label: 'README.md version badge',
           regex: /(img\.shields\.io\/badge\/Version-)\d+\.\d+\.\d+(-)/,
-          replacement: `$1${nextVersion}$2`,
+          replacement: wrapLatin,
           expectedCount: 1,
         },
       ],
@@ -190,7 +188,7 @@ function buildUpdatePlan(nextVersion) {
         {
           label: 'AUTHOR.md current version',
           regex: /(\*\*نسخه جاری سامانه:\*\*\s*`)\d+\.\d+\.\d+(`)/,
-          replacement: `$1${nextVersion}$2`,
+          replacement: wrapLatin,
           expectedCount: 1,
         },
       ],
