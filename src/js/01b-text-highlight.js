@@ -676,10 +676,6 @@
     toolbar.innerHTML = `
       <button type="button" class="hl-toolbar-btn hl-toolbar-btn-mark" data-hl-action="add" title="هایلایت با ماژیک (Ctrl+Shift+H)">
         <span class="hl-marker-swatch" aria-hidden="true"></span>
-        <svg class="hl-marker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L9.5 18.036 5 19l.964-4.5L16.732 3.732z"/>
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M4 21h16"/>
-        </svg>
         <span class="hl-btn-label">هایلایت</span>
       </button>
       <button type="button" class="hl-toolbar-btn hl-toolbar-btn-clear hidden" data-hl-action="remove" title="حذف هایلایت (Ctrl+Shift+H)">
@@ -743,6 +739,59 @@
     if (!editable) return null;
     if (editable.getAttribute('contenteditable') !== 'true') return null;
     return editable;
+  }
+
+  function getVisibleSelectionRect(editable, rect) {
+    if (!rect) return null;
+    const vv = window.visualViewport;
+    let left = rect.left;
+    let right = rect.right;
+    let top = rect.top;
+    let bottom = rect.bottom;
+
+    const vpLeft = (vv && vv.offsetLeft) || 0;
+    const vpTop = (vv && vv.offsetTop) || 0;
+    const vpRight = vpLeft + ((vv && vv.width) || window.innerWidth || 1024);
+    const vpBottom = vpTop + ((vv && vv.height) || window.innerHeight || 768);
+
+    left = Math.max(left, vpLeft);
+    right = Math.min(right, vpRight);
+    top = Math.max(top, vpTop);
+    bottom = Math.min(bottom, vpBottom);
+    if (right <= left || bottom <= top) return null;
+
+    let parent = editable ? editable.parentElement : null;
+    while (parent && parent !== document.body && parent !== document.documentElement) {
+      const style = window.getComputedStyle ? window.getComputedStyle(parent) : null;
+      if (style) {
+        const ox = style.overflowX;
+        const oy = style.overflowY;
+        const clipsX = ox === 'auto' || ox === 'scroll' || ox === 'hidden' || ox === 'clip';
+        const clipsY = oy === 'auto' || oy === 'scroll' || oy === 'hidden' || oy === 'clip';
+        if (clipsX || clipsY) {
+          const pRect = parent.getBoundingClientRect();
+          if (clipsX) {
+            left = Math.max(left, pRect.left);
+            right = Math.min(right, pRect.right);
+          }
+          if (clipsY) {
+            top = Math.max(top, pRect.top);
+            bottom = Math.min(bottom, pRect.bottom);
+          }
+          if (right <= left || bottom <= top) return null;
+        }
+      }
+      parent = parent.parentElement;
+    }
+
+    return {
+      left,
+      right,
+      top,
+      bottom,
+      width: right - left,
+      height: bottom - top,
+    };
   }
 
   function positionHighlightToolbar(rect) {
@@ -846,6 +895,12 @@
       }
     }
 
+    const visibleRect = getVisibleSelectionRect(editable, rect);
+    if (!visibleRect) {
+      hideHighlightToolbar();
+      return;
+    }
+
     const state = inspectSelectionHighlightState(rawText, offsets.start, offsets.end);
     const toolbar = ensureHighlightToolbarElement();
     if (!toolbar) return;
@@ -870,7 +925,7 @@
       end: offsets.end,
     };
 
-    positionHighlightToolbar(rect);
+    positionHighlightToolbar(visibleRect);
   }
 
   function scheduleHighlightToolbarUpdate(delay = 30) {
@@ -1035,17 +1090,47 @@
       }
     });
 
-    // مخفی‌سازی نوار ابزار هنگام اسکرول یا تغییر اندازه
-    const hideOnScroll = () => {
-      if (highlightToolbarEl && !highlightToolbarEl.classList.contains('hidden')) {
-        hideHighlightToolbar();
+    document.addEventListener('touchend', (e) => {
+      if (highlightToolbarEl && highlightToolbarEl.contains(e.target)) return;
+      scheduleHighlightToolbarUpdate(120);
+    }, { passive: true });
+
+    // همگام‌سازی موقعیت نوار ابزار هنگام اسکرول یا تغییر اندازه (بدون ناپدید شدن در سوایپ لمسی)
+    let highlightScrollRaf = null;
+    let highlightScrollSettleTimer = null;
+    const syncToolbarOnScrollOrResize = () => {
+      const sel = window.getSelection ? window.getSelection() : null;
+      const hasSel = Boolean(sel && sel.rangeCount > 0 && !sel.isCollapsed);
+      const isToolbarVisible = Boolean(highlightToolbarEl && !highlightToolbarEl.classList.contains('hidden'));
+      if (!hasSel && !isToolbarVisible) return;
+
+      if (highlightScrollRaf === null && typeof window.requestAnimationFrame === 'function') {
+        highlightScrollRaf = window.requestAnimationFrame(() => {
+          highlightScrollRaf = null;
+          updateHighlightToolbarFromSelection();
+        });
+      } else if (typeof window.requestAnimationFrame !== 'function') {
+        updateHighlightToolbarFromSelection();
       }
+      if (highlightScrollSettleTimer) {
+        clearTimeout(highlightScrollSettleTimer);
+      }
+      highlightScrollSettleTimer = setTimeout(() => {
+        highlightScrollSettleTimer = null;
+        updateHighlightToolbarFromSelection();
+      }, 140);
     };
-    window.addEventListener('scroll', hideOnScroll, { passive: true, capture: true });
-    window.addEventListener('resize', hideOnScroll, { passive: true });
+    window.addEventListener('scroll', syncToolbarOnScrollOrResize, { passive: true, capture: true });
+    window.addEventListener('resize', syncToolbarOnScrollOrResize, { passive: true });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('scroll', syncToolbarOnScrollOrResize, { passive: true });
+      window.visualViewport.addEventListener('resize', syncToolbarOnScrollOrResize, { passive: true });
+    }
 
     document.addEventListener('pointerdown', (e) => {
       if (highlightToolbarEl && highlightToolbarEl.contains(e.target)) return;
+      // در لمس (سوایپ جدول/صفحه) انتخاب متن حفظ می‌شود؛ مخفی‌سازی را به selectionchange/focusout بسپار
+      if (e.pointerType === 'touch') return;
       const editable = findHighlightEditableForNode(e.target);
       if (!editable) {
         hideHighlightToolbar();

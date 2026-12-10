@@ -226,7 +226,7 @@
     if (doodlesToggle) {
       doodlesToggle.addEventListener('change', (e) => {
         appState.meta.showCoverDoodles = Boolean(e.target.checked);
-        requestPagePatch('cover');
+        requestPagePatch('cover', { immediate: true });
         debouncedSaveToLocalStorage(appState);
         renderEditorPanel(true);
       });
@@ -237,7 +237,7 @@
       quoteToggle.addEventListener('change', (e) => {
         const enabled = Boolean(e.target.checked);
         appState.meta.showCoverQuote = enabled;
-        requestPagePatch('cover');
+        requestPagePatch('cover', { immediate: true });
         debouncedSaveToLocalStorage(appState);
         renderEditorPanel(true);
         if (enabled && !isMobileLayout() && !String(appState.meta.coverQuote || '').trim()) {
@@ -274,7 +274,7 @@
         if (quoteInput) quoteInput.value = '';
         if (quoteAuthorInput) quoteAuthorInput.value = '';
         updateCoverQuoteEditorControlsUi();
-        requestPagePatch('cover');
+        requestPagePatch('cover', { immediate: true });
         debouncedSaveToLocalStorage(appState);
         if (!isMobileLayout()) {
           quoteInput?.focus();

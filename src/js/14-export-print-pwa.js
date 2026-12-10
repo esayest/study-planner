@@ -30,6 +30,8 @@
     isAdminCreatePanelOpen = false;
     lastStudentsFetchSucceeded = false;
     pendingCloudSync = false;
+    lastPersistedDirtyCloudKey = '';
+    lastPersistedDirtyCloudVal = null;
     cloudSyncFailed = false;
     cloudSyncRetryCount = 0;
     isCreatingCloudStudent = false;
@@ -40,18 +42,12 @@
     resetPlannerCopying();
     lastActivePlannerInput = null;
     lastActiveInputInfo = { row: null, day: null, field: null };
+    cancelPendingMeasuredHeightsSave();
     cachedMeasuredHeights = {};
     resetPlannerBudgets();
     resetStudentBudgets();
     resetReportBudgets();
-    if (patchRafId) {
-      if (typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(patchRafId);
-      } else {
-        clearTimeout(patchRafId);
-      }
-      patchRafId = null;
-    }
+    cancelScheduledPagePatch();
     pendingPatchPages.clear();
     previewIsDirty = false;
     activeTab = 'cover';

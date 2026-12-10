@@ -255,7 +255,9 @@
     const isTopic = el.classList.contains('planner-input-topic');
     if (!isTopic && !isTests) return;
     if (isHighlightEditableElement(el)) {
-      el.style.height = 'auto';
+      if (el.style.height && el.style.height !== 'auto') {
+        el.style.height = 'auto';
+      }
       return;
     }
     el.style.height = 'auto';
@@ -272,53 +274,13 @@
     });
   }
 
-  function syncPlannerRowHeightsForCard(card) {
-    if (!card) return;
-    const tr = card.closest('tr');
-    if (!tr) return;
-    const cards = Array.from(tr.querySelectorAll('.planner-editor-card'));
-    if (cards.length === 0) return;
+  // هم‌قدسازی کارت‌های هر ردیف اکنون به‌صورت بومی توسط CSS انجام می‌شود (بدون reflow اجباری)
+  function syncPlannerRowHeightsForCard() {}
 
-    for (const c of cards) {
-      c.style.height = '';
-      c.style.minHeight = '';
-    }
-    const maxH = Math.max(0, ...cards.map(c => c.offsetHeight));
-    if (maxH > 0) {
-      for (const c of cards) c.style.minHeight = maxH + 'px';
-    }
-  }
-
-  function syncPlannerDayRowHeights() {
-    const table = document.getElementById('planner-editor-table-scroll');
-    if (!table) return;
-
-    autoResizeAllPlannerInputs();
-
-    const rows = Array.from(table.querySelectorAll('tbody tr'))
-      .map(tr => Array.from(tr.querySelectorAll('.planner-editor-card')))
-      .filter(cards => cards.length > 0);
-
-    for (const cards of rows) {
-      for (const c of cards) {
-        c.style.height = '';
-        c.style.minHeight = '';
-      }
-    }
-    const maxHeights = rows.map(cards =>
-      Math.max(0, ...cards.map(c => c.offsetHeight))
-    );
-    rows.forEach((cards, i) => {
-      if (maxHeights[i] > 0) {
-        for (const c of cards) c.style.minHeight = maxHeights[i] + 'px';
-      }
-    });
-  }
+  function syncPlannerDayRowHeights() {}
 
   function bindPlannerEditorEvents() {
-    autoResizeAllPlannerInputs();
     requestAnimationFrame(() => {
-      syncPlannerDayRowHeights();
       updateHorizontalScrollHints();
     });
     const tableContainer = document.getElementById('planner-editor-table-scroll');
@@ -679,7 +641,6 @@
           clearPastedUndoAction();
           registerActiveInput(e.target);
           autoResizePlannerInput(e.target);
-          syncPlannerRowHeightsForCard(e.target.closest('.planner-editor-card'));
           const row = parseInt(e.target.getAttribute('data-row'), 10);
           const day = e.target.getAttribute('data-day');
           if (!appState.planner.blocks[row]) {
@@ -688,12 +649,16 @@
           if (!appState.planner.blocks[row][day]) {
             appState.planner.blocks[row][day] = { topic: '', tests: '' };
           }
-          appState.planner.blocks[row][day][field] = getEditableFieldValue(e.target);
-          if (cachedMeasuredHeights[appState.planner.rowCount]) {
-            delete cachedMeasuredHeights[appState.planner.rowCount][day];
+          const nextVal = getEditableFieldValue(e.target);
+          appState.planner.blocks[row][day][field] = nextVal;
+          const patchedDirectly = patchPlannerPreviewCellDirect(day, row, field, nextVal);
+          if (!patchedDirectly) {
+            if (cachedMeasuredHeights[appState.planner.rowCount]) {
+              delete cachedMeasuredHeights[appState.planner.rowCount][day];
+            }
+            resetPlannerBudgets();
+            requestPagePatch('planner');
           }
-          resetPlannerBudgets();
-          requestPagePatch('planner');
           debouncedSaveToLocalStorage(appState);
         });
       });

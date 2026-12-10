@@ -110,8 +110,6 @@
   }
 
   function syncVisibleEditorRowHeights() {
-    syncPlannerDayRowHeights();
-    syncAllStreamRowHeights();
     updateHorizontalScrollHints();
   }
 
@@ -776,6 +774,7 @@
           if (previewIsDirty || pendingPatchPages.size > 0) {
             renderPreviewPages();
           } else {
+            flushScheduledPagePatches();
             checkAndFixAllDomOverflow();
           }
         } catch (err) {
@@ -857,7 +856,11 @@
             activeStudentUpdatedAt = activeStudentUpdatedAtKey ? (localStorage.getItem(activeStudentUpdatedAtKey) || null) : null;
           } catch (err) {}
           if (dirtyKey) {
-            try { pendingCloudSync = localStorage.getItem(dirtyKey) === '1'; } catch (err) {}
+            try {
+              pendingCloudSync = localStorage.getItem(dirtyKey) === '1';
+              lastPersistedDirtyCloudKey = dirtyKey;
+              lastPersistedDirtyCloudVal = pendingCloudSync;
+            } catch (err) {}
           }
           updateActiveStudentBarUI();
           return;
@@ -886,6 +889,8 @@
         // ۲. همگام‌سازی پرچم تغییرات ابری در تب دیگر
         if (dirtyKey && e.key === dirtyKey) {
           pendingCloudSync = e.newValue === '1';
+          lastPersistedDirtyCloudKey = dirtyKey;
+          lastPersistedDirtyCloudVal = pendingCloudSync;
           if (!pendingCloudSync && cloudSaveTimeout) {
             clearTimeout(cloudSaveTimeout);
             cloudSaveTimeout = null;
@@ -927,7 +932,11 @@
             try { activeStudentOriginalName = localStorage.getItem(activeStudentNameKey) || null; } catch (err) {}
           }
           if (dirtyKey) {
-            try { pendingCloudSync = localStorage.getItem(dirtyKey) === '1'; } catch (err) {}
+            try {
+              pendingCloudSync = localStorage.getItem(dirtyKey) === '1';
+              lastPersistedDirtyCloudKey = dirtyKey;
+              lastPersistedDirtyCloudVal = pendingCloudSync;
+            } catch (err) {}
           }
 
           resetPlannerCopying();

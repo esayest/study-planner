@@ -9,6 +9,7 @@
   min-width: calc(96px + var(--report-subject-cols, 11) * 86px) !important;
   width: 100% !important;
   table-layout: fixed !important;
+  height: 1px;
 }
 
 .humanities-editor-table.is-farhangian,
@@ -61,6 +62,14 @@
   width: calc((100% - 96px) / var(--report-subject-cols, 11)) !important;
 }
 
+.humanities-editor-table tbody td:not(:first-child),
+.maaref-editor-table tbody td:not(:first-child),
+.tajrobi-editor-table tbody td:not(:first-child),
+.riyazi-editor-table tbody td:not(:first-child),
+.tizhooshan-editor-table tbody td:not(:first-child) {
+  height: 100%;
+}
+
 .humanities-editor-table.is-farhangian th:not(:first-child),
 .humanities-editor-table.is-farhangian td:not(:first-child),
 .maaref-editor-table.is-farhangian th:not(:first-child),
@@ -80,7 +89,8 @@
   display: block !important;
   width: 100% !important;
   text-align: center !important;
-  min-height: 28px !important;
+  min-height: 32px !important;
+  height: 100% !important;
   padding: 4px 6px !important;
   line-height: 1.35 !important;
   box-sizing: border-box !important;
@@ -815,9 +825,17 @@ body {
   display: inline-block !important;
 }
 
+#planner-editor-table-scroll > table {
+  height: 1px;
+}
+
+#planner-editor-table-scroll > table tbody td {
+  height: 100%;
+}
+
 .planner-editor-card {
   width: 100%;
-  height: auto;
+  height: 100%;
   display: flex;
   flex-direction: column;
   gap: 0.375rem; /* replaces space-y-1.5 cleanly inside flexbox */

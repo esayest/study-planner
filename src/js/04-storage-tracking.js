@@ -29,6 +29,8 @@
   let isSyncConflictModalOpen = false;
   let studentsListCache = [];
   let pendingCloudSync = false;
+  let lastPersistedDirtyCloudKey = '';
+  let lastPersistedDirtyCloudVal = null;
   let cloudSaveTimeout = null;
   let isCloudSyncInFlight = false;
   let cloudSyncInFlightPromise = null;
@@ -207,21 +209,30 @@
   }
 
   function setCloudDirtyFlag(dirty) {
-    pendingCloudSync = Boolean(dirty);
-    if (!pendingCloudSync) {
+    const nextDirty = Boolean(dirty);
+    const prevDirty = pendingCloudSync;
+    const prevFailed = cloudSyncFailed;
+    pendingCloudSync = nextDirty;
+    if (!nextDirty) {
       cloudSyncFailed = false;
     }
+    const stateChanged = (nextDirty !== prevDirty) || (cloudSyncFailed !== prevFailed);
     const key = getDirtyCloudStorageKey();
-    if (key) {
+    if (key && (lastPersistedDirtyCloudKey !== key || lastPersistedDirtyCloudVal !== nextDirty)) {
       try {
-        if (pendingCloudSync) {
+        if (nextDirty) {
           localStorage.setItem(key, '1');
         } else {
           localStorage.removeItem(key);
         }
+        lastPersistedDirtyCloudKey = key;
+        lastPersistedDirtyCloudVal = nextDirty;
       } catch (e) {}
     }
-    updateActiveStudentBarUI();
+    if (stateChanged) {
+      updateActiveStudentBarUI();
+    }
+    return stateChanged;
   }
 
   let corruptStorageBackupInfo = null;
@@ -260,6 +271,7 @@
       console.warn('خطا در ذخیره‌سازی اولیه محلی:', err);
       // تلاش اول برای جبران خطا: پاکسازی کش موقت ارتفاع‌ها و کاهش بکاپ‌های قدیمی
       try {
+        cancelPendingMeasuredHeightsSave();
         localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS);
         pruneStorageBackups(1);
         const serialized = JSON.stringify(state);
@@ -304,8 +316,12 @@
     }, delay);
 
     if (activeStudentId && currentAuthSession) {
+      const clearedSyncFailure = cloudSyncFailed;
       cloudSyncFailed = false;
-      setCloudDirtyFlag(true);
+      const dirtyChanged = setCloudDirtyFlag(true);
+      if (clearedSyncFailure && !dirtyChanged) {
+        updateActiveStudentBarUI();
+      }
       if (cloudSaveTimeout) {
         clearTimeout(cloudSaveTimeout);
         cloudSaveTimeout = null;
@@ -317,8 +333,6 @@
           flushCloudSync({ silent: true });
         }, 1200);
       }
-    } else {
-      updateActiveStudentBarUI();
     }
   }
 
@@ -483,8 +497,12 @@
   }
 
   function flushPendingSave({ forUnload = false } = {}) {
+    const hadPendingLocalSave = saveStorageTimeout !== null;
+    const hadPendingCloudTimer = cloudSaveTimeout !== null;
     cancelPendingSave();
-    saveCurrentToLocalStorage(appState);
+    if (hadPendingLocalSave) {
+      saveCurrentToLocalStorage(appState);
+    }
     if (activeStudentId && pendingCloudSync && currentAuthSession) {
       if (forUnload) {
         const res = flushCloudSyncKeepalive();
@@ -493,7 +511,9 @@
         }
         return res;
       }
-      flushCloudSync({ silent: true });
+      if (hadPendingCloudTimer || hadPendingLocalSave) {
+        flushCloudSync({ silent: true });
+      }
     }
     return { sent: false, reason: 'none' };
   }

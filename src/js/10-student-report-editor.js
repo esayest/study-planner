@@ -92,7 +92,23 @@
     `;
   }
 
+  let dossierNotesCounterTimer = null;
+
+  function scheduleDossierNotesCounterUpdate(delay = 180) {
+    if (dossierNotesCounterTimer) {
+      clearTimeout(dossierNotesCounterTimer);
+    }
+    dossierNotesCounterTimer = setTimeout(() => {
+      dossierNotesCounterTimer = null;
+      updateDossierNotesCounter();
+    }, delay);
+  }
+
   function updateDossierNotesCounter() {
+    if (dossierNotesCounterTimer) {
+      clearTimeout(dossierNotesCounterTimer);
+      dossierNotesCounterTimer = null;
+    }
     const counter = document.getElementById('dossier-notes-counter');
     if (!counter || !appState || !appState.student) return;
     const text = appState.student.extraNotes || '';
@@ -135,6 +151,9 @@
     updateDossierNotesCounter();
 
     document.querySelectorAll('.student-field').forEach(input => {
+      const tag = input.tagName ? input.tagName.toUpperCase() : '';
+      const inputType = tag === 'INPUT' ? (input.getAttribute('type') || 'text').toLowerCase() : '';
+      const useChangeOnly = tag === 'SELECT' || inputType === 'checkbox' || inputType === 'radio';
       const updateField = (e) => {
         const prop = e.target.getAttribute('data-prop');
         const nextVal = getEditableFieldValue(e.target);
@@ -150,8 +169,8 @@
         if (effect.resetStudent) {
           resetStudentBudgets();
         }
-        if (effect.updateNotesCounter) {
-          updateDossierNotesCounter();
+        if (effect.updateNotesCounter && isPreviewHiddenForUpdates()) {
+          scheduleDossierNotesCounterUpdate(120);
         }
         if (effect.resetReport) {
           resetReportBudgets();
@@ -159,14 +178,15 @@
         if (effect.resetPlanner) {
           resetPlannerBudgets();
         }
+        const patchOpts = useChangeOnly ? { immediate: true } : undefined;
         for (const pageKey of effect.pages) {
-          requestPagePatch(pageKey);
+          requestPagePatch(pageKey, patchOpts);
         }
         debouncedSaveToLocalStorage(appState);
+        if (prop === 'fullName') {
+          updateActiveStudentBarUI();
+        }
       };
-      const tag = input.tagName ? input.tagName.toUpperCase() : '';
-      const inputType = tag === 'INPUT' ? (input.getAttribute('type') || 'text').toLowerCase() : '';
-      const useChangeOnly = tag === 'SELECT' || inputType === 'checkbox' || inputType === 'radio';
       input.addEventListener(useChangeOnly ? 'change' : 'input', updateField);
       if (input.getAttribute('data-prop') === 'fullName') {
         input.addEventListener('blur', () => {
@@ -293,42 +313,10 @@
     });
   }
 
-  function syncStreamRowHeight(tr, inputSelector = REPORT_PROGRESS_INPUT_SELECTOR) {
-    if (!tr) return;
-    const inputs = Array.from(tr.querySelectorAll(inputSelector));
-    if (inputs.length === 0) return;
-    inputs.forEach(el => {
-      el.style.minHeight = '';
-      el.style.height = 'auto';
-    });
-    let maxH = 32;
-    inputs.forEach(el => {
-      const val = stripHighlightMarkup(getEditableFieldValue(el));
-      if (val && val.trim() !== '') {
-        const h = Math.max(el.scrollHeight || 0, el.offsetHeight || 0);
-        if (h > maxH) {
-          maxH = h;
-        }
-      }
-    });
-    inputs.forEach(el => {
-      if (isHighlightEditableElement(el)) {
-        el.style.minHeight = maxH + 'px';
-        el.style.height = 'auto';
-      } else {
-        el.style.height = maxH + 'px';
-      }
-    });
-  }
+  // هم‌قدسازی سلول‌های هر سطر جدول کارنامه اکنون به‌صورت بومی توسط CSS انجام می‌شود (بدون reflow اجباری)
+  function syncStreamRowHeight() {}
 
-  function syncAllStreamRowHeights() {
-    const rowSelector = REPORT_STREAM_ORDER
-      .map(key => `.${REPORT_STREAM_CONFIGS[key].tableClass} tbody tr`)
-      .join(', ');
-    document.querySelectorAll(rowSelector).forEach(tr => {
-      syncStreamRowHeight(tr);
-    });
-  }
+  function syncAllStreamRowHeights() {}
 
   function bindStreamReportEditorEvents(streamKey) {
     const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
@@ -343,13 +331,9 @@
       });
     });
 
-    syncAllStreamRowHeights();
-
     const inputSelector = `.${streamCfg.inputClass}`;
     document.querySelectorAll(inputSelector).forEach(input => {
       input.addEventListener('input', (e) => {
-        syncStreamRowHeight(e.target.closest('tr'), inputSelector);
-        resetReportBudgets();
         const grade = e.target.getAttribute('data-grade');
         const subject = e.target.getAttribute('data-subject');
         const row = e.target.getAttribute('data-row');
@@ -362,8 +346,13 @@
         if (!appState.report[streamCfg.progressKey][grade][subject]) {
           appState.report[streamCfg.progressKey][grade][subject] = { status: '', r1: '', r2: '', r3: '' };
         }
-        appState.report[streamCfg.progressKey][grade][subject][row] = getEditableFieldValue(e.target);
-        requestPagePatch('report');
+        const nextVal = getEditableFieldValue(e.target);
+        appState.report[streamCfg.progressKey][grade][subject][row] = nextVal;
+        const patchedDirectly = patchReportPreviewCellDirect(streamKey, grade, subject, row, nextVal);
+        if (!patchedDirectly) {
+          resetReportBudgets();
+          requestPagePatch('report');
+        }
         debouncedSaveToLocalStorage(appState);
       });
     });
@@ -679,7 +668,7 @@
         }
         resetReportBudgets();
         renderEditorPanel();
-        requestPagePatch('report');
+        requestPagePatch('report', { immediate: true });
         debouncedSaveToLocalStorage(appState);
       });
     }
@@ -688,7 +677,7 @@
       resetReportBudgets();
       addVideoClassToReport(appState);
       renderEditorPanel();
-      requestPagePatch('report');
+      requestPagePatch('report', { immediate: true });
       debouncedSaveToLocalStorage(appState);
     });
 
@@ -698,7 +687,7 @@
         const videoClassId = e.currentTarget.getAttribute('data-video-class-id');
         removeVideoClassFromReport(appState, videoClassId);
         renderEditorPanel();
-        requestPagePatch('report');
+        requestPagePatch('report', { immediate: true });
         debouncedSaveToLocalStorage(appState);
       });
     });

@@ -513,7 +513,7 @@
                         : (hasTests ? `${cfg.isAutumn ? '' : 'bg-white '}border ${theme.testBadge} font-bold` : '');
 
                       return `
-                        <td class="${tdPaddingClass} align-middle">
+                        <td class="${tdPaddingClass} align-middle" data-row="${r}">
                           <div class="planner-card ${cardNightClass} rounded-lg ${cardPaddingClass} transition-colors">
                             <!-- سطر ۱ درون سلول: عنوان مبحث یا نام کتاب -->
                             <div class="planner-topic-wrapper" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;width:100%;min-height:38px;">

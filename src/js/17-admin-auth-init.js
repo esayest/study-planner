@@ -644,6 +644,8 @@
     activeStudentOriginalName = savedActiveId ? savedActiveName : null;
     activeStudentUpdatedAt = savedActiveId ? savedActiveUpdatedAt : null;
     pendingCloudSync = hadDirtyFlag;
+    lastPersistedDirtyCloudKey = `${STORAGE_KEY_DIRTY_CLOUD_PREFIX}${uid}`;
+    lastPersistedDirtyCloudVal = hadDirtyFlag;
 
     const preloadedDraft = (preexistingLocalDraft && typeof preexistingLocalDraft === 'object') ? preexistingLocalDraft : null;
     const savedDraft = preloadedDraft || (preexistingLocalDraft === false ? null : loadCurrentFromLocalStorage());

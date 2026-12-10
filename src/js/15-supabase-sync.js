@@ -189,36 +189,45 @@
       ? (liveName || (cachedRow && cachedRow.full_name) || 'دانش‌آموز بدون نام')
       : (liveName || 'دانش‌آموز بدون نام');
 
-    if (nameEl) nameEl.textContent = displayName;
+    if (nameEl && nameEl.textContent !== displayName) {
+      nameEl.textContent = displayName;
+    }
 
     if (statusEl) {
-      statusEl.textContent = '';
-      statusEl.className = 'hidden';
+      if (statusEl.textContent !== '') statusEl.textContent = '';
+      if (statusEl.className !== 'hidden') statusEl.className = 'hidden';
     }
 
     if (dotEl) {
+      let nextDotClass = '';
+      let nextDotTitle = '';
       if (!activeStudentId) {
-        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0 transition-colors duration-300';
-        dotEl.title = 'ذخیره نشده';
+        nextDotClass = 'w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0 transition-colors duration-300';
+        nextDotTitle = 'ذخیره نشده';
       } else if (nameChanged) {
-        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0 transition-colors duration-300';
-        dotEl.title = 'نام دانش‌آموز تغییر کرده و ذخیره نشده است';
+        nextDotClass = 'w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0 transition-colors duration-300';
+        nextDotTitle = 'نام دانش‌آموز تغییر کرده و ذخیره نشده است';
       } else if (cloudSyncFailed && !isCloudSyncInFlight) {
-        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0 transition-colors duration-300';
-        dotEl.title = 'خطا در همگام‌سازی با سرور؛ برای تلاش مجدد روی «اعمال» کلیک کنید';
+        nextDotClass = 'w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0 transition-colors duration-300';
+        nextDotTitle = 'خطا در همگام‌سازی با سرور؛ برای تلاش مجدد روی «اعمال» کلیک کنید';
       } else if (isCloudSyncInFlight || pendingCloudSync) {
-        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 sync-dot-saving shrink-0';
-        dotEl.title = 'در حال ذخیره...';
+        nextDotClass = 'w-2.5 h-2.5 rounded-full bg-amber-400 sync-dot-saving shrink-0';
+        nextDotTitle = 'در حال ذخیره...';
       } else {
-        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0 shadow-2xs transition-colors duration-300';
-        dotEl.title = 'ذخیره شده در سایت';
+        nextDotClass = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0 shadow-2xs transition-colors duration-300';
+        nextDotTitle = 'ذخیره شده در سایت';
       }
+      if (dotEl.className !== nextDotClass) dotEl.className = nextDotClass;
+      if (dotEl.title !== nextDotTitle) dotEl.title = nextDotTitle;
     }
 
     if (saveBtn) {
-      saveBtn.textContent = activeStudentId
+      const nextSaveText = activeStudentId
         ? (nameChanged ? 'ذخیره جدید' : 'اعمال')
         : 'ذخیره';
+      if (saveBtn.textContent !== nextSaveText) {
+        saveBtn.textContent = nextSaveText;
+      }
     }
   }
 
@@ -265,7 +274,7 @@
       field_of_study: (clean.student && clean.student.fieldOfStudy ? String(clean.student.fieldOfStudy) : '').trim(),
       weeks_passed: (clean.student && clean.student.weeksPassed ? String(clean.student.weeksPassed) : '').trim(),
       school_name: (clean.student && clean.student.schoolName ? String(clean.student.schoolName) : '').trim(),
-      plan_data: JSON.parse(JSON.stringify(clean)),
+      plan_data: clean,
     };
     if (counselorIdOverride) {
       payload.counselor_id = counselorIdOverride;

@@ -391,7 +391,7 @@
                   const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
                   const hasVal = Boolean(val !== '' && stripHighlightMarkup(val).trim() !== '');
                   const cellCls = hasVal ? (statusCell + ' ' + cfg.reportActiveCellBg + ' ' + cellValTextCls) : 'text-slate-300 font-normal';
-                  return `<td class="${cellPadCls} ${colWidth} font-bold text-center break-words whitespace-normal align-middle ${cellCls}">${hasVal ? renderPreviewHighlightedHtml(val) : '-'}</td>`;
+                  return `<td class="${cellPadCls} ${colWidth} font-bold text-center break-words whitespace-normal align-middle ${cellCls}" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}">${hasVal ? renderPreviewHighlightedHtml(val) : '-'}</td>`;
                 }).join('')}
               </tr>
             `;
@@ -449,7 +449,7 @@
                     ${farhangianSubjects.map(s => {
                       const val = (progress.farhangian && progress.farhangian[s.id] && progress.farhangian[s.id][row.key] !== undefined && progress.farhangian[s.id][row.key] !== null) ? progress.farhangian[s.id][row.key] : '';
                       const hasVal = Boolean(val !== '' && stripHighlightMarkup(val).trim() !== '');
-                      return `<td class="py-2 px-1 font-bold text-center break-words whitespace-normal align-middle ${hasVal ? cfg.humanitiesFarhangianCellActive + ' text-[11.5px]' : 'text-slate-300 font-normal'}">${hasVal ? renderPreviewHighlightedHtml(val) : '-'}</td>`;
+                      return `<td class="py-2 px-1 font-bold text-center break-words whitespace-normal align-middle ${hasVal ? cfg.humanitiesFarhangianCellActive + ' text-[11.5px]' : 'text-slate-300 font-normal'}" data-grade="farhangian" data-subject="${s.id}" data-row="${row.key}">${hasVal ? renderPreviewHighlightedHtml(val) : '-'}</td>`;
                     }).join('')}
                   </tr>
                 `;

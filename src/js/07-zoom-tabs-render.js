@@ -325,12 +325,23 @@
       return;
     }
 
-    if (previewIsDirty || pendingPatchPages.size > 0) {
+    if (previewIsDirty) {
       renderPreviewPages();
       previewIsDirty = false;
       pendingPatchPages.clear();
-    } else if (tabName) {
-      patchPreviewPage(tabName);
+    } else if (pendingPatchPages.size > 0 || pendingDirectPlannerDays.size > 0 || pendingDirectReportRows.size > 0) {
+      flushScheduledPagePatches();
+    } else {
+      const previewContainer = document.getElementById('pdf-pages-wrapper');
+      if (previewContainer && !previewContainer.querySelector('.a4-page')) {
+        renderPreviewPages();
+      } else if (tabName === 'planner') {
+        if (checkAndFixPlannerDomOverflow()) setZoom(currentZoom);
+      } else if (tabName === 'student') {
+        if (checkAndFixStudentDomOverflow()) setZoom(currentZoom);
+      } else if (tabName === 'report') {
+        if (checkAndFixReportDomOverflow()) setZoom(currentZoom);
+      }
     }
 
     // اسکرول نرم پیش‌نمایش به صفحه مرتبط با تب انتخابی

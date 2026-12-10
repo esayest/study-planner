@@ -17,8 +17,29 @@
   let isAdjustingPlannerDom = false;
   let measuredPlannerBodyBudget = 684;
   let lastMeasuredPlannerHeaderH = 0;
+  let persistMeasuredHeightsTimer = null;
+
+  function cancelPendingMeasuredHeightsSave() {
+    if (persistMeasuredHeightsTimer) {
+      clearTimeout(persistMeasuredHeightsTimer);
+      persistMeasuredHeightsTimer = null;
+    }
+  }
+
+  function schedulePersistMeasuredHeights(delay = 600) {
+    if (persistMeasuredHeightsTimer) {
+      clearTimeout(persistMeasuredHeightsTimer);
+    }
+    persistMeasuredHeightsTimer = setTimeout(() => {
+      persistMeasuredHeightsTimer = null;
+      try {
+        localStorage.setItem(STORAGE_KEY_MEASURED_HEIGHTS, JSON.stringify(cachedMeasuredHeights));
+      } catch (e) {}
+    }, delay);
+  }
 
   function resetPlannerBudgets() {
+    cancelPendingMeasuredHeightsSave();
     measuredPlannerBodyBudget = 684;
     lastMeasuredPlannerHeaderH = 0;
   }
@@ -153,9 +174,9 @@
     }
 
     if (anyMeasurementChanged || anyOverflowDetected || splitBeforeDays.size > 0 || canPullBackAnyDay) {
-      try {
-        localStorage.setItem(STORAGE_KEY_MEASURED_HEIGHTS, JSON.stringify(cachedMeasuredHeights));
-      } catch (e) {}
+      if (anyMeasurementChanged) {
+        schedulePersistMeasuredHeights();
+      }
 
       const startDayKey = (appState.planner && appState.planner.startDay) || 'sat';
       const dayCount = (appState.planner && appState.planner.dayCount) || 7;
@@ -604,10 +625,291 @@
   }
 
   let patchRafId = null;
+  let patchDebounceTimer = null;
+  let patchBurstDeadline = 0;
+  const DEFAULT_PATCH_THROTTLE_MS = 100;
   const pendingPatchPages = new Set();
   let previewIsDirty = false;
+  let directOverflowRafId = null;
+  const pendingDirectPlannerDays = new Set();
+  const pendingDirectReportRows = new Set();
+
+  function isPreviewHiddenForUpdates() {
+    const isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
+    return (isMobile && mobileView === 'editor') || isPcEditorFullscreen();
+  }
+
+  function cancelScheduledPagePatch() {
+    if (patchDebounceTimer) {
+      clearTimeout(patchDebounceTimer);
+      patchDebounceTimer = null;
+    }
+    patchBurstDeadline = 0;
+    if (patchRafId) {
+      if (typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(patchRafId);
+      } else {
+        clearTimeout(patchRafId);
+      }
+      patchRafId = null;
+    }
+    if (directOverflowRafId) {
+      if (typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(directOverflowRafId);
+      } else {
+        clearTimeout(directOverflowRafId);
+      }
+      directOverflowRafId = null;
+    }
+    pendingDirectPlannerDays.clear();
+    pendingDirectReportRows.forEach(tr => {
+      if (tr) delete tr._prevDirectRowH;
+    });
+    pendingDirectReportRows.clear();
+  }
+
+  function runPendingDirectOverflowChecks() {
+    directOverflowRafId = null;
+    const plannerDays = Array.from(pendingDirectPlannerDays);
+    pendingDirectPlannerDays.clear();
+    const reportRows = Array.from(pendingDirectReportRows);
+    pendingDirectReportRows.clear();
+
+    if (isPreviewHiddenForUpdates() || typeof document === 'undefined') {
+      reportRows.forEach(tr => {
+        if (tr) delete tr._prevDirectRowH;
+      });
+      return;
+    }
+
+    const container = document.getElementById('pdf-pages-wrapper');
+    if (!container || typeof container.querySelector !== 'function') {
+      reportRows.forEach(tr => {
+        if (tr) delete tr._prevDirectRowH;
+      });
+      return;
+    }
+
+    if (plannerDays.length > 0 && appState && appState.planner) {
+      const rowCount = appState.planner.rowCount || 6;
+      if (!cachedMeasuredHeights[rowCount]) {
+        cachedMeasuredHeights[rowCount] = {};
+      }
+      let needsPlannerOverflowFix = false;
+      const changedDays = [];
+
+      for (const dayKey of plannerDays) {
+        const tr = container.querySelector(`.page-planner tbody tr[data-day="${dayKey}"]`);
+        if (!tr) {
+          needsPlannerOverflowFix = true;
+          changedDays.push(dayKey);
+          continue;
+        }
+        const rawOffsetH = tr.offsetHeight || 0;
+        const domH = rawOffsetH > 0 ? Math.max(88, Math.ceil(rawOffsetH)) : 0;
+        const oldEntry = cachedMeasuredHeights[rowCount][dayKey];
+        const oldH = (oldEntry && typeof oldEntry === 'object') ? oldEntry.height : (typeof oldEntry === 'number' ? oldEntry : 0);
+        const heightChanged = domH <= 0 || oldH <= 0 || Math.abs(domH - oldH) >= 2;
+
+        const page = tr.closest('.page-planner');
+        let pageOverflowing = false;
+        if (page) {
+          const tbody = page.querySelector('tbody');
+          const tbodyH = tbody ? Math.max(tbody.offsetHeight || 0, tbody.scrollHeight || 0) : 0;
+          const tableWrapper = page.querySelector('.planner-table-wrapper');
+          const tableWrapperH = tableWrapper ? Math.max(tableWrapper.offsetHeight || 0, tableWrapper.scrollHeight || 0) : 0;
+          pageOverflowing = page.scrollHeight > 797 || tbodyH > 684 || tableWrapperH > 720;
+        }
+
+        if (pageOverflowing || heightChanged) {
+          needsPlannerOverflowFix = true;
+          changedDays.push(dayKey);
+        } else {
+          // ارتفاع سطر تغییری نکرده و سرریزی رخ نداده است؛ فقط امضای محتوا در کش به‌روز می‌شود
+          cachedMeasuredHeights[rowCount][dayKey] = {
+            sig: getDayContentSignature(dayKey, appState.planner),
+            height: oldH,
+          };
+        }
+      }
+
+      if (needsPlannerOverflowFix) {
+        changedDays.forEach(dKey => {
+          if (cachedMeasuredHeights[rowCount]) {
+            delete cachedMeasuredHeights[rowCount][dKey];
+          }
+        });
+        resetPlannerBudgets();
+        if (checkAndFixPlannerDomOverflow()) {
+          setZoom(currentZoom);
+        }
+      }
+    }
+
+    if (reportRows.length > 0) {
+      let needsReportRepatch = false;
+      for (const tr of reportRows) {
+        if (!tr) continue;
+        const prevH = tr._prevDirectRowH;
+        delete tr._prevDirectRowH;
+        if (!tr.isConnected) {
+          needsReportRepatch = true;
+          continue;
+        }
+        const nextH = tr.offsetHeight || 0;
+        const page = tr.closest('.page-report');
+        const pageOverflowing = Boolean(page && page.scrollHeight > 797);
+        const heightChanged = (typeof prevH !== 'number') || nextH <= 0 || Math.abs(nextH - prevH) >= 2;
+        if (pageOverflowing || heightChanged) {
+          needsReportRepatch = true;
+        }
+      }
+      if (needsReportRepatch) {
+        resetReportBudgets();
+        patchPreviewPage('report');
+      }
+    }
+  }
+
+  function scheduleDirectOverflowCheck() {
+    if (directOverflowRafId) return;
+    if (typeof requestAnimationFrame === 'function') {
+      directOverflowRafId = requestAnimationFrame(runPendingDirectOverflowChecks);
+    } else {
+      directOverflowRafId = setTimeout(runPendingDirectOverflowChecks, 16);
+    }
+  }
+
+  function flushScheduledPagePatches() {
+    const hadDirectChecks = pendingDirectPlannerDays.size > 0 || pendingDirectReportRows.size > 0;
+    if (hadDirectChecks) {
+      if (directOverflowRafId) {
+        if (typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(directOverflowRafId);
+        } else {
+          clearTimeout(directOverflowRafId);
+        }
+        directOverflowRafId = null;
+      }
+      runPendingDirectOverflowChecks();
+    }
+    cancelScheduledPagePatch();
+    if (pendingPatchPages.size === 0) return;
+    const pagesToPatch = Array.from(pendingPatchPages);
+    pendingPatchPages.clear();
+    for (const key of pagesToPatch) {
+      patchPreviewPage(key);
+    }
+  }
+
+  // به‌روزرسانی مستقیم و فوری سلول ویرایش‌شده در پیش‌نمایش برنامه هفتگی + بررسی آنی سرریز در فریم بعد
+  function patchPlannerPreviewCellDirect(dayKey, rowIdx, field, rawValue) {
+    if (isPreviewHiddenForUpdates() || typeof document === 'undefined') return false;
+    const container = document.getElementById('pdf-pages-wrapper');
+    if (!container || typeof container.querySelector !== 'function') return false;
+    const tr = container.querySelector(`.page-planner tbody tr[data-day="${dayKey}"]`);
+    if (!tr) return false;
+    const td = tr.querySelector(`td[data-row="${rowIdx}"]`);
+    if (!td) return false;
+
+    let updated = false;
+    if (field === 'topic') {
+      const hasTopic = rawValue !== undefined && rawValue !== null && stripHighlightMarkup(rawValue).trim() !== '';
+      const topicText = td.querySelector('.planner-topic-text');
+      const topicInner = td.querySelector('.planner-topic-inner');
+      if (topicText) {
+        topicText.setAttribute('title', toPersianDigits(stripHighlightMarkup(rawValue || '')));
+      }
+      if (topicInner) {
+        topicInner.innerHTML = hasTopic
+          ? renderPreviewHighlightedHtml(rawValue)
+          : '<span class="text-slate-300 font-normal text-[10px]">-</span>';
+        updated = true;
+      }
+    } else if (field === 'tests') {
+      const testBar = td.querySelector('.planner-test-bar');
+      if (testBar) {
+        const rowCount = (appState && appState.planner && appState.planner.rowCount) || 6;
+        const hasNightRoutine = Boolean(appState && appState.planner && appState.planner.hasNightRoutine);
+        const isNight = Boolean(hasNightRoutine && rowIdx === rowCount - 1);
+        const themeName = normalizeThemeName(appState && appState.meta && appState.meta.theme);
+        const cfg = getThemeConfig(themeName);
+        const theme = getDayTheme(dayKey, themeName);
+        const hasTests = rawValue !== undefined && rawValue !== null && stripHighlightMarkup(rawValue).trim() !== '';
+        const testFontSizeClass = rowCount <= 5
+          ? 'text-[12px]'
+          : rowCount <= 7
+            ? 'text-[11px]'
+            : 'text-[10.5px]';
+        const testBadgeClass = (isNight && hasTests)
+          ? cfg.plannerNightTestBadge
+          : (hasTests ? `${cfg.isAutumn ? '' : 'bg-white '}border ${theme.testBadge} font-bold` : '');
+        testBar.innerHTML = hasTests
+          ? `<span class="planner-test-badge ${testBadgeClass} px-1.5 py-0.5 rounded w-full ${testFontSizeClass} shadow-2xs" title="${sanitizeHtml(toPersianDigits(stripHighlightMarkup(rawValue)))}"><span class="w-full text-center">${renderPreviewHighlightedHtml(rawValue)}</span></span>`
+          : `<span class="planner-test-badge text-slate-300 font-bold w-full ${testFontSizeClass}">-</span>`;
+        updated = true;
+      }
+    }
+
+    if (updated) {
+      pendingDirectPlannerDays.add(dayKey);
+      scheduleDirectOverflowCheck();
+    }
+    return updated;
+  }
+
+  // به‌روزرسانی مستقیم و فوری سلول ویرایش‌شده در پیش‌نمایش کارنامه دروس + بررسی آنی سرریز در فریم بعد
+  function patchReportPreviewCellDirect(streamKey, gradeKey, subjectId, rowKey, rawValue) {
+    if (isPreviewHiddenForUpdates() || typeof document === 'undefined') return false;
+    const container = document.getElementById('pdf-pages-wrapper');
+    if (!container || typeof container.querySelector !== 'function') return false;
+    const td = container.querySelector(`.page-report td[data-grade="${gradeKey}"][data-subject="${subjectId}"][data-row="${rowKey}"]`);
+    if (!td) return false;
+
+    const tr = td.closest('tr');
+    if (tr && tr._prevDirectRowH === undefined) {
+      tr._prevDirectRowH = tr.offsetHeight || 0;
+    }
+
+    const themeName = normalizeThemeName(appState && appState.meta && appState.meta.theme);
+    const cfg = getThemeConfig(themeName);
+    const hasVal = Boolean(rawValue !== undefined && rawValue !== null && rawValue !== '' && stripHighlightMarkup(rawValue).trim() !== '');
+
+    if (gradeKey === 'farhangian') {
+      td.className = `py-2 px-1 font-bold text-center break-words whitespace-normal align-middle ${hasVal ? cfg.humanitiesFarhangianCellActive + ' text-[11.5px]' : 'text-slate-300 font-normal'}`;
+    } else {
+      const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
+      if (!streamCfg) return false;
+      const gradeCfg = (streamCfg.grades && (streamCfg.grades[gradeKey] || streamCfg.grades[streamCfg.defaultActiveGrade])) || {};
+      const slot = STREAM_PREVIEW_STYLE_SLOTS[gradeCfg.styleSlot || 'g10'] || STREAM_PREVIEW_STYLE_SLOTS.g10;
+      const statusCell = cfg[slot.statusCell];
+      const colWidth = gradeCfg.previewColWidth || 'w-[10%]';
+      const cellPadCls = streamCfg.previewCellPaddingClass || 'py-1.5 px-1';
+      const cellValTextCls = streamCfg.previewCellValTextClass || 'text-[11.5px]';
+      const cellCls = hasVal ? (statusCell + ' ' + cfg.reportActiveCellBg + ' ' + cellValTextCls) : 'text-slate-300 font-normal';
+      td.className = `${cellPadCls} ${colWidth} font-bold text-center break-words whitespace-normal align-middle ${cellCls}`;
+    }
+    td.innerHTML = hasVal ? renderPreviewHighlightedHtml(rawValue) : '-';
+    if (tr) {
+      pendingDirectReportRows.add(tr);
+      scheduleDirectOverflowCheck();
+    }
+    return true;
+  }
 
   function patchPreviewPage(pageKey) {
+    pendingPatchPages.delete(pageKey);
+    if (pageKey === 'planner') {
+      pendingDirectPlannerDays.clear();
+    } else if (pageKey === 'report') {
+      pendingDirectReportRows.forEach(tr => {
+        if (tr) delete tr._prevDirectRowH;
+      });
+      pendingDirectReportRows.clear();
+    }
+    if (pendingPatchPages.size === 0 && pendingDirectPlannerDays.size === 0 && pendingDirectReportRows.size === 0) {
+      cancelScheduledPagePatch();
+    }
     const container = document.getElementById('pdf-pages-wrapper');
     if (!container || typeof container.querySelectorAll !== 'function') return;
 
@@ -686,35 +988,80 @@
     }
   }
 
-  function requestPagePatch(pageKey) {
+  function requestPagePatch(pageKey, options = {}) {
     pendingPatchPages.add(pageKey);
 
-    const isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
-    if ((isMobile && mobileView === 'editor') || isPcEditorFullscreen()) {
+    if (isPreviewHiddenForUpdates()) {
       // هنگام ویرایش در نمای موبایل یا حالت تمام‌صفحه دسکتاپ، پیش‌نمایش مخفی است؛ رندر تا نمایش مجدد به تعویق می‌افتد
       previewIsDirty = true;
+      cancelScheduledPagePatch();
       return;
     }
 
-    if (patchRafId) return;
+    const immediate = Boolean(options && options.immediate);
+    const delayMs = (options && typeof options.delay === 'number') ? options.delay : DEFAULT_PATCH_THROTTLE_MS;
 
-    const executeBatch = () => {
-      patchRafId = null;
-      const pagesToPatch = Array.from(pendingPatchPages);
-      pendingPatchPages.clear();
-      for (const key of pagesToPatch) {
-        patchPreviewPage(key);
+    const scheduleRafFlush = () => {
+      if (patchRafId) return;
+      const executeBatch = () => {
+        patchRafId = null;
+        patchBurstDeadline = 0;
+        if (patchDebounceTimer) {
+          clearTimeout(patchDebounceTimer);
+          patchDebounceTimer = null;
+        }
+        if (pendingPatchPages.size === 0) return;
+        const pagesToPatch = Array.from(pendingPatchPages);
+        pendingPatchPages.clear();
+        for (const key of pagesToPatch) {
+          patchPreviewPage(key);
+        }
+      };
+      if (typeof requestAnimationFrame === 'function') {
+        patchRafId = requestAnimationFrame(executeBatch);
+      } else {
+        patchRafId = setTimeout(executeBatch, 16);
       }
     };
 
-    if (typeof requestAnimationFrame === 'function') {
-      patchRafId = requestAnimationFrame(executeBatch);
-    } else {
-      patchRafId = setTimeout(executeBatch, 16);
+    if (immediate || delayMs <= 0) {
+      if (patchDebounceTimer) {
+        clearTimeout(patchDebounceTimer);
+        patchDebounceTimer = null;
+      }
+      patchBurstDeadline = 0;
+      scheduleRafFlush();
+      return;
     }
+
+    // تاخیر محدودشده (Throttled Debounce) تا هنگام تایپ پیوسته نیز بررسی سرریز و پیش‌نمایش هرگز متوقف نشود
+    const now = Date.now();
+    if (!patchBurstDeadline) {
+      patchBurstDeadline = now + delayMs;
+    }
+    const remainingMs = Math.max(0, patchBurstDeadline - now);
+    if (remainingMs === 0) {
+      if (patchDebounceTimer) {
+        clearTimeout(patchDebounceTimer);
+        patchDebounceTimer = null;
+      }
+      patchBurstDeadline = 0;
+      scheduleRafFlush();
+      return;
+    }
+
+    if (patchDebounceTimer) {
+      clearTimeout(patchDebounceTimer);
+    }
+    patchDebounceTimer = setTimeout(() => {
+      patchDebounceTimer = null;
+      patchBurstDeadline = 0;
+      scheduleRafFlush();
+    }, remainingMs);
   }
 
   function renderPreviewPages() {
+    cancelScheduledPagePatch();
     previewIsDirty = false;
     pendingPatchPages.clear();
     const container = document.getElementById('pdf-pages-wrapper');
