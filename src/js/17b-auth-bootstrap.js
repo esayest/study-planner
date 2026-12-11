@@ -219,8 +219,8 @@
     }
     closeStudentsModal();
     closeAdminCounselorsModal();
-    if (typeof closePushSettingsModal === 'function') {
-      closePushSettingsModal();
+    if (typeof closePushOptInPopup === 'function') {
+      closePushOptInPopup();
     }
     document.querySelectorAll('#admin-reset-pass-modal-overlay').forEach((el) => {
       if (typeof el._closeModal === 'function') el._closeModal(true);

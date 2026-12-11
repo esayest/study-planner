@@ -62,7 +62,7 @@
     if (editorPanel) editorPanel.innerHTML = '';
     if (typeof isPushSubscribedLocal !== 'undefined') {
       isPushSubscribedLocal = false;
-      if (typeof updatePushBellUI === 'function') updatePushBellUI();
+      if (typeof closePushOptInPopup === 'function') closePushOptInPopup();
     }
     applyLockedUI();
   }

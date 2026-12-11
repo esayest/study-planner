@@ -1,7 +1,11 @@
-  // ==================== اعلان‌های وب‌پوش (PWA Web Push Notifications) ====================
+  // ==================== اعلان‌های وب‌پوش (PWA Web Push Opt-In Pop-up) ====================
+  const STORAGE_KEY_PUSH_PROMPT_STATE_PREFIX = 'forootan_kia_push_prompt_';
+  const PUSH_PROMPT_SNOOZE_MS = 3 * 24 * 60 * 60 * 1000; // ۳ روز یادآوری مجدد پس از «بعداً»
+
   let isPushSubscribedLocal = false;
   let isPushBusy = false;
   let pushSwMessageListenerBound = false;
+  let pushPromptTimer = null;
 
   function isSecurePushContext() {
     if (typeof window === 'undefined' || !window.location) return false;
@@ -74,6 +78,49 @@
     };
   }
 
+  function getPushPromptStorageKey() {
+    const uid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : '';
+    return uid ? `${STORAGE_KEY_PUSH_PROMPT_STATE_PREFIX}${uid}` : '';
+  }
+
+  function readPushPromptState() {
+    const key = getPushPromptStorageKey();
+    if (!key) return null;
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writePushPromptState(stateObj) {
+    const key = getPushPromptStorageKey();
+    if (!key) return;
+    try {
+      if (!stateObj) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(stateObj));
+    } catch (e) {}
+  }
+
+  function shouldSuppressPushOptInPopup() {
+    const saved = readPushPromptState();
+    if (!saved || typeof saved !== 'object') return false;
+    if (saved.never === true) return true;
+    if (typeof saved.snoozeUntil === 'number' && Date.now() < saved.snoozeUntil) {
+      return true;
+    }
+    return false;
+  }
+
+  function cancelPendingPushPromptTimer() {
+    if (pushPromptTimer) {
+      clearTimeout(pushPromptTimer);
+      pushPromptTimer = null;
+    }
+  }
+
   async function getPushServiceWorkerRegistration(timeoutMs = 8000) {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
       throw new Error('مرورگر از Service Worker پشتیبانی نمی‌کند.');
@@ -87,33 +134,6 @@
       navigator.serviceWorker.ready,
       new Promise((_, reject) => setTimeout(() => reject(new Error('زمان آماده‌سازی Service Worker به پایان رسید.')), timeoutMs)),
     ]);
-  }
-
-  function updatePushBellUI() {
-    if (typeof document === 'undefined') return;
-    const dot = document.getElementById('push-status-dot');
-    const mobileDot = document.getElementById('mobile-menu-push-dot');
-    const btn = document.getElementById('btn-push-notifications');
-    const mobileLabel = document.getElementById('mobile-menu-push-label');
-
-    if (dot) {
-      dot.classList.toggle('hidden', !isPushSubscribedLocal);
-    }
-    if (mobileDot) {
-      mobileDot.classList.toggle('hidden', !isPushSubscribedLocal);
-    }
-    if (btn) {
-      btn.title = isPushSubscribedLocal
-        ? 'یادآور پایان برنامه فعال است (ساعت ۹ و ۱۵)'
-        : 'تنظیمات اعلان یادآور پایان برنامه';
-      btn.classList.toggle('border-emerald-500/50', isPushSubscribedLocal);
-      btn.classList.toggle('text-emerald-300', isPushSubscribedLocal);
-      btn.classList.toggle('border-slate-700', !isPushSubscribedLocal);
-      btn.classList.toggle('text-slate-300', !isPushSubscribedLocal);
-    }
-    if (mobileLabel) {
-      mobileLabel.textContent = isPushSubscribedLocal ? 'اعلان یادآور (فعال)' : 'اعلان یادآور پایان برنامه';
-    }
   }
 
   async function savePushSubscriptionToSupabase(subscription) {
@@ -148,64 +168,268 @@
     return true;
   }
 
+  async function subscribeAndPersistPush(reg) {
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+      });
+    }
+    try {
+      await savePushSubscriptionToSupabase(sub);
+    } catch (saveErr) {
+      // اگر این endpoint متعلق به حساب قبلی روی همین مرورگر بوده، اشتراک تازه می‌سازیم
+      const code = String((saveErr && saveErr.code) || '');
+      if (code === '42501' || code === '23505') {
+        await sub.unsubscribe();
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+        });
+        await savePushSubscriptionToSupabase(sub);
+      } else {
+        throw saveErr;
+      }
+    }
+    return sub;
+  }
+
+  function closePushOptInPopup() {
+    cancelPendingPushPromptTimer();
+    if (typeof document === 'undefined') return;
+    const existing = document.getElementById('push-optin-popup-overlay');
+    if (existing) {
+      if (typeof existing._closeModal === 'function') existing._closeModal();
+      else existing.remove();
+    }
+  }
+
+  function hasBlockingModalOpen() {
+    if (typeof document === 'undefined') return false;
+    return Boolean(
+      document.body.classList.contains('auth-locked') ||
+      document.getElementById('sync-conflict-modal-overlay') ||
+      document.getElementById('app-confirm-modal-overlay') ||
+      document.getElementById('push-optin-popup-overlay')
+    );
+  }
+
+  function showPushOptInPopup({ force = false } = {}) {
+    if (typeof document === 'undefined') return false;
+    if (!currentAuthSession || !currentAuthSession.user) return false;
+    if (!force && (isPushSubscribedLocal || shouldSuppressPushOptInPopup() || hasBlockingModalOpen())) {
+      return false;
+    }
+
+    const support = getPushSupportStatus();
+    if (!support.supported && support.reason !== 'ios-install-required') {
+      return false;
+    }
+    if (support.supported && typeof Notification !== 'undefined' && Notification.permission === 'denied') {
+      return false;
+    }
+
+    closePushOptInPopup();
+
+    const isIosInstallHint = !support.supported && support.reason === 'ios-install-required';
+    const overlay = document.createElement('div');
+    overlay.id = 'push-optin-popup-overlay';
+    overlay.className = 'fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-[90] p-4 transition-opacity duration-200 opacity-0';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'push-optin-title');
+
+    overlay.innerHTML = isIosInstallHint
+      ? `
+        <div class="push-popup-card bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full overflow-hidden text-right transform scale-95 transition-all duration-200" dir="rtl">
+          <div class="bg-gradient-to-l from-indigo-50 via-sky-50 to-white border-b border-slate-200 px-5 py-4 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+              </div>
+              <div class="min-w-0">
+                <h3 id="push-optin-title" class="text-sm font-extrabold text-slate-900">یادآور پایان برنامه در آیفون</h3>
+                <p class="text-[11px] text-slate-500 mt-0.5">نیاز به نصب روی صفحه اصلی</p>
+              </div>
+            </div>
+            <button type="button" id="btn-push-optin-close" class="w-7 h-7 rounded-lg bg-white/80 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer shrink-0" aria-label="بستن">&times;</button>
+          </div>
+          <div class="p-5 space-y-4">
+            <p class="text-xs text-slate-700 leading-relaxed">
+              برای دریافت یادآور خودکار در روز پایانی برنامه دانش‌آموزان (ساعت <strong>۹ صبح</strong> و <strong>۱۵ عصر</strong>)، در سافاری دکمه <strong>Share</strong> را بزنید و گزینه <strong>Add to Home Screen</strong> را انتخاب کنید، سپس از طریق آیکون برنامه وارد شوید.
+            </p>
+            <div class="flex flex-col gap-2">
+              <button type="button" id="btn-push-optin-later" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition cursor-pointer">
+                متوجه شدم
+              </button>
+              <button type="button" id="btn-push-optin-never" class="w-full py-1.5 px-3 rounded-lg text-slate-400 hover:text-slate-600 text-[11px] font-semibold transition cursor-pointer">
+                دیگر در این دستگاه نشان نده
+              </button>
+            </div>
+          </div>
+        </div>
+      `
+      : `
+        <div class="push-popup-card bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full overflow-hidden text-right transform scale-95 transition-all duration-200" dir="rtl">
+          <div class="bg-gradient-to-l from-emerald-50 via-teal-50/70 to-white border-b border-slate-200 px-5 py-4 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+              </div>
+              <div class="min-w-0">
+                <h3 id="push-optin-title" class="text-sm font-extrabold text-slate-900">فعالسازی یادآور پایان برنامه</h3>
+                <p class="text-[11px] text-emerald-800/80 mt-0.5">اطلاع‌رسانی خودکار در روز پایانی</p>
+              </div>
+            </div>
+            <button type="button" id="btn-push-optin-close" class="w-7 h-7 rounded-lg bg-white/80 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer shrink-0" aria-label="بستن">&times;</button>
+          </div>
+          <div class="p-5 space-y-4">
+            <p class="text-xs text-slate-700 leading-relaxed">
+              در هر روزی که آخرین روز «بازه زمانی» برنامه یکی از دانش‌آموزان شما باشد، ساعت <strong>۹ صبح</strong> و <strong>۱۵ عصر</strong> (حتی در صورت بسته بودن مرورگر) به شما یادآوری می‌شود.
+            </p>
+            <div class="flex flex-col gap-2">
+              <button type="button" id="btn-push-optin-enable" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xs sm:text-[13px] font-bold shadow-sm transition cursor-pointer">
+                فعالسازی اعلان‌ها
+              </button>
+              <button type="button" id="btn-push-optin-later" class="w-full py-2 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+                فعلاً نه (بعداً یادآوری کن)
+              </button>
+              <button type="button" id="btn-push-optin-never" class="w-full py-1 px-3 rounded-lg text-slate-400 hover:text-slate-600 text-[11px] font-semibold transition cursor-pointer">
+                در این دستگاه نشان نده
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+    document.body.appendChild(overlay);
+    requestAnimationFrame(() => {
+      overlay.classList.remove('opacity-0');
+      const card = overlay.querySelector('.push-popup-card');
+      if (card) card.classList.remove('scale-95');
+    });
+
+    const closeModal = () => {
+      document.removeEventListener('keydown', onKeyDown);
+      overlay._closeModal = null;
+      overlay.classList.add('opacity-0');
+      const card = overlay.querySelector('.push-popup-card');
+      if (card) card.classList.add('scale-95');
+      setTimeout(() => overlay.remove(), 180);
+    };
+    overlay._closeModal = closeModal;
+
+    const snoozeAndClose = () => {
+      writePushPromptState({ snoozeUntil: Date.now() + PUSH_PROMPT_SNOOZE_MS });
+      closeModal();
+    };
+    const neverAndClose = () => {
+      writePushPromptState({ never: true });
+      closeModal();
+    };
+
+    const onKeyDown = (ev) => {
+      if (!overlay.isConnected) {
+        document.removeEventListener('keydown', onKeyDown);
+        return;
+      }
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        snoozeAndClose();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+
+    overlay.querySelector('#btn-push-optin-close')?.addEventListener('click', snoozeAndClose);
+    overlay.querySelector('#btn-push-optin-later')?.addEventListener('click', snoozeAndClose);
+    overlay.querySelector('#btn-push-optin-never')?.addEventListener('click', neverAndClose);
+    overlay.addEventListener('click', (ev) => {
+      if (ev.target === overlay) snoozeAndClose();
+    });
+
+    const enableBtn = overlay.querySelector('#btn-push-optin-enable');
+    enableBtn?.addEventListener('click', async () => {
+      if (isPushBusy) return;
+      enableBtn.disabled = true;
+      enableBtn.classList.add('opacity-60');
+      enableBtn.textContent = 'در حال فعال‌سازی...';
+      const ok = await enablePushNotifications();
+      if (ok || (typeof Notification !== 'undefined' && Notification.permission === 'denied')) {
+        closeModal();
+      } else {
+        enableBtn.disabled = false;
+        enableBtn.classList.remove('opacity-60');
+        enableBtn.textContent = 'فعالسازی اعلان‌ها';
+      }
+    });
+
+    return true;
+  }
+
+  function schedulePushOptInPopup(delayMs = 900) {
+    cancelPendingPushPromptTimer();
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    if (!currentAuthSession || !currentAuthSession.user) return;
+    if (isPushSubscribedLocal || shouldSuppressPushOptInPopup()) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+    const support = getPushSupportStatus();
+    if (!support.supported && support.reason !== 'ios-install-required') return;
+    if (support.supported && typeof Notification !== 'undefined' && Notification.permission === 'denied') return;
+
+    const targetUid = currentAuthSession.user.id;
+    pushPromptTimer = setTimeout(() => {
+      pushPromptTimer = null;
+      if (!currentAuthSession || !currentAuthSession.user || currentAuthSession.user.id !== targetUid) return;
+      showPushOptInPopup();
+    }, delayMs);
+  }
+
   async function initPushNotificationState() {
     bindPushSwMessageListener();
-    const support = getPushSupportStatus();
-    if (!support.supported || !currentAuthSession || !currentAuthSession.user) {
+    cancelPendingPushPromptTimer();
+
+    if (!currentAuthSession || !currentAuthSession.user) {
       isPushSubscribedLocal = false;
-      updatePushBellUI();
+      return;
+    }
+
+    const support = getPushSupportStatus();
+    if (!support.supported) {
+      isPushSubscribedLocal = false;
+      if (support.reason === 'ios-install-required') {
+        schedulePushOptInPopup(1200);
+      }
       return;
     }
 
     try {
-      if (Notification.permission !== 'granted') {
+      const permission = Notification.permission;
+      if (permission === 'denied') {
         isPushSubscribedLocal = false;
-        updatePushBellUI();
-        return;
-      }
-      const reg = await navigator.serviceWorker.getRegistration('./') || await navigator.serviceWorker.getRegistration();
-      if (!reg || !reg.pushManager) {
-        isPushSubscribedLocal = false;
-        updatePushBellUI();
-        return;
-      }
-      const existingSub = await reg.pushManager.getSubscription();
-      if (!existingSub) {
-        isPushSubscribedLocal = false;
-        updatePushBellUI();
         return;
       }
 
-      isPushSubscribedLocal = true;
-      updatePushBellUI();
-
-      if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-        try {
-          await savePushSubscriptionToSupabase(existingSub);
-        } catch (err) {
-          // اگر این endpoint متعلق به حساب کاربری قبلی روی همین مرورگر بوده، اشتراک تازه می‌سازیم
-          const code = String((err && err.code) || '');
-          if (code === '42501' || code === '23505') {
-            try {
-              await existingSub.unsubscribe();
-              const freshSub = await reg.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-              });
-              await savePushSubscriptionToSupabase(freshSub);
-            } catch (reErr) {
-              console.warn('[Push Resync]', reErr);
-              isPushSubscribedLocal = false;
-              updatePushBellUI();
-            }
-          } else {
-            console.warn('[Push Sync]', err);
-          }
+      if (permission === 'granted') {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          const reg = await navigator.serviceWorker.getRegistration('./') || await navigator.serviceWorker.getRegistration();
+          const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+          isPushSubscribedLocal = Boolean(sub);
+          return;
         }
+        const reg = await getPushServiceWorkerRegistration();
+        await subscribeAndPersistPush(reg);
+        isPushSubscribedLocal = true;
+        return;
       }
-    } catch (e) {
+
+      // permission === 'default': نمایش پاپ‌آپ فعال‌سازی اعلان پس از بارگذاری کامل
       isPushSubscribedLocal = false;
-      updatePushBellUI();
+      schedulePushOptInPopup(900);
+    } catch (e) {
+      console.warn('[Push Init]', e);
+      isPushSubscribedLocal = false;
     }
   }
 
@@ -216,7 +440,7 @@
       if (support.reason === 'ios-install-required') {
         showToast('در آیفون/آیپد ابتدا از منوی Share گزینه «Add to Home Screen» را بزنید و از آیکون برنامه وارد شوید.', 'warning');
       } else if (support.reason === 'insecure') {
-        showToast('اعلان‌های پوش فقط در نسخه HTTPS یا localhost قابل فعال‌سازی هستند.', 'warning');
+        showToast('اعلان‌های پوش فقط در نسخه آنلاین (HTTPS) قابل فعال‌سازی هستند.', 'warning');
       } else {
         showToast('این مرورگر از اعلان‌های وب‌پوش (Web Push) پشتیبانی نمی‌کند.', 'warning');
       }
@@ -229,7 +453,6 @@
     }
 
     isPushBusy = true;
-    renderPushSettingsModalContent();
     try {
       let permission = Notification.permission;
       if (permission === 'default') {
@@ -237,97 +460,29 @@
       }
       if (permission !== 'granted') {
         isPushSubscribedLocal = false;
-        updatePushBellUI();
-        showToast('اجازه نمایش اعلان در مرورگر داده نشد. لطفاً از تنظیمات سایت در مرورگر اعلان را مجاز کنید.', 'warning');
+        showToast('اجازه نمایش اعلان در مرورگر داده نشد.', 'warning');
         return false;
       }
 
       const reg = await getPushServiceWorkerRegistration();
-      let sub = await reg.pushManager.getSubscription();
-      if (!sub) {
-        sub = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-        });
-      }
-
-      try {
-        await savePushSubscriptionToSupabase(sub);
-      } catch (saveErr) {
-        const code = String((saveErr && saveErr.code) || '');
-        if (code === '42501' || code === '23505') {
-          await sub.unsubscribe();
-          sub = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-          });
-          await savePushSubscriptionToSupabase(sub);
-        } else {
-          throw saveErr;
-        }
-      }
-
+      await subscribeAndPersistPush(reg);
       isPushSubscribedLocal = true;
-      updatePushBellUI();
-      showToast('اعلان‌های یادآور با موفقیت در این دستگاه فعال شد (ساعت ۹ صبح و ۱۵ عصر در روز پایانی برنامه).', 'success');
+      writePushPromptState(null);
+      showToast('اعلان‌های یادآور پایان برنامه فعال شد (ساعت ۹ صبح و ۱۵ عصر).', 'success');
       return true;
     } catch (err) {
       console.warn('[Push Enable]', err);
       isPushSubscribedLocal = false;
-      updatePushBellUI();
       showToast('خطا در فعال‌سازی اعلان‌ها: ' + ((err && err.message) || err), 'error');
       return false;
     } finally {
       isPushBusy = false;
-      renderPushSettingsModalContent();
-    }
-  }
-
-  async function disablePushNotifications({ silent = false } = {}) {
-    if (isPushBusy) return false;
-    isPushBusy = true;
-    if (!silent) renderPushSettingsModalContent();
-    try {
-      const reg = (typeof navigator !== 'undefined' && 'serviceWorker' in navigator)
-        ? (await navigator.serviceWorker.getRegistration('./') || await navigator.serviceWorker.getRegistration())
-        : null;
-      const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
-      const endpoint = sub ? sub.endpoint : null;
-
-      if (endpoint && currentAuthSession && currentAuthSession.user) {
-        const sb = initSupabaseClient();
-        if (sb && !(typeof navigator !== 'undefined' && navigator.onLine === false)) {
-          await sb
-            .from('push_subscriptions')
-            .delete()
-            .eq('endpoint', endpoint)
-            .eq('counselor_id', currentAuthSession.user.id);
-        }
-      }
-
-      if (sub) {
-        await sub.unsubscribe().catch(() => {});
-      }
-
-      isPushSubscribedLocal = false;
-      updatePushBellUI();
-      if (!silent) {
-        showToast('اعلان‌های یادآور در این دستگاه غیرفعال شد.', 'info');
-      }
-      return true;
-    } catch (err) {
-      console.warn('[Push Disable]', err);
-      if (!silent) {
-        showToast('خطا در غیرفعال‌سازی اعلان: ' + ((err && err.message) || err), 'error');
-      }
-      return false;
-    } finally {
-      isPushBusy = false;
-      if (!silent) renderPushSettingsModalContent();
     }
   }
 
   async function cleanupPushSubscriptionOnLogout() {
+    cancelPendingPushPromptTimer();
+    closePushOptInPopup();
     try {
       const reg = (typeof navigator !== 'undefined' && 'serviceWorker' in navigator)
         ? (await navigator.serviceWorker.getRegistration('./') || await navigator.serviceWorker.getRegistration())
@@ -350,179 +505,7 @@
       console.warn('[Push Logout Cleanup]', e);
     } finally {
       isPushSubscribedLocal = false;
-      updatePushBellUI();
     }
-  }
-
-  async function sendTestPushNotification() {
-    if (isPushBusy) return;
-    const sb = initSupabaseClient();
-    if (!sb || !currentAuthSession) {
-      showToast('ابتدا وارد حساب کاربری شوید.', 'warning');
-      return;
-    }
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      showToast('اتصال اینترنت برقرار نیست.', 'warning');
-      return;
-    }
-
-    isPushBusy = true;
-    renderPushSettingsModalContent();
-    try {
-      const { data: sessionRes } = await sb.auth.getSession();
-      const token = sessionRes && sessionRes.session && sessionRes.session.access_token;
-      if (!token) throw new Error('نشست کاربری منقضی شده است.');
-
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/send-plan-reminders`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': SUPABASE_PUBLISHABLE_KEY,
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({ action: 'test' }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(json.error || `HTTP ${res.status}`);
-      }
-      if (Number(json.sent || 0) > 0) {
-        showToast('اعلان آزمایشی ارسال شد؛ تا چند لحظه دیگر روی دستگاه نمایش داده می‌شود.', 'success');
-      } else {
-        showToast('اشتراک فعالی روی سرور یافت نشد؛ لطفاً یک‌بار اعلان را غیرفعال و مجدداً فعال کنید.', 'warning');
-      }
-    } catch (err) {
-      console.warn('[Push Test]', err);
-      showToast('خطا در ارسال اعلان آزمایشی: ' + ((err && err.message) || err), 'error');
-    } finally {
-      isPushBusy = false;
-      renderPushSettingsModalContent();
-    }
-  }
-
-  function closePushSettingsModal() {
-    const existing = document.getElementById('push-settings-modal-overlay');
-    if (existing) {
-      if (typeof existing._closeModal === 'function') existing._closeModal();
-      else existing.remove();
-    }
-  }
-
-  function renderPushSettingsModalContent() {
-    const bodyEl = document.getElementById('push-settings-modal-body');
-    if (!bodyEl) return;
-
-    const support = getPushSupportStatus();
-    const permission = (typeof Notification !== 'undefined') ? Notification.permission : 'unsupported';
-    const disabledAttr = isPushBusy ? 'disabled' : '';
-    const disabledCls = isPushBusy ? ' opacity-60 pointer-events-none' : '';
-
-    if (!support.supported) {
-      let reasonHtml = 'این مرورگر از اعلان‌های وب‌پوش پشتیبانی نمی‌کند.';
-      if (support.reason === 'ios-install-required') {
-        reasonHtml = 'برای دریافت اعلان در آیفون و آیپد، ابتدا در سافاری دکمه <strong>Share</strong> را بزنید و گزینه <strong>Add to Home Screen</strong> را انتخاب کنید، سپس از طریق آیکون نصب‌شده وارد سامانه شوید.';
-      } else if (support.reason === 'insecure') {
-        reasonHtml = 'اعلان‌های مرورگر تنها در نسخه آنلاین (HTTPS) فعال هستند.';
-      }
-      bodyEl.innerHTML = `
-        <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 leading-relaxed">
-          ${reasonHtml}
-        </div>
-      `;
-      return;
-    }
-
-    if (permission === 'denied') {
-      bodyEl.innerHTML = `
-        <div class="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-900 leading-relaxed space-y-1.5">
-          <p class="font-bold">دسترسی اعلان در مرورگر مسدود شده است.</p>
-          <p class="text-[11px] text-rose-800">برای فعال‌سازی، روی آیکون قفل/تنظیمات کنار آدرس سایت کلیک کنید، مجوز <strong>Notifications</strong> را روی <strong>Allow</strong> قرار دهید و صفحه را تازه‌سازی کنید.</p>
-        </div>
-      `;
-      return;
-    }
-
-    if (isPushSubscribedLocal) {
-      bodyEl.innerHTML = `
-        <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 flex items-start gap-2.5">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 mt-1 shrink-0"></span>
-          <div class="text-xs text-emerald-950 leading-relaxed">
-            <p class="font-bold">اعلان یادآور در این دستگاه فعال است</p>
-            <p class="text-[11px] text-emerald-800 mt-0.5">در هر روزی که آخرین روز برنامه یکی از دانش‌آموزان شما باشد، ساعت <strong>۹ صبح</strong> و <strong>۱۵ عصر</strong> (به‌وقت ایران) اعلان دریافت می‌کنید.</p>
-          </div>
-        </div>
-        <div class="flex flex-col gap-2 pt-1">
-          <button type="button" id="btn-push-send-test" ${disabledAttr} class="w-full py-2.5 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer active:scale-[0.99]${disabledCls}">
-            ${isPushBusy ? 'لطفاً صبر کنید...' : 'ارسال اعلان آزمایشی'}
-          </button>
-          <button type="button" id="btn-push-disable" ${disabledAttr} class="w-full py-2 px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition cursor-pointer${disabledCls}">
-            غیرفعال‌سازی اعلان در این دستگاه
-          </button>
-        </div>
-      `;
-      bodyEl.querySelector('#btn-push-send-test')?.addEventListener('click', () => sendTestPushNotification());
-      bodyEl.querySelector('#btn-push-disable')?.addEventListener('click', () => disablePushNotifications());
-      return;
-    }
-
-    bodyEl.innerHTML = `
-      <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700 leading-relaxed space-y-1.5">
-        <p class="font-bold text-slate-900">یادآور خودکار پایان برنامه دانش‌آموزان</p>
-        <p class="text-[11px] text-slate-600">با فعال‌سازی اعلان‌ها، در هر روزی که آخرین روز «بازه زمانی» برنامه یک دانش‌آموز باشد، ساعت <strong>۹ صبح</strong> و <strong>۱۵ عصر</strong> (حتی در صورت بسته بودن مرورگر) به شما اطلاع داده می‌شود.</p>
-      </div>
-      <button type="button" id="btn-push-enable" ${disabledAttr} class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer active:scale-[0.99]${disabledCls}">
-        ${isPushBusy ? 'در حال فعال‌سازی...' : 'فعالسازی اعلان‌ها در این دستگاه'}
-      </button>
-    `;
-    bodyEl.querySelector('#btn-push-enable')?.addEventListener('click', () => enablePushNotifications());
-  }
-
-  function openPushSettingsModal() {
-    if (typeof document === 'undefined') return;
-    closePushSettingsModal();
-
-    const overlay = document.createElement('div');
-    overlay.id = 'push-settings-modal-overlay';
-    overlay.className = 'fixed inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center z-[90] p-4';
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-labelledby', 'push-settings-modal-title');
-    overlay.innerHTML = `
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full overflow-hidden text-right" dir="rtl">
-        <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200/80 flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-            </span>
-            <h3 id="push-settings-modal-title" class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">اعلان یادآور پایان برنامه</h3>
-          </div>
-          <button type="button" id="btn-close-push-modal" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer shrink-0" aria-label="بستن">&times;</button>
-        </div>
-        <div id="push-settings-modal-body" class="p-4 space-y-3"></div>
-      </div>
-    `;
-
-    document.body.appendChild(overlay);
-    const closeModal = () => {
-      document.removeEventListener('keydown', onKeyDown);
-      overlay._closeModal = null;
-      overlay.remove();
-    };
-    overlay._closeModal = closeModal;
-    const onKeyDown = (ev) => {
-      if (ev.key === 'Escape') {
-        ev.preventDefault();
-        closeModal();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    overlay.querySelector('#btn-close-push-modal')?.addEventListener('click', closeModal);
-    overlay.addEventListener('click', (ev) => {
-      if (ev.target === overlay) closeModal();
-    });
-
-    renderPushSettingsModalContent();
-    initPushNotificationState().then(() => renderPushSettingsModalContent()).catch(() => {});
   }
 
   function consumePendingPushNavigationParams() {

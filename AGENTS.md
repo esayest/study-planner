@@ -45,7 +45,7 @@
 - `src/js/14b-print-pwa.js` — A4 Print engine (`handlePrintPdf`), `window.StudyPlannerApp` exports, PWA (`initPWA`)
 - `src/js/15-supabase-sync.js` — Supabase client, switchable auth storage, conflict modal (`showSyncConflictModal`), `flushCloudSync`
 - `src/js/16-students-crud.js` — Profile load, students modal, `openStudentById`, `createNewCloudStudent`, `syncImportedJsonWithServer`, `deleteCloudStudent`
-- `src/js/16b-push-notifications.js` — PWA Web Push (`VAPID_PUBLIC_KEY`), `push_subscriptions` sync, counselor notification settings modal, test push trigger, logout cleanup, notification click deep links
+- `src/js/16b-push-notifications.js` — PWA Web Push (`VAPID_PUBLIC_KEY`), automatic opt-in pop-up (with 3-day snooze / suppress), silent re-subscription when granted, `push_subscriptions` sync, logout cleanup, notification click deep links
 - `src/js/17a-admin-counselors.js` — Admin counselors modal, `saveCurrentPlanAsStudent`, `bindCloudAndModalEvents`
 - `src/js/17b-auth-bootstrap.js` — `startApplication`, `loadWorkspaceForCurrentUser`, `initAuthSystem`, bootstrap
 

@@ -330,7 +330,6 @@
     });
 
     document.getElementById('btn-admin-counselors')?.addEventListener('click', openAdminCounselorsModal);
-    document.getElementById('btn-push-notifications')?.addEventListener('click', openPushSettingsModal);
     document.getElementById('btn-close-admin-modal')?.addEventListener('click', closeAdminCounselorsModal);
     document.getElementById('btn-toggle-create-counselor')?.addEventListener('click', () => {
       setAdminCreatePanelOpen(!isAdminCreatePanelOpen);
