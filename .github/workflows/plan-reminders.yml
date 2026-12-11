@@ -1,0 +1,94 @@
+name: Send Daily Plan Reminders
+
+on:
+  schedule:
+    # 09:00 AM Asia/Tehran (UTC+03:30) = 05:30 UTC
+    - cron: '30 5 * * *'
+    # 03:00 PM (15:00) Asia/Tehran (UTC+03:30) = 11:30 UTC
+    - cron: '30 11 * * *'
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'Reminder slot (auto, morning, or afternoon)'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - morning
+          - afternoon
+      dry_run:
+        description: 'Dry run (check matching students without sending pushes)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plan-reminders
+  cancel-in-progress: false
+
+jobs:
+  trigger-reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Invoke Supabase send-plan-reminders Edge Function
+        env:
+          PUSH_CRON_SECRET: ${{ secrets.PUSH_CRON_SECRET }}
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
+          INPUT_SLOT: ${{ inputs.slot }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$PUSH_CRON_SECRET" ]; then
+            echo "::error::Missing repository secret PUSH_CRON_SECRET. Add it under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+          SLOT="morning"
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            if [ "$SCHEDULE_CRON" = "30 11 * * *" ]; then
+              SLOT="afternoon"
+            else
+              SLOT="morning"
+            fi
+          elif [ "$INPUT_SLOT" = "morning" ] || [ "$INPUT_SLOT" = "afternoon" ]; then
+            SLOT="$INPUT_SLOT"
+          else
+            # auto based on current Tehran hour (UTC+03:30)
+            TEHRAN_HOUR=$(TZ='Asia/Tehran' date +%H)
+            if [ $((10#$TEHRAN_HOUR)) -ge 12 ]; then
+              SLOT="afternoon"
+            else
+              SLOT="morning"
+            fi
+          fi
+
+          DRY_RUN="false"
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            DRY_RUN="true"
+          fi
+
+          BODY="{\"slot\":\"$SLOT\",\"dryRun\":$DRY_RUN}"
+          echo "Triggering send-plan-reminders with payload: $BODY"
+
+          HTTP_CODE=$(curl -sS -o /tmp/resp.json -w "%{http_code}" \
+            -X POST "https://ovdkgboxpiretvhfeuzq.supabase.co/functions/v1/send-plan-reminders" \
+            -H "Content-Type: application/json" \
+            -H "x-cron-secret: $PUSH_CRON_SECRET" \
+            --max-time 45 \
+            -d "$BODY")
+
+          echo "HTTP status: $HTTP_CODE"
+          cat /tmp/resp.json
+          echo ""
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "::error::send-plan-reminders failed with HTTP $HTTP_CODE"
+            exit 1
+          fi

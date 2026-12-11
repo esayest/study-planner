@@ -60,7 +60,7 @@
 - **Supabase `push_subscriptions` & `push_notification_logs` tables**: Per-counselor Web Push device subscriptions (with RLS) and per-`(counselor, student, plan_end_date, slot)` deduplication logs (`morning` / `afternoon`).
 - **Edge Functions**:
   - `POST /functions/v1/manage-counselors` (admin counselor CRUD).
-  - `POST /functions/v1/send-plan-reminders` — Web Push reminder dispatcher on Supabase (invoked by `pg_cron` at 09:00 & 15:00 `Asia/Tehran` via `x-cron-secret`, plus authenticated `{ action: 'test' }` self-test).
+  - `POST /functions/v1/send-plan-reminders` — Web Push reminder dispatcher on Supabase (invoked by `.github/workflows/plan-reminders.yml` at 09:00 & 15:00 `Asia/Tehran` via `x-cron-secret`, plus authenticated `{ action: 'test' }` self-test).
 
 ## Conventions & Version Bumps
 - RTL Persian (`dir="rtl"`, `lang="fa"`), zero external CDN dependencies, offline-first PWA (`sw.js`, `manifest.json`).
