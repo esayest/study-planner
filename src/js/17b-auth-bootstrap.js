@@ -70,10 +70,40 @@
     const list = await fetchStudentsList();
     if (!currentAuthSession || currentAuthSession.user.id !== uid) return;
 
+    if (typeof initPushNotificationState === 'function') {
+      initPushNotificationState().catch(() => {});
+    }
+
+    const pushTarget = typeof consumePendingPushNavigationParams === 'function'
+      ? consumePendingPushNavigationParams()
+      : null;
+
     if (hadRealDraft && pendingCloudSync && activeStudentId) {
       await flushCloudSync({ silent: true });
       await waitForInFlightCloudSync();
+      if (pushTarget && currentAuthSession && currentAuthSession.user.id === uid) {
+        if (pushTarget.studentId && list.some(s => s.id === pushTarget.studentId)) {
+          await openStudentById(pushTarget.studentId);
+        } else if (pushTarget.openStudents) {
+          openStudentsModal();
+        }
+      }
       return;
+    }
+
+    if (pushTarget) {
+      if (pushTarget.studentId && list.some(s => s.id === pushTarget.studentId)) {
+        const openedTarget = await openStudentById(pushTarget.studentId);
+        if (openedTarget) return;
+      } else if (pushTarget.openStudents) {
+        if (!workspaceRendered) {
+          appState = getInitialState();
+          renderAll();
+          updateActiveStudentBarUI();
+        }
+        openStudentsModal();
+        return;
+      }
     }
 
     if (activeStudentId && list.some(s => s.id === activeStudentId)) {
@@ -189,6 +219,9 @@
     }
     closeStudentsModal();
     closeAdminCounselorsModal();
+    if (typeof closePushSettingsModal === 'function') {
+      closePushSettingsModal();
+    }
     document.querySelectorAll('#admin-reset-pass-modal-overlay').forEach((el) => {
       if (typeof el._closeModal === 'function') el._closeModal(true);
       else el.remove();

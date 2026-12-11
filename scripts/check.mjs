@@ -274,6 +274,26 @@ const runtimeTests = [
     const pages = app.partitionPlannerDays(days, normalized.planner, 11);
     assert.ok(pages.length >= 2 && pages.every((p) => p.length <= 7));
   }],
+  ['parseTimeframeEndDate handles Persian names, digits, typos, reversed ranges & year rollover', (html) => {
+    const { app } = createAppTestContext({ html });
+    const ref = new Date('2026-12-12T06:00:00Z');
+    const opts = { academicYear: '۱۴۰۵ - ۱۴۰۶', referenceDate: ref };
+
+    assert.equal(app.jalaliToIsoDate(1405, 9, 21), '2026-12-12');
+    assert.deepEqual({ ...app.gregorianToJalali(2026, 12, 12) }, { jy: 1405, jm: 9, jd: 21 });
+
+    assert.equal(app.parseTimeframeEndDate('15 آبان تا 20 آبان', opts)?.isoDate, '2026-11-11');
+    assert.equal(app.parseTimeframeEndDate('۱۵ آذر تا ۲۱ آذر', opts)?.isoDate, '2026-12-12');
+    assert.equal(app.parseTimeframeEndDate('۱۶ تا ۲۲ اذر', opts)?.isoDate, '2026-12-13');
+    assert.equal(app.parseTimeframeEndDate('8تا14 آذر', opts)?.isoDate, '2026-12-05');
+    assert.equal(app.parseTimeframeEndDate('۱۴۰۵/۰۹/۱۹ تا ۱۴۰۵/۰۹/۲۵', opts)?.isoDate, '2026-12-16');
+    assert.equal(app.parseTimeframeEndDate('۱۴۰۵/۹/۲۶-۱۴۰۵/۹/۲۲', opts)?.isoDate, '2026-12-17');
+    assert.equal(app.parseTimeframeEndDate('11/9 until 17/9', opts)?.isoDate, '2026-12-08');
+    assert.equal(app.parseTimeframeEndDate('۱۵ آذر تا ۲۰ ذر', opts)?.isoDate, '2026-12-11');
+    assert.equal(app.parseTimeframeEndDate('۲۸ اسفند تا ۵ فروردین', opts)?.isoDate, '2027-03-25');
+    assert.equal(app.parseTimeframeEndDate('۱۸ آذر تا', opts), null);
+    assert.equal(app.parseTimeframeEndDate('', opts), null);
+  }],
 ];
 
 function main() {

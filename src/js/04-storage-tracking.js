@@ -18,6 +18,7 @@
   const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_KMo98gJWgfFIyg7ZydErAw_VSmZ2FJr';
   const SUPABASE_EMAIL_DOMAIN = 'forootan.local';
   const AUTH_PERSIST_MODE_KEY = 'forootan_auth_persist_mode';
+  const VAPID_PUBLIC_KEY = 'BHcMwA95DZ5LzD4psd2avv3CY9S3_8XJPWIRNHmLWqR8FByVHPEiqO1uJnbp0W_OMT0ywmdvOuT69snMvepEDy8';
 
   let supabaseClient = null;
   let currentAuthSession = null;

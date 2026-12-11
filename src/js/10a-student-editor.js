@@ -65,7 +65,8 @@
           <!-- ۹. بازه زمانی -->
           <div>
             <label class="block font-bold text-fuchsia-900 mb-1">بازه زمانی:</label>
-            <input type="text" data-prop="timeframe" maxlength="${FIELD_MAX_LENGTHS.student.timeframe}" data-maxlength-label="${FIELD_LENGTH_LABELS.timeframe}" value="${sanitizeHtml(s.timeframe)}" placeholder="مثال: ۱۷ آبان ۱۴۰۳ تا ۲۴ آبان ۱۴۰۳" class="student-field w-full p-2.5 rounded-xl border border-fuchsia-200 focus:ring-2 focus:ring-fuchsia-500 focus:outline-none font-medium text-fuchsia-950 bg-fuchsia-50/20" />
+            <input type="text" data-prop="timeframe" maxlength="${FIELD_MAX_LENGTHS.student.timeframe}" data-maxlength-label="${FIELD_LENGTH_LABELS.timeframe}" value="${sanitizeHtml(s.timeframe)}" placeholder="مثال: ۱۵ آبان تا ۲۰ آبان" class="student-field w-full p-2.5 rounded-xl border border-fuchsia-200 focus:ring-2 focus:ring-fuchsia-500 focus:outline-none font-medium text-fuchsia-950 bg-fuchsia-50/20" />
+            <div id="dossier-timeframe-reminder-hint" class="hidden mt-1 text-[10.5px] font-semibold flex items-center gap-1.5 leading-snug"></div>
           </div>
 
           <!-- ۱۰ و ۱۱. بخش تفکیک‌شده یادداشت‌های پرونده: نکات دانش‌آموز (در PDF) و یادداشت اختصاصی مشاور (خارج از PDF) -->
@@ -201,12 +202,35 @@
     }
   }
 
+  function updateTimeframeReminderHint() {
+    const hintEl = document.getElementById('dossier-timeframe-reminder-hint');
+    if (!hintEl || !appState || !appState.student) return;
+    const rawTimeframe = String(appState.student.timeframe || '').trim();
+    if (!rawTimeframe) {
+      hintEl.textContent = '';
+      hintEl.className = 'hidden mt-1 text-[10.5px] font-semibold flex items-center gap-1.5 leading-snug';
+      return;
+    }
+    const parsed = typeof parseTimeframeEndDate === 'function'
+      ? parseTimeframeEndDate(rawTimeframe, {
+          academicYear: appState.meta && appState.meta.academicYear,
+        })
+      : null;
+    if (parsed && parsed.label) {
+      hintEl.className = 'mt-1 text-[10.5px] font-semibold text-emerald-700 flex items-center gap-1.5 leading-snug';
+      hintEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true"></span><span>یادآور روز پایانی: ${sanitizeHtml(parsed.label)}</span>`;
+    } else {
+      hintEl.className = 'mt-1 text-[10.5px] font-semibold text-amber-700 flex items-center gap-1.5 leading-snug';
+      hintEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true"></span><span>تاریخ پایان برای یادآور تشخیص داده نشد (مثال: ۱۵ آبان تا ۲۰ آبان)</span>';
+    }
+  }
+
   // نگاشت فیلدهای تب دانش‌آموز به صفحات پیش‌نمایش و بودجه‌های متأثر برای پرهیز از رندر و اندازه‌گیری غیرضروری سایر صفحات
   const STUDENT_FIELD_EFFECTS = Object.freeze({
     fullName: { pages: ['student', 'cover', 'planner', 'report'], resetPlanner: true },
     fieldOfStudy: { pages: ['student', 'cover', 'planner', 'report'], resetPlanner: true, resetReport: true },
     counselorName: { pages: ['student', 'cover', 'planner'], resetPlanner: true },
-    timeframe: { pages: ['student', 'cover', 'planner'], resetPlanner: true },
+    timeframe: { pages: ['student', 'cover', 'planner'], resetPlanner: true, updateTimeframeHint: true },
     weeksPassed: { pages: ['student', 'cover', 'report'] },
     schoolName: { pages: ['student', 'cover'] },
     phone: { pages: ['student'] },
@@ -223,6 +247,7 @@
   function bindStudentEditorEvents() {
     updateDossierNotesCounter();
     updateCounselorPrivateNotesCounter();
+    updateTimeframeReminderHint();
 
     document.querySelectorAll('.student-field').forEach(input => {
       const tag = input.tagName ? input.tagName.toUpperCase() : '';
@@ -248,6 +273,9 @@
         }
         if (effect.updateCounselorNotesCounter) {
           updateCounselorPrivateNotesCounter();
+        }
+        if (effect.updateTimeframeHint) {
+          updateTimeframeReminderHint();
         }
         if (effect.resetReport) {
           resetReportBudgets();

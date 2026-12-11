@@ -1,9 +1,9 @@
 # سامانه هوشمند برنامه‌ریزی تحصیلی آکادمی دکتر فروتن کیا
-### Dr. Forootan Kia Study Planner — نسخه ۱.۳.۱۹62 (Web & PWA Edition)
+### Dr. Forootan Kia Study Planner — نسخه ۱.۳.۲۰62 (Web & PWA Edition)
 
 [![Live Web App](https://img.shields.io/badge/Web%20App-Online%20Platform-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](https://esayest.github.io/study-planner/)
 [![PWA Ready](https://img.shields.io/badge/PWA-Installable%20%26%20Offline-059669?style=for-the-badge&logo=pwa&logoColor=white)](https://esayest.github.io/study-planner/)
-[![Version](https://img.shields.io/badge/Version-1.3.19-blueviolet?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/Version-1.3.20-blueviolet?style=for-the-badge)](package.json)
 [![Database](https://img.shields.io/badge/Database-Supabase%20Cloud-3ecf8e?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber?style=for-the-badge)](LICENSE)
 
@@ -57,6 +57,7 @@
 - بهره‌گیری از **سرویس‌ورکر اختصاصی (`sw.js`)** جهت کش هوشمند تمامی منابع ثابت شامل فایل‌های HTML، کلاینت‌های اسکریپت، لوگوهای شفاف و فونت‌های استاندارد.
 - استقلال کامل از شبکه‌های خارجی (CDN) و تضمین بارگذاری سریع حتی در صورت قطعی کامل اینترنت.
 - امکان نصب سامانه به صورت یک اپلیکیشن بومی در دسکتاپ (Windows / macOS) و تلفن‌های هوشمند (Android / iOS).
+- **اعلان‌های هوشمند یادآور پایان برنامه (PWA Web Push):** استخراج خودکار تاریخ پایان برنامه از متن فارسی یا عددی «بازه زمانی» (مانند `۱۵ آبان تا ۲۰ آبان` یا `۱۴۰۵/۰۹/۱۹ تا ۱۴۰۵/۰۹/۲۵`) و ارسال اعلان وب‌پوش به مشاوران در روز پایانی برنامه دانش‌آموزان (ساعت ۹ صبح و ۱۵ عصر به‌وقت ایران) با امکان تست فوری و باز کردن مستقیم پرونده دانش‌آموز با کلیک روی اعلان.
 
 ### ۴. ابزارهای پیشرفته ویرایش و ارتقای بهره‌وری مشاوران
 - **مدیریت پیشرفته کلیپ‌بورد در جدول:** امکان کپی و جای‌گذاری تکی، چندتایی، روزانه یا کل ستون یک پارت با یک کلیک.
@@ -141,7 +142,10 @@ Study Planner Redesign/
 ├── src/
 │   ├── template.html                # پوسته HTML، سربرگ‌ها، مودال‌ها و نشانگرهای تزریق بیلد
 │   ├── styles/                      # ماژول‌های تفکیک‌شده CSS (فونت، پیش‌نمایش A4، ویرایشگر/موبایل، چاپ/ورود، هایلایت)
-│   └── js/                          # ماژول‌های تفکیک‌شده جاوااسکریپت (وضعیت، ویرایشگر، پیش‌نمایش، چاپ، همگام‌سازی Supabase)
+│   └── js/                          # ماژول‌های تفکیک‌شده جاوااسکریپت (وضعیت، مبدل شمسی، ویرایشگر، پیش‌نمایش، چاپ، همگام‌سازی Supabase و Web Push)
+├── supabase/
+│   └── functions/
+│       └── send-plan-reminders/     # Edge Function ارسال اعلان‌های روزانه Web Push (ساعت ۹ و ۱۵ ایران)
 ├── dist/                            # خروجی ساخته‌شده (gitignored — تولیدشده در بیلد محلی و GitHub Actions)
 │   ├── index.html                   # نسخه اصلی وب و PWA
 │   └── index-mobile-standalone.html # نسخه تک‌فایلی بهینه‌سازی‌شده برای تلفن همراه

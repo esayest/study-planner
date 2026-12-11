@@ -21,6 +21,7 @@
 - `src/styles/05-highlight-marker.css` — Theme-synced text highlight marker styling, `.hl-editable` fields, and floating marker toolbar
 - `src/js/01-viewport-utils.js` — Mobile viewport/keyboard height, `APP_VERSION`, Persian digits, Jalali dates, `sanitizeHtml`, `showToast`, input limits
 - `src/js/01b-text-highlight.js` — Text highlight markup (`[[hl]]...[[/hl]]`), `contenteditable` serialization/selection offsets, floating marker toolbar, `Ctrl+Shift+H` & highlight undo
+- `src/js/01c-jalali-dates.js` — Zero-dependency Jalali↔Gregorian converter (`jalaliToIsoDate`, `gregorianToJalali`) and smart Persian timeframe end-date parser (`parseTimeframeEndDate`)
 - `src/js/02-subjects.js` — Subject lists (Humanities, Tajrobi, Riyazi, Tizhooshan, Maaref, Farhangian), stream configs, ordered days
 - `src/js/02a-themes.js` — Day/theme palettes (`DAY_THEMES`, `AUTUMN_DAY_THEMES`, `getThemeConfig`), `createEmptyBlock`
 - `src/js/02b-cover-doodles.js` — Field-specific SVG cover doodle patterns (`renderCoverDoodleLayerHtml`, `getCoverDoodleInfo`)
@@ -44,6 +45,7 @@
 - `src/js/14b-print-pwa.js` — A4 Print engine (`handlePrintPdf`), `window.StudyPlannerApp` exports, PWA (`initPWA`)
 - `src/js/15-supabase-sync.js` — Supabase client, switchable auth storage, conflict modal (`showSyncConflictModal`), `flushCloudSync`
 - `src/js/16-students-crud.js` — Profile load, students modal, `openStudentById`, `createNewCloudStudent`, `syncImportedJsonWithServer`, `deleteCloudStudent`
+- `src/js/16b-push-notifications.js` — PWA Web Push (`VAPID_PUBLIC_KEY`), `push_subscriptions` sync, counselor notification settings modal, test push trigger, logout cleanup, notification click deep links
 - `src/js/17a-admin-counselors.js` — Admin counselors modal, `saveCurrentPlanAsStudent`, `bindCloudAndModalEvents`
 - `src/js/17b-auth-bootstrap.js` — `startApplication`, `loadWorkspaceForCurrentUser`, `initAuthSystem`, bootstrap
 
@@ -53,9 +55,12 @@
 - **`appState.planner`**: `{ rowCount (3–11), startDay ('sat'..), dayCount (2–14), hasNightRoutine, hiddenDays: string[], blocks: Array<{ [dayKey]: { topic, tests } }> }`
 - **`appState.report`**: `{ showFarhangian, showVideoClasses, videoClasses: Array<{ id, subject, source, progress }>, books: Array<{ id, name, topicsCovered, notes }>, humanitiesProgress, maarefProgress, tajrobiProgress, riyaziProgress, tizhooshanProgress }`
   - Each `*Progress` matrix maps grade/section keys (`grade10`, `grade11`, `grade12`, `farhangian`, etc.) → `{ [subjectId]: { status, r1, r2, r3 } }`.
-- **Supabase `students` table**: `id`, `counselor_id`, `full_name`, `field_of_study`, `weeks_passed`, `school_name`, `plan_data` (full `appState` JSON), `updated_at` (used for sync conflict detection via `activeStudentUpdatedAt`).
+- **Supabase `students` table**: `id`, `counselor_id`, `full_name`, `field_of_study`, `weeks_passed`, `school_name`, `plan_end_date` (ISO `date` auto-parsed from `student.timeframe`), `plan_data` (full `appState` JSON), `updated_at` (used for sync conflict detection via `activeStudentUpdatedAt`).
 - **Supabase `profiles` table**: `id`, `username`, `display_name`, `role` (`'admin' | 'counselor'`).
-- **Edge Function**: `POST /functions/v1/manage-counselors` (admin counselor CRUD).
+- **Supabase `push_subscriptions` & `push_notification_logs` tables**: Per-counselor Web Push device subscriptions (with RLS) and per-`(counselor, student, plan_end_date, slot)` deduplication logs (`morning` / `afternoon`).
+- **Edge Functions**:
+  - `POST /functions/v1/manage-counselors` (admin counselor CRUD).
+  - `POST /functions/v1/send-plan-reminders` (`supabase/functions/send-plan-reminders/index.ts`) — Web Push reminder dispatcher (invoked by `pg_cron` at 09:00 & 15:00 `Asia/Tehran` via `x-cron-secret`, plus authenticated `{ action: 'test' }` self-test).
 
 ## Conventions & Version Bumps
 - RTL Persian (`dir="rtl"`, `lang="fa"`), zero external CDN dependencies, offline-first PWA (`sw.js`, `manifest.json`).

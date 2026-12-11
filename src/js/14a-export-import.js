@@ -60,6 +60,10 @@
     if (pdfWrapper) pdfWrapper.innerHTML = '';
     const editorPanel = document.getElementById('editor-content-panel');
     if (editorPanel) editorPanel.innerHTML = '';
+    if (typeof isPushSubscribedLocal !== 'undefined') {
+      isPushSubscribedLocal = false;
+      if (typeof updatePushBellUI === 'function') updatePushBellUI();
+    }
     applyLockedUI();
   }
 
@@ -105,6 +109,14 @@
             sessionStorage.removeItem(AUTH_PERSIST_MODE_KEY);
             localStorage.removeItem(AUTH_PERSIST_MODE_KEY);
           } catch (e) {}
+
+          if (typeof cleanupPushSubscriptionOnLogout === 'function') {
+            try {
+              await cleanupPushSubscriptionOnLogout();
+            } catch (pushErr) {
+              console.warn('[Logout Push Cleanup]', pushErr);
+            }
+          }
 
           const sb = initSupabaseClient();
           if (sb && sb.auth) {

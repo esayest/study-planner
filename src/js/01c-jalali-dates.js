@@ -1,0 +1,487 @@
+  // ==========================================
+  // ۱ج. مبدل و تحلیل‌گر هوشمند تاریخ‌های شمسی (Jalali) جهت یادآور پایان برنامه
+  // ==========================================
+
+  const JALALI_MONTH_NAMES = [
+    '',
+    'فروردین',
+    'اردیبهشت',
+    'خرداد',
+    'تیر',
+    'مرداد',
+    'شهریور',
+    'مهر',
+    'آبان',
+    'آذر',
+    'دی',
+    'بهمن',
+    'اسفند',
+  ];
+
+  // نگاشت نام ماه‌های شمسی (پس از نرمال‌سازی حروف عربی، آ->ا و حذف نیم‌فاصله) شامل غلط‌های املایی رایج
+  const JALALI_MONTH_ALIASES = [
+    { month: 1, patterns: ['فروردین', 'فروردن'] },
+    { month: 2, patterns: ['اردیبهشت', 'اردی بهشت', 'اردبیهشت', 'اردیبهش'] },
+    { month: 3, patterns: ['خرداد'] },
+    { month: 4, patterns: ['تیر'] },
+    { month: 5, patterns: ['امرداد', 'مرداد'] },
+    { month: 6, patterns: ['شهریور', 'شهریو'] },
+    { month: 7, patterns: ['مهر'] },
+    { month: 8, patterns: ['ابان'] },
+    { month: 9, patterns: ['اذر', 'ادر', 'ذر'] },
+    { month: 10, patterns: ['دی'] },
+    { month: 11, patterns: ['بهمن'] },
+    { month: 12, patterns: ['اسفند', 'سپند'] },
+  ];
+
+  const JALALI_MONTH_LOOKUP = (() => {
+    const map = {};
+    JALALI_MONTH_ALIASES.forEach(({ month, patterns }) => {
+      patterns.forEach((p) => {
+        map[p.replace(/\s+/g, '')] = month;
+      });
+    });
+    return map;
+  })();
+
+  const JALALI_MONTH_REGEX_ALTERNATIVES = JALALI_MONTH_ALIASES
+    .flatMap((entry) => entry.patterns)
+    .sort((a, b) => b.length - a.length)
+    .map((p) => p.replace(/\s+/g, '\\s*'))
+    .join('|');
+
+  // الگوریتم استاندارد Borkowski/Jalaali برای تبدیل دقیق شمسی <-> میلادی (بدون وابستگی خارجی)
+  const JALALI_BREAKS = [-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178];
+
+  function jDiv(a, b) {
+    return Math.trunc(a / b);
+  }
+
+  function jMod(a, b) {
+    return a - jDiv(a, b) * b;
+  }
+
+  function jalCal(jy) {
+    const bl = JALALI_BREAKS.length;
+    const gy = jy + 621;
+    let leapJ = -14;
+    let jp = JALALI_BREAKS[0];
+    let jm = 0;
+    let jump = 0;
+
+    if (jy < jp || jy >= JALALI_BREAKS[bl - 1]) {
+      return null;
+    }
+
+    for (let i = 1; i < bl; i++) {
+      jm = JALALI_BREAKS[i];
+      jump = jm - jp;
+      if (jy < jm) break;
+      leapJ = leapJ + jDiv(jump, 33) * 8 + jDiv(jMod(jump, 33), 4);
+      jp = jm;
+    }
+    let n = jy - jp;
+    leapJ = leapJ + jDiv(n, 33) * 8 + jDiv(jMod(n, 33) + 3, 4);
+    if (jMod(jump, 33) === 4 && (jump - n) === 4) {
+      leapJ += 1;
+    }
+
+    const leapG = jDiv(gy, 4) - jDiv((jDiv(gy, 100) + 1) * 3, 4) - 150;
+    const march = 20 + leapJ - leapG;
+
+    if (jump - n < 6) {
+      n = n - jump + jDiv(jump + 4, 33) * 33;
+    }
+    let leap = jMod(jMod(n + 1, 33) - 1, 4);
+    if (leap === -1) leap = 4;
+
+    return { leap, gy, march };
+  }
+
+  function isJalaliLeapYear(jy) {
+    const cal = jalCal(jy);
+    return Boolean(cal && cal.leap === 0);
+  }
+
+  function getJalaliMonthLength(jy, jm) {
+    if (jm < 1 || jm > 12) return 0;
+    if (jm <= 6) return 31;
+    if (jm <= 11) return 30;
+    return isJalaliLeapYear(jy) ? 30 : 29;
+  }
+
+  function g2d(gy, gm, gd) {
+    let d = jDiv((gy + jDiv(gm - 8, 6) + 100100) * 1461, 4)
+      + jDiv(153 * jMod(gm + 9, 12) + 2, 5)
+      + gd - 34840408;
+    d = d - jDiv(jDiv(gy + 100100 + jDiv(gm - 8, 6), 100) * 3, 4) + 752;
+    return d;
+  }
+
+  function d2g(jdn) {
+    let j = 4 * jdn + 139361631;
+    j = j + jDiv(jDiv(4 * jdn + 183187720, 146097) * 3, 4) * 4 - 3908;
+    const i = jDiv(jMod(j, 1461), 4) * 5 + 308;
+    const gd = jDiv(jMod(i, 153), 5) + 1;
+    const gm = jMod(jDiv(i, 153), 12) + 1;
+    const gy = jDiv(j, 1461) - 100100 + jDiv(8 - gm, 6);
+    return { gy, gm, gd };
+  }
+
+  function j2d(jy, jm, jd) {
+    const r = jalCal(jy);
+    if (!r) return null;
+    return g2d(r.gy, 3, r.march) + (jm - 1) * 31 - jDiv(jm, 7) * (jm - 7) + jd - 1;
+  }
+
+  function d2j(jdn) {
+    const gy = d2g(jdn).gy;
+    let jy = gy - 621;
+    const r = jalCal(jy);
+    if (!r) return null;
+    const jdn1f = g2d(gy, 3, r.march);
+    let k = jdn - jdn1f;
+    let jm, jd;
+    if (k >= 0) {
+      if (k <= 185) {
+        jm = 1 + jDiv(k, 31);
+        jd = jMod(k, 31) + 1;
+        return { jy, jm, jd };
+      }
+      k -= 186;
+    } else {
+      jy -= 1;
+      k += 179;
+      if (r.leap === 1) k += 1;
+    }
+    jm = 7 + jDiv(k, 30);
+    jd = jMod(k, 30) + 1;
+    return { jy, jm, jd };
+  }
+
+  function isValidJalaliDate(jy, jm, jd) {
+    if (!Number.isInteger(jy) || !Number.isInteger(jm) || !Number.isInteger(jd)) return false;
+    if (jy < 1300 || jy > 1599 || jm < 1 || jm > 12 || jd < 1) return false;
+    return jd <= getJalaliMonthLength(jy, jm);
+  }
+
+  function jalaliToGregorian(jy, jm, jd) {
+    if (!isValidJalaliDate(jy, jm, jd)) return null;
+    const jdn = j2d(jy, jm, jd);
+    if (jdn === null) return null;
+    return d2g(jdn);
+  }
+
+  function gregorianToJalali(gy, gm, gd) {
+    if (!Number.isInteger(gy) || !Number.isInteger(gm) || !Number.isInteger(gd)) return null;
+    return d2j(g2d(gy, gm, gd));
+  }
+
+  function formatGregorianIso(gy, gm, gd) {
+    return `${String(gy).padStart(4, '0')}-${String(gm).padStart(2, '0')}-${String(gd).padStart(2, '0')}`;
+  }
+
+  function jalaliToIsoDate(jy, jm, jd) {
+    const g = jalaliToGregorian(jy, jm, jd);
+    if (!g) return null;
+    return formatGregorianIso(g.gy, g.gm, g.gd);
+  }
+
+  function getTehranGregorianParts(date = new Date()) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Tehran',
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+      }).formatToParts(date);
+      const gy = parseInt(parts.find((p) => p.type === 'year')?.value || '', 10);
+      const gm = parseInt(parts.find((p) => p.type === 'month')?.value || '', 10);
+      const gd = parseInt(parts.find((p) => p.type === 'day')?.value || '', 10);
+      if (Number.isInteger(gy) && Number.isInteger(gm) && Number.isInteger(gd)) {
+        return { gy, gm, gd };
+      }
+    } catch (e) {}
+    return {
+      gy: date.getFullYear(),
+      gm: date.getMonth() + 1,
+      gd: date.getDate(),
+    };
+  }
+
+  function getTodayJalali(date = new Date()) {
+    const g = getTehranGregorianParts(date);
+    return gregorianToJalali(g.gy, g.gm, g.gd) || { jy: 1405, jm: 9, jd: 1 };
+  }
+
+  function formatJalaliDateLabel(jy, jm, jd) {
+    const monthName = JALALI_MONTH_NAMES[jm] || '';
+    if (!monthName) return '';
+    return `${toPersianDigits(jd)} ${monthName} ${toPersianDigits(jy)}`;
+  }
+
+  function parseAcademicYearSpan(academicYearStr) {
+    if (!academicYearStr) return null;
+    const latin = toLatinDigits(String(academicYearStr));
+    const years = latin.match(/\b1[345]\d{2}\b/g);
+    if (!years || years.length === 0) return null;
+    const nums = years.map((y) => parseInt(y, 10)).filter((y) => y >= 1300 && y <= 1599);
+    if (nums.length >= 2) {
+      const startYear = Math.min(nums[0], nums[1]);
+      const endYear = Math.max(nums[0], nums[1]);
+      if (endYear === startYear + 1) {
+        return { startYear, endYear };
+      }
+    }
+    return { startYear: nums[0], endYear: nums[0] + 1 };
+  }
+
+  function expandShortJalaliYear(y) {
+    if (!Number.isInteger(y)) return null;
+    if (y >= 1300 && y <= 1599) return y;
+    if (y >= 0 && y <= 99) return y >= 80 ? (1300 + y) : (1400 + y);
+    return null;
+  }
+
+  function resolveInferredJalaliYear(jm, jd, { academicYear = '', referenceDate = new Date() } = {}) {
+    const refG = getTehranGregorianParts(referenceDate);
+    const refJdn = g2d(refG.gy, refG.gm, refG.gd);
+    const todayJ = gregorianToJalali(refG.gy, refG.gm, refG.gd) || { jy: 1405, jm: 9, jd: 1 };
+
+    // ۱. اولویت با سال تحصیلی ثبت‌شده در جلد (مهر تا اسفند = سال اول، فروردین تا شهریور = سال دوم)
+    const span = parseAcademicYearSpan(academicYear);
+    if (span) {
+      const candidateYear = jm >= 7 ? span.startYear : span.endYear;
+      if (isValidJalaliDate(candidateYear, jm, jd)) {
+        const candJdn = j2d(candidateYear, jm, jd);
+        if (candJdn !== null && Math.abs(candJdn - refJdn) <= 270) {
+          return candidateYear;
+        }
+      }
+    }
+
+    // ۲. در غیر این صورت، نزدیک‌ترین سال معتبر به تاریخ امروز تهران (پوشش خودکار عبور از اسفند به فروردین)
+    const candidates = [todayJ.jy - 1, todayJ.jy, todayJ.jy + 1].filter((y) => isValidJalaliDate(y, jm, jd));
+    if (candidates.length === 0) return null;
+
+    let bestYear = candidates[0];
+    let bestScore = Infinity;
+    candidates.forEach((y) => {
+      const candJdn = j2d(y, jm, jd);
+      if (candJdn === null) return;
+      const diff = candJdn - refJdn;
+      // ترجیح خفیف به تاریخ‌های آینده/نزدیک در حالت تساوی فاصله
+      const score = Math.abs(diff) + (diff < -120 ? 15 : 0);
+      if (score < bestScore) {
+        bestScore = score;
+        bestYear = y;
+      }
+    });
+    return bestYear;
+  }
+
+  function normalizeTimeframeInput(rawStr) {
+    if (rawStr === null || rawStr === undefined) return '';
+    return toLatinDigits(String(rawStr))
+      .replace(/[\u064A\u0649]/g, '\u06CC') // ي / ى -> ی
+      .replace(/\u0643/g, '\u06A9') // ك -> ک
+      .replace(/[\u0622\u0623\u0625]/g, '\u0627') // آ / أ / إ -> ا
+      .replace(/[\u200C\u200B\uFEFF]/g, ' ') // نیم‌فاصله -> فاصله
+      .replace(/\u0640+/g, '-') // کشیده «ـ» -> خط تیره
+      .replace(/[–—−]/g, '-')
+      .replace(/\\/g, '/')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function hasTrailingRangeSeparator(normalized) {
+    return /(?:تا|الی|اای|به|until|to|-)\s*$/i.test(normalized);
+  }
+
+  function buildParsedDateObject(jy, jm, jd) {
+    if (!isValidJalaliDate(jy, jm, jd)) return null;
+    const isoDate = jalaliToIsoDate(jy, jm, jd);
+    if (!isoDate) return null;
+    return {
+      isoDate,
+      jy,
+      jm,
+      jd,
+      label: formatJalaliDateLabel(jy, jm, jd),
+    };
+  }
+
+  function parseNumericTimeframeDates(normalized, opts) {
+    const tokenRegex = /(?<!\d)(\d{1,4})\s*[/.]\s*(\d{1,2})(?:\s*[/.]\s*(\d{1,4}))?(?!\d)/g;
+    const rawTokens = [];
+    let match;
+    while ((match = tokenRegex.exec(normalized)) !== null) {
+      rawTokens.push({
+        a: parseInt(match[1], 10),
+        b: parseInt(match[2], 10),
+        c: match[3] !== undefined ? parseInt(match[3], 10) : null,
+      });
+    }
+    if (rawTokens.length === 0) return [];
+    if (rawTokens.length === 1 && hasTrailingRangeSeparator(normalized)) return [];
+
+    // تشخیص ترتیب دو‌بخشی (ماه/روز در برابر روز/ماه مثل «11/9 until 17/9»)
+    const twoPartTokens = rawTokens.filter((t) => t.c === null);
+    let twoPartOrder = 'MD';
+    if (twoPartTokens.length > 0) {
+      const anyDayFirst = twoPartTokens.some((t) => t.a > 12 && t.b <= 12);
+      const anyMonthFirst = twoPartTokens.some((t) => t.b > 12 && t.a <= 12);
+      if (anyDayFirst && !anyMonthFirst) {
+        twoPartOrder = 'DM';
+      } else if (anyMonthFirst && !anyDayFirst) {
+        twoPartOrder = 'MD';
+      } else if (
+        twoPartTokens.length >= 2 &&
+        twoPartTokens[0].b === twoPartTokens[1].b &&
+        twoPartTokens[0].a !== twoPartTokens[1].a
+      ) {
+        twoPartOrder = 'DM';
+      }
+    }
+
+    const parsed = [];
+    rawTokens.forEach((t) => {
+      let jy = null;
+      let jm = null;
+      let jd = null;
+
+      if (t.c !== null) {
+        if (t.a >= 1300 && t.a <= 1599) {
+          jy = t.a;
+          jm = t.b;
+          jd = t.c;
+        } else if (t.c >= 1300 && t.c <= 1599) {
+          jy = t.c;
+          if (t.a > 12 && t.b <= 12) {
+            jd = t.a;
+            jm = t.b;
+          } else {
+            jm = t.a;
+            jd = t.b;
+          }
+        } else if (t.a >= 0 && t.a <= 99 && t.b >= 1 && t.b <= 12 && t.c >= 1 && t.c <= 31) {
+          jy = expandShortJalaliYear(t.a);
+          jm = t.b;
+          jd = t.c;
+        }
+      } else {
+        if (twoPartOrder === 'DM') {
+          jd = t.a;
+          jm = t.b;
+        } else {
+          jm = t.a;
+          jd = t.b;
+        }
+        if (jm >= 1 && jm <= 12 && jd >= 1 && jd <= 31) {
+          jy = resolveInferredJalaliYear(jm, jd, opts);
+        }
+      }
+
+      const built = buildParsedDateObject(jy, jm, jd);
+      if (built) parsed.push(built);
+    });
+
+    return parsed;
+  }
+
+  function parseNamedTimeframeDates(normalized, opts) {
+    if (hasTrailingRangeSeparator(normalized)) return [];
+
+    // مثال‌ها: «15 آبان تا 20 آبان»، «8تا14 آذر»، «۲۰آذر تا ۲۷ آذر»، «۱۵ آذر تا ۲۰ ذر»، «۱۰ اذر ۱۶ اذر»
+    const monthTokenRegex = new RegExp(
+      `(?<!\\d)(\\d{1,2})\\s*(?:ام|م)?\\s*(${JALALI_MONTH_REGEX_ALTERNATIVES})(?![\\u0600-\\u06FF])(?:\\s*(?:ماه)?\\s*(?:سال\\s*)?(1[345]\\d{2})(?!\\d))?`,
+      'g'
+    );
+
+    const matches = [];
+    let m;
+    while ((m = monthTokenRegex.exec(normalized)) !== null) {
+      const jd = parseInt(m[1], 10);
+      const monthKey = m[2].replace(/\s+/g, '');
+      const jm = JALALI_MONTH_LOOKUP[monthKey] || null;
+      const explicitYear = m[3] ? parseInt(m[3], 10) : null;
+      if (jm && jd >= 1 && jd <= 31) {
+        matches.push({
+          jd,
+          jm,
+          explicitYear,
+          index: m.index,
+          endIndex: m.index + m[0].length,
+        });
+      }
+    }
+
+    const parsed = [];
+    matches.forEach((item) => {
+      const jy = item.explicitYear || resolveInferredJalaliYear(item.jm, item.jd, opts);
+      const built = buildParsedDateObject(jy, item.jm, item.jd);
+      if (built) parsed.push(built);
+    });
+
+    // حالت «۱۵ تا ۲۰ آبان» (فقط ماه در انتها آمده و قبلش یک عدد روز با جداکننده هست)
+    if (matches.length === 1) {
+      const only = matches[0];
+      const before = normalized.slice(0, only.index).trim();
+      const after = normalized.slice(only.endIndex).trim();
+
+      // حالت «۱۵ آذر تا ۲۰» (ماه فقط در ابتدا آمده و در انتها فقط روز یا سال آمده)
+      const afterDayMatch = after.match(/^(?:تا|الی|اای|به|until|to|-)\s*(\d{1,2})(?!\d)(?:\s*(?:ماه)?\s*(1[345]\d{2}))?/i);
+      if (afterDayMatch) {
+        const endJd = parseInt(afterDayMatch[1], 10);
+        const endExplicitYear = afterDayMatch[2] ? parseInt(afterDayMatch[2], 10) : only.explicitYear;
+        const endJy = endExplicitYear || resolveInferredJalaliYear(only.jm, endJd, opts);
+        const builtEnd = buildParsedDateObject(endJy, only.jm, endJd);
+        if (builtEnd) parsed.push(builtEnd);
+      } else {
+        const beforeDayMatch = before.match(/(?<!\d)(\d{1,2})\s*(?:ام|م)?\s*(?:تا|الی|اای|به|until|to|-)\s*$/i);
+        if (beforeDayMatch) {
+          const startJd = parseInt(beforeDayMatch[1], 10);
+          const startJy = only.explicitYear || resolveInferredJalaliYear(only.jm, startJd, opts);
+          const builtStart = buildParsedDateObject(startJy, only.jm, startJd);
+          if (builtStart) parsed.unshift(builtStart);
+        }
+      }
+    }
+
+    return parsed;
+  }
+
+  /**
+   * استخراج تاریخ پایان برنامه از متن آزاد «بازه زمانی» (فارسی یا عددی).
+   * در صورت وجود هر دو تاریخ شروع و پایان، تاریخ بزرگ‌تر (پایانی) برگردانده می‌شود.
+   */
+  function parseTimeframeEndDate(timeframeStr, { academicYear = '', referenceDate = new Date() } = {}) {
+    const normalized = normalizeTimeframeInput(timeframeStr);
+    if (!normalized) return null;
+
+    const opts = { academicYear, referenceDate };
+
+    // ابتدا تاریخ‌های عددی (مثل ۱۴۰۵/۰۹/۱۹ تا ۱۴۰۵/۰۹/۲۵ یا 11/9 until 17/9)
+    let dates = parseNumericTimeframeDates(normalized, opts);
+
+    // در غیر این صورت، تاریخ‌های با نام ماه فارسی (مثل ۱۵ آبان تا ۲۰ آبان)
+    if (dates.length === 0) {
+      dates = parseNamedTimeframeDates(normalized, opts);
+    }
+
+    if (dates.length === 0) return null;
+
+    // مرتب‌سازی صعودی بر اساس تاریخ میلادی (ISO) تا بازه‌های معکوس مثل «26-22» نیز درست مدیریت شوند
+    dates.sort((a, b) => a.isoDate.localeCompare(b.isoDate));
+    const end = dates[dates.length - 1];
+    const start = dates.length >= 2 ? dates[0] : null;
+
+    return {
+      isoDate: end.isoDate,
+      jy: end.jy,
+      jm: end.jm,
+      jd: end.jd,
+      label: end.label,
+      startIsoDate: start ? start.isoDate : null,
+    };
+  }

@@ -269,11 +269,17 @@
 
   function buildStudentRowPayload(state, counselorIdOverride) {
     const clean = normalizeState(state);
+    const parsedEnd = typeof parseTimeframeEndDate === 'function'
+      ? parseTimeframeEndDate(clean.student && clean.student.timeframe, {
+          academicYear: clean.meta && clean.meta.academicYear,
+        })
+      : null;
     const payload = {
       full_name: getStudentFullName(clean.student) || 'دانش‌آموز بدون نام',
       field_of_study: (clean.student && clean.student.fieldOfStudy ? String(clean.student.fieldOfStudy) : '').trim(),
       weeks_passed: (clean.student && clean.student.weeksPassed ? String(clean.student.weeksPassed) : '').trim(),
       school_name: (clean.student && clean.student.schoolName ? String(clean.student.schoolName) : '').trim(),
+      plan_end_date: parsedEnd ? parsedEnd.isoDate : null,
       plan_data: clean,
     };
     if (counselorIdOverride) {

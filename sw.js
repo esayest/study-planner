@@ -2,10 +2,10 @@
  * Service Worker for Study Planner PWA
  * آکادمی دکتر شهروز فروتن کیا
  * طراح و توسعه‌دهنده: محمد شکیبا (Mohammad Shakiba)
- * نسخه: 1.3.19133
+ * نسخه: 1.3.20133
  */
 
-const CACHE_NAME = 'study-planner-pwa-v1.3.19';
+const CACHE_NAME = 'study-planner-pwa-v1.3.20';
 
 // فایل‌های حیاتی مورد نیاز برنامه در حالت آفلاین
 const CORE_ASSETS = [
@@ -194,4 +194,58 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(staticResponsePromise);
   event.waitUntil(staticResponsePromise.then(() => staticBackgroundWork, () => {}));
+});
+
+// دریافت اعلان‌های وب‌پوش (یادآور روز پایانی برنامه دانش‌آموزان)
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (e) {
+    payload = { body: event.data ? event.data.text() : '' };
+  }
+
+  const title = payload.title || 'یادآور پایان برنامه دانش‌آموز';
+  const options = {
+    body: payload.body || 'امروز آخرین روز برنامه یکی از دانش‌آموزان شماست.',
+    icon: './assets/icons/icon-192.png?v=2',
+    badge: './assets/icons/favicon-32.png?v=2',
+    dir: 'rtl',
+    lang: 'fa',
+    tag: payload.tag || 'study-planner-plan-reminder',
+    renotify: true,
+    data: {
+      url: payload.url || './',
+      studentId: payload.studentId || null,
+      openStudentsModal: Boolean(payload.openStudentsModal),
+    },
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+// باز کردن مستقیم پرونده دانش‌آموز یا فهرست دانش‌آموزان هنگام کلیک روی اعلان
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const data = (event.notification && event.notification.data) || {};
+  const targetUrl = new URL(data.url || './', self.registration.scope).href;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url && client.url.startsWith(self.registration.scope) && 'focus' in client) {
+          client.postMessage({
+            type: 'OPEN_PUSH_TARGET',
+            studentId: data.studentId || null,
+            openStudentsModal: Boolean(data.openStudentsModal),
+          });
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
+  );
 });
