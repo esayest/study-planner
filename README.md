@@ -143,9 +143,6 @@ Study Planner Redesign/
 │   ├── template.html                # پوسته HTML، سربرگ‌ها، مودال‌ها و نشانگرهای تزریق بیلد
 │   ├── styles/                      # ماژول‌های تفکیک‌شده CSS (فونت، پیش‌نمایش A4، ویرایشگر/موبایل، چاپ/ورود، هایلایت)
 │   └── js/                          # ماژول‌های تفکیک‌شده جاوااسکریپت (وضعیت، مبدل شمسی، ویرایشگر، پیش‌نمایش، چاپ، همگام‌سازی Supabase و Web Push)
-├── supabase/
-│   └── functions/
-│       └── send-plan-reminders/     # Edge Function ارسال اعلان‌های روزانه Web Push (ساعت ۹ و ۱۵ ایران)
 ├── dist/                            # خروجی ساخته‌شده (gitignored — تولیدشده در بیلد محلی و GitHub Actions)
 │   ├── index.html                   # نسخه اصلی وب و PWA
 │   └── index-mobile-standalone.html # نسخه تک‌فایلی بهینه‌سازی‌شده برای تلفن همراه
