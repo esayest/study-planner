@@ -126,7 +126,7 @@ Study Planner Redesign/
 ├── .github/
 │   └── workflows/
 │       ├── deploy-pages.yml         # گردش‌کار استقرار خودکار بر روی GitHub Pages
-│       └── plan-reminders.yml       # زمان‌بندی خودکار یادآور پایان برنامه (ساعت ۹ و ۱۵ ایران)
+│       └── plan-reminders.yml       # اجرای دستی/آزمایشی یادآور پایان برنامه (زمان‌بندی خودکار از طریق Supabase pg_cron)
 ├── assets/
 │   ├── fonts/                       # قلم‌های رسمی وب (WOFF2): دانا و پیدا
 │   ├── icons/                       # آیکون‌های استاندارد PWA و فاوآیکون‌ها

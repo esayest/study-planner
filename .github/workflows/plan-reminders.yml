@@ -1,11 +1,8 @@
-name: Send Daily Plan Reminders
+name: Send Daily Plan Reminders (Manual)
 
+# Automatic daily schedule (09:00 AM and 03:00 PM Asia/Tehran) runs via Supabase pg_cron + pg_net.
+# This workflow is kept for manual one-off runs / dry-run testing from the GitHub Actions UI.
 on:
-  schedule:
-    # 09:00 AM Asia/Tehran (UTC+03:30) = 05:30 UTC
-    - cron: '30 5 * * *'
-    # 03:00 PM (15:00) Asia/Tehran (UTC+03:30) = 11:30 UTC
-    - cron: '30 11 * * *'
   workflow_dispatch:
     inputs:
       slot:
@@ -20,7 +17,7 @@ on:
       dry_run:
         description: 'Dry run (check matching students without sending pushes)'
         required: false
-        default: false
+        default: true
         type: boolean
 
 permissions:
@@ -38,8 +35,6 @@ jobs:
       - name: Invoke Supabase send-plan-reminders Edge Function
         env:
           PUSH_CRON_SECRET: ${{ secrets.PUSH_CRON_SECRET }}
-          EVENT_NAME: ${{ github.event_name }}
-          SCHEDULE_CRON: ${{ github.event.schedule }}
           INPUT_SLOT: ${{ inputs.slot }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
         run: |
@@ -50,17 +45,9 @@ jobs:
             exit 1
           fi
 
-          SLOT="morning"
-          if [ "$EVENT_NAME" = "schedule" ]; then
-            if [ "$SCHEDULE_CRON" = "30 11 * * *" ]; then
-              SLOT="afternoon"
-            else
-              SLOT="morning"
-            fi
-          elif [ "$INPUT_SLOT" = "morning" ] || [ "$INPUT_SLOT" = "afternoon" ]; then
+          if [ "$INPUT_SLOT" = "morning" ] || [ "$INPUT_SLOT" = "afternoon" ]; then
             SLOT="$INPUT_SLOT"
           else
-            # auto based on current Tehran hour (UTC+03:30)
             TEHRAN_HOUR=$(TZ='Asia/Tehran' date +%H)
             if [ $((10#$TEHRAN_HOUR)) -ge 12 ]; then
               SLOT="afternoon"
