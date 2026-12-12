@@ -164,13 +164,13 @@
         // به‌روزرسانی جراحی و مستقیم مقادیر اینپوت‌ها بدون بازسازی DOM
         const topicInp = document.querySelector(`.planner-input-topic[data-row="${destRow}"][data-day="${destDayKey}"]`);
         if (topicInp) {
-          setEditableFieldValue(topicInp, item.topic || '');
+          setEditableFieldValue(topicInp, item.topic || '', { recordUndo: true });
           autoResizePlannerInput(topicInp);
           lastPastedInput = topicInp;
         }
         const testsInp = document.querySelector(`.planner-input-tests[data-row="${destRow}"][data-day="${destDayKey}"]`);
         if (testsInp) {
-          setEditableFieldValue(testsInp, item.tests || '');
+          setEditableFieldValue(testsInp, item.tests || '', { recordUndo: true });
           autoResizePlannerInput(testsInp);
           lastPastedInput = testsInp;
         }
@@ -805,8 +805,8 @@
 
     const topicInp = document.querySelector(`.planner-input-topic[data-row="${r}"][data-day="${dayKey}"]`);
     const testsInp = document.querySelector(`.planner-input-tests[data-row="${r}"][data-day="${dayKey}"]`);
-    if (topicInp) { setEditableFieldValue(topicInp, ''); autoResizePlannerInput(topicInp); }
-    if (testsInp) { setEditableFieldValue(testsInp, ''); autoResizePlannerInput(testsInp); }
+    if (topicInp) { setEditableFieldValue(topicInp, '', { recordUndo: true }); autoResizePlannerInput(topicInp); }
+    if (testsInp) { setEditableFieldValue(testsInp, '', { recordUndo: true }); autoResizePlannerInput(testsInp); }
     syncPlannerDayRowHeights();
 
     patchPreviewPage('planner');

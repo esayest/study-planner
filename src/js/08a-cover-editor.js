@@ -201,6 +201,7 @@
         requestPagePatch('cover');
         debouncedSaveToLocalStorage(appState);
       });
+      attachTextInputUndoHistory(yearInput);
     }
 
     const themeButtons = document.querySelectorAll('.theme-picker-btn');
@@ -254,6 +255,7 @@
         requestPagePatch('cover');
         debouncedSaveToLocalStorage(appState);
       });
+      attachTextInputUndoHistory(quoteInput);
     }
 
     const quoteAuthorInput = document.getElementById('cover-quote-author-input');
@@ -264,15 +266,24 @@
         requestPagePatch('cover');
         debouncedSaveToLocalStorage(appState);
       });
+      attachTextInputUndoHistory(quoteAuthorInput);
     }
 
     const clearQuoteBtn = document.getElementById('btn-clear-cover-quote');
     if (clearQuoteBtn) {
       clearQuoteBtn.addEventListener('click', () => {
+        if (quoteInput && quoteInput.value) recordTextInputUndoCheckpoint(quoteInput);
+        if (quoteAuthorInput && quoteAuthorInput.value) recordTextInputUndoCheckpoint(quoteAuthorInput);
         appState.meta.coverQuote = '';
         appState.meta.coverQuoteAuthor = '';
-        if (quoteInput) quoteInput.value = '';
-        if (quoteAuthorInput) quoteAuthorInput.value = '';
+        if (quoteInput) {
+          quoteInput.value = '';
+          syncTextInputUndoCurrent(quoteInput);
+        }
+        if (quoteAuthorInput) {
+          quoteAuthorInput.value = '';
+          syncTextInputUndoCurrent(quoteAuthorInput);
+        }
         updateCoverQuoteEditorControlsUi();
         requestPagePatch('cover', { immediate: true });
         debouncedSaveToLocalStorage(appState);

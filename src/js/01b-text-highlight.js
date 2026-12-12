@@ -354,14 +354,22 @@
     return typeof el.value === 'string' ? el.value : '';
   }
 
-  function setEditableFieldValue(el, rawValue) {
+  function setEditableFieldValue(el, rawValue, options = {}) {
     if (!el) return;
     if (isHighlightEditableElement(el)) {
       const singleLine = el.getAttribute('data-single-line') === 'true';
-      const nextHtml = renderEditorHighlightedHtml(rawValue || '', { singleLine });
+      const nextRaw = rawValue !== undefined && rawValue !== null ? String(rawValue) : '';
+      const nextHtml = renderEditorHighlightedHtml(nextRaw, { singleLine });
       if (el.innerHTML !== nextHtml) {
+        if (options && options.recordUndo) {
+          const prevRaw = serializeHighlightEditorElement(el);
+          const prevPlainLen = stripHighlightMarkup(prevRaw).length;
+          pushHighlightHistoryCheckpoint(el, { raw: prevRaw, start: prevPlainLen, end: prevPlainLen });
+        }
         el.innerHTML = nextHtml;
       }
+      const nextPlainLen = stripHighlightMarkup(nextRaw).length;
+      syncHighlightHistoryCurrent(el, { raw: nextRaw, start: nextPlainLen, end: nextPlainLen });
       return;
     }
     el.value = rawValue !== undefined && rawValue !== null ? String(rawValue) : '';
@@ -649,8 +657,376 @@
   let highlightToolbarEl = null;
   let highlightToolbarContext = null;
   let highlightSelectionTimer = null;
-  let lastHighlightUndoRecord = null;
   let highlightSystemInitialized = false;
+
+  // ==========================================
+  // تاریخچه بازگردانی و تکرار (Undo / Redo) اختصاصی فیلدهای هایلایت‌پذیر و ورودی‌های متنی
+  // ==========================================
+  const FIELD_UNDO_MAX_STEPS = 100;
+  const FIELD_UNDO_COALESCE_MS = 700;
+  const highlightFieldHistory = new WeakMap();
+  const textInputHistory = new WeakMap();
+
+  function isUndoShortcutEvent(e) {
+    const isMod = Boolean(e && (e.ctrlKey || e.metaKey));
+    return isMod && !e.altKey && !e.shiftKey && (e.key === 'z' || e.key === 'Z' || e.code === 'KeyZ');
+  }
+
+  function isRedoShortcutEvent(e) {
+    const isMod = Boolean(e && (e.ctrlKey || e.metaKey));
+    if (!isMod || e.altKey) return false;
+    if (e.shiftKey && (e.key === 'z' || e.key === 'Z' || e.code === 'KeyZ')) return true;
+    if (!e.shiftKey && (e.key === 'y' || e.key === 'Y' || e.code === 'KeyY')) return true;
+    return false;
+  }
+
+  function ensureHighlightFieldHistory(el) {
+    if (!el) return null;
+    let state = highlightFieldHistory.get(el);
+    if (!state) {
+      const raw = serializeHighlightEditorElement(el);
+      const offsets = getEditableSelectionOffsets(el);
+      state = {
+        undoStack: [],
+        redoStack: [],
+        current: { raw, start: offsets.start, end: offsets.end },
+        preEditSelection: null,
+        lastInputAt: 0,
+        lastInputKind: '',
+        isComposing: false,
+        isApplyingHistory: false,
+      };
+      highlightFieldHistory.set(el, state);
+    }
+    return state;
+  }
+
+  function pushHighlightHistoryCheckpoint(el, snapshot) {
+    const state = ensureHighlightFieldHistory(el);
+    if (!state || !snapshot) return;
+    const last = state.undoStack.length > 0 ? state.undoStack[state.undoStack.length - 1] : null;
+    if (!last || last.raw !== snapshot.raw) {
+      state.undoStack.push({
+        raw: snapshot.raw,
+        start: snapshot.start,
+        end: snapshot.end,
+      });
+      if (state.undoStack.length > FIELD_UNDO_MAX_STEPS) {
+        state.undoStack.shift();
+      }
+    }
+    state.redoStack = [];
+    state.lastInputKind = 'discrete';
+    state.lastInputAt = 0;
+  }
+
+  function syncHighlightHistoryCurrent(el, snapshot) {
+    if (!el || !snapshot) return;
+    const state = highlightFieldHistory.get(el);
+    if (!state) return;
+    state.current = {
+      raw: snapshot.raw,
+      start: snapshot.start,
+      end: snapshot.end,
+    };
+    state.preEditSelection = null;
+  }
+
+  function recordHighlightHistoryAfterInput(el, inputEvent) {
+    const state = ensureHighlightFieldHistory(el);
+    if (!state || state.isApplyingHistory) return;
+    if (state.isComposing || (inputEvent && inputEvent.isComposing)) return;
+
+    const nextRaw = serializeHighlightEditorElement(el);
+    const nextOffsets = getEditableSelectionOffsets(el);
+    const prevRaw = state.current ? state.current.raw : '';
+
+    if (nextRaw === prevRaw) {
+      state.current = { raw: nextRaw, start: nextOffsets.start, end: nextOffsets.end };
+      state.preEditSelection = null;
+      return;
+    }
+
+    const now = Date.now();
+    const inputType = (inputEvent && typeof inputEvent.inputType === 'string') ? inputEvent.inputType : '';
+    const dataStr = (inputEvent && typeof inputEvent.data === 'string') ? inputEvent.data : '';
+    let kind = 'discrete';
+    if (inputType.startsWith('delete')) {
+      kind = 'delete';
+    } else if (inputType === 'insertText' || inputType === 'insertCompositionText') {
+      kind = 'typing';
+    }
+
+    const prevPlain = stripHighlightMarkup(prevRaw);
+    const nextPlain = stripHighlightMarkup(nextRaw);
+    const clearedBulk = kind === 'delete' && nextPlain.length === 0 && prevPlain.length > 1;
+    const typedBoundary = kind === 'typing' && /\s/.test(dataStr) && /\S/.test(prevPlain);
+    const canCoalesce =
+      state.undoStack.length > 0 &&
+      (kind === 'typing' || kind === 'delete') &&
+      kind === state.lastInputKind &&
+      (now - state.lastInputAt) < FIELD_UNDO_COALESCE_MS &&
+      !clearedBulk &&
+      !typedBoundary;
+
+    if (!canCoalesce) {
+      const sel = state.preEditSelection || state.current || { start: 0, end: 0 };
+      const last = state.undoStack.length > 0 ? state.undoStack[state.undoStack.length - 1] : null;
+      if (!last || last.raw !== prevRaw) {
+        state.undoStack.push({
+          raw: prevRaw,
+          start: sel.start,
+          end: sel.end,
+        });
+        if (state.undoStack.length > FIELD_UNDO_MAX_STEPS) {
+          state.undoStack.shift();
+        }
+      }
+      state.redoStack = [];
+    }
+
+    state.current = { raw: nextRaw, start: nextOffsets.start, end: nextOffsets.end };
+    state.preEditSelection = null;
+    state.lastInputAt = now;
+    state.lastInputKind = (clearedBulk || typedBoundary) ? 'discrete' : kind;
+  }
+
+  function applyHighlightHistorySnapshot(el, state, snapshot) {
+    if (!el || !state || !snapshot) return false;
+    const singleLine = el.getAttribute('data-single-line') === 'true';
+    state.isApplyingHistory = true;
+    try {
+      el.innerHTML = renderEditorHighlightedHtml(snapshot.raw, { singleLine });
+      el.focus({ preventScroll: true });
+      setEditableSelectionOffsets(el, snapshot.start, snapshot.end);
+      state.current = { raw: snapshot.raw, start: snapshot.start, end: snapshot.end };
+      state.preEditSelection = null;
+      state.lastInputKind = 'discrete';
+      state.lastInputAt = 0;
+      hideHighlightToolbar();
+      try {
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      } catch (e) {}
+    } finally {
+      state.isApplyingHistory = false;
+    }
+    return true;
+  }
+
+  function undoHighlightEditable(el) {
+    if (!isHighlightEditableElement(el)) return false;
+    const state = ensureHighlightFieldHistory(el);
+    if (!state || state.undoStack.length === 0) return false;
+
+    const currentRaw = serializeHighlightEditorElement(el);
+    const currentOffsets = getEditableSelectionOffsets(el);
+    const prev = state.undoStack.pop();
+    state.redoStack.push({
+      raw: currentRaw,
+      start: currentOffsets.start,
+      end: currentOffsets.end,
+    });
+    if (state.redoStack.length > FIELD_UNDO_MAX_STEPS) {
+      state.redoStack.shift();
+    }
+    return applyHighlightHistorySnapshot(el, state, prev);
+  }
+
+  function redoHighlightEditable(el) {
+    if (!isHighlightEditableElement(el)) return false;
+    const state = ensureHighlightFieldHistory(el);
+    if (!state || state.redoStack.length === 0) return false;
+
+    const currentRaw = serializeHighlightEditorElement(el);
+    const currentOffsets = getEditableSelectionOffsets(el);
+    const next = state.redoStack.pop();
+    state.undoStack.push({
+      raw: currentRaw,
+      start: currentOffsets.start,
+      end: currentOffsets.end,
+    });
+    if (state.undoStack.length > FIELD_UNDO_MAX_STEPS) {
+      state.undoStack.shift();
+    }
+    return applyHighlightHistorySnapshot(el, state, next);
+  }
+
+  function getTextInputSnapshot(el) {
+    const value = typeof el.value === 'string' ? el.value : '';
+    const start = typeof el.selectionStart === 'number' ? el.selectionStart : value.length;
+    const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : start;
+    return { value, start, end };
+  }
+
+  function attachTextInputUndoHistory(el) {
+    if (!el || textInputHistory.has(el)) return;
+    const state = {
+      undoStack: [],
+      redoStack: [],
+      current: getTextInputSnapshot(el),
+      preEditSelection: null,
+      lastInputAt: 0,
+      lastInputKind: '',
+      isComposing: false,
+      isApplyingHistory: false,
+    };
+    textInputHistory.set(el, state);
+
+    const recordAfterInput = (inputEvent) => {
+      if (state.isApplyingHistory || state.isComposing || (inputEvent && inputEvent.isComposing)) return;
+      const nextSnap = getTextInputSnapshot(el);
+      const prevVal = state.current ? state.current.value : '';
+      if (nextSnap.value === prevVal) {
+        state.current = nextSnap;
+        state.preEditSelection = null;
+        return;
+      }
+
+      const now = Date.now();
+      const inputType = (inputEvent && typeof inputEvent.inputType === 'string') ? inputEvent.inputType : '';
+      const dataStr = (inputEvent && typeof inputEvent.data === 'string') ? inputEvent.data : '';
+      let kind = 'discrete';
+      if (inputType.startsWith('delete')) {
+        kind = 'delete';
+      } else if (inputType === 'insertText' || inputType === 'insertCompositionText') {
+        kind = 'typing';
+      }
+
+      const clearedBulk = kind === 'delete' && nextSnap.value.length === 0 && prevVal.length > 1;
+      const typedBoundary = kind === 'typing' && /\s/.test(dataStr) && /\S/.test(prevVal);
+      const canCoalesce =
+        state.undoStack.length > 0 &&
+        (kind === 'typing' || kind === 'delete') &&
+        kind === state.lastInputKind &&
+        (now - state.lastInputAt) < FIELD_UNDO_COALESCE_MS &&
+        !clearedBulk &&
+        !typedBoundary;
+
+      if (!canCoalesce) {
+        const sel = state.preEditSelection || state.current || { start: prevVal.length, end: prevVal.length };
+        const last = state.undoStack.length > 0 ? state.undoStack[state.undoStack.length - 1] : null;
+        if (!last || last.value !== prevVal) {
+          state.undoStack.push({ value: prevVal, start: sel.start, end: sel.end });
+          if (state.undoStack.length > FIELD_UNDO_MAX_STEPS) {
+            state.undoStack.shift();
+          }
+        }
+        state.redoStack = [];
+      }
+
+      state.current = nextSnap;
+      state.preEditSelection = null;
+      state.lastInputAt = now;
+      state.lastInputKind = (clearedBulk || typedBoundary) ? 'discrete' : kind;
+    };
+
+    const applySnapshot = (snapshot) => {
+      state.isApplyingHistory = true;
+      try {
+        el.value = snapshot.value;
+        el.focus({ preventScroll: true });
+        if (typeof el.setSelectionRange === 'function') {
+          try {
+            const maxPos = snapshot.value.length;
+            el.setSelectionRange(Math.min(maxPos, snapshot.start), Math.min(maxPos, snapshot.end));
+          } catch (err) {}
+        }
+        state.current = { value: snapshot.value, start: snapshot.start, end: snapshot.end };
+        state.preEditSelection = null;
+        state.lastInputKind = 'discrete';
+        state.lastInputAt = 0;
+        try {
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        } catch (err) {}
+      } finally {
+        state.isApplyingHistory = false;
+      }
+      return true;
+    };
+
+    const doUndo = () => {
+      if (state.undoStack.length === 0) return false;
+      const cur = getTextInputSnapshot(el);
+      const prev = state.undoStack.pop();
+      state.redoStack.push(cur);
+      if (state.redoStack.length > FIELD_UNDO_MAX_STEPS) {
+        state.redoStack.shift();
+      }
+      return applySnapshot(prev);
+    };
+
+    const doRedo = () => {
+      if (state.redoStack.length === 0) return false;
+      const cur = getTextInputSnapshot(el);
+      const next = state.redoStack.pop();
+      state.undoStack.push(cur);
+      if (state.undoStack.length > FIELD_UNDO_MAX_STEPS) {
+        state.undoStack.shift();
+      }
+      return applySnapshot(next);
+    };
+
+    el.addEventListener('compositionstart', () => {
+      state.isComposing = true;
+    });
+    el.addEventListener('compositionend', () => {
+      state.isComposing = false;
+      recordAfterInput({ inputType: 'insertCompositionText', data: '' });
+    });
+    el.addEventListener('beforeinput', (e) => {
+      if (e.inputType === 'historyUndo') {
+        e.preventDefault();
+        doUndo();
+        return;
+      }
+      if (e.inputType === 'historyRedo') {
+        e.preventDefault();
+        doRedo();
+        return;
+      }
+      state.preEditSelection = getTextInputSnapshot(el);
+    });
+    el.addEventListener('keydown', (e) => {
+      if (isUndoShortcutEvent(e)) {
+        e.preventDefault();
+        doUndo();
+        return;
+      }
+      if (isRedoShortcutEvent(e)) {
+        e.preventDefault();
+        doRedo();
+      }
+    });
+    // این شنونده باید پس از هر تبدیل مقدار (مثل تبدیل اعداد فارسی) مقدار نهایی را ثبت کند
+    el.addEventListener('input', (e) => {
+      recordAfterInput(e);
+    });
+  }
+
+  function recordTextInputUndoCheckpoint(el) {
+    if (!el) return;
+    const state = textInputHistory.get(el);
+    if (!state) return;
+    const snap = getTextInputSnapshot(el);
+    const last = state.undoStack.length > 0 ? state.undoStack[state.undoStack.length - 1] : null;
+    if (!last || last.value !== snap.value) {
+      state.undoStack.push(snap);
+      if (state.undoStack.length > FIELD_UNDO_MAX_STEPS) {
+        state.undoStack.shift();
+      }
+    }
+    state.redoStack = [];
+    state.lastInputKind = 'discrete';
+    state.lastInputAt = 0;
+  }
+
+  function syncTextInputUndoCurrent(el) {
+    if (!el) return;
+    const state = textInputHistory.get(el);
+    if (!state) return;
+    state.current = getTextInputSnapshot(el);
+    state.preEditSelection = null;
+  }
 
   function ensureHighlightToolbarElement() {
     if (typeof document === 'undefined') return null;
@@ -961,47 +1337,36 @@
       return false;
     }
 
-    // ذخیره وضعیت قبلی جهت بازگردانی سریع با Ctrl+Z
-    lastHighlightUndoRecord = {
-      el,
-      prevRaw: currentRaw,
+    // ذخیره وضعیت قبلی در تاریخچه Undo اختصاصی فیلد
+    const historyState = ensureHighlightFieldHistory(el);
+    pushHighlightHistoryCheckpoint(el, {
+      raw: currentRaw,
       start: ctx.start,
       end: ctx.end,
-      timestamp: Date.now(),
-    };
+    });
 
     const singleLine = el.getAttribute('data-single-line') === 'true';
-    el.innerHTML = renderEditorHighlightedHtml(result.nextText, { singleLine });
-    el.focus({ preventScroll: true });
-    setEditableSelectionOffsets(el, ctx.end, ctx.end, true);
-    hideHighlightToolbar();
-
-    // ارسال رویداد input جهت همگام‌سازی فوری state، تغییر ارتفاع خودکار، پیش‌نمایش A4 و ذخیره
+    if (historyState) historyState.isApplyingHistory = true;
     try {
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-    } catch (e) {}
+      el.innerHTML = renderEditorHighlightedHtml(result.nextText, { singleLine });
+      el.focus({ preventScroll: true });
+      setEditableSelectionOffsets(el, ctx.end, ctx.end, true);
+      syncHighlightHistoryCurrent(el, { raw: result.nextText, start: ctx.end, end: ctx.end });
+      hideHighlightToolbar();
+
+      // ارسال رویداد input جهت همگام‌سازی فوری state، تغییر ارتفاع خودکار، پیش‌نمایش A4 و ذخیره
+      try {
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      } catch (e) {}
+    } finally {
+      if (historyState) historyState.isApplyingHistory = false;
+    }
 
     return true;
   }
 
   function undoLastHighlightAction(activeEl) {
-    if (!lastHighlightUndoRecord) return false;
-    const rec = lastHighlightUndoRecord;
-    if (!rec.el || rec.el !== activeEl || !document.body.contains(rec.el)) return false;
-    if ((Date.now() - rec.timestamp) > 60000) {
-      lastHighlightUndoRecord = null;
-      return false;
-    }
-
-    lastHighlightUndoRecord = null;
-    const singleLine = rec.el.getAttribute('data-single-line') === 'true';
-    rec.el.innerHTML = renderEditorHighlightedHtml(rec.prevRaw, { singleLine });
-    rec.el.focus({ preventScroll: true });
-    setEditableSelectionOffsets(rec.el, rec.start, rec.end);
-    try {
-      rec.el.dispatchEvent(new Event('input', { bubbles: true }));
-    } catch (e) {}
-    return true;
+    return undoHighlightEditable(activeEl);
   }
 
   function insertPlainOrHighlightedTextAtSelection(el, textToInsert, isHighlightedPayload = false) {
@@ -1039,13 +1404,27 @@
       ...parseHighlightSegments(afterRaw),
     ]);
 
+    const historyState = ensureHighlightFieldHistory(el);
+    if (combinedRaw !== rawCurrent) {
+      pushHighlightHistoryCheckpoint(el, {
+        raw: rawCurrent,
+        start: offsets.start,
+        end: offsets.end,
+      });
+    }
+
     const nextCaretPos = offsets.start + insertVisibleLen;
-    el.innerHTML = renderEditorHighlightedHtml(combinedRaw, { singleLine });
-    setEditableSelectionOffsets(el, nextCaretPos, nextCaretPos);
-    lastHighlightUndoRecord = null;
+    if (historyState) historyState.isApplyingHistory = true;
     try {
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-    } catch (e) {}
+      el.innerHTML = renderEditorHighlightedHtml(combinedRaw, { singleLine });
+      setEditableSelectionOffsets(el, nextCaretPos, nextCaretPos);
+      syncHighlightHistoryCurrent(el, { raw: combinedRaw, start: nextCaretPos, end: nextCaretPos });
+      try {
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      } catch (e) {}
+    } finally {
+      if (historyState) historyState.isApplyingHistory = false;
+    }
   }
 
   function enforceHighlightEditableMaxLength(el) {
@@ -1137,7 +1516,53 @@
       }
     }, true);
 
-    // رویدادهای اختصاصی ویرایشگرهای دارای هایلایت (Paste تمیز، Copy/Cut با حفظ هایلایت، تک‌خطی، Enter، Ctrl+Shift+H، Ctrl+Z)
+    // مقداردهی اولیه تاریخچه Undo/Redo هنگام فوکوس روی فیلدهای هایلایت‌پذیر و مدیریت IME
+    document.addEventListener('focusin', (e) => {
+      const editable = findHighlightEditableForNode(e.target);
+      if (!editable) return;
+      ensureHighlightFieldHistory(editable);
+    }, true);
+
+    document.addEventListener('compositionstart', (e) => {
+      const editable = findHighlightEditableForNode(e.target);
+      if (!editable) return;
+      const state = ensureHighlightFieldHistory(editable);
+      if (state) {
+        state.isComposing = true;
+        state.preEditSelection = getEditableSelectionOffsets(editable);
+      }
+    }, true);
+
+    document.addEventListener('compositionend', (e) => {
+      const editable = findHighlightEditableForNode(e.target);
+      if (!editable) return;
+      const state = ensureHighlightFieldHistory(editable);
+      if (state) {
+        state.isComposing = false;
+        recordHighlightHistoryAfterInput(editable, { inputType: 'insertCompositionText', data: e.data || '' });
+      }
+    }, true);
+
+    document.addEventListener('beforeinput', (e) => {
+      const editable = findHighlightEditableForNode(e.target);
+      if (!editable) return;
+      if (e.inputType === 'historyUndo') {
+        e.preventDefault();
+        undoHighlightEditable(editable);
+        return;
+      }
+      if (e.inputType === 'historyRedo') {
+        e.preventDefault();
+        redoHighlightEditable(editable);
+        return;
+      }
+      const state = ensureHighlightFieldHistory(editable);
+      if (state && !state.isApplyingHistory) {
+        state.preEditSelection = getEditableSelectionOffsets(editable);
+      }
+    }, true);
+
+    // رویدادهای اختصاصی ویرایشگرهای دارای هایلایت (Paste تمیز، Copy/Cut با حفظ هایلایت، تک‌خطی، Enter، Ctrl+Shift+H، Ctrl+Z / Ctrl+Y)
     document.addEventListener('keydown', (e) => {
       const editable = findHighlightEditableForNode(e.target);
       if (!editable) return;
@@ -1151,12 +1576,18 @@
         return;
       }
 
-      // بازگردانی آخرین هایلایت با Ctrl+Z
-      if (isMod && !e.shiftKey && !e.altKey && (e.key === 'z' || e.key === 'Z' || e.code === 'KeyZ')) {
-        if (undoLastHighlightAction(editable)) {
-          e.preventDefault();
-          return;
-        }
+      // بازگردانی (Undo) با Ctrl+Z / Cmd+Z
+      if (isUndoShortcutEvent(e)) {
+        e.preventDefault();
+        undoHighlightEditable(editable);
+        return;
+      }
+
+      // تکرار (Redo) با Ctrl+Shift+Z / Cmd+Shift+Z / Ctrl+Y / Cmd+Y
+      if (isRedoShortcutEvent(e)) {
+        e.preventDefault();
+        redoHighlightEditable(editable);
+        return;
       }
 
       // جلوگیری از Enter در فیلدهای تک‌خطی و درج خط جدید تمیز در فیلدهای چندخطی
@@ -1172,7 +1603,6 @@
 
       // مخفی‌سازی نوار ابزار هنگام تایپ عادی
       if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1) {
-        lastHighlightUndoRecord = null;
         hideHighlightToolbar();
       }
 
@@ -1229,12 +1659,15 @@
       insertPlainOrHighlightedTextAtSelection(editable, plain, false);
     }, true);
 
-    // پاک‌سازی حالت خالی و کنترل حداکثر طول پس از تایپ عادی
+    // پاک‌سازی حالت خالی، کنترل حداکثر طول و ثبت تاریخچه Undo پس از تایپ عادی
     document.addEventListener('input', (e) => {
       const editable = findHighlightEditableForNode(e.target);
       if (!editable) return;
+      const historyState = highlightFieldHistory.get(editable);
+      if (historyState && historyState.isApplyingHistory) return;
       cleanEmptyHighlightEditor(editable);
       enforceHighlightEditableMaxLength(editable);
+      recordHighlightHistoryAfterInput(editable, e);
     }, true);
 
     // پاک‌سازی نهایی هنگام خروج از فیلد
