@@ -1,10 +1,15 @@
   // ==================== اعلان‌های وب‌پوش (PWA Web Push Opt-In Pop-up) ====================
   const STORAGE_KEY_PUSH_PROMPT_STATE_PREFIX = 'forootan_kia_push_prompt_';
+  const STORAGE_KEY_PUSH_SYNC_CACHE_PREFIX = 'forootan_kia_push_sync_';
   const PUSH_PROMPT_SNOOZE_MS = 3 * 24 * 60 * 60 * 1000; // ۳ روز یادآوری مجدد پس از «بعداً»
+  const PUSH_SYNC_REFRESH_MS = 7 * 24 * 60 * 60 * 1000; // همگام‌سازی مجدد اشتراک بدون تغییر هر ۷ روز
 
   let isPushSubscribedLocal = false;
   let isPushBusy = false;
+  let hasPushInitCompleted = false;
+  let pendingPushOnlineSync = false;
   let pushSwMessageListenerBound = false;
+  let pushOnlineListenerBound = false;
   let pushPromptTimer = null;
 
   function isSecurePushContext() {
@@ -104,6 +109,60 @@
     } catch (e) {}
   }
 
+  function getPushSyncCacheKey() {
+    const uid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : '';
+    return uid ? `${STORAGE_KEY_PUSH_SYNC_CACHE_PREFIX}${uid}` : '';
+  }
+
+  function buildPushSubscriptionFingerprint(uid, keys) {
+    if (!uid || !keys) return '';
+    return `${uid}|${keys.endpoint}|${keys.p256dh}|${keys.auth}`;
+  }
+
+  function readPushSyncCache() {
+    const key = getPushSyncCacheKey();
+    if (!key) return null;
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writePushSyncCache(cacheObj) {
+    const key = getPushSyncCacheKey();
+    if (!key) return;
+    try {
+      if (!cacheObj) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(cacheObj));
+    } catch (e) {}
+  }
+
+  function isPushSubscriptionSyncFresh(uid, keys) {
+    const fp = buildPushSubscriptionFingerprint(uid, keys);
+    if (!fp) return false;
+    const cached = readPushSyncCache();
+    if (!cached || typeof cached !== 'object' || cached.fp !== fp) return false;
+    return typeof cached.syncedAt === 'number' && (Date.now() - cached.syncedAt) < PUSH_SYNC_REFRESH_MS;
+  }
+
+  function bindPushOnlineRetryListener() {
+    if (pushOnlineListenerBound) return;
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    pushOnlineListenerBound = true;
+    window.addEventListener('online', () => {
+      if (!pendingPushOnlineSync || isPushBusy) return;
+      if (!currentAuthSession || !currentAuthSession.user) {
+        pendingPushOnlineSync = false;
+        return;
+      }
+      pendingPushOnlineSync = false;
+      initPushNotificationState().catch(() => {});
+    });
+  }
+
   function shouldSuppressPushOptInPopup() {
     const saved = readPushPromptState();
     if (!saved || typeof saved !== 'object') return false;
@@ -165,11 +224,21 @@
     if (error) {
       throw error;
     }
+    writePushSyncCache({
+      fp: buildPushSubscriptionFingerprint(counselorId, keys),
+      syncedAt: Date.now(),
+    });
     return true;
   }
 
-  async function subscribeAndPersistPush(reg) {
+  async function subscribeAndPersistPush(reg, { force = false } = {}) {
     let sub = await reg.pushManager.getSubscription();
+    if (sub && !force && currentAuthSession && currentAuthSession.user) {
+      const existingKeys = extractPushSubscriptionKeys(sub);
+      if (existingKeys && isPushSubscriptionSyncFresh(currentAuthSession.user.id, existingKeys)) {
+        return sub;
+      }
+    }
     if (!sub) {
       sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
@@ -370,18 +439,45 @@
     }, delayMs);
   }
 
+  function canOfferPushInlineEnable() {
+    if (!currentAuthSession || !currentAuthSession.user) return false;
+    if (isPushSubscribedLocal) return false;
+    const support = getPushSupportStatus();
+    if (support.reason === 'ios-install-required') return true;
+    if (!support.supported) return false;
+    if (typeof Notification !== 'undefined') {
+      if (Notification.permission === 'denied') return false;
+      if (Notification.permission === 'granted' && !hasPushInitCompleted) return false;
+    }
+    return true;
+  }
+
+  function refreshPushReminderHintUI() {
+    if (typeof updateTimeframeReminderHint === 'function') {
+      updateTimeframeReminderHint();
+    }
+  }
+
   async function initPushNotificationState() {
     bindPushSwMessageListener();
+    bindPushOnlineRetryListener();
     cancelPendingPushPromptTimer();
+    hasPushInitCompleted = false;
 
     if (!currentAuthSession || !currentAuthSession.user) {
+      pendingPushOnlineSync = false;
       isPushSubscribedLocal = false;
+      hasPushInitCompleted = true;
+      refreshPushReminderHintUI();
       return;
     }
 
     const support = getPushSupportStatus();
     if (!support.supported) {
+      pendingPushOnlineSync = false;
       isPushSubscribedLocal = false;
+      hasPushInitCompleted = true;
+      refreshPushReminderHintUI();
       if (support.reason === 'ios-install-required') {
         schedulePushOptInPopup(1200);
       }
@@ -391,6 +487,7 @@
     try {
       const permission = Notification.permission;
       if (permission === 'denied') {
+        pendingPushOnlineSync = false;
         isPushSubscribedLocal = false;
         return;
       }
@@ -400,21 +497,57 @@
           const reg = await navigator.serviceWorker.getRegistration('./') || await navigator.serviceWorker.getRegistration();
           const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
           isPushSubscribedLocal = Boolean(sub);
+          pendingPushOnlineSync = true;
           return;
         }
         const reg = await getPushServiceWorkerRegistration();
         await subscribeAndPersistPush(reg);
+        pendingPushOnlineSync = false;
         isPushSubscribedLocal = true;
         return;
       }
 
       // permission === 'default': نمایش پاپ‌آپ فعال‌سازی اعلان پس از بارگذاری کامل
       isPushSubscribedLocal = false;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        pendingPushOnlineSync = true;
+        return;
+      }
+      pendingPushOnlineSync = false;
       schedulePushOptInPopup(900);
     } catch (e) {
       console.warn('[Push Init]', e);
       isPushSubscribedLocal = false;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        pendingPushOnlineSync = true;
+      }
+    } finally {
+      hasPushInitCompleted = true;
+      refreshPushReminderHintUI();
     }
+  }
+
+  async function sendPushActivationTest(endpoint) {
+    const sb = initSupabaseClient();
+    if (!sb || !currentAuthSession || !currentAuthSession.user) return false;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+    const { data: sessionRes, error: sessionErr } = await sb.auth.getSession();
+    const token = sessionRes && sessionRes.session && sessionRes.session.access_token;
+    if (sessionErr || !token) return false;
+
+    const payload = { action: 'test' };
+    if (endpoint) payload.endpoint = String(endpoint);
+
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/send-plan-reminders`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_PUBLISHABLE_KEY,
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return res.ok;
   }
 
   async function enablePushNotifications() {
@@ -449,10 +582,15 @@
       }
 
       const reg = await getPushServiceWorkerRegistration();
-      await subscribeAndPersistPush(reg);
+      const sub = await subscribeAndPersistPush(reg, { force: true });
       isPushSubscribedLocal = true;
+      hasPushInitCompleted = true;
+      pendingPushOnlineSync = false;
       writePushPromptState(null);
       showToast('اعلان‌های یادآور پایان برنامه فعال شد (ساعت ۹ صبح و ۱۵ عصر).', 'success');
+      sendPushActivationTest(sub && sub.endpoint).catch((testErr) => {
+        console.warn('[Push Activation Test]', testErr);
+      });
       return true;
     } catch (err) {
       console.warn('[Push Enable]', err);
@@ -461,12 +599,15 @@
       return false;
     } finally {
       isPushBusy = false;
+      refreshPushReminderHintUI();
     }
   }
 
   async function cleanupPushSubscriptionOnLogout() {
+    pendingPushOnlineSync = false;
     cancelPendingPushPromptTimer();
     closePushOptInPopup();
+    writePushSyncCache(null);
     try {
       const reg = (typeof navigator !== 'undefined' && 'serviceWorker' in navigator)
         ? (await navigator.serviceWorker.getRegistration('./') || await navigator.serviceWorker.getRegistration())
@@ -489,6 +630,8 @@
       console.warn('[Push Logout Cleanup]', e);
     } finally {
       isPushSubscribedLocal = false;
+      hasPushInitCompleted = false;
+      refreshPushReminderHintUI();
     }
   }
 

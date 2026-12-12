@@ -62,6 +62,8 @@
     if (editorPanel) editorPanel.innerHTML = '';
     if (typeof isPushSubscribedLocal !== 'undefined') {
       isPushSubscribedLocal = false;
+      if (typeof hasPushInitCompleted !== 'undefined') hasPushInitCompleted = false;
+      if (typeof pendingPushOnlineSync !== 'undefined') pendingPushOnlineSync = false;
       if (typeof closePushOptInPopup === 'function') closePushOptInPopup();
     }
     applyLockedUI();

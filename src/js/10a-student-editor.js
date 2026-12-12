@@ -217,8 +217,12 @@
         })
       : null;
     if (parsed && parsed.label) {
-      hintEl.className = 'mt-1 text-[10.5px] font-semibold text-emerald-700 flex items-center gap-1.5 leading-snug';
-      hintEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true"></span><span>یادآور روز پایانی: ${sanitizeHtml(parsed.label)}</span>`;
+      const showEnableLink = typeof canOfferPushInlineEnable === 'function' && canOfferPushInlineEnable();
+      const enableLinkHtml = showEnableLink
+        ? '<span class="text-emerald-400/90" aria-hidden="true">•</span><button type="button" data-action="enable-push-reminder" class="text-indigo-700 hover:text-indigo-900 underline decoration-indigo-300 hover:decoration-indigo-700 underline-offset-2 font-bold transition cursor-pointer">فعالسازی اعلان</button>'
+        : '';
+      hintEl.className = 'mt-1 text-[10.5px] font-semibold text-emerald-700 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug';
+      hintEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true"></span><span>یادآور روز پایانی: ${sanitizeHtml(parsed.label)}</span>${enableLinkHtml}`;
     } else {
       hintEl.className = 'mt-1 text-[10.5px] font-semibold text-amber-700 flex items-center gap-1.5 leading-snug';
       hintEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true"></span><span>تاریخ پایان برای یادآور تشخیص داده نشد (مثال: ۱۵ آبان تا ۲۰ آبان)</span>';
@@ -248,6 +252,27 @@
     updateDossierNotesCounter();
     updateCounselorPrivateNotesCounter();
     updateTimeframeReminderHint();
+
+    const timeframeHintEl = document.getElementById('dossier-timeframe-reminder-hint');
+    if (timeframeHintEl) {
+      timeframeHintEl.addEventListener('click', async (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('[data-action="enable-push-reminder"]') : null;
+        if (!btn || btn.disabled) return;
+        const support = typeof getPushSupportStatus === 'function' ? getPushSupportStatus() : { supported: false };
+        if (support.reason === 'ios-install-required') {
+          if (typeof showPushOptInPopup === 'function') showPushOptInPopup({ force: true });
+          return;
+        }
+        if (typeof enablePushNotifications !== 'function') return;
+        btn.disabled = true;
+        btn.textContent = 'در حال فعال‌سازی...';
+        const ok = await enablePushNotifications();
+        if (!ok && btn.isConnected) {
+          btn.disabled = false;
+          btn.textContent = 'فعالسازی اعلان';
+        }
+      });
+    }
 
     document.querySelectorAll('.student-field').forEach(input => {
       const tag = input.tagName ? input.tagName.toUpperCase() : '';
