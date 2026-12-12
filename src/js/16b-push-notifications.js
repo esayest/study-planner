@@ -311,7 +311,6 @@
     });
 
     const closeModal = () => {
-      document.removeEventListener('keydown', onKeyDown);
       overlay._closeModal = null;
       overlay.classList.add('opacity-0');
       const card = overlay.querySelector('.push-popup-card');
@@ -329,24 +328,9 @@
       closeModal();
     };
 
-    const onKeyDown = (ev) => {
-      if (!overlay.isConnected) {
-        document.removeEventListener('keydown', onKeyDown);
-        return;
-      }
-      if (ev.key === 'Escape') {
-        ev.preventDefault();
-        snoozeAndClose();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-
     overlay.querySelector('#btn-push-optin-close')?.addEventListener('click', snoozeAndClose);
     overlay.querySelector('#btn-push-optin-later')?.addEventListener('click', snoozeAndClose);
     overlay.querySelector('#btn-push-optin-never')?.addEventListener('click', neverAndClose);
-    overlay.addEventListener('click', (ev) => {
-      if (ev.target === overlay) snoozeAndClose();
-    });
 
     const enableBtn = overlay.querySelector('#btn-push-optin-enable');
     enableBtn?.addEventListener('click', async () => {
