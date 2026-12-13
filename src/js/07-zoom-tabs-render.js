@@ -468,6 +468,10 @@
         panel.innerHTML = renderCoverEditorHtml();
     }
 
+    panel.querySelectorAll('input[type="text"], input[type="tel"], textarea').forEach(attachTextInputUndoHistory);
+    lastMobileUndoField = null;
+    updateMobileUndoButton();
+
     // بازگردانی بی‌درنگ موقعیت اسکرول‌ها پس از درج HTML جدید
     if (shouldPreserve) {
       scrollTarget.scrollTop = prevPanelScrollTop;

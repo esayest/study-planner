@@ -640,6 +640,7 @@
 
     const action = lastPastedUndoAction;
     lastPastedUndoAction = null;
+    lastMobileUndoField = null;
     const touchedDays = new Set();
     let lastRestoredInput = null;
 
@@ -782,6 +783,7 @@
   }
 
   function updateClipboardBar() {
+    updateMobileUndoButton();
     const container = document.getElementById('planner-clipboard-bar-container');
     if (!container) return;
     container.innerHTML = renderPlannerClipboardBarHtml();

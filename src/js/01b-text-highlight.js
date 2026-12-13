@@ -718,6 +718,7 @@
     state.redoStack = [];
     state.lastInputKind = 'discrete';
     state.lastInputAt = 0;
+    updateMobileUndoButton(el);
   }
 
   function syncHighlightHistoryCurrent(el, snapshot) {
@@ -791,14 +792,16 @@
     state.lastInputKind = (clearedBulk || typedBoundary) ? 'discrete' : kind;
   }
 
-  function applyHighlightHistorySnapshot(el, state, snapshot) {
+  function applyHighlightHistorySnapshot(el, state, snapshot, { focus = true } = {}) {
     if (!el || !state || !snapshot) return false;
     const singleLine = el.getAttribute('data-single-line') === 'true';
     state.isApplyingHistory = true;
     try {
       el.innerHTML = renderEditorHighlightedHtml(snapshot.raw, { singleLine });
-      el.focus({ preventScroll: true });
-      setEditableSelectionOffsets(el, snapshot.start, snapshot.end);
+      if (focus) {
+        el.focus({ preventScroll: true });
+        setEditableSelectionOffsets(el, snapshot.start, snapshot.end);
+      }
       state.current = { raw: snapshot.raw, start: snapshot.start, end: snapshot.end };
       state.preEditSelection = null;
       state.lastInputKind = 'discrete';
@@ -813,7 +816,7 @@
     return true;
   }
 
-  function undoHighlightEditable(el) {
+  function undoHighlightEditable(el, options = {}) {
     if (!isHighlightEditableElement(el)) return false;
     const state = ensureHighlightFieldHistory(el);
     if (!state || state.undoStack.length === 0) return false;
@@ -829,7 +832,7 @@
     if (state.redoStack.length > FIELD_UNDO_MAX_STEPS) {
       state.redoStack.shift();
     }
-    return applyHighlightHistorySnapshot(el, state, prev);
+    return applyHighlightHistorySnapshot(el, state, prev, options);
   }
 
   function redoHighlightEditable(el) {
@@ -920,12 +923,12 @@
       state.lastInputKind = (clearedBulk || typedBoundary) ? 'discrete' : kind;
     };
 
-    const applySnapshot = (snapshot) => {
+    const applySnapshot = (snapshot, { focus = true } = {}) => {
       state.isApplyingHistory = true;
       try {
         el.value = snapshot.value;
-        el.focus({ preventScroll: true });
-        if (typeof el.setSelectionRange === 'function') {
+        if (focus) el.focus({ preventScroll: true });
+        if (focus && typeof el.setSelectionRange === 'function') {
           try {
             const maxPos = snapshot.value.length;
             el.setSelectionRange(Math.min(maxPos, snapshot.start), Math.min(maxPos, snapshot.end));
@@ -944,7 +947,7 @@
       return true;
     };
 
-    const doUndo = () => {
+    const doUndo = (options = {}) => {
       if (state.undoStack.length === 0) return false;
       const cur = getTextInputSnapshot(el);
       const prev = state.undoStack.pop();
@@ -952,7 +955,7 @@
       if (state.redoStack.length > FIELD_UNDO_MAX_STEPS) {
         state.redoStack.shift();
       }
-      return applySnapshot(prev);
+      return applySnapshot(prev, options);
     };
 
     const doRedo = () => {
@@ -965,6 +968,7 @@
       }
       return applySnapshot(next);
     };
+    state.undo = doUndo;
 
     el.addEventListener('compositionstart', () => {
       state.isComposing = true;
@@ -1018,6 +1022,7 @@
     state.redoStack = [];
     state.lastInputKind = 'discrete';
     state.lastInputAt = 0;
+    updateMobileUndoButton(el);
   }
 
   function syncTextInputUndoCurrent(el) {

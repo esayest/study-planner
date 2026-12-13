@@ -472,9 +472,8 @@ body {
   #header-secondary-actions {
     display: none !important;
   }
-  /* هنگام باز شدن کیبورد مجازی، هدر تیره برنامه و سوییچر شناور پایین فضای فرم را نگیرند */
-  body.keyboard-open #app-header,
-  body.keyboard-open #mobile-view-toggle-bar {
+  /* هنگام باز شدن کیبورد مجازی، هدر تیره برنامه فضای فرم را نگیرد */
+  body.keyboard-open #app-header {
     display: none !important;
   }
   body.keyboard-open #main-app-container {
@@ -547,6 +546,22 @@ body {
     padding-left: max(0.75rem, env(safe-area-inset-left, 0.75rem)) !important;
     padding-right: max(0.75rem, env(safe-area-inset-right, 0.75rem)) !important;
     pointer-events: none !important;
+  }
+  /* هنگام تایپ فقط دکمه بازگردانی بالای گوشه چپ کیبورد باقی بماند */
+  body.keyboard-open #mobile-view-toggle-bar {
+    top: calc(var(--app-height, 100dvh) + var(--app-offset-top, 0px) - 4.25rem) !important;
+    bottom: auto !important;
+    left: max(0.75rem, env(safe-area-inset-left, 0.75rem)) !important;
+    right: auto !important;
+    padding: 0 !important;
+  }
+  body.keyboard-open #mobile-view-toggle-bar > div > :not(#btn-mobile-undo) {
+    display: none !important;
+  }
+  body.keyboard-open #btn-mobile-undo {
+    width: 2.75rem;
+    height: 2.75rem;
+    touch-action: manipulation;
   }
   body.mobile-view-preview #mobile-view-toggle-bar {
     display: none !important;

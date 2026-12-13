@@ -56,6 +56,7 @@
   let lastSelectedCoord = null;
   let partClipboard = null;
   let lastActivePlannerInput = null;
+  let lastMobileUndoField = null;
   let lastActiveInputInfo = {
     row: null,
     day: null,
@@ -75,6 +76,42 @@
         field: field
       };
     }
+  }
+
+  function getMobileUndoAction() {
+    if (typeof document === 'undefined' || document.body?.classList.contains('auth-locked') || isCopyMode || isMultiSelectMode) return null;
+    if (activeTab === 'planner' && lastPastedUndoAction?.cells?.length > 0) {
+      return { type: 'paste' };
+    }
+    const field = lastMobileUndoField;
+    const panel = document.getElementById('editor-content-panel');
+    if (!field || !panel?.contains(field) || field.disabled || field.readOnly) return null;
+    const history = isHighlightEditableElement(field) ? highlightFieldHistory.get(field) : textInputHistory.get(field);
+    if (!history || history.isComposing || history.undoStack.length === 0) return null;
+    return { type: 'field', field };
+  }
+
+  function updateMobileUndoButton(field = null) {
+    if (typeof document === 'undefined') return;
+    if (field && document.getElementById('editor-content-panel')?.contains(field)) {
+      lastMobileUndoField = field;
+    }
+    const button = document.getElementById('btn-mobile-undo');
+    if (button) button.disabled = !getMobileUndoAction();
+  }
+
+  function handleMobileUndo() {
+    const action = getMobileUndoAction();
+    if (!action) return;
+    const options = { focus: document.activeElement === action.field };
+    if (action.type === 'paste') {
+      undoPastedContent();
+    } else if (isHighlightEditableElement(action.field)) {
+      undoHighlightEditable(action.field, options);
+    } else {
+      textInputHistory.get(action.field).undo(options);
+    }
+    updateMobileUndoButton();
   }
 
   function getAutoFitZoom() {
@@ -649,6 +686,20 @@
     document.getElementById('mobile-tab-editor')?.addEventListener('click', () => setMobileView('editor'));
     document.getElementById('mobile-tab-preview')?.addEventListener('click', () => setMobileView('preview'));
     document.getElementById('btn-preview-back-editor')?.addEventListener('click', () => setMobileView('editor'));
+    const mobileUndoButton = document.getElementById('btn-mobile-undo');
+    const preserveKeyboardFocus = (e) => {
+      if (document.body?.classList.contains('keyboard-open')) e.preventDefault();
+    };
+    mobileUndoButton?.addEventListener('pointerdown', preserveKeyboardFocus);
+    mobileUndoButton?.addEventListener('mousedown', preserveKeyboardFocus);
+    mobileUndoButton?.addEventListener('click', handleMobileUndo);
+    document.addEventListener('input', (e) => {
+      if (isHighlightEditableElement(e.target) || textInputHistory.has(e.target)) {
+        updateMobileUndoButton(e.target);
+      }
+    });
+    document.addEventListener('compositionstart', () => updateMobileUndoButton());
+    document.addEventListener('compositionend', () => updateMobileUndoButton());
 
     // منوی سه‌نقطه ابزارهای بیشتر در موبایل و دکمه برنامه جدید موبایل
     document.getElementById('btn-mobile-new-plan')?.addEventListener('click', () => {
