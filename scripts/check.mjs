@@ -160,7 +160,7 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
         getMobileUndoAction, handleMobileUndo, recordHighlightHistoryAfterInput,
         recordTextInputUndoCheckpoint, syncTextInputUndoCurrent,
         applyHighlightFromCurrentSelection, renderPlannerClipboardBarHtml,
-        updateMobileCopyControls,
+        updateMobileCopyControls, bindPlannerEditorEvents,
         getTextHistory: el => textInputHistory.get(el),
         getHighlightHistory: el => highlightFieldHistory.get(el),
         setHighlightSelection: (el, start, end) => { highlightToolbarContext = { el, start, end }; },
@@ -549,6 +549,100 @@ const runtimeTests = [
     assert.equal(button.disabled, true);
     app.cancelPendingSave();
   }],
+  ['mobile Undo restores a cleared planner part together, including highlights and earlier edits', (html) => {
+    const { app, undo, button, makeField, edit, sandbox, fieldSelectors } = createUndoTestContext(html);
+    const state = app.getInitialState();
+    state.planner.blocks[0].sat = { topic: 'Unchanged topic', tests: 'Unchanged tests' };
+    state.planner.blocks[0].sun = { topic: 'Original topic', tests: 'Original tests' };
+    app.setState(state);
+    undo.setActiveTab('planner');
+    const topic = makeField({ value: 'Original topic', highlight: true });
+    const tests = makeField({ value: 'Original tests', highlight: true });
+    for (const [field, name] of [[topic, 'topic'], [tests, 'tests']]) {
+      field.setAttribute('data-row', '0');
+      field.setAttribute('data-day', 'sun');
+      field.setAttribute('data-field', name);
+      fieldSelectors.set(`.planner-input-${name}[data-row="0"][data-day="sun"]`, field);
+    }
+    sandbox.requestAnimationFrame = noop;
+    sandbox.document.querySelectorAll = selector => {
+      if (selector === '.planner-input-topic') return [topic];
+      if (selector === '.planner-input-tests') return [tests];
+      return [];
+    };
+    undo.bindPlannerEditorEvents();
+    edit(topic, '<mark class="marker-hl">Updated topic</mark>', 'insertFromPaste');
+    edit(tests, '<mark class="marker-hl">Updated tests</mark>', 'insertFromPaste');
+    tests.focus();
+    app.clearSinglePart('sun', 0);
+    assert.equal(app.getState().planner.blocks[0].sun.topic, '');
+    assert.equal(app.getState().planner.blocks[0].sun.tests, '');
+    assert.equal(undo.getEditableFieldValue(topic), '');
+    assert.equal(undo.getEditableFieldValue(tests), '');
+    assert.equal(button.disabled, false);
+    assert.equal(undo.getMobileUndoAction().type, 'clear');
+    assert.equal(app.getLastPastedUndoAction(), null);
+    app.clearSinglePart('sun', 0);
+    assert.equal(undo.getMobileUndoAction().type, 'clear', 'Clearing an empty part must keep the previous Undo');
+    button.dispatchEvent(new Event('click'));
+    assert.equal(app.getState().planner.blocks[0].sun.topic, '[[hl]]Updated topic[[/hl]]');
+    assert.equal(app.getState().planner.blocks[0].sun.tests, '[[hl]]Updated tests[[/hl]]');
+    assert.equal(undo.getEditableFieldValue(topic), '[[hl]]Updated topic[[/hl]]');
+    assert.equal(undo.getEditableFieldValue(tests), '[[hl]]Updated tests[[/hl]]');
+    assert.equal(app.getState().planner.blocks[0].sat.topic, 'Unchanged topic');
+    assert.equal(app.getState().planner.blocks[0].sat.tests, 'Unchanged tests');
+    assert.equal(app.getLastPlannerUndoAction(), null);
+    assert.equal(sandbox.document.activeElement, tests);
+    button.dispatchEvent(new Event('click'));
+    assert.equal(app.getState().planner.blocks[0].sun.tests, 'Original tests');
+    button.dispatchEvent(new Event('click'));
+    assert.equal(app.getState().planner.blocks[0].sun.topic, 'Original topic');
+    assert.equal(button.disabled, true);
+    app.clearSinglePart('sun', 0);
+    edit(topic, 'New content after clear');
+    assert.equal(app.getLastPlannerUndoAction(), null, 'A later edit must invalidate the grouped restore');
+    app.cancelPendingSave();
+  }],
+  ['desktop planner clear uses the existing Undo bar and dismisses without restoring', (html) => {
+    const { app, undo, sandbox, ensureElement } = createUndoTestContext(html);
+    sandbox.innerWidth = 1280;
+    sandbox.requestAnimationFrame = noop;
+    const container = ensureElement('planner-clipboard-bar-container');
+    const buttons = new Map();
+    Object.defineProperty(container, 'innerHTML', {
+      get: () => container.markup || '',
+      set: markup => {
+        container.markup = markup;
+        buttons.clear();
+        for (const match of markup.matchAll(/<button\b[^>]*\bid="([^"]+)"/g)) {
+          buttons.set('#' + match[1], createFakeElement(match[1]));
+        }
+      },
+    });
+    container.querySelector = selector => buttons.get(selector) || null;
+    const state = app.getInitialState();
+    state.planner.blocks[0].sat = { topic: '[[hl]]Topic[[/hl]]', tests: 'Tests' };
+    state.planner.blocks[1].sun = { topic: '', tests: 'Tests only' };
+    app.setState(state);
+    undo.setActiveTab('planner');
+    app.clearSinglePart('sat', 0);
+    assert.match(container.innerHTML, /hidden lg:flex/);
+    assert.match(container.innerHTML, /۱ پارت پاک‌سازی شد/);
+    assert.match(container.innerHTML, /بازگردانی محتوای پاک‌شده/);
+    buttons.get('#btn-clipboard-undo').dispatchEvent(new Event('click', { cancelable: true }));
+    assert.equal(app.getState().planner.blocks[0].sat.topic, '[[hl]]Topic[[/hl]]');
+    assert.equal(app.getState().planner.blocks[0].sat.tests, 'Tests');
+    assert.equal(container.innerHTML, '');
+    app.clearSinglePart('sun', 1);
+    buttons.get('#btn-dismiss-undo-bar').dispatchEvent(new Event('click', { cancelable: true }));
+    assert.equal(app.getState().planner.blocks[1].sun.tests, '');
+    assert.equal(container.innerHTML, '');
+    assert.equal(app.getLastPlannerUndoAction(), null);
+    app.clearSinglePart('sat', 0);
+    app.setState(app.getInitialState());
+    assert.equal(app.getLastPlannerUndoAction(), null, 'Opening another plan must clear the undo action');
+    app.cancelPendingSave();
+  }],
   ['mobile copy controls track selections, cancel and preserve desktop bars', (html) => {
     const { app, undo, sandbox, ensureElement } = createUndoTestContext(html);
     const bar = ensureElement('mobile-view-toggle-bar');
@@ -578,7 +672,7 @@ const runtimeTests = [
     sandbox.document.body.classList.add('keyboard-open');
     const pointer = new Event('pointerdown', { cancelable: true });
     cancelButton.dispatchEvent(pointer);
-    assert.equal(pointer.defaultPrevented, true);
+    assert.equal(pointer.defaultPrevented, false);
     cancelButton.dispatchEvent(new Event('click'));
     assert.equal(app.isCopyMode(), false);
     assert.equal(app.getSelectedParts().length, 0);

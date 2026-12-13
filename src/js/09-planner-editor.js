@@ -638,7 +638,7 @@
         input.addEventListener('click', (e) => registerActiveInput(e.target));
         input.addEventListener('pointerdown', (e) => registerActiveInput(e.target));
         input.addEventListener('input', (e) => {
-          clearPastedUndoAction();
+          clearPlannerUndoAction();
           registerActiveInput(e.target);
           autoResizePlannerInput(e.target);
           const row = parseInt(e.target.getAttribute('data-row'), 10);

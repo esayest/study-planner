@@ -16,7 +16,7 @@
 - `src/template.html` — HTML shell, `<head>`, Tailwind config, modals, and `/* @INJECT_STYLES */` / `/* @INJECT_APP_SCRIPT */` markers
 - `src/styles/01-fonts-typography.css` — `@font-face` (Dana & Peyda) and typography weight adjustments
 - `src/styles/02-a4-preview.css` — `.a4-page` (297mm×210mm) and 4-page print preview styling
-- `src/styles/03-editor-mobile.css` — Report editor tables, CSS equal-height editor row stretching, responsive mobile/tablet UI, compact mobile Undo/copy controls and keyboard positioning
+- `src/styles/03-editor-mobile.css` — Report editor tables, CSS equal-height editor row stretching, responsive mobile/tablet UI, compact mobile Undo/copy controls; only Undo floats above the keyboard, while copy controls stay in the bottom bar
 - `src/styles/04-print-auth.css` — `@page` / `@media print` A4 rules and login overlay light/dark themes
 - `src/styles/05-highlight-marker.css` — Theme-synced text highlight marker styling, `.hl-editable` fields, and floating marker toolbar
 - `src/js/01-viewport-utils.js` — Mobile viewport/keyboard height, `APP_VERSION`, Persian digits, Jalali dates, `sanitizeHtml`, `showToast`, input limits
@@ -29,10 +29,10 @@
 - `src/js/03b-sample-state.js` — Sample Persian plan payload (`getSampleState`)
 - `src/js/04-storage-tracking.js` — Active student tracking (`activeStudentId`, `activeStudentUpdatedAt`), `localStorage`, debounced save, dirty-flag persistence caching, conditional `flushPendingSave`, keepalive sync
 - `src/js/05-validation-mutations.js` — `validateState`, planner row/day/nightRoutine mutations, books & video classes mutations
-- `src/js/06-app-init-events.js` — `normalizeState`, PC fullscreen & mobile view, focused-field and earlier-field mobile Undo routing, `initApp`, `bindGlobalEvents` (`Ctrl+S`, `Ctrl+P`, `Ctrl+Z`, cross-tab sync)
+- `src/js/06-app-init-events.js` — `normalizeState`, PC fullscreen & mobile view, mobile Undo routing for whole-part clears, focused/earlier fields and planner pastes, `initApp`, `bindGlobalEvents` (`Ctrl+S`, `Ctrl+P`, `Ctrl+Z`, cross-tab sync)
 - `src/js/07-zoom-tabs-render.js` — Zoom & pinch-to-zoom, tab switching, `renderAll`, `renderEditorPanel`
 - `src/js/08a-cover-editor.js` — Page 1 Cover editor (`renderCoverEditorHtml`, quote controls, `bindCoverEditorEvents`)
-- `src/js/08b-planner-clipboard.js` — Page 2 clipboard, multi-select, paste undo, mobile bottom-bar selection count/cancel (`updateMobileCopyControls`), desktop table-top clipboard bars, holiday toggle, clear actions
+- `src/js/08b-planner-clipboard.js` — Page 2 clipboard, multi-select, shared paste/single-part-clear Undo (`lastPlannerUndoAction`, `undoPlannerAction`, `clearPlannerUndoAction`), mobile bottom-bar selection count/cancel (`updateMobileCopyControls`), desktop table-top clipboard/Undo bars, holiday toggle, clear actions
 - `src/js/09-planner-editor.js` — Page 2 Weekly Planner editor, spreadsheet keyboard nav (`Tab`, RTL arrows, `Ctrl+Enter`), `showConfirmModal`
 - `src/js/10a-student-editor.js` — Page 3 Student Dossier editor (`extraNotes`, `counselorPrivateNotes`, counters, `STUDENT_FIELD_EFFECTS`)
 - `src/js/10b-report-editor.js` — Page 4 Progress Matrix, Farhangian toggle, Video Classes & General Books editor
@@ -63,6 +63,7 @@
   - `POST /functions/v1/send-plan-reminders` — Web Push reminder dispatcher on Supabase (invoked automatically by Supabase `pg_cron` + `pg_net` at 09:00 & 15:00 `Asia/Tehran` via `private.trigger_plan_reminders`, with optional manual trigger in `.github/workflows/plan-reminders.yml` and authenticated `{ action: 'test' }` self-test).
 
 ## Conventions & Version Bumps
+- **Planner Undo**: Paste and single-part clear share one pending action. Clearing a part restores both `topic` and `tests`, including highlight markup, in one step through the desktop Undo bar or existing mobile Undo button. A pending clear takes priority over mobile field history; restoring it consumes duplicate field checkpoints so earlier edits remain reachable. Further planner input, dismissing the bar, or resetting the planner clears the pending action. Clearing an already empty part preserves the pending action. `undoPastedContent` / `getLastPastedUndoAction` remain paste-only compatibility exports; `undoPlannerAction` / `getLastPlannerUndoAction` cover both actions.
 - RTL Persian (`dir="rtl"`, `lang="fa"`), zero external CDN dependencies, offline-first PWA (`sw.js`, `manifest.json`).
 - All `src/js/*.js` files are concatenated inside one IIFE in numeric order, while remaining individually syntax-checkable via `node --check`.
 - **Version bumps**: NEVER manually read or edit the 7 versioned files — run `npm run bump -- <X.Y.Z|patch|minor|major> --build` instead (handles `package.json`, `package-lock.json`, `sw.js`, `src/template.html`, `src/js/01-viewport-utils.js`, `README.md`, and `AUTHOR.md`, then runs standalone build & check).

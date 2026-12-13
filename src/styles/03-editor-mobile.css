@@ -633,15 +633,15 @@ body {
     line-height: 1.5;
     white-space: nowrap;
   }
-  /* هنگام نمایش کیبورد، بازگردانی یا لغو کپی بالای گوشه چپ کیبورد باقی بماند */
-  body.keyboard-open #mobile-view-toggle-bar {
+  /* هنگام نمایش کیبورد، بازگردانی بالای گوشه چپ کیبورد باقی بماند */
+  body.keyboard-open #mobile-view-toggle-bar:not([data-copy-mode="true"]) {
     top: calc(var(--app-height, 100dvh) + var(--app-offset-top, 0px) - 4.25rem) !important;
     bottom: auto !important;
     left: max(0.75rem, env(safe-area-inset-left, 0.75rem)) !important;
     right: auto !important;
     padding: 0 !important;
   }
-  body.keyboard-open #mobile-view-toggle-bar > div {
+  body.keyboard-open #mobile-view-toggle-bar:not([data-copy-mode="true"]) > div {
     border-radius: 18px;
   }
   #mobile-view-toggle-bar[data-copy-mode="true"] > div > :not(#mobile-copy-controls) {
@@ -653,15 +653,7 @@ body {
   body.keyboard-open #mobile-view-toggle-bar:not([data-copy-mode="true"]) > div > :not(#btn-mobile-undo) {
     display: none !important;
   }
-  body.keyboard-open #mobile-copy-selected-count {
-    display: none !important;
-  }
-  body.keyboard-open #mobile-copy-controls {
-    gap: 0;
-    padding: 0;
-  }
-  body.keyboard-open #btn-mobile-undo,
-  body.keyboard-open #btn-mobile-cancel-copy {
+  body.keyboard-open #btn-mobile-undo {
     width: 2.75rem;
     height: 2.75rem;
     border-radius: 13px;

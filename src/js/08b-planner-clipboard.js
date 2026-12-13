@@ -73,7 +73,7 @@
     enterCopyMode();
     selectedParts.clear();
     const initKey = makePartKey(dayKey, partIdx);
-    lastPastedUndoAction = null;
+    lastPlannerUndoAction = null;
     selectedParts.add(initKey);
 
     const orderedDays = getOrderedDays(appState.planner.startDay, appState.planner.dayCount);
@@ -100,7 +100,7 @@
     }
     if (selectedParts.size === 0) return [];
     enterCopyMode();
-    lastPastedUndoAction = null;
+    lastPlannerUndoAction = null;
     if (typeof document !== 'undefined') {
       updatePlannerInteractionModeVisuals();
     }
@@ -190,13 +190,14 @@
     });
 
     if (pastedCount > 0) {
-      lastPastedUndoAction = {
+      lastPlannerUndoAction = {
+        type: 'paste',
         cells: previousCells,
         pastedCount: pastedCount,
         timestamp: Date.now()
       };
     } else {
-      lastPastedUndoAction = null;
+      lastPlannerUndoAction = null;
     }
 
     // ریست کردن فرآیند کپی پس از جای‌گذاری و حفظ امکان بازگردانی محتوا
@@ -622,30 +623,30 @@
     });
   }
 
-  let lastPastedUndoAction = null;
+  let lastPlannerUndoAction = null;
 
-  function clearPastedUndoAction(updateBar = true) {
-    if (!lastPastedUndoAction) return;
-    lastPastedUndoAction = null;
+  function clearPlannerUndoAction(updateBar = true) {
+    if (!lastPlannerUndoAction) return;
+    lastPlannerUndoAction = null;
     if (updateBar && typeof document !== 'undefined') {
       updateClipboardBar();
     }
   }
 
-  function undoPastedContent() {
-    if (!lastPastedUndoAction || !Array.isArray(lastPastedUndoAction.cells) || lastPastedUndoAction.cells.length === 0) {
-      showToast('عملیات جای‌گذاری اخیری برای بازگردانی وجود ندارد.', 'info');
+  function undoPlannerAction() {
+    if (!lastPlannerUndoAction || !Array.isArray(lastPlannerUndoAction.cells) || lastPlannerUndoAction.cells.length === 0) {
+      showToast('عملیات اخیری برای بازگردانی وجود ندارد.', 'info');
       return false;
     }
 
-    const action = lastPastedUndoAction;
-    lastPastedUndoAction = null;
+    const action = lastPlannerUndoAction;
+    lastPlannerUndoAction = null;
     const touchedDays = new Set();
     let lastRestoredInput = null;
     const restoreInput = (input, value) => {
       if (!input) return;
       setEditableFieldValue(input, value);
-      // The whole paste has already restored this checkpoint; the next Undo should reach an earlier edit.
+      // Restoring the whole part consumes this checkpoint; the next Undo should reach an earlier edit.
       const history = highlightFieldHistory.get(input);
       while (history?.undoStack.length && history.undoStack[history.undoStack.length - 1].raw === value) {
         history.undoStack.pop();
@@ -691,6 +692,14 @@
     return true;
   }
 
+  function undoPastedContent() {
+    if (lastPlannerUndoAction?.type !== 'paste') {
+      showToast('عملیات جای‌گذاری اخیری برای بازگردانی وجود ندارد.', 'info');
+      return false;
+    }
+    return undoPlannerAction();
+  }
+
   function bindClipboardBarEvents() {
     const bar = document.getElementById('planner-clipboard-bar-container');
     if (!bar) return;
@@ -707,7 +716,7 @@
       btnUndo.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        undoPastedContent();
+        undoPlannerAction();
       });
     }
     const btnDismiss = bar.querySelector('#btn-dismiss-undo-bar');
@@ -715,8 +724,7 @@
       btnDismiss.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        lastPastedUndoAction = null;
-        updateClipboardBar();
+        clearPlannerUndoAction();
       });
     }
   }
@@ -747,14 +755,19 @@
       `;
     }
 
-    // ۲. پس از پایان فرآیند کپی و جای‌گذاری: نوار فشرده و استاندارد بازگردانی محتوای کپی‌شده (Undo)
-    if (!isCopyMode && lastPastedUndoAction && Array.isArray(lastPastedUndoAction.cells) && lastPastedUndoAction.cells.length > 0) {
-      const count = lastPastedUndoAction.pastedCount || lastPastedUndoAction.cells.length;
+    // ۲. نوار بازگردانی محتوای جای‌گذاری‌شده یا پاک‌شده (Undo)
+    if (!isCopyMode && lastPlannerUndoAction?.cells?.length > 0) {
+      const isClear = lastPlannerUndoAction.type === 'clear';
+      const count = lastPlannerUndoAction.pastedCount || lastPlannerUndoAction.cells.length;
+      const message = isClear
+        ? `✓ ${toPersianDigits(count)} پارت پاک‌سازی شد.`
+        : `✓ ${toPersianDigits(count)} پارت با موفقیت جای‌گذاری شد.`;
+      const undoTitle = isClear ? 'بازگردانی محتوای پاک‌شده (Undo / Ctrl+Z)' : 'بازگردانی محتوای کپی‌شده (Undo / Ctrl+Z)';
       return `
         <div id="planner-clipboard-bar" class="w-full bg-emerald-50/90 border border-emerald-200/90 text-emerald-950 px-2.5 sm:px-3 py-1.5 rounded-xl shadow-2xs hidden lg:flex items-center justify-between gap-1.5 sm:gap-3 animate-fade-in mb-2 select-none" dir="rtl">
           <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-600 animate-pulse shrink-0"></span>
-            <span class="text-[10px] sm:text-xs font-bold text-emerald-950 whitespace-nowrap">✓ ${toPersianDigits(count)} پارت با موفقیت جای‌گذاری شد.</span>
+            <span class="text-[10px] sm:text-xs font-bold text-emerald-950 whitespace-nowrap">${message}</span>
           </div>
 
           <div class="flex items-center gap-1 sm:gap-1.5 shrink-0" dir="ltr">
@@ -771,7 +784,7 @@
               type="button" 
               id="btn-clipboard-undo" 
               class="h-6 px-2 sm:px-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold inline-flex items-center gap-1 sm:gap-1.5 shadow-2xs transition active:scale-95 cursor-pointer" 
-              title="بازگردانی محتوای کپی‌شده (Undo / Ctrl+Z)"
+              title="${undoTitle}"
             >
               <svg class="w-3.5 h-3.5 text-slate-950 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 10h10a5 5 0 015 5v2m-15-7l4-4m-4 4l4 4"></path></svg>
               <span class="text-[10px] sm:text-[11px] whitespace-nowrap">بازگردانی (Undo)</span>
@@ -800,11 +813,6 @@
         </button>
       `;
       const cancelButton = controls.querySelector('#btn-mobile-cancel-copy');
-      const preserveKeyboardFocus = (e) => {
-        if (document.body?.classList.contains('keyboard-open')) e.preventDefault();
-      };
-      cancelButton.addEventListener('pointerdown', preserveKeyboardFocus);
-      cancelButton.addEventListener('mousedown', preserveKeyboardFocus);
       cancelButton.addEventListener('click', () => resetPlannerCopying());
       actions.appendChild(controls);
     }
@@ -829,10 +837,9 @@
       return;
     }
     const current = appState.planner.blocks[r][dayKey] || {};
-    const hadContent = Boolean((current.topic && current.topic.trim()) || (current.tests && current.tests.trim()));
+    if (!current.topic && !current.tests) return;
 
     appState.planner.blocks[r][dayKey] = { topic: '', tests: '' };
-    clearPastedUndoAction(true);
 
     if (cachedMeasuredHeights[appState.planner.rowCount]) {
       delete cachedMeasuredHeights[appState.planner.rowCount][dayKey];
@@ -843,6 +850,12 @@
     const testsInp = document.querySelector(`.planner-input-tests[data-row="${r}"][data-day="${dayKey}"]`);
     if (topicInp) { setEditableFieldValue(topicInp, '', { recordUndo: true }); autoResizePlannerInput(topicInp); }
     if (testsInp) { setEditableFieldValue(testsInp, '', { recordUndo: true }); autoResizePlannerInput(testsInp); }
+    lastPlannerUndoAction = {
+      type: 'clear',
+      cells: [{ destRow: r, destDayKey: dayKey, prevTopic: current.topic || '', prevTests: current.tests || '' }],
+      timestamp: Date.now()
+    };
+    updateClipboardBar();
     syncPlannerDayRowHeights();
 
     patchPreviewPage('planner');
@@ -888,7 +901,7 @@
         document.querySelectorAll('.planner-input-topic[data-day="' + dayKey + '"]').forEach(inp => { setEditableFieldValue(inp, ''); autoResizePlannerInput(inp); });
         document.querySelectorAll('.planner-input-tests[data-day="' + dayKey + '"]').forEach(inp => { setEditableFieldValue(inp, ''); autoResizePlannerInput(inp); });
         syncPlannerDayRowHeights();
-        clearPastedUndoAction(false);
+        clearPlannerUndoAction(false);
         updateClipboardBar();
         patchPreviewPage('planner');
         debouncedSaveToLocalStorage(appState);
@@ -997,7 +1010,7 @@
         document.querySelectorAll('.planner-input-topic[data-row="' + partIdx + '"]').forEach(inp => { setEditableFieldValue(inp, ''); autoResizePlannerInput(inp); });
         document.querySelectorAll('.planner-input-tests[data-row="' + partIdx + '"]').forEach(inp => { setEditableFieldValue(inp, ''); autoResizePlannerInput(inp); });
         syncPlannerDayRowHeights();
-        clearPastedUndoAction(false);
+        clearPlannerUndoAction(false);
         updateClipboardBar();
         patchPreviewPage('planner');
         debouncedSaveToLocalStorage(appState);
@@ -1012,7 +1025,7 @@
     lastSelectedCoord = null;
     partClipboard = null;
     if (!keepUndo) {
-      lastPastedUndoAction = null;
+      lastPlannerUndoAction = null;
     }
     if (typeof document !== 'undefined') {
       updatePlannerInteractionModeVisuals();

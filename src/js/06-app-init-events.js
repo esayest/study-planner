@@ -89,13 +89,16 @@
 
   function getMobileUndoAction() {
     if (typeof document === 'undefined' || document.body?.classList.contains('auth-locked') || isCopyMode || isMultiSelectMode) return null;
-    // Match Ctrl+Z in the focused field before considering a whole planner paste.
+    // Restore a cleared part together; otherwise match Ctrl+Z in the focused field first.
     const focusedField = findHighlightEditableForNode(document.activeElement) || document.activeElement;
     const focusedHistory = highlightFieldHistory.get(focusedField) || textInputHistory.get(focusedField);
     if (focusedHistory?.isComposing) return null;
+    if (activeTab === 'planner' && lastPlannerUndoAction?.type === 'clear') {
+      return { type: 'clear' };
+    }
     const focusedAction = getMobileFieldUndoAction(focusedField);
     if (focusedAction) return focusedAction;
-    if (activeTab === 'planner' && lastPastedUndoAction?.cells?.length > 0) {
+    if (activeTab === 'planner' && lastPlannerUndoAction?.cells?.length > 0) {
       return { type: 'paste' };
     }
 
@@ -125,8 +128,8 @@
     if (!action) return false;
     const options = { focus: document.activeElement === action.field };
     let undone = false;
-    if (action.type === 'paste') {
-      undone = undoPastedContent();
+    if (action.type === 'paste' || action.type === 'clear') {
+      undone = undoPlannerAction();
     } else if (isHighlightEditableElement(action.field)) {
       undone = undoHighlightEditable(action.field, options);
     } else {
@@ -1031,7 +1034,7 @@
         }
       });
 
-      // خروج از حالت کپی با فشردن کلید Escape و بازگردانی جای‌گذاری با Ctrl+Z / Cmd+Z
+      // خروج از حالت کپی با Escape و بازگردانی جای‌گذاری یا پاک‌سازی با Ctrl+Z / Cmd+Z
       window.addEventListener('keydown', (e) => {
         if (!currentAuthSession || (typeof document !== 'undefined' && document.body && document.body.classList.contains('auth-locked'))) {
           return;
@@ -1064,14 +1067,14 @@
         const isStudentsModalOpen = Boolean(studentsModalEl && !studentsModalEl.classList.contains('hidden'));
         const hasTopOverlayModal = Boolean(document.querySelector('#app-confirm-modal-overlay, #admin-reset-pass-modal-overlay, #sync-conflict-modal-overlay'));
 
-        // بازگردانی محتوای جای‌گذاری‌شده با میانبر Ctrl+Z / Cmd+Z (فقط در تب برنامه و بدون مودال باز)
+        // بازگردانی محتوای جای‌گذاری‌شده یا پاک‌شده با Ctrl+Z / Cmd+Z (در تب برنامه و بدون مودال باز)
         if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'z' || e.key === 'Z' || e.code === 'KeyZ')) {
           const hasOpenModal = hasTopOverlayModal || isAdminModalOpen || isStudentsModalOpen;
           const activeEl = document.activeElement;
           const isInputFocused = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable);
-          if (!hasOpenModal && activeTab === 'planner' && !isInputFocused && lastPastedUndoAction && !isCopyMode && !isMultiSelectMode) {
+          if (!hasOpenModal && activeTab === 'planner' && !isInputFocused && lastPlannerUndoAction && !isCopyMode && !isMultiSelectMode) {
             e.preventDefault();
-            undoPastedContent();
+            undoPlannerAction();
             return;
           }
         }

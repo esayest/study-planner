@@ -378,7 +378,9 @@
       resetPlannerCopying: () => resetPlannerCopying(),
       updateClipboardBar: () => updateClipboardBar(),
       undoPastedContent: () => undoPastedContent(),
-      getLastPastedUndoAction: () => (lastPastedUndoAction ? { ...lastPastedUndoAction } : null),
+      getLastPastedUndoAction: () => (lastPlannerUndoAction?.type === 'paste' ? { ...lastPlannerUndoAction } : null),
+      undoPlannerAction: () => undoPlannerAction(),
+      getLastPlannerUndoAction: () => (lastPlannerUndoAction ? { ...lastPlannerUndoAction } : null),
       getSelectedParts: () => Array.from(selectedParts),
       isMultiSelectMode: () => isMultiSelectMode,
       setMultiSelectMode: (v) => {
