@@ -29,7 +29,7 @@
 - `src/js/03b-sample-state.js` — Sample Persian plan payload (`getSampleState`)
 - `src/js/04-storage-tracking.js` — Active student tracking (`activeStudentId`, `activeStudentUpdatedAt`), `localStorage`, debounced save, dirty-flag persistence caching, conditional `flushPendingSave`, keepalive sync
 - `src/js/05-validation-mutations.js` — `validateState`, planner row/day/nightRoutine mutations, books & video classes mutations
-- `src/js/06-app-init-events.js` — `normalizeState`, PC fullscreen & mobile view, mobile Undo routing for whole-part clears, focused/earlier fields and planner pastes, `initApp`, `bindGlobalEvents` (`Ctrl+S`, `Ctrl+P`, `Ctrl+Z`, cross-tab sync)
+- `src/js/06-app-init-events.js` — `normalizeState`, PC fullscreen & mobile view, mobile Undo routing for cell/day/column clears, focused/earlier fields and planner pastes, `initApp`, `bindGlobalEvents` (`Ctrl+S`, `Ctrl+P`, `Ctrl+Z`, cross-tab sync)
 - `src/js/07-zoom-tabs-render.js` — Zoom & pinch-to-zoom, tab switching, `renderAll`, `renderEditorPanel`
 - `src/js/08a-cover-editor.js` — Page 1 Cover editor (`renderCoverEditorHtml`, quote controls, `bindCoverEditorEvents`)
 - `src/js/08b-planner-clipboard.js` — Page 2 clipboard, multi-select, shared paste/clear Undo (`lastPlannerUndoAction`, `undoPlannerAction`, `clearPlannerUndoAction`), grouped cell/day/column clearing (`clearPlannerCells`), mobile bottom-bar selection count/cancel (`updateMobileCopyControls`), desktop table-top clipboard/Undo bars, holiday toggle
