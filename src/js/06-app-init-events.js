@@ -89,7 +89,7 @@
 
   function getMobileUndoAction() {
     if (typeof document === 'undefined' || document.body?.classList.contains('auth-locked') || isCopyMode || isMultiSelectMode) return null;
-    // Restore a cleared part together; otherwise match Ctrl+Z in the focused field first.
+    // Restore cleared cells together; otherwise match Ctrl+Z in the focused field first.
     const focusedField = findHighlightEditableForNode(document.activeElement) || document.activeElement;
     const focusedHistory = highlightFieldHistory.get(focusedField) || textInputHistory.get(focusedField);
     if (focusedHistory?.isComposing) return null;

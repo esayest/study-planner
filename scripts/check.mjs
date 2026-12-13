@@ -603,6 +603,129 @@ const runtimeTests = [
     assert.equal(app.getLastPlannerUndoAction(), null, 'A later edit must invalidate the grouped restore');
     app.cancelPendingSave();
   }],
+  ['mobile Undo restores confirmed day and whole-column clears in one step', (html) => {
+    for (const scope of ['day', 'column']) {
+      const { app, undo, button, makeField, edit, sandbox, fieldSelectors } = createUndoTestContext(html);
+      const state = app.getInitialState();
+      state.planner.rowCount = 3;
+      state.planner.dayCount = 10;
+      state.planner.hasNightRoutine = true;
+      const cells = [
+        { dayKey: 'sat', r: 0, topic: 'Unchanged topic', tests: 'Unchanged tests' },
+        { dayKey: 'sun', r: 2, topic: 'Old topic', tests: 'Old tests' },
+        { dayKey: scope === 'day' ? 'sun' : 'sat', r: scope === 'day' ? 0 : 2, topic: 'Topic only', tests: '' },
+        { dayKey: scope === 'day' ? 'sun' : 'sat_2', r: scope === 'day' ? 1 : 2, topic: '', tests: 'Tests only' },
+      ];
+      for (const cell of cells) state.planner.blocks[cell.r][cell.dayKey] = { topic: cell.topic, tests: cell.tests };
+      app.setState(state);
+      undo.setActiveTab('planner');
+      const plannerFields = [];
+      const expectedCells = new Map();
+      for (const cell of cells) {
+        expectedCells.set(`${cell.dayKey}:${cell.r}`, { topic: cell.topic, tests: cell.tests });
+        for (const name of ['topic', 'tests']) {
+          const field = makeField({ value: cell[name], highlight: true });
+          field.setAttribute('data-row', String(cell.r));
+          field.setAttribute('data-day', cell.dayKey);
+          field.setAttribute('data-field', name);
+          plannerFields.push(field);
+          fieldSelectors.set(`.planner-input-${name}[data-row="${cell.r}"][data-day="${cell.dayKey}"]`, field);
+        }
+      }
+      sandbox.requestAnimationFrame = noop;
+      sandbox.document.querySelectorAll = selector => {
+        if (selector === '.planner-input-topic' || selector === '.planner-input-tests') {
+          return plannerFields.filter(field => selector.endsWith(field.getAttribute('data-field')));
+        }
+        return [];
+      };
+      let confirm;
+      let cancel;
+      sandbox.document.createElement = () => {
+        const modal = createFakeElement();
+        confirm = createFakeElement('btn-modal-confirm');
+        cancel = createFakeElement('btn-modal-cancel');
+        modal.querySelector = selector => selector === '#btn-modal-confirm' ? confirm : selector === '#btn-modal-cancel' ? cancel : null;
+        return modal;
+      };
+      undo.bindPlannerEditorEvents();
+      const topic = fieldSelectors.get('.planner-input-topic[data-row="2"][data-day="sun"]');
+      const tests = fieldSelectors.get('.planner-input-tests[data-row="2"][data-day="sun"]');
+      edit(topic, '<mark class="marker-hl">Updated topic</mark>', 'insertFromPaste');
+      edit(tests, '<mark class="marker-hl">Updated tests</mark>', 'insertFromPaste');
+      expectedCells.set('sun:2', { topic: '[[hl]]Updated topic[[/hl]]', tests: '[[hl]]Updated tests[[/hl]]' });
+      const clear = () => scope === 'day' ? app.clearDay('sun') : app.clearPartColumn(2);
+      clear();
+      assert.equal(app.getState().planner.blocks[2].sun.topic, '[[hl]]Updated topic[[/hl]]', 'A clear must wait for confirmation');
+      cancel.dispatchEvent(new Event('click'));
+      assert.equal(app.getLastPlannerUndoAction(), null);
+      sandbox.document.activeElement = null;
+      clear();
+      confirm.dispatchEvent(new Event('click'));
+      assert.equal(button.disabled, false, `${scope} clear must enable mobile Undo`);
+      assert.equal(undo.getMobileUndoAction().type, 'clear');
+      assert.equal(app.getLastPlannerUndoAction().cells.length, 3);
+      assert.match(undo.renderPlannerClipboardBarHtml(), /۳ پارت پاک‌سازی شد/);
+      for (const cell of cells.slice(1)) {
+        assert.equal(app.getState().planner.blocks[cell.r][cell.dayKey].topic, '');
+        assert.equal(app.getState().planner.blocks[cell.r][cell.dayKey].tests, '');
+        for (const name of ['topic', 'tests']) {
+          assert.equal(undo.getEditableFieldValue(fieldSelectors.get(`.planner-input-${name}[data-row="${cell.r}"][data-day="${cell.dayKey}"]`)), '');
+        }
+      }
+      const pendingAction = app.getLastPlannerUndoAction();
+      clear();
+      assert.equal(app.getLastPlannerUndoAction().timestamp, pendingAction.timestamp, 'Clearing an empty scope must preserve Undo');
+      button.dispatchEvent(new Event('click'));
+      assert.equal(sandbox.document.activeElement, null, 'Mobile Undo must not open the keyboard');
+      assert.equal(app.getLastPlannerUndoAction(), null);
+      for (const cell of cells) {
+        const expected = expectedCells.get(`${cell.dayKey}:${cell.r}`);
+        assert.deepEqual({ ...app.getState().planner.blocks[cell.r][cell.dayKey] }, expected);
+        for (const name of ['topic', 'tests']) {
+          assert.equal(undo.getEditableFieldValue(fieldSelectors.get(`.planner-input-${name}[data-row="${cell.r}"][data-day="${cell.dayKey}"]`)), expected[name]);
+        }
+      }
+      button.dispatchEvent(new Event('click'));
+      assert.equal(app.getState().planner.blocks[2].sun.tests, 'Old tests');
+      button.dispatchEvent(new Event('click'));
+      assert.equal(app.getState().planner.blocks[2].sun.topic, 'Old topic');
+      assert.equal(button.disabled, true);
+      app.cancelPendingSave();
+    }
+  }],
+  ['clearing a day while copying returns mobile controls to Undo and preserves the cleared action', (html) => {
+    const { app, undo, button, sandbox, ensureElement } = createUndoTestContext(html);
+    const bar = ensureElement('mobile-view-toggle-bar');
+    bar.firstElementChild = createFakeElement();
+    const controls = ensureElement('mobile-copy-controls');
+    const counter = ensureElement('mobile-copy-selected-count');
+    controls.querySelector = selector => selector === '#mobile-copy-selected-count' ? counter : null;
+    const modal = createFakeElement();
+    const confirm = createFakeElement('btn-modal-confirm');
+    modal.querySelector = selector => selector === '#btn-modal-confirm' ? confirm : null;
+    sandbox.document.createElement = () => modal;
+    const state = app.getInitialState();
+    state.planner.blocks[0].sat = { topic: 'Topic', tests: 'Tests' };
+    state.planner.blocks[1].sat = { topic: 'Another topic', tests: '' };
+    app.setState(state);
+    undo.setActiveTab('planner');
+    app.toggleDaySelection('sat');
+    assert.equal(bar.getAttribute('data-copy-mode'), 'true');
+    assert.equal(button.disabled, true);
+    app.clearDay('sat');
+    confirm.dispatchEvent(new Event('click'));
+    assert.equal(app.isCopyMode(), false);
+    assert.equal(app.isMultiSelectMode(), false);
+    assert.equal(app.getSelectedParts().length, 0);
+    assert.equal(bar.getAttribute('data-copy-mode'), 'false');
+    assert.equal(button.disabled, false);
+    button.dispatchEvent(new Event('click'));
+    assert.equal(app.getState().planner.blocks[0].sat.topic, 'Topic');
+    assert.equal(app.getState().planner.blocks[0].sat.tests, 'Tests');
+    assert.equal(app.getState().planner.blocks[1].sat.topic, 'Another topic');
+    app.cancelPendingSave();
+  }],
   ['desktop planner clear uses the existing Undo bar and dismisses without restoring', (html) => {
     const { app, undo, sandbox, ensureElement } = createUndoTestContext(html);
     sandbox.innerWidth = 1280;

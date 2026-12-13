@@ -646,7 +646,7 @@
     const restoreInput = (input, value) => {
       if (!input) return;
       setEditableFieldValue(input, value);
-      // Restoring the whole part consumes this checkpoint; the next Undo should reach an earlier edit.
+      // Restoring the whole action consumes this checkpoint; the next Undo should reach an earlier edit.
       const history = highlightFieldHistory.get(input);
       while (history?.undoStack.length && history.undoStack[history.undoStack.length - 1].raw === value) {
         history.undoStack.pop();
@@ -832,34 +832,47 @@
     bindClipboardBarEvents();
   }
 
-  function handleClearSinglePart(dayKey, r) {
-    if (!appState.planner.blocks || !appState.planner.blocks[r]) {
-      return;
-    }
-    const current = appState.planner.blocks[r][dayKey] || {};
-    if (!current.topic && !current.tests) return;
+  function clearPlannerCells(cells) {
+    const previousCells = [];
+    const touchedDays = new Set();
+    cells.forEach(({ dayKey, r }) => {
+      const current = appState.planner.blocks?.[r]?.[dayKey];
+      if (!current || (!current.topic && !current.tests)) return;
+      previousCells.push({ destRow: r, destDayKey: dayKey, prevTopic: current.topic || '', prevTests: current.tests || '' });
+      appState.planner.blocks[r][dayKey] = { topic: '', tests: '' };
+      touchedDays.add(dayKey);
 
-    appState.planner.blocks[r][dayKey] = { topic: '', tests: '' };
+      const topicInp = document.querySelector(`.planner-input-topic[data-row="${r}"][data-day="${dayKey}"]`);
+      const testsInp = document.querySelector(`.planner-input-tests[data-row="${r}"][data-day="${dayKey}"]`);
+      if (topicInp) { setEditableFieldValue(topicInp, '', { recordUndo: true }); autoResizePlannerInput(topicInp); }
+      if (testsInp) { setEditableFieldValue(testsInp, '', { recordUndo: true }); autoResizePlannerInput(testsInp); }
+    });
+    if (previousCells.length === 0) return;
 
-    if (cachedMeasuredHeights[appState.planner.rowCount]) {
-      delete cachedMeasuredHeights[appState.planner.rowCount][dayKey];
-    }
+    touchedDays.forEach(dayKey => {
+      if (cachedMeasuredHeights[appState.planner.rowCount]) {
+        delete cachedMeasuredHeights[appState.planner.rowCount][dayKey];
+      }
+    });
     resetPlannerBudgets();
-
-    const topicInp = document.querySelector(`.planner-input-topic[data-row="${r}"][data-day="${dayKey}"]`);
-    const testsInp = document.querySelector(`.planner-input-tests[data-row="${r}"][data-day="${dayKey}"]`);
-    if (topicInp) { setEditableFieldValue(topicInp, '', { recordUndo: true }); autoResizePlannerInput(topicInp); }
-    if (testsInp) { setEditableFieldValue(testsInp, '', { recordUndo: true }); autoResizePlannerInput(testsInp); }
     lastPlannerUndoAction = {
       type: 'clear',
-      cells: [{ destRow: r, destDayKey: dayKey, prevTopic: current.topic || '', prevTests: current.tests || '' }],
+      cells: previousCells,
       timestamp: Date.now()
     };
-    updateClipboardBar();
+    if (isCopyMode || isMultiSelectMode) {
+      resetPlannerCopying(true);
+    } else {
+      updateClipboardBar();
+    }
     syncPlannerDayRowHeights();
 
     patchPreviewPage('planner');
     debouncedSaveToLocalStorage(appState);
+  }
+
+  function handleClearSinglePart(dayKey, r) {
+    clearPlannerCells([{ dayKey, r }]);
   }
 
   function handleClearDay(dayKey, dayLabel) {
@@ -889,22 +902,7 @@
       type: 'danger',
       icon: '🗑️',
       onConfirm: () => {
-        for (let r = 0; r < appState.planner.rowCount; r++) {
-          if (appState.planner.blocks[r] && appState.planner.blocks[r][dayKey]) {
-            appState.planner.blocks[r][dayKey] = { topic: '', tests: '' };
-          }
-        }
-        if (cachedMeasuredHeights[appState.planner.rowCount]) {
-          delete cachedMeasuredHeights[appState.planner.rowCount][dayKey];
-        }
-        resetPlannerBudgets();
-        document.querySelectorAll('.planner-input-topic[data-day="' + dayKey + '"]').forEach(inp => { setEditableFieldValue(inp, ''); autoResizePlannerInput(inp); });
-        document.querySelectorAll('.planner-input-tests[data-day="' + dayKey + '"]').forEach(inp => { setEditableFieldValue(inp, ''); autoResizePlannerInput(inp); });
-        syncPlannerDayRowHeights();
-        clearPlannerUndoAction(false);
-        updateClipboardBar();
-        patchPreviewPage('planner');
-        debouncedSaveToLocalStorage(appState);
+        clearPlannerCells(Array.from({ length: appState.planner.rowCount }, (_, r) => ({ dayKey, r })));
       }
     });
   }
@@ -1000,20 +998,7 @@
       type: 'danger',
       icon: '🗑️',
       onConfirm: () => {
-        if (appState.planner.blocks[partIdx]) {
-          orderedDays.forEach(d => {
-            appState.planner.blocks[partIdx][d.key] = { topic: '', tests: '' };
-          });
-        }
-        cachedMeasuredHeights = {};
-        resetPlannerBudgets();
-        document.querySelectorAll('.planner-input-topic[data-row="' + partIdx + '"]').forEach(inp => { setEditableFieldValue(inp, ''); autoResizePlannerInput(inp); });
-        document.querySelectorAll('.planner-input-tests[data-row="' + partIdx + '"]').forEach(inp => { setEditableFieldValue(inp, ''); autoResizePlannerInput(inp); });
-        syncPlannerDayRowHeights();
-        clearPlannerUndoAction(false);
-        updateClipboardBar();
-        patchPreviewPage('planner');
-        debouncedSaveToLocalStorage(appState);
+        clearPlannerCells(orderedDays.map(d => ({ dayKey: d.key, r: partIdx })));
       }
     });
   }
