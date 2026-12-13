@@ -790,6 +790,7 @@
     state.preEditSelection = null;
     state.lastInputAt = now;
     state.lastInputKind = (clearedBulk || typedBoundary) ? 'discrete' : kind;
+    updateMobileUndoButton(el);
   }
 
   function applyHighlightHistorySnapshot(el, state, snapshot, { focus = true } = {}) {
@@ -813,6 +814,7 @@
     } finally {
       state.isApplyingHistory = false;
     }
+    updateMobileUndoButton(el);
     return true;
   }
 
@@ -921,6 +923,7 @@
       state.preEditSelection = null;
       state.lastInputAt = now;
       state.lastInputKind = (clearedBulk || typedBoundary) ? 'discrete' : kind;
+      updateMobileUndoButton(el);
     };
 
     const applySnapshot = (snapshot, { focus = true } = {}) => {
@@ -944,6 +947,7 @@
       } finally {
         state.isApplyingHistory = false;
       }
+      updateMobileUndoButton(el);
       return true;
     };
 

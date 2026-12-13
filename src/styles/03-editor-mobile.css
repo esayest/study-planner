@@ -454,6 +454,10 @@ body {
   opacity: 0.85;
 }
 
+#mobile-copy-controls {
+  display: none;
+}
+
 @media (max-width: 1023px) {
   body.mobile-view-editor:not(.auth-locked):not(.is-printing) {
     background-color: #ffffff !important;
@@ -547,7 +551,89 @@ body {
     padding-right: max(0.75rem, env(safe-area-inset-right, 0.75rem)) !important;
     pointer-events: none !important;
   }
-  /* هنگام تایپ فقط دکمه بازگردانی بالای گوشه چپ کیبورد باقی بماند */
+  #mobile-view-toggle-bar > div {
+    max-width: 100%;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid rgba(203, 213, 225, 0.2);
+    background: linear-gradient(155deg, rgba(30, 41, 59, 0.97), rgba(2, 6, 23, 0.94));
+    box-shadow: 0 8px 24px -8px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+  }
+  #mobile-tab-editor,
+  #mobile-tab-preview {
+    height: 36px;
+    padding-inline: 14px;
+  }
+  #btn-mobile-undo,
+  #btn-mobile-cancel-copy {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 50%;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  }
+  #btn-mobile-undo {
+    color: #ffffff;
+    background: linear-gradient(145deg, #3b82f6, #2563eb);
+    box-shadow: 0 3px 9px rgba(37, 99, 235, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+  #btn-mobile-cancel-copy {
+    color: #fecdd3;
+    border-color: rgba(251, 113, 133, 0.26);
+    background: linear-gradient(145deg, rgba(251, 113, 133, 0.19), rgba(244, 63, 94, 0.09));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+  #btn-mobile-undo > svg,
+  #btn-mobile-cancel-copy > svg {
+    width: 18px;
+    height: 18px;
+  }
+  #btn-mobile-undo > svg path {
+    stroke-width: 2.2;
+  }
+  #btn-mobile-undo:disabled {
+    color: #94a3b8;
+    border-color: rgba(148, 163, 184, 0.12);
+    background: rgba(148, 163, 184, 0.08);
+    box-shadow: none;
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  #btn-mobile-undo:focus-visible,
+  #btn-mobile-cancel-copy:focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: 3px;
+  }
+  #btn-mobile-cancel-copy:focus-visible {
+    outline-color: #fda4af;
+  }
+  #btn-mobile-undo:active:not(:disabled),
+  #btn-mobile-cancel-copy:active {
+    transform: scale(0.92);
+    box-shadow: none;
+  }
+  #mobile-copy-controls {
+    gap: 8px;
+    padding-inline-start: 8px;
+  }
+  #mobile-copy-selected-count {
+    color: #e2e8f0;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+  /* هنگام نمایش کیبورد، بازگردانی یا لغو کپی بالای گوشه چپ کیبورد باقی بماند */
   body.keyboard-open #mobile-view-toggle-bar {
     top: calc(var(--app-height, 100dvh) + var(--app-offset-top, 0px) - 4.25rem) !important;
     bottom: auto !important;
@@ -555,13 +641,30 @@ body {
     right: auto !important;
     padding: 0 !important;
   }
-  body.keyboard-open #mobile-view-toggle-bar > div > :not(#btn-mobile-undo) {
+  body.keyboard-open #mobile-view-toggle-bar > div {
+    border-radius: 18px;
+  }
+  #mobile-view-toggle-bar[data-copy-mode="true"] > div > :not(#mobile-copy-controls) {
     display: none !important;
   }
-  body.keyboard-open #btn-mobile-undo {
+  #mobile-view-toggle-bar[data-copy-mode="true"] #mobile-copy-controls {
+    display: flex !important;
+  }
+  body.keyboard-open #mobile-view-toggle-bar:not([data-copy-mode="true"]) > div > :not(#btn-mobile-undo) {
+    display: none !important;
+  }
+  body.keyboard-open #mobile-copy-selected-count {
+    display: none !important;
+  }
+  body.keyboard-open #mobile-copy-controls {
+    gap: 0;
+    padding: 0;
+  }
+  body.keyboard-open #btn-mobile-undo,
+  body.keyboard-open #btn-mobile-cancel-copy {
     width: 2.75rem;
     height: 2.75rem;
-    touch-action: manipulation;
+    border-radius: 13px;
   }
   body.mobile-view-preview #mobile-view-toggle-bar {
     display: none !important;
@@ -590,6 +693,25 @@ body {
   }
   .a4-page:last-child {
     margin-bottom: 0 !important;
+  }
+}
+
+@media (max-width: 1023px) and (hover: hover) and (pointer: fine) {
+  #btn-mobile-undo:hover:not(:disabled) {
+    border-color: rgba(191, 219, 254, 0.6);
+    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+  #btn-mobile-cancel-copy:hover {
+    color: #fff1f2;
+    border-color: rgba(251, 113, 133, 0.5);
+    background: rgba(244, 63, 94, 0.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #btn-mobile-undo,
+  #btn-mobile-cancel-copy {
+    transition: none;
   }
 }
 

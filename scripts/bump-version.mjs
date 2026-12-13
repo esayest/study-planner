@@ -132,7 +132,7 @@ function buildUpdatePlan(nextVersion) {
         {
           label: 'sw.js header comment version',
           regex: /(\*\s*نسخه:\s*)\d+\.\d+\.\d+/,
-          replacement: wrapLatin,
+          replacement: (_, before) => `${before}${nextVersion}`,
           expectedCount: 1,
         },
         {
@@ -171,7 +171,7 @@ function buildUpdatePlan(nextVersion) {
         {
           label: 'README.md Persian heading version',
           regex: /(Dr\. Forootan Kia Study Planner — نسخه )[۰-۹0-9]+\.[۰-۹0-9]+\.[۰-۹0-9]+/,
-          replacement: wrapPersian,
+          replacement: (_, before) => `${before}${persianVersion}`,
           expectedCount: 1,
         },
         {
@@ -248,9 +248,13 @@ function main() {
   }
 }
 
-try {
-  main();
-} catch (err) {
-  console.error(`[BUMP] Error: ${err.message}`);
-  process.exit(1);
+export { buildUpdatePlan };
+
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  try {
+    main();
+  } catch (err) {
+    console.error(`[BUMP] Error: ${err.message}`);
+    process.exit(1);
+  }
 }

@@ -7,6 +7,7 @@ import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { buildIndexHtmlString, DIST_INDEX_PATH, listOrderedFiles } from './build.mjs';
+import { buildUpdatePlan } from './bump-version.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -21,9 +22,11 @@ const noop = () => {};
 function createFakeElement(id = '') {
   const attrs = new Map();
   const classes = new Set();
+  const listeners = new Map();
   if (id) attrs.set('id', id);
-  return {
+  const element = {
     id,
+    nodeType: 1,
     tagName: 'DIV',
     style: { setProperty: noop, removeProperty: noop },
     className: '',
@@ -38,8 +41,18 @@ function createFakeElement(id = '') {
       },
       contains: (name) => classes.has(name),
     },
-    addEventListener: noop,
-    removeEventListener: noop,
+    addEventListener: (type, fn) => {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(fn);
+    },
+    removeEventListener: (type, fn) => listeners.get(type)?.delete(fn),
+    dispatchEvent: (event) => {
+      if (!event.target) Object.defineProperty(event, 'target', { value: element, configurable: true });
+      if (!element.disabled) {
+        for (const fn of listeners.get(event.type) || []) fn(event);
+      }
+      return !event.defaultPrevented;
+    },
     setAttribute: (k, v) => attrs.set(k, String(v)),
     getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
     removeAttribute: (k) => attrs.delete(k),
@@ -52,6 +65,7 @@ function createFakeElement(id = '') {
     innerHTML: '',
     textContent: '',
   };
+  return element;
 }
 
 let cachedBundleCode = null;
@@ -66,7 +80,7 @@ function extractAppBundleCode(compiledHtml = null) {
   return cachedBundleCode;
 }
 
-export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, html = null } = {}) {
+export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, html = null, exposeUndoForTest = false } = {}) {
   const storage = new Map();
   const session = new Map();
   const elements = new Map();
@@ -94,7 +108,7 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
   const versionBadge = ensureElement('app-version-badge');
 
   const sandbox = {
-    console, setTimeout, clearTimeout, setInterval, clearInterval,
+    console, setTimeout, clearTimeout, setInterval, clearInterval, Event,
     URL, Blob, TextEncoder, crypto, Intl, structuredClone,
     window: null,
     document: {
@@ -128,13 +142,34 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
     },
     innerWidth,
     innerHeight,
+    scrollTo: noop,
     addEventListener: noop,
     removeEventListener: noop,
   };
 
   sandbox.window = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(extractAppBundleCode(html), sandbox, { filename: 'custom-app-bundle.js' });
+  let bundleCode = extractAppBundleCode(html);
+  if (exposeUndoForTest) {
+    const closingIife = bundleCode.lastIndexOf('})();');
+    assert.ok(closingIife > 0, 'App bundle must end with an IIFE');
+    const testHooks = `
+      window.undoTest = {
+        bindGlobalEvents, attachTextInputUndoHistory, ensureHighlightFieldHistory,
+        setEditableFieldValue, getEditableFieldValue, updateMobileUndoButton,
+        getMobileUndoAction, handleMobileUndo, recordHighlightHistoryAfterInput,
+        recordTextInputUndoCheckpoint, syncTextInputUndoCurrent,
+        applyHighlightFromCurrentSelection, renderPlannerClipboardBarHtml,
+        updateMobileCopyControls,
+        getTextHistory: el => textInputHistory.get(el),
+        getHighlightHistory: el => highlightFieldHistory.get(el),
+        setHighlightSelection: (el, start, end) => { highlightToolbarContext = { el, start, end }; },
+        setActiveTab: tab => { activeTab = tab; },
+      };
+    `;
+    bundleCode = bundleCode.slice(0, closingIife) + testHooks + bundleCode.slice(closingIife);
+  }
+  vm.runInContext(bundleCode, sandbox, { filename: 'custom-app-bundle.js' });
 
   return {
     app: sandbox.StudyPlannerApp,
@@ -147,6 +182,102 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
     counselorCounter,
     versionBadge,
   };
+}
+
+function createUndoTestContext(html) {
+  const ctx = createAppTestContext({ html, innerWidth: 390, exposeUndoForTest: true });
+  const { sandbox, ensureElement } = ctx;
+  const undo = sandbox.undoTest;
+  const panel = ensureElement('editor-content-panel');
+  const fields = new Set();
+  const eventListeners = new Map();
+  const button = ensureElement('btn-mobile-undo');
+  const toolbar = ensureElement('highlight-floating-toolbar');
+  const fieldSelectors = new Map();
+  panel.contains = el => fields.has(el);
+  sandbox.document.body.contains = el => fields.has(el) || el === toolbar;
+  sandbox.document.addEventListener = (type, fn, options) => {
+    if (!eventListeners.has(type)) eventListeners.set(type, []);
+    eventListeners.get(type).push({ fn, capture: options === true || Boolean(options?.capture) });
+  };
+  sandbox.document.querySelector = selector => fieldSelectors.get(selector) || null;
+  const emit = (type, target, properties = {}) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'target', { value: target });
+    for (const [key, value] of Object.entries(properties)) Object.defineProperty(event, key, { value });
+    for (const listener of eventListeners.get(type) || []) {
+      if (listener.capture) listener.fn(event);
+    }
+    target.dispatchEvent(event);
+    for (const listener of eventListeners.get(type) || []) {
+      if (!listener.capture) listener.fn(event);
+    }
+    return event;
+  };
+  const makeField = ({ value = '', highlight = false } = {}) => {
+    const field = createFakeElement();
+    field.disabled = false;
+    field.readOnly = false;
+    field.tagName = highlight ? 'DIV' : 'INPUT';
+    field.value = value;
+    field.selectionStart = value.length;
+    field.selectionEnd = value.length;
+    field.setSelectionRange = (start, end) => { field.selectionStart = start; field.selectionEnd = end; };
+    field.focus = () => {
+      sandbox.document.activeElement = field;
+      emit('focusin', field);
+    };
+    field.closest = selector => highlight && selector === '[data-highlightable="true"]' ? field : null;
+    if (highlight) {
+      field.setAttribute('data-highlightable', 'true');
+      field.setAttribute('contenteditable', 'true');
+      let editorHtml = '';
+      field.childNodes = [];
+      Object.defineProperty(field, 'innerHTML', {
+        get: () => editorHtml,
+        set: (next) => {
+          editorHtml = String(next);
+          field.childNodes = [];
+          for (const part of editorHtml.matchAll(/<mark class="marker-hl">([^<]*)<\/mark>|([^<]+)/g)) {
+            if (part[1] !== undefined) {
+              const mark = createFakeElement();
+              mark.tagName = 'MARK';
+              mark.childNodes = [{ nodeType: 3, nodeValue: part[1] }];
+              field.childNodes.push(mark);
+            } else {
+              field.childNodes.push({ nodeType: 3, nodeValue: part[2] });
+            }
+          }
+        },
+      });
+      field.innerHTML = value;
+      undo.ensureHighlightFieldHistory(field);
+    } else {
+      undo.attachTextInputUndoHistory(field);
+    }
+    const dispatch = field.dispatchEvent;
+    field.dispatchEvent = event => {
+      const result = dispatch(event);
+      if (event.type === 'input' && event.bubbles) {
+        for (const { fn } of eventListeners.get('input') || []) fn(event);
+      }
+      return result;
+    };
+    fields.add(field);
+    return field;
+  };
+  const edit = (field, value, inputType = 'insertText', extra = {}) => {
+    emit('beforeinput', field, { inputType });
+    if (field.tagName === 'INPUT') {
+      field.value = value;
+      field.setSelectionRange(value.length, value.length);
+    } else {
+      field.innerHTML = value;
+    }
+    emit('input', field, { inputType, data: value, ...extra });
+  };
+  undo.bindGlobalEvents();
+  return { ...ctx, undo, button, fields, makeField, emit, edit, fieldSelectors };
 }
 
 function summarizeNodeCheckError(stderr, stdout) {
@@ -169,6 +300,19 @@ function getAttr(attrs, name) {
 }
 
 const runtimeTests = [
+  ['version bump keeps documentation and service-worker versions exact', (html) => {
+    const { app } = createAppTestContext({ html });
+    for (const version of [app.version, '9.8.7']) {
+      const plan = buildUpdatePlan(version);
+      const readme = plan.find(item => item.relativePath === 'README.md').content;
+      const serviceWorker = plan.find(item => item.relativePath === 'sw.js').content;
+      assert.equal(readme.match(/Study Planner — نسخه (\S+) \(Web & PWA Edition\)/)?.[1], app.toPersianDigits(version));
+      assert.equal(serviceWorker.match(/\*\s*نسخه:\s*(\S+)/)?.[1], version);
+      if (version === app.version) {
+        assert.ok(plan.every(item => !item.changed), 'All seven versioned files must already match the current release');
+      }
+    }
+  }],
   ['version & schemaVersion match package.json', (html) => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8').replace(/^\uFEFF/, ''));
     const { app, versionBadge } = createAppTestContext({ html });
@@ -273,6 +417,177 @@ const runtimeTests = [
     }));
     const pages = app.partitionPlannerDays(days, normalized.planner, 11);
     assert.ok(pages.length >= 2 && pages.every((p) => p.length <= 7));
+  }],
+  ['mobile Undo matches focused Ctrl+Z and reaches earlier text fields', (html) => {
+    const { undo, button, makeField, edit, emit, sandbox } = createUndoTestContext(html);
+    const first = makeField({ value: 'First' });
+    const second = makeField({ value: 'Second' });
+    first.focus();
+    edit(first, 'First edit');
+    second.focus();
+    edit(second, 'Second edit');
+    first.focus();
+    assert.equal(button.disabled, false);
+    const pointer = new Event('pointerdown', { cancelable: true });
+    button.dispatchEvent(pointer);
+    assert.equal(pointer.defaultPrevented, true);
+    button.dispatchEvent(new Event('click'));
+    assert.equal(first.value, 'First');
+    assert.equal(second.value, 'Second edit');
+    assert.equal(sandbox.document.activeElement, first);
+    button.dispatchEvent(new Event('click'));
+    assert.equal(second.value, 'Second');
+    assert.equal(sandbox.document.activeElement, first);
+    assert.equal(button.disabled, true);
+    emit('keydown', second, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
+    assert.equal(second.value, 'Second edit');
+    assert.equal(button.disabled, false);
+    button.dispatchEvent(new Event('click'));
+    assert.equal(second.value, 'Second');
+    edit(first, 'Keyboard undo');
+    emit('keydown', first, { key: 'z', code: 'KeyZ', metaKey: true });
+    assert.equal(first.value, 'First');
+    assert.equal(button.disabled, true);
+  }],
+  ['mobile Undo restores cuts, pastes, highlighting and programmatic clears', (html) => {
+    const { undo, button, makeField, edit, emit, sandbox } = createUndoTestContext(html);
+    for (const highlight of [false, true]) {
+      const field = makeField({ value: 'Original', highlight });
+      field.focus();
+      edit(field, '', 'deleteByCut');
+      assert.equal(button.disabled, false);
+      button.dispatchEvent(new Event('click'));
+      assert.equal(undo.getEditableFieldValue(field), 'Original');
+      edit(field, 'Pasted', 'insertFromPaste');
+      button.dispatchEvent(new Event('click'));
+      assert.equal(undo.getEditableFieldValue(field), 'Original');
+      if (highlight) {
+        undo.setHighlightSelection(field, 0, 8);
+        assert.equal(undo.applyHighlightFromCurrentSelection('add'), true);
+        assert.equal(undo.getEditableFieldValue(field), '[[hl]]Original[[/hl]]');
+        button.dispatchEvent(new Event('click'));
+        assert.equal(undo.getEditableFieldValue(field), 'Original');
+        emit('keydown', field, { key: 'z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
+        assert.equal(undo.getEditableFieldValue(field), '[[hl]]Original[[/hl]]');
+        undo.setEditableFieldValue(field, '', { recordUndo: true });
+      } else {
+        undo.recordTextInputUndoCheckpoint(field);
+        field.value = '';
+        undo.syncTextInputUndoCurrent(field);
+      }
+      sandbox.document.activeElement = null;
+      button.dispatchEvent(new Event('click'));
+      assert.equal(undo.getEditableFieldValue(field), highlight ? '[[hl]]Original[[/hl]]' : 'Original');
+      assert.equal(sandbox.document.activeElement, null);
+    }
+  }],
+  ['mobile Undo waits for keyboard composition and ignores unavailable fields', (html) => {
+    const { undo, button, makeField, edit, emit, sandbox, fields } = createUndoTestContext(html);
+    for (const highlight of [false, true]) {
+      const field = makeField({ value: 'Before', highlight });
+      field.focus();
+      edit(field, 'Before edit');
+      emit('compositionstart', field);
+      assert.equal(button.disabled, true);
+      assert.equal(undo.handleMobileUndo(), false);
+      edit(field, 'Persian keyboard', 'insertCompositionText', { isComposing: true });
+      emit('compositionend', field, { data: 'Persian keyboard' });
+      assert.equal(button.disabled, false);
+      button.dispatchEvent(new Event('click'));
+      assert.equal(undo.getEditableFieldValue(field), 'Before edit');
+      fields.delete(field);
+    }
+    sandbox.document.activeElement = null;
+    const field = makeField();
+    edit(field, 'Changed');
+    for (const property of ['disabled', 'readOnly']) {
+      field[property] = true;
+      assert.equal(undo.getMobileUndoAction(), null);
+      field[property] = false;
+    }
+    assert.equal(undo.getMobileUndoAction().field, field);
+    sandbox.document.body.classList.add('auth-locked');
+    assert.equal(undo.handleMobileUndo(), false);
+    sandbox.document.body.classList.remove('auth-locked');
+    fields.delete(field);
+    undo.updateMobileUndoButton();
+    assert.equal(button.disabled, true);
+  }],
+  ['mobile Undo restores a whole planner paste and retains earlier field history', (html) => {
+    const { app, undo, button, makeField, edit, sandbox, fieldSelectors } = createUndoTestContext(html);
+    const state = app.getInitialState();
+    state.planner.blocks[0].sat = { topic: 'Source', tests: 'Source tests' };
+    state.planner.blocks[0].sun = { topic: 'Original', tests: 'Original tests' };
+    app.setState(state);
+    undo.setActiveTab('planner');
+    const field = makeField({ value: 'Earlier', highlight: true });
+    edit(field, 'Earlier edit');
+    const topic = makeField({ value: 'Old topic', highlight: true });
+    const tests = makeField({ value: 'Old tests', highlight: true });
+    topic.addEventListener('input', () => { app.getState().planner.blocks[0].sun.topic = undo.getEditableFieldValue(topic); });
+    tests.addEventListener('input', () => { app.getState().planner.blocks[0].sun.tests = undo.getEditableFieldValue(tests); });
+    edit(topic, 'Original', 'insertFromPaste');
+    edit(tests, 'Original tests', 'insertFromPaste');
+    fieldSelectors.set('.planner-input-topic[data-row="0"][data-day="sun"]', topic);
+    fieldSelectors.set('.planner-input-tests[data-row="0"][data-day="sun"]', tests);
+    sandbox.document.activeElement = null;
+    app.copySinglePart('sat', 0);
+    assert.equal(button.disabled, true);
+    app.pasteClipboardAt('sun', 0);
+    assert.equal(button.disabled, false);
+    assert.equal(undo.getMobileUndoAction().type, 'paste');
+    button.dispatchEvent(new Event('click'));
+    assert.equal(app.getState().planner.blocks[0].sun.topic, 'Original');
+    assert.equal(app.getState().planner.blocks[0].sun.tests, 'Original tests');
+    assert.equal(button.disabled, false);
+    button.dispatchEvent(new Event('click'));
+    assert.equal(app.getState().planner.blocks[0].sun.tests, 'Old tests');
+    button.dispatchEvent(new Event('click'));
+    assert.equal(app.getState().planner.blocks[0].sun.topic, 'Old topic');
+    button.dispatchEvent(new Event('click'));
+    assert.equal(undo.getEditableFieldValue(field), 'Earlier');
+    assert.equal(button.disabled, true);
+    app.cancelPendingSave();
+  }],
+  ['mobile copy controls track selections, cancel and preserve desktop bars', (html) => {
+    const { app, undo, sandbox, ensureElement } = createUndoTestContext(html);
+    const bar = ensureElement('mobile-view-toggle-bar');
+    const actions = createFakeElement();
+    const controls = ensureElement('mobile-copy-controls');
+    const counter = ensureElement('mobile-copy-selected-count');
+    const cancelButton = ensureElement('btn-mobile-cancel-copy');
+    const childElements = new Map([
+      ['#mobile-copy-selected-count', counter],
+      ['#btn-mobile-cancel-copy', cancelButton],
+    ]);
+    controls.querySelector = selector => childElements.get(selector) || null;
+    bar.firstElementChild = actions;
+    let mounted = false;
+    const getElement = sandbox.document.getElementById;
+    sandbox.document.getElementById = id => id === 'mobile-copy-controls' && !mounted ? null : getElement(id);
+    sandbox.document.createElement = () => controls;
+    actions.appendChild = el => { assert.equal(el, controls); mounted = true; };
+    app.setState(app.getInitialState());
+    undo.setActiveTab('planner');
+    app.copySinglePart('sat', 0);
+    assert.equal(bar.getAttribute('data-copy-mode'), 'true');
+    assert.equal(counter.textContent, '۱ پارت انتخاب شده');
+    assert.match(undo.renderPlannerClipboardBarHtml(), /hidden lg:flex/);
+    app.togglePartSelection('sun', 0, false);
+    assert.equal(counter.textContent, '۲ پارت انتخاب شده');
+    sandbox.document.body.classList.add('keyboard-open');
+    const pointer = new Event('pointerdown', { cancelable: true });
+    cancelButton.dispatchEvent(pointer);
+    assert.equal(pointer.defaultPrevented, true);
+    cancelButton.dispatchEvent(new Event('click'));
+    assert.equal(app.isCopyMode(), false);
+    assert.equal(app.getSelectedParts().length, 0);
+    assert.equal(bar.getAttribute('data-copy-mode'), 'false');
+    app.copySinglePart('sat', 0);
+    app.pasteClipboardAt('sun', 0);
+    assert.equal(bar.getAttribute('data-copy-mode'), 'false');
+    assert.match(undo.renderPlannerClipboardBarHtml(), /hidden lg:flex/);
+    app.cancelPendingSave();
   }],
   ['parseTimeframeEndDate handles Persian names, digits, typos, reversed ranges & year rollover', (html) => {
     const { app } = createAppTestContext({ html });

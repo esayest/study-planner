@@ -56,7 +56,7 @@
   let lastSelectedCoord = null;
   let partClipboard = null;
   let lastActivePlannerInput = null;
-  let lastMobileUndoField = null;
+  const mobileUndoFields = new Set();
   let lastActiveInputInfo = {
     row: null,
     day: null,
@@ -78,23 +78,43 @@
     }
   }
 
-  function getMobileUndoAction() {
-    if (typeof document === 'undefined' || document.body?.classList.contains('auth-locked') || isCopyMode || isMultiSelectMode) return null;
-    if (activeTab === 'planner' && lastPastedUndoAction?.cells?.length > 0) {
-      return { type: 'paste' };
-    }
-    const field = lastMobileUndoField;
+  function getMobileFieldUndoAction(field) {
     const panel = document.getElementById('editor-content-panel');
     if (!field || !panel?.contains(field) || field.disabled || field.readOnly) return null;
+    if (isHighlightEditableElement(field) && field.getAttribute('contenteditable') !== 'true') return null;
     const history = isHighlightEditableElement(field) ? highlightFieldHistory.get(field) : textInputHistory.get(field);
     if (!history || history.isComposing || history.undoStack.length === 0) return null;
     return { type: 'field', field };
   }
 
+  function getMobileUndoAction() {
+    if (typeof document === 'undefined' || document.body?.classList.contains('auth-locked') || isCopyMode || isMultiSelectMode) return null;
+    // Match Ctrl+Z in the focused field before considering a whole planner paste.
+    const focusedField = findHighlightEditableForNode(document.activeElement) || document.activeElement;
+    const focusedHistory = highlightFieldHistory.get(focusedField) || textInputHistory.get(focusedField);
+    if (focusedHistory?.isComposing) return null;
+    const focusedAction = getMobileFieldUndoAction(focusedField);
+    if (focusedAction) return focusedAction;
+    if (activeTab === 'planner' && lastPastedUndoAction?.cells?.length > 0) {
+      return { type: 'paste' };
+    }
+
+    // Keep earlier fields reachable when the keyboard is dismissed or a field's history runs out.
+    const fields = Array.from(mobileUndoFields);
+    for (let i = fields.length - 1; i >= 0; i--) {
+      const action = getMobileFieldUndoAction(fields[i]);
+      if (action) return action;
+    }
+    return null;
+  }
+
   function updateMobileUndoButton(field = null) {
     if (typeof document === 'undefined') return;
     if (field && document.getElementById('editor-content-panel')?.contains(field)) {
-      lastMobileUndoField = field;
+      if (isHighlightEditableElement(field) || textInputHistory.has(field)) {
+        mobileUndoFields.delete(field);
+        mobileUndoFields.add(field);
+      }
     }
     const button = document.getElementById('btn-mobile-undo');
     if (button) button.disabled = !getMobileUndoAction();
@@ -102,16 +122,18 @@
 
   function handleMobileUndo() {
     const action = getMobileUndoAction();
-    if (!action) return;
+    if (!action) return false;
     const options = { focus: document.activeElement === action.field };
+    let undone = false;
     if (action.type === 'paste') {
-      undoPastedContent();
+      undone = undoPastedContent();
     } else if (isHighlightEditableElement(action.field)) {
-      undoHighlightEditable(action.field, options);
+      undone = undoHighlightEditable(action.field, options);
     } else {
-      textInputHistory.get(action.field).undo(options);
+      undone = textInputHistory.get(action.field).undo(options);
     }
     updateMobileUndoButton();
+    return undone;
   }
 
   function getAutoFitZoom() {
@@ -688,11 +710,14 @@
     document.getElementById('btn-preview-back-editor')?.addEventListener('click', () => setMobileView('editor'));
     const mobileUndoButton = document.getElementById('btn-mobile-undo');
     const preserveKeyboardFocus = (e) => {
-      if (document.body?.classList.contains('keyboard-open')) e.preventDefault();
+      if (document.body?.classList.contains('keyboard-open') || getMobileFieldUndoAction(document.activeElement)) e.preventDefault();
     };
     mobileUndoButton?.addEventListener('pointerdown', preserveKeyboardFocus);
     mobileUndoButton?.addEventListener('mousedown', preserveKeyboardFocus);
     mobileUndoButton?.addEventListener('click', handleMobileUndo);
+    document.addEventListener('focusin', (e) => {
+      updateMobileUndoButton(findHighlightEditableForNode(e.target) || e.target);
+    });
     document.addEventListener('input', (e) => {
       if (isHighlightEditableElement(e.target) || textInputHistory.has(e.target)) {
         updateMobileUndoButton(e.target);

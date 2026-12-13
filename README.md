@@ -1,9 +1,9 @@
 # سامانه هوشمند برنامه‌ریزی تحصیلی آکادمی دکتر فروتن کیا
-### Dr. Forootan Kia Study Planner — نسخه ۱.۳.۲۵62 (Web & PWA Edition)
+### Dr. Forootan Kia Study Planner — نسخه ۱.۳.۲۶ (Web & PWA Edition)
 
 [![Live Web App](https://img.shields.io/badge/Web%20App-Online%20Platform-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](https://esayest.github.io/study-planner/)
 [![PWA Ready](https://img.shields.io/badge/PWA-Installable%20%26%20Offline-059669?style=for-the-badge&logo=pwa&logoColor=white)](https://esayest.github.io/study-planner/)
-[![Version](https://img.shields.io/badge/Version-1.3.25-blueviolet?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/Version-1.3.26-blueviolet?style=for-the-badge)](package.json)
 [![Database](https://img.shields.io/badge/Database-Supabase%20Cloud-3ecf8e?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber?style=for-the-badge)](LICENSE)
 
@@ -61,7 +61,8 @@
 
 ### ۴. ابزارهای پیشرفته ویرایش و ارتقای بهره‌وری مشاوران
 - **مدیریت پیشرفته کلیپ‌بورد در جدول:** امکان کپی و جای‌گذاری تکی، چندتایی، روزانه یا کل ستون یک پارت با یک کلیک.
-- **قابلیت لغو عملیات (`Undo / Ctrl+Z`):** سیستم تاریخچه محلی برای بازگردانی سریع تغییرات ناخواسته در جداول برنامه.
+- **قابلیت لغو عملیات (`Undo / Ctrl+Z`):** بازگردانی تایپ، حذف، برش و جای‌گذاری متن، هایلایت و پاک‌سازی فیلدها از طریق میانبر رایانه یا دکمه موبایل؛ دکمه موبایل ابتدا تاریخچه فیلد فعال و سپس فیلدهای ویرایش‌شده همان صفحه را بازگردانی می‌کند و امکان لغو یک‌جای جای‌گذاری پارت‌ها را نیز دارد.
+- **نوار ابزار فشرده موبایل:** نمایش تعداد پارت‌های انتخاب‌شده و دکمه لغو کپی (✕) در نوار پایین صفحه ۲؛ هنگام باز بودن کیبورد، دکمه بازگردانی یا لغو کپی بالای گوشه چپ کیبورد قرار می‌گیرد. نوارهای انتخاب و بازگردانی بالای جدول در رایانه حفظ شده‌اند.
 - **پیمایش صفحه‌گسترده با کیبورد (Spreadsheet Keyboard Navigation):** جابه‌جایی سریع میان سلول‌های مبحث و تست در جدول صفحه ۲ با کلیدهای `Tab` / `Shift + Tab`، کلیدهای جهت‌نما (منطبق با چیدمان راست‌به‌چپ RTL)، `Alt + جهت‌نما` و `Ctrl + Enter`، همراه با ذخیره آنی محلی و ابری از طریق `Ctrl + S`.
 - **حالت تمام‌صفحه مخصوص سیستم مشاوران (PC Fullscreen Mode):** حذف حاشیه‌های اضافی مرورگر و ایجاد فضای کاری فراگیر برای جلسات مشاوره حضوری یا آنلاین.
 - **کنترل زوم هوشمند:** دکمه‌های بزرگ‌نمایی، بازنشانی به اندازه واقعی، انطباق با عرض صفحه (`Auto-Fit`)، و پشتیبانی از لمس چندانگشتی (`Pinch-to-zoom`).

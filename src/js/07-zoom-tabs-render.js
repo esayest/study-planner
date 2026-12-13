@@ -469,7 +469,7 @@
     }
 
     panel.querySelectorAll('input[type="text"], input[type="tel"], textarea').forEach(attachTextInputUndoHistory);
-    lastMobileUndoField = null;
+    mobileUndoFields.clear();
     updateMobileUndoButton();
 
     // بازگردانی بی‌درنگ موقعیت اسکرول‌ها پس از درج HTML جدید

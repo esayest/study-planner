@@ -640,9 +640,19 @@
 
     const action = lastPastedUndoAction;
     lastPastedUndoAction = null;
-    lastMobileUndoField = null;
     const touchedDays = new Set();
     let lastRestoredInput = null;
+    const restoreInput = (input, value) => {
+      if (!input) return;
+      setEditableFieldValue(input, value);
+      // The whole paste has already restored this checkpoint; the next Undo should reach an earlier edit.
+      const history = highlightFieldHistory.get(input);
+      while (history?.undoStack.length && history.undoStack[history.undoStack.length - 1].raw === value) {
+        history.undoStack.pop();
+      }
+      autoResizePlannerInput(input);
+      lastRestoredInput = input;
+    };
 
     action.cells.forEach(item => {
       const { destRow, destDayKey, prevTopic, prevTests } = item;
@@ -658,17 +668,9 @@
 
       // به‌روزرسانی جراحی و مستقیم مقادیر اینپوت‌ها بدون بازسازی DOM
       const topicInp = document.querySelector(`.planner-input-topic[data-row="${destRow}"][data-day="${destDayKey}"]`);
-      if (topicInp) {
-        setEditableFieldValue(topicInp, prevTopic || '');
-        autoResizePlannerInput(topicInp);
-        lastRestoredInput = topicInp;
-      }
+      restoreInput(topicInp, prevTopic || '');
       const testsInp = document.querySelector(`.planner-input-tests[data-row="${destRow}"][data-day="${destDayKey}"]`);
-      if (testsInp) {
-        setEditableFieldValue(testsInp, prevTests || '');
-        autoResizePlannerInput(testsInp);
-        lastRestoredInput = testsInp;
-      }
+      restoreInput(testsInp, prevTests || '');
     });
 
     if (lastRestoredInput) {
@@ -724,7 +726,7 @@
     if (isCopyMode && selectedParts.size > 0) {
       const count = selectedParts.size;
       return `
-        <div id="planner-clipboard-bar" class="w-full bg-indigo-50/90 border border-indigo-200/90 text-indigo-950 px-2.5 sm:px-3 py-1.5 rounded-xl shadow-2xs flex items-center justify-between gap-2 sm:gap-3 animate-fade-in mb-2 select-none" dir="rtl">
+        <div id="planner-clipboard-bar" class="w-full bg-indigo-50/90 border border-indigo-200/90 text-indigo-950 px-2.5 sm:px-3 py-1.5 rounded-xl shadow-2xs hidden lg:flex items-center justify-between gap-2 sm:gap-3 animate-fade-in mb-2 select-none" dir="rtl">
           <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-indigo-600 animate-pulse shrink-0"></span>
             <span id="clipboard-selected-counter" class="text-[10.5px] sm:text-xs font-bold text-indigo-950 whitespace-nowrap">${toPersianDigits(count)} پارت انتخاب شده</span>
@@ -749,7 +751,7 @@
     if (!isCopyMode && lastPastedUndoAction && Array.isArray(lastPastedUndoAction.cells) && lastPastedUndoAction.cells.length > 0) {
       const count = lastPastedUndoAction.pastedCount || lastPastedUndoAction.cells.length;
       return `
-        <div id="planner-clipboard-bar" class="w-full bg-emerald-50/90 border border-emerald-200/90 text-emerald-950 px-2.5 sm:px-3 py-1.5 rounded-xl shadow-2xs flex items-center justify-between gap-1.5 sm:gap-3 animate-fade-in mb-2 select-none" dir="rtl">
+        <div id="planner-clipboard-bar" class="w-full bg-emerald-50/90 border border-emerald-200/90 text-emerald-950 px-2.5 sm:px-3 py-1.5 rounded-xl shadow-2xs hidden lg:flex items-center justify-between gap-1.5 sm:gap-3 animate-fade-in mb-2 select-none" dir="rtl">
           <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-600 animate-pulse shrink-0"></span>
             <span class="text-[10px] sm:text-xs font-bold text-emerald-950 whitespace-nowrap">✓ ${toPersianDigits(count)} پارت با موفقیت جای‌گذاری شد.</span>
@@ -782,7 +784,39 @@
     return '';
   }
 
+  function updateMobileCopyControls() {
+    const bar = document.getElementById('mobile-view-toggle-bar');
+    const actions = bar?.firstElementChild;
+    if (!actions) return;
+    let controls = document.getElementById('mobile-copy-controls');
+    if (!controls) {
+      controls = document.createElement('div');
+      controls.id = 'mobile-copy-controls';
+      controls.className = 'items-center';
+      controls.innerHTML = `
+        <span id="mobile-copy-selected-count" role="status" aria-live="polite"></span>
+        <button type="button" id="btn-mobile-cancel-copy" title="لغو کپی" aria-label="لغو کپی">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M7 7l10 10M7 17L17 7"></path></svg>
+        </button>
+      `;
+      const cancelButton = controls.querySelector('#btn-mobile-cancel-copy');
+      const preserveKeyboardFocus = (e) => {
+        if (document.body?.classList.contains('keyboard-open')) e.preventDefault();
+      };
+      cancelButton.addEventListener('pointerdown', preserveKeyboardFocus);
+      cancelButton.addEventListener('mousedown', preserveKeyboardFocus);
+      cancelButton.addEventListener('click', () => resetPlannerCopying());
+      actions.appendChild(controls);
+    }
+    const copying = activeTab === 'planner' && (isCopyMode || isMultiSelectMode);
+    bar.setAttribute('data-copy-mode', String(copying));
+    const counter = controls.querySelector('#mobile-copy-selected-count');
+    const label = `${toPersianDigits(selectedParts.size)} پارت انتخاب شده`;
+    if (counter.textContent !== label) counter.textContent = label;
+  }
+
   function updateClipboardBar() {
+    updateMobileCopyControls();
     updateMobileUndoButton();
     const container = document.getElementById('planner-clipboard-bar-container');
     if (!container) return;

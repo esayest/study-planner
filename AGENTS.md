@@ -16,7 +16,7 @@
 - `src/template.html` — HTML shell, `<head>`, Tailwind config, modals, and `/* @INJECT_STYLES */` / `/* @INJECT_APP_SCRIPT */` markers
 - `src/styles/01-fonts-typography.css` — `@font-face` (Dana & Peyda) and typography weight adjustments
 - `src/styles/02-a4-preview.css` — `.a4-page` (297mm×210mm) and 4-page print preview styling
-- `src/styles/03-editor-mobile.css` — Report editor tables, CSS equal-height editor row stretching, responsive mobile/tablet UI, clipboard controls
+- `src/styles/03-editor-mobile.css` — Report editor tables, CSS equal-height editor row stretching, responsive mobile/tablet UI, compact mobile Undo/copy controls and keyboard positioning
 - `src/styles/04-print-auth.css` — `@page` / `@media print` A4 rules and login overlay light/dark themes
 - `src/styles/05-highlight-marker.css` — Theme-synced text highlight marker styling, `.hl-editable` fields, and floating marker toolbar
 - `src/js/01-viewport-utils.js` — Mobile viewport/keyboard height, `APP_VERSION`, Persian digits, Jalali dates, `sanitizeHtml`, `showToast`, input limits
@@ -29,10 +29,10 @@
 - `src/js/03b-sample-state.js` — Sample Persian plan payload (`getSampleState`)
 - `src/js/04-storage-tracking.js` — Active student tracking (`activeStudentId`, `activeStudentUpdatedAt`), `localStorage`, debounced save, dirty-flag persistence caching, conditional `flushPendingSave`, keepalive sync
 - `src/js/05-validation-mutations.js` — `validateState`, planner row/day/nightRoutine mutations, books & video classes mutations
-- `src/js/06-app-init-events.js` — `normalizeState`, PC fullscreen & mobile view, `initApp`, `bindGlobalEvents` (`Ctrl+S`, `Ctrl+P`, `Ctrl+Z`, cross-tab sync)
+- `src/js/06-app-init-events.js` — `normalizeState`, PC fullscreen & mobile view, focused-field and earlier-field mobile Undo routing, `initApp`, `bindGlobalEvents` (`Ctrl+S`, `Ctrl+P`, `Ctrl+Z`, cross-tab sync)
 - `src/js/07-zoom-tabs-render.js` — Zoom & pinch-to-zoom, tab switching, `renderAll`, `renderEditorPanel`
 - `src/js/08a-cover-editor.js` — Page 1 Cover editor (`renderCoverEditorHtml`, quote controls, `bindCoverEditorEvents`)
-- `src/js/08b-planner-clipboard.js` — Page 2 clipboard, multi-select, undo, holiday toggle, clear actions
+- `src/js/08b-planner-clipboard.js` — Page 2 clipboard, multi-select, paste undo, mobile bottom-bar selection count/cancel (`updateMobileCopyControls`), desktop table-top clipboard bars, holiday toggle, clear actions
 - `src/js/09-planner-editor.js` — Page 2 Weekly Planner editor, spreadsheet keyboard nav (`Tab`, RTL arrows, `Ctrl+Enter`), `showConfirmModal`
 - `src/js/10a-student-editor.js` — Page 3 Student Dossier editor (`extraNotes`, `counselorPrivateNotes`, counters, `STUDENT_FIELD_EFFECTS`)
 - `src/js/10b-report-editor.js` — Page 4 Progress Matrix, Farhangian toggle, Video Classes & General Books editor
