@@ -236,6 +236,13 @@
     return { startYear: nums[0], endYear: nums[0] + 1 };
   }
 
+  function getReferenceJalaliYear(opts = {}) {
+    const todayJ = getTodayJalali(opts && opts.referenceDate ? opts.referenceDate : new Date());
+    if (todayJ && Number.isInteger(todayJ.jy)) return todayJ.jy;
+    const span = parseAcademicYearSpan(opts && opts.academicYear);
+    return span ? span.startYear : 1405;
+  }
+
   function expandShortJalaliYear(y) {
     if (!Number.isInteger(y)) return null;
     if (y >= 1300 && y <= 1599) return y;
@@ -295,7 +302,7 @@
   }
 
   function hasTrailingRangeSeparator(normalized) {
-    return /(?:تا|الی|اای|به|until|to|-)\s*$/i.test(normalized);
+    return /(?:(?:^|[^\u0600-\u06FFa-zA-Z])(?:تا|الی|اای|به|until|to)|-)\s*$/i.test(normalized);
   }
 
   function buildParsedDateObject(jy, jm, jd) {
@@ -344,6 +351,65 @@
       }
     }
 
+    // تشخیص ترتیب سه‌بخشی سال‌در‌انتها (در ایران پیش‌فرض روز/ماه/سال DD/MM/YYYY است مگر شواهد قطعی MM/DD/YYYY)
+    const yearLastTokens = rawTokens.filter((t) => t.c !== null && t.c >= 1300 && t.c <= 1599);
+    let yearLastOrder = 'DM';
+    if (yearLastTokens.length > 0) {
+      const anyDayFirst = yearLastTokens.some((t) => t.a > 12 && t.b <= 12);
+      const anyMonthFirst = yearLastTokens.some((t) => t.b > 12 && t.a <= 12);
+      if (anyMonthFirst && !anyDayFirst) {
+        yearLastOrder = 'MD';
+      } else if (anyDayFirst && !anyMonthFirst) {
+        yearLastOrder = 'DM';
+      } else if (
+        yearLastTokens.length >= 2 &&
+        yearLastTokens[0].a === yearLastTokens[1].a &&
+        yearLastTokens[0].b !== yearLastTokens[1].b &&
+        yearLastTokens[0].a >= 1 &&
+        yearLastTokens[0].a <= 12
+      ) {
+        yearLastOrder = 'MD';
+      }
+    }
+
+    // تشخیص ترتیب سه‌بخشی با سال دورقمی (YY/MM/DD در برابر DD/MM/YY مثل «25/09/05 تا 02/10/05»)
+    const shortYearTokens = rawTokens.filter(
+      (t) => t.c !== null && !(t.a >= 1300 && t.a <= 1599) && !(t.c >= 1300 && t.c <= 1599)
+    );
+    let shortYearOrder = 'YMD';
+    if (shortYearTokens.length > 0) {
+      const refJy = getReferenceJalaliYear(opts);
+      const refShortYear = refJy % 100;
+      const yearDist = (v) => Math.abs(v - refShortYear);
+      const allValidDMY = shortYearTokens.every((t) => t.c >= 0 && t.c <= 99 && t.b >= 1 && t.b <= 12 && t.a >= 1 && t.a <= 31);
+      const allValidYMD = shortYearTokens.every((t) => t.a >= 0 && t.a <= 99 && t.b >= 1 && t.b <= 12 && t.c >= 1 && t.c <= 31);
+      if (allValidDMY && !allValidYMD) {
+        shortYearOrder = 'DMY';
+      } else if (allValidDMY && allValidYMD) {
+        if (
+          shortYearTokens.length >= 2 &&
+          shortYearTokens[0].c === shortYearTokens[1].c &&
+          shortYearTokens[0].a !== shortYearTokens[1].a &&
+          yearDist(shortYearTokens[0].c) <= 2
+        ) {
+          shortYearOrder = 'DMY';
+        } else if (
+          shortYearTokens.length >= 2 &&
+          shortYearTokens[0].a === shortYearTokens[1].a &&
+          shortYearTokens[0].c !== shortYearTokens[1].c &&
+          yearDist(shortYearTokens[0].a) <= 2
+        ) {
+          shortYearOrder = 'YMD';
+        } else {
+          const totalDistA = shortYearTokens.reduce((sum, t) => sum + yearDist(t.a), 0);
+          const totalDistC = shortYearTokens.reduce((sum, t) => sum + yearDist(t.c), 0);
+          if (totalDistC < totalDistA) {
+            shortYearOrder = 'DMY';
+          }
+        }
+      }
+    }
+
     const parsed = [];
     rawTokens.forEach((t) => {
       let jy = null;
@@ -357,13 +423,17 @@
           jd = t.c;
         } else if (t.c >= 1300 && t.c <= 1599) {
           jy = t.c;
-          if (t.a > 12 && t.b <= 12) {
-            jd = t.a;
-            jm = t.b;
-          } else {
+          if (yearLastOrder === 'MD') {
             jm = t.a;
             jd = t.b;
+          } else {
+            jd = t.a;
+            jm = t.b;
           }
+        } else if (shortYearOrder === 'DMY' && t.c >= 0 && t.c <= 99 && t.b >= 1 && t.b <= 12 && t.a >= 1 && t.a <= 31) {
+          jy = expandShortJalaliYear(t.c);
+          jm = t.b;
+          jd = t.a;
         } else if (t.a >= 0 && t.a <= 99 && t.b >= 1 && t.b <= 12 && t.c >= 1 && t.c <= 31) {
           jy = expandShortJalaliYear(t.a);
           jm = t.b;

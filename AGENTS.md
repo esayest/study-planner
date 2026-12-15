@@ -27,13 +27,13 @@
 - `src/js/02b-cover-doodles.js` — Field-specific SVG cover doodle patterns (`renderCoverDoodleLayerHtml`, `getCoverDoodleInfo`)
 - `src/js/03a-state-migration.js` — Legacy schema migration (`CURRENT_SCHEMA_VERSION`, `MIGRATIONS`), `getInitialState`
 - `src/js/03b-sample-state.js` — Sample Persian plan payload (`getSampleState`)
-- `src/js/04-storage-tracking.js` — Active student tracking (`activeStudentId`, `activeStudentUpdatedAt`), `localStorage`, debounced save, dirty-flag persistence caching, conditional `flushPendingSave`, keepalive sync
+- `src/js/04-storage-tracking.js` — Active student tracking (`activeStudentId`, `activeStudentUpdatedAt`), `localStorage`, debounced save, dirty-flag persistence caching, conditional `flushPendingSave`, serialized keepalive sync & JWT expiry check
 - `src/js/05-validation-mutations.js` — `validateState`, planner row/day/nightRoutine mutations, books & video classes mutations
 - `src/js/06-app-init-events.js` — `normalizeState`, PC fullscreen & mobile view, mobile Undo routing for cell/day/column clears, focused/earlier fields and planner pastes, `initApp`, `bindGlobalEvents` (`Ctrl+S`, `Ctrl+P`, `Ctrl+Z`, cross-tab sync)
 - `src/js/07-zoom-tabs-render.js` — Zoom & pinch-to-zoom, tab switching, `renderAll`, `renderEditorPanel`
 - `src/js/08a-cover-editor.js` — Page 1 Cover editor (`renderCoverEditorHtml`, quote controls, `bindCoverEditorEvents`)
 - `src/js/08b-planner-clipboard.js` — Page 2 clipboard, multi-select, shared paste/clear Undo (`lastPlannerUndoAction`, `undoPlannerAction`, `clearPlannerUndoAction`), grouped cell/day/column clearing (`clearPlannerCells`), mobile bottom-bar selection count/cancel (`updateMobileCopyControls`), desktop table-top clipboard/Undo bars, holiday toggle
-- `src/js/09-planner-editor.js` — Page 2 Weekly Planner editor, spreadsheet keyboard nav (`Tab`, RTL arrows, `Ctrl+Enter`), `showConfirmModal`
+- `src/js/09-planner-editor.js` — Page 2 Weekly Planner editor, spreadsheet keyboard nav (`Tab`, bidi-aware arrows, `Ctrl+Enter`), `showConfirmModal`
 - `src/js/10a-student-editor.js` — Page 3 Student Dossier editor (`extraNotes`, `counselorPrivateNotes`, counters, `STUDENT_FIELD_EFFECTS`)
 - `src/js/10b-report-editor.js` — Page 4 Progress Matrix, Farhangian toggle, Video Classes & General Books editor
 - `src/js/11-preview-overflow.js` — DOM overflow measurement & budget auto-adjustment, debounced `STORAGE_KEY_MEASURED_HEIGHTS` persistence, surgical direct cell preview patching (`patchPlannerPreviewCellDirect` / `patchReportPreviewCellDirect`) with next-rAF overflow checks, throttled `requestPagePatch`, `patchPreviewPage` / `renderPreviewPages`
@@ -43,7 +43,7 @@
 - `src/js/13-preview-report.js` — A4 preview renderers for Report greedy pagination, Farhangian, and Video Classes
 - `src/js/14a-export-import.js` — Logout/new/sample actions, JSON export/import & key sanitization
 - `src/js/14b-print-pwa.js` — A4 Print engine (`handlePrintPdf`), `window.StudyPlannerApp` exports, PWA (`initPWA`)
-- `src/js/15-supabase-sync.js` — Supabase client, switchable auth storage, conflict modal (`showSyncConflictModal`), `flushCloudSync`
+- `src/js/15-supabase-sync.js` — Supabase client, switchable auth storage, conflict modal (`showSyncConflictModal` / `closeSyncConflictModal` with deferral), optimistic-locked `flushCloudSync`
 - `src/js/16-students-crud.js` — Profile load, students modal, `openStudentById`, `createNewCloudStudent`, `syncImportedJsonWithServer`, `deleteCloudStudent`
 - `src/js/16b-push-notifications.js` — PWA Web Push (`VAPID_PUBLIC_KEY`), automatic opt-in pop-up (with 3-day snooze / suppress), silent re-subscription when granted, `push_subscriptions` sync, logout cleanup, notification click deep links
 - `src/js/17a-admin-counselors.js` — Admin counselors modal, `saveCurrentPlanAsStudent`, `bindCloudAndModalEvents`

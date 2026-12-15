@@ -11,6 +11,8 @@
   let pushSwMessageListenerBound = false;
   let pushOnlineListenerBound = false;
   let pushPromptTimer = null;
+  let queuedPushNavigationTarget = null;
+  let pushInitSeq = 0;
 
   function isSecurePushContext() {
     if (typeof window === 'undefined' || !window.location) return false;
@@ -304,7 +306,7 @@
     const isIosInstallHint = !support.supported && support.reason === 'ios-install-required';
     const overlay = document.createElement('div');
     overlay.id = 'push-optin-popup-overlay';
-    overlay.className = 'fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-[90] p-4 transition-opacity duration-200 opacity-0';
+    overlay.className = 'no-print fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-[90] p-4 transition-opacity duration-200 opacity-0';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-labelledby', 'push-optin-title');
@@ -462,6 +464,7 @@
     bindPushSwMessageListener();
     bindPushOnlineRetryListener();
     cancelPendingPushPromptTimer();
+    const myInitSeq = ++pushInitSeq;
     hasPushInitCompleted = false;
 
     if (!currentAuthSession || !currentAuthSession.user) {
@@ -471,6 +474,14 @@
       refreshPushReminderHintUI();
       return;
     }
+
+    const targetUid = currentAuthSession.user.id;
+    const isStillCurrent = () => Boolean(
+      myInitSeq === pushInitSeq &&
+      currentAuthSession &&
+      currentAuthSession.user &&
+      currentAuthSession.user.id === targetUid
+    );
 
     const support = getPushSupportStatus();
     if (!support.supported) {
@@ -484,6 +495,8 @@
       return;
     }
 
+    if (isPushBusy) return;
+    isPushBusy = true;
     try {
       const permission = Notification.permission;
       if (permission === 'denied') {
@@ -495,13 +508,17 @@
       if (permission === 'granted') {
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
           const reg = await navigator.serviceWorker.getRegistration('./') || await navigator.serviceWorker.getRegistration();
+          if (!isStillCurrent()) return;
           const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+          if (!isStillCurrent()) return;
           isPushSubscribedLocal = Boolean(sub);
           pendingPushOnlineSync = true;
           return;
         }
         const reg = await getPushServiceWorkerRegistration();
+        if (!isStillCurrent()) return;
         await subscribeAndPersistPush(reg);
+        if (!isStillCurrent()) return;
         pendingPushOnlineSync = false;
         isPushSubscribedLocal = true;
         return;
@@ -517,13 +534,18 @@
       schedulePushOptInPopup(900);
     } catch (e) {
       console.warn('[Push Init]', e);
-      isPushSubscribedLocal = false;
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        pendingPushOnlineSync = true;
+      if (isStillCurrent()) {
+        isPushSubscribedLocal = false;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          pendingPushOnlineSync = true;
+        }
       }
     } finally {
-      hasPushInitCompleted = true;
-      refreshPushReminderHintUI();
+      isPushBusy = false;
+      if (myInitSeq === pushInitSeq) {
+        hasPushInitCompleted = true;
+        refreshPushReminderHintUI();
+      }
     }
   }
 
@@ -604,6 +626,7 @@
   }
 
   async function cleanupPushSubscriptionOnLogout() {
+    pushInitSeq++;
     pendingPushOnlineSync = false;
     cancelPendingPushPromptTimer();
     closePushOptInPopup();
@@ -636,27 +659,50 @@
   }
 
   function consumePendingPushNavigationParams() {
-    if (typeof window === 'undefined' || !window.location) return null;
-    try {
-      const url = new URL(window.location.href);
-      const studentId = url.searchParams.get('student');
-      const openStudents = url.searchParams.get('open_students') === '1';
-      if (!studentId && !openStudents) return null;
-
-      url.searchParams.delete('student');
-      url.searchParams.delete('open_students');
-      if (window.history && typeof window.history.replaceState === 'function') {
-        window.history.replaceState({}, '', url.pathname + url.search + url.hash);
-      }
-      return { studentId: studentId || null, openStudents };
-    } catch (e) {
-      return null;
+    let targetFromUrl = null;
+    if (typeof window !== 'undefined' && window.location) {
+      try {
+        const url = new URL(window.location.href);
+        const studentId = url.searchParams.get('student');
+        const openStudents = url.searchParams.get('open_students') === '1';
+        if (studentId || openStudents) {
+          url.searchParams.delete('student');
+          url.searchParams.delete('open_students');
+          if (window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+          }
+          targetFromUrl = { studentId: studentId || null, openStudents };
+        }
+      } catch (e) {}
     }
+
+    const queued = queuedPushNavigationTarget;
+    queuedPushNavigationTarget = null;
+    return targetFromUrl || queued || null;
   }
 
   function handlePushNavigationTarget(target) {
-    if (!target || !currentAuthSession) return false;
+    if (!target || (!target.studentId && !target.openStudents)) return false;
+    const isAuthLocked = Boolean(
+      typeof document !== 'undefined' &&
+      document.body &&
+      document.body.classList &&
+      document.body.classList.contains('auth-locked')
+    );
+    if (!currentAuthSession || isAuthLocked) {
+      // اگر تب روی صفحه ورود یا در حال راه‌اندازی است، مقصد اعلان صف می‌شود تا بلافاصله پس از ورود باز شود
+      queuedPushNavigationTarget = {
+        studentId: target.studentId || null,
+        openStudents: Boolean(target.openStudents),
+      };
+      return false;
+    }
     if (target.studentId) {
+      if (activeStudentId && activeStudentId !== target.studentId && typeof confirmDiscardUnsavedRenameIfNeeded === 'function') {
+        if (confirmDiscardUnsavedRenameIfNeeded(() => { openStudentById(target.studentId); })) {
+          return true;
+        }
+      }
       openStudentById(target.studentId);
       return true;
     }

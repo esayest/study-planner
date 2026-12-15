@@ -559,6 +559,67 @@
     return normalized;
   }
 
+  function sanitizeMeasuredHeightsCache(raw) {
+    const clean = {};
+    if (!isPlainObject(raw)) return clean;
+    Object.keys(raw).forEach((rowKey) => {
+      const bucket = raw[rowKey];
+      if (!isPlainObject(bucket)) return;
+      const cleanBucket = {};
+      Object.keys(bucket).forEach((dayKey) => {
+        const entry = bucket[dayKey];
+        if (
+          isPlainObject(entry) &&
+          typeof entry.sig === 'string' &&
+          typeof entry.height === 'number' &&
+          Number.isFinite(entry.height) &&
+          entry.height > 0
+        ) {
+          cleanBucket[dayKey] = { sig: entry.sig, height: entry.height };
+        }
+      });
+      if (Object.keys(cleanBucket).length > 0) {
+        clean[rowKey] = cleanBucket;
+      }
+    });
+    return clean;
+  }
+
+  function showCorruptLocalBackupModalIfNeeded() {
+    if (!corruptStorageBackupInfo) return false;
+    const backupData = corruptStorageBackupInfo;
+    corruptStorageBackupInfo = null;
+    showConfirmModal({
+      title: 'هشدار: آسیب‌دیدگی اطلاعات ذخیره‌شده قبلی',
+      message: 'اطلاعات ذخیره‌شده قبلی در مرورگر به دلیل نقص ساختاری قابل بازیابی نبود.',
+      subMessage: 'یک نسخه پشتیبان اضطراری از داده‌های خام ذخیره شد. برای جلوگیری از دست رفتن اطلاعات، می‌توانید محتوای خام را دریافت کنید.',
+      subMessageType: 'danger',
+      confirmText: 'دانلود فایل خام پشتیبان',
+      cancelText: 'متوجه شدم (شروع برنامه خام)',
+      type: 'danger',
+      icon: '⚠️',
+      onConfirm: () => {
+        try {
+          const blob = new Blob(['\uFEFF' + backupData.rawString], { type: 'text/plain;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `emergency_corrupt_backup_${Date.now()}.txt`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => {
+            try { URL.revokeObjectURL(url); } catch (e) {}
+          }, 1500);
+          showToast('فایل پشتیبان اضطراری با موفقیت ذخیره شد.', 'success');
+        } catch (err) {
+          showToast('خطا در دانلود فایل: ' + err.message, 'error');
+        }
+      }
+    });
+    return true;
+  }
+
   function initApp({ deferInitialRender = false } = {}) {
     updateAppVersionBadge();
     try {
@@ -567,9 +628,11 @@
         try {
           const savedHeights = localStorage.getItem(STORAGE_KEY_MEASURED_HEIGHTS);
           if (savedHeights) {
-            cachedMeasuredHeights = JSON.parse(savedHeights) || {};
+            cachedMeasuredHeights = sanitizeMeasuredHeightsCache(JSON.parse(savedHeights));
           }
-        } catch (e) {}
+        } catch (e) {
+          cachedMeasuredHeights = {};
+        }
         saved = loadCurrentFromLocalStorage();
       }
       const hadCorruptData = Boolean(corruptStorageBackupInfo);
@@ -601,34 +664,8 @@
         }
       }
 
-      if (hadCorruptData && corruptStorageBackupInfo) {
-        const backupData = corruptStorageBackupInfo;
-        showConfirmModal({
-          title: 'هشدار: آسیب‌دیدگی اطلاعات ذخیره‌شده قبلی',
-          message: 'اطلاعات ذخیره‌شده قبلی در مرورگر به دلیل نقص ساختاری قابل بازیابی نبود.',
-          subMessage: 'یک نسخه پشتیبان اضطراری از داده‌های خام ذخیره شد. برای جلوگیری از دست رفتن اطلاعات، می‌توانید محتوای خام را دریافت کنید.',
-          subMessageType: 'danger',
-          confirmText: 'دانلود فایل خام پشتیبان',
-          cancelText: 'متوجه شدم (شروع برنامه خام)',
-          type: 'danger',
-          icon: '⚠️',
-          onConfirm: () => {
-            try {
-              const blob = new Blob(['\uFEFF' + backupData.rawString], { type: 'text/plain;charset=utf-8;' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = `emergency_corrupt_backup_${Date.now()}.txt`;
-              document.body.appendChild(a);
-              a.click();
-              document.body.removeChild(a);
-              URL.revokeObjectURL(url);
-              showToast('فایل پشتیبان اضطراری با موفقیت ذخیره شد.', 'success');
-            } catch (err) {
-              showToast('خطا در دانلود فایل: ' + err.message, 'error');
-            }
-          }
-        });
+      if (hadCorruptData) {
+        showCorruptLocalBackupModalIfNeeded();
       }
 
       // اطمینان از تنظیم فاوآیکون رسمی برنامه
@@ -667,6 +704,7 @@
     } catch (e) {
       console.error('Error during initApp:', e);
       try {
+        cachedMeasuredHeights = {};
         appState = getInitialState();
         renderEditorPanel();
         renderPreviewPages();
@@ -884,11 +922,16 @@
           if (document.visibilityState === 'hidden') {
             flushPendingSave({ forUnload: true });
           } else if (document.visibilityState === 'visible') {
+            const hasDeferredConflictForActive = Boolean(
+              deferredSyncConflictKey && activeStudentId && deferredSyncConflictKey.startsWith(`${activeStudentId}|`)
+            );
             if (
               currentAuthSession &&
               activeStudentId &&
               pendingCloudSync &&
               !isCloudSyncInFlight &&
+              !isSyncConflictModalOpen &&
+              !hasDeferredConflictForActive &&
               !cloudSaveTimeout &&
               !hasActiveStudentNameChanged() &&
               keepaliveInFlightVersion !== localEditVersion &&
@@ -981,19 +1024,34 @@
         // ۳. همگام‌سازی محتوای برنامه مطالعاتی جاری
         if (e.key !== currentKey || !e.newValue) return;
         try {
-          cancelPendingSave();
           const remoteData = JSON.parse(e.newValue);
-          if (!remoteData || typeof remoteData !== 'object') return;
+          if (!isPlainObject(remoteData)) return;
+
+          const prevActiveStudentId = activeStudentId;
+          let nextActiveStudentId = activeStudentId;
+          if (activeStudentKey) {
+            try {
+              nextActiveStudentId = localStorage.getItem(activeStudentKey) || null;
+            } catch (err) {}
+          }
 
           const localUpdated = appState?.meta?.updatedAt || '';
           const remoteUpdated = remoteData?.meta?.updatedAt || '';
-          if (remoteUpdated && remoteUpdated === localUpdated) return;
+          if (remoteUpdated && localUpdated && nextActiveStudentId === prevActiveStudentId) {
+            if (remoteUpdated === localUpdated) return;
+            const remoteMs = Date.parse(remoteUpdated);
+            const localMs = Date.parse(localUpdated);
+            if (Number.isFinite(remoteMs) && Number.isFinite(localMs) && remoteMs < localMs) {
+              return;
+            }
+          }
+
+          cancelPendingSave();
 
           // بازخوانی همزمان پرونده فعال و پرچم ابری جهت جلوگیری از بازنویسی اشتباه دانش‌آموز دیگر
-          const prevActiveStudentId = activeStudentId;
           if (activeStudentKey) {
             try {
-              activeStudentId = localStorage.getItem(activeStudentKey) || null;
+              activeStudentId = nextActiveStudentId;
               const cachedStudent = activeStudentId ? studentsListCache.find(s => s.id === activeStudentId) : null;
               const storedCounselorId = activeStudentCounselorKey ? (localStorage.getItem(activeStudentCounselorKey) || null) : null;
               activeStudentCounselorId = activeStudentId
@@ -1002,6 +1060,7 @@
             } catch (err) {}
           }
           if (activeStudentId !== prevActiveStudentId) {
+            deferredSyncConflictKey = '';
             lastKeepaliveEditVersion = -1;
             keepaliveInFlightVersion = -1;
             inFlightCloudSyncVersion = -1;
@@ -1009,6 +1068,9 @@
           }
           if (activeStudentNameKey) {
             try { activeStudentOriginalName = localStorage.getItem(activeStudentNameKey) || null; } catch (err) {}
+          }
+          if (activeStudentUpdatedAtKey) {
+            try { activeStudentUpdatedAt = localStorage.getItem(activeStudentUpdatedAtKey) || null; } catch (err) {}
           }
           if (dirtyKey) {
             try {
@@ -1026,6 +1088,10 @@
           try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
           appState = normalizeState(remoteData);
           localEditVersion++;
+          // تب مبدأ خودش مسئول همگام‌سازی این ویرایش است؛ از ارسال keepalive تکراری در این تب جلوگیری می‌کنیم
+          if (pendingCloudSync) {
+            lastKeepaliveEditVersion = localEditVersion;
+          }
           renderEditorPanel(true);
           renderPreviewPages();
           updateActiveStudentBarUI();
@@ -1039,10 +1105,15 @@
         if (!currentAuthSession || (typeof document !== 'undefined' && document.body && document.body.classList.contains('auth-locked'))) {
           return;
         }
-        // رهگیری میانبر چاپ مرورگر (Ctrl+P / Cmd+P) و هدایت مستقیم به handlePrintPdf
+        // رهگیری میانبر چاپ مرورگر (Ctrl+P / Cmd+P) و هدایت مستقیم به handlePrintPdf (در نبود دیالوگ باز)
         if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'p' || e.key === 'P' || e.code === 'KeyP')) {
           e.preventDefault();
-          handlePrintPdf();
+          const hasBlockingModal = Boolean(
+            document.querySelector('#app-confirm-modal-overlay, #admin-reset-pass-modal-overlay, #sync-conflict-modal-overlay, #push-optin-popup-overlay')
+          );
+          if (!hasBlockingModal) {
+            handlePrintPdf();
+          }
           return;
         }
 

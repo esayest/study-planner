@@ -3,8 +3,17 @@
   // -------------------------------------------------------------
   function estimateDayRowHeight(dKey, planner, rowCount) {
     const sig = getDayContentSignature(dKey, planner);
-    const cached = cachedMeasuredHeights[rowCount] && cachedMeasuredHeights[rowCount][dKey];
-    if (cached && cached.sig === sig && cached.height > 0) {
+    const rowBucket = isPlainObject(cachedMeasuredHeights) && isPlainObject(cachedMeasuredHeights[rowCount])
+      ? cachedMeasuredHeights[rowCount]
+      : null;
+    const cached = rowBucket && isPlainObject(rowBucket[dKey]) ? rowBucket[dKey] : null;
+    if (
+      cached &&
+      cached.sig === sig &&
+      typeof cached.height === 'number' &&
+      Number.isFinite(cached.height) &&
+      cached.height > 0
+    ) {
       return cached.height;
     }
 

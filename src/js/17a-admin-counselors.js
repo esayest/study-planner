@@ -201,6 +201,9 @@
 
   function openAdminCounselorsModal() {
     if (!currentUserProfile || currentUserProfile.role !== 'admin') return;
+    if (typeof hideHighlightToolbar === 'function') {
+      hideHighlightToolbar();
+    }
     const modal = document.getElementById('admin-counselors-modal');
     if (!modal) return;
     const searchInput = document.getElementById('admin-counselors-search-input');
@@ -365,7 +368,7 @@
 
       const overlay = document.createElement('div');
       overlay.id = 'admin-reset-pass-modal-overlay';
-      overlay.className = 'fixed inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center z-[95] p-4';
+      overlay.className = 'no-print fixed inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center z-[95] p-4';
       overlay.innerHTML = `
         <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-xs sm:max-w-sm w-full p-4 text-right space-y-3.5 animate-scale-up" dir="rtl">
           <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
@@ -578,7 +581,17 @@
 
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       const retryFailedOrPendingSync = () => {
-        if (currentAuthSession && activeStudentId && (pendingCloudSync || cloudSyncFailed) && !isCloudSyncInFlight) {
+        const hasDeferredConflictForActive = Boolean(
+          deferredSyncConflictKey && activeStudentId && deferredSyncConflictKey.startsWith(`${activeStudentId}|`)
+        );
+        if (
+          currentAuthSession &&
+          activeStudentId &&
+          (pendingCloudSync || cloudSyncFailed) &&
+          !isCloudSyncInFlight &&
+          !isSyncConflictModalOpen &&
+          !hasDeferredConflictForActive
+        ) {
           cloudSyncRetryCount = 0;
           cloudSyncFailed = false;
           flushCloudSync({ silent: true });
@@ -587,7 +600,18 @@
       };
       window.addEventListener('online', retryFailedOrPendingSync);
       window.addEventListener('focus', () => {
-        if (cloudSyncFailed && currentAuthSession && activeStudentId && pendingCloudSync && !isCloudSyncInFlight) {
+        const hasDeferredConflictForActive = Boolean(
+          deferredSyncConflictKey && activeStudentId && deferredSyncConflictKey.startsWith(`${activeStudentId}|`)
+        );
+        if (
+          cloudSyncFailed &&
+          currentAuthSession &&
+          activeStudentId &&
+          pendingCloudSync &&
+          !isCloudSyncInFlight &&
+          !isSyncConflictModalOpen &&
+          !hasDeferredConflictForActive
+        ) {
           retryFailedOrPendingSync();
         }
       });

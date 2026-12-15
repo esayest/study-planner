@@ -79,8 +79,10 @@
 
   let activePrintCleanup = null;
   let activePrintDelayTimer = null;
+  let activePrintSessionSeq = 0;
 
   function cancelActivePrintSession() {
+    activePrintSessionSeq++;
     if (activePrintDelayTimer) {
       clearTimeout(activePrintDelayTimer);
       activePrintDelayTimer = null;
@@ -92,12 +94,75 @@
     }
   }
 
-  function attachPrintCleanupHandlers(printSnapshot, { armDelayMs = 500, fallbackDelayMs = 60000, removePrintToast = false } = {}) {
+  function waitForNextAnimationFrame() {
+    return new Promise((resolve) => {
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => resolve());
+      } else {
+        setTimeout(resolve, 16);
+      }
+    });
+  }
+
+  function waitForPrintAssetsReady(timeoutMs = 2500) {
+    const tasks = [];
+
+    if (typeof document !== 'undefined' && document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+      tasks.push(document.fonts.ready.catch(() => {}));
+    }
+
+    if (typeof document !== 'undefined') {
+      const wrapper = document.getElementById('pdf-pages-wrapper');
+      const imgs = wrapper && typeof wrapper.querySelectorAll === 'function'
+        ? Array.from(wrapper.querySelectorAll('img'))
+        : [];
+      imgs.forEach((img) => {
+        if (!img) return;
+        if (img.complete) {
+          if (typeof img.decode === 'function') {
+            tasks.push(img.decode().catch(() => {}));
+          }
+          return;
+        }
+        tasks.push(new Promise((resolve) => {
+          const done = () => resolve();
+          img.addEventListener('load', done, { once: true });
+          img.addEventListener('error', done, { once: true });
+        }));
+      });
+    }
+
+    const waitAll = tasks.length > 0 ? Promise.all(tasks) : Promise.resolve();
+    const boundedWait = new Promise((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(finish, timeoutMs);
+      waitAll.then(finish, finish);
+    });
+
+    return boundedWait.then(() => waitForNextAnimationFrame()).then(() => waitForNextAnimationFrame());
+  }
+
+  function attachPrintCleanupHandlers(printSnapshot, { armDelayMs = 500, fallbackDelayMs = 60000, removePrintToast = false, deferArming = false } = {}) {
     let cleanedUp = false;
     let fallbackTimer = null;
     let armInteractionTimer = null;
     let printMql = null;
     let interactionArmed = false;
+
+    const isPrintDialogLikelyActive = () => {
+      if (printMql && printMql.matches) return true;
+      if (typeof document !== 'undefined') {
+        if (document.visibilityState === 'hidden') return true;
+        if (typeof document.hasFocus === 'function' && !document.hasFocus()) return true;
+      }
+      return false;
+    };
 
     const onPrintMediaChange = (e) => {
       if (!e.matches) {
@@ -107,7 +172,7 @@
 
     const onUserInteraction = () => {
       if (!interactionArmed) return;
-      if (printMql && printMql.matches) return;
+      if (isPrintDialogLikelyActive()) return;
       cleanup();
     };
 
@@ -116,12 +181,22 @@
       fallbackTimer = setTimeout(() => {
         fallbackTimer = null;
         if (cleanedUp) return;
-        if (printMql && printMql.matches) {
+        if (isPrintDialogLikelyActive()) {
           scheduleFallbackCleanup(5000);
           return;
         }
         cleanup();
       }, delayMs);
+    };
+
+    const armPostPrintFallbacks = () => {
+      if (cleanedUp) return;
+      if (armInteractionTimer) clearTimeout(armInteractionTimer);
+      armInteractionTimer = setTimeout(() => {
+        armInteractionTimer = null;
+        interactionArmed = true;
+      }, armDelayMs);
+      scheduleFallbackCleanup(fallbackDelayMs);
     };
 
     const cleanup = () => {
@@ -170,6 +245,7 @@
       restorePrintLayoutState(printSnapshot);
     };
 
+    cleanup.armPostPrintFallbacks = armPostPrintFallbacks;
     activePrintCleanup = cleanup;
 
     if (typeof window !== 'undefined') {
@@ -192,11 +268,10 @@
       document.addEventListener('keydown', onUserInteraction, true);
     }
 
-    // در مرورگرهای بدون پشتیبانی کامل از afterprint، اولین تعامل کاربر پس از بسته شدن دیالوگ چاپ یا مهلت ایمنی طولانی پاک‌سازی را انجام می‌دهد
-    armInteractionTimer = setTimeout(() => {
-      interactionArmed = true;
-    }, armDelayMs);
-    scheduleFallbackCleanup(fallbackDelayMs);
+    // در مرورگرهای بدون پشتیبانی کامل از afterprint، پس از بازگشت از پنجره چاپ، اولین تعامل کاربر یا مهلت ایمنی پاک‌سازی را انجام می‌دهد
+    if (!deferArming) {
+      armPostPrintFallbacks();
+    }
 
     return cleanup;
   }
@@ -205,6 +280,12 @@
   function handlePrintPdf() {
     if (document.body.classList.contains('is-printing')) {
       return;
+    }
+    if (typeof setMobileHeaderMenuOpen === 'function') {
+      setMobileHeaderMenuOpen(false);
+    }
+    if (typeof hideHighlightToolbar === 'function') {
+      hideHighlightToolbar();
     }
     flushPendingSave();
     const val = validateState(appState);
@@ -216,12 +297,15 @@
       showToast(val.warnings[0], 'warning');
     }
 
+    const sessionSeq = ++activePrintSessionSeq;
+
     // ۱–۳. ذخیره وضعیت فعلی، تغییر عنوان سند برای Save as PDF و فعال‌سازی حالت چاپ
     const printSnapshot = enterPrintLayoutState();
     const cleanup = attachPrintCleanupHandlers(printSnapshot, {
       armDelayMs: 850,
       fallbackDelayMs: 60000,
       removePrintToast: true,
+      deferArming: true,
     });
 
     // ۴. رندر کامل و محاسبه دقیق سرریز DOM روی ابعاد واقعی و بدون مقیاس A4
@@ -234,10 +318,9 @@
       return;
     }
 
-    // ۵–۶. فراخوانی پنجره استاندارد پرینت با مهلت کافی جهت محاسبه لی‌آوت و فونت‌ها توسط مرورگر
-    activePrintDelayTimer = setTimeout(() => {
-      activePrintDelayTimer = null;
-      if (activePrintCleanup !== cleanup) return;
+    // ۵–۶. انتظار برای آماده‌شدن فونت‌ها و تصاویر جلد، سپس اندازه‌گیری دقیق سرریز و فراخوانی window.print
+    waitForPrintAssetsReady(2500).then(() => {
+      if (sessionSeq !== activePrintSessionSeq || activePrintCleanup !== cleanup) return;
 
       try {
         checkAndFixAllDomOverflow();
@@ -250,11 +333,14 @@
 
       try {
         window.print();
+        if (activePrintCleanup === cleanup && typeof cleanup.armPostPrintFallbacks === 'function') {
+          cleanup.armPostPrintFallbacks();
+        }
       } catch (err) {
         console.error('Error during window.print:', err);
         cleanup();
       }
-    }, 350);
+    });
   }
 
   // شناسنامه و مشخصات نرم‌افزار

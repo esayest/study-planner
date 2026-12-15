@@ -38,12 +38,14 @@
   let isCreatingCloudStudent = false;
   let isOpeningCloudStudent = false;
   let isDeletingCloudStudent = false;
+  let isImportingJson = false;
   let openStudentRequestSeq = 0;
   let authTransitionSeq = 0;
   let isManualLoginInFlight = false;
   let studentsFetchSeq = 0;
   let adminCounselorsFetchSeq = 0;
   let cloudSyncFailed = false;
+  let deferredSyncConflictKey = '';
   let lastStudentsFetchSucceeded = false;
   let localEditVersion = 0;
   let authReadyPromise = Promise.resolve();
@@ -144,12 +146,59 @@
     } catch (e) {}
   }
 
-  function isRemoteTimestampNewer(remoteIso, localBaseIso) {
+  function extractFractionalMicros(isoStr) {
+    const match = String(isoStr || '').match(/\.(\d+)/);
+    if (!match) return '000000';
+    return match[1].slice(0, 6).padEnd(6, '0');
+  }
+
+  function hasRemoteTimestampChanged(remoteIso, localBaseIso) {
     if (!remoteIso || !localBaseIso) return false;
-    const remoteMs = Date.parse(remoteIso);
-    const localMs = Date.parse(localBaseIso);
-    if (!Number.isFinite(remoteMs) || !Number.isFinite(localMs)) return false;
-    return (remoteMs - localMs) > 1000;
+    const remoteTrimmed = String(remoteIso).trim();
+    const localTrimmed = String(localBaseIso).trim();
+    if (!remoteTrimmed || !localTrimmed || remoteTrimmed === localTrimmed) return false;
+    const remoteMs = Date.parse(remoteTrimmed);
+    const localMs = Date.parse(localTrimmed);
+    if (!Number.isFinite(remoteMs) || !Number.isFinite(localMs)) {
+      return remoteTrimmed !== localTrimmed;
+    }
+    if (remoteMs !== localMs) return true;
+    return extractFractionalMicros(remoteTrimmed) !== extractFractionalMicros(localTrimmed);
+  }
+
+  function isRemoteTimestampNewer(remoteIso, localBaseIso) {
+    return hasRemoteTimestampChanged(remoteIso, localBaseIso);
+  }
+
+  function isAuthSessionTokenExpired(session, skewSeconds = 10) {
+    if (!session || !session.access_token) return true;
+    const skewMs = Math.max(0, Number(skewSeconds) || 0) * 1000;
+    if (typeof session.expires_at === 'number' && Number.isFinite(session.expires_at)) {
+      const expMs = session.expires_at > 1e12 ? session.expires_at : session.expires_at * 1000;
+      return Date.now() >= (expMs - skewMs);
+    }
+    const token = String(session.access_token || '');
+    const parts = token.split('.');
+    if (parts.length === 3 && typeof atob === 'function') {
+      try {
+        const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+        const payload = JSON.parse(atob(padded));
+        if (payload && typeof payload.exp === 'number' && Number.isFinite(payload.exp)) {
+          return Date.now() >= (payload.exp * 1000 - skewMs);
+        }
+      } catch (e) {}
+    }
+    return false;
+  }
+
+  function getNextSyncTimestamp(previousUpdatedAt) {
+    const nowMs = Date.now();
+    const prevMs = previousUpdatedAt ? Date.parse(previousUpdatedAt) : NaN;
+    if (Number.isFinite(prevMs) && nowMs <= prevMs) {
+      return new Date(prevMs + 1).toISOString();
+    }
+    return new Date(nowMs).toISOString();
   }
 
   function formatConflictTimestamp(isoStr) {
@@ -172,6 +221,7 @@
 
   function setActiveStudentTracking(studentId, counselorId = null, originalName = null, updatedAt = null) {
     activeStudentId = studentId || null;
+    deferredSyncConflictKey = '';
     lastKeepaliveEditVersion = -1;
     keepaliveInFlightVersion = -1;
     inFlightCloudSyncVersion = -1;
@@ -319,6 +369,7 @@
     if (activeStudentId && currentAuthSession) {
       const clearedSyncFailure = cloudSyncFailed;
       cloudSyncFailed = false;
+      deferredSyncConflictKey = '';
       const dirtyChanged = setCloudDirtyFlag(true);
       if (clearedSyncFailure && !dirtyChanged) {
         updateActiveStudentBarUI();
@@ -341,6 +392,9 @@
     if (!activeStudentId || !pendingCloudSync || !currentAuthSession || !currentAuthSession.access_token) {
       return { sent: false, reason: 'none' };
     }
+    if (isAuthSessionTokenExpired(currentAuthSession)) {
+      return { sent: false, reason: 'tokenExpired' };
+    }
     if (hasActiveStudentNameChanged()) {
       return { sent: false, reason: 'nameChanged' };
     }
@@ -353,7 +407,7 @@
     if (lastKeepaliveEditVersion === localEditVersion) {
       return { sent: true, reason: 'alreadySent' };
     }
-    if (isCloudSyncInFlight && inFlightCloudSyncVersion === localEditVersion) {
+    if (isCloudSyncInFlight || cloudSyncInFlightPromise) {
       return { sent: false, reason: 'inFlight' };
     }
 
@@ -368,7 +422,7 @@
       }
 
       const expectedUpdatedAt = activeStudentUpdatedAt;
-      payload.updated_at = new Date().toISOString();
+      payload.updated_at = getNextSyncTimestamp(expectedUpdatedAt);
       const bodyStr = JSON.stringify(payload);
       const byteLen = typeof TextEncoder !== 'undefined'
         ? new TextEncoder().encode(bodyStr).length
@@ -391,14 +445,15 @@
         body: bodyStr,
       });
 
-      const previousInFlightPromise = cloudSyncInFlightPromise;
+      let syncSettled = false;
+      let needsRetry = false;
+      let shouldFlushNewerLocalEdits = false;
       lastKeepaliveEditVersion = syncVersion;
       keepaliveInFlightVersion = syncVersion;
       isCloudSyncInFlight = true;
       inFlightCloudSyncVersion = syncVersion;
       updateActiveStudentBarUI();
 
-      let needsRetry = false;
       const scheduleRetryIfVisible = () => {
         if (lastKeepaliveEditVersion === syncVersion) {
           lastKeepaliveEditVersion = -1;
@@ -420,75 +475,107 @@
         }
       };
 
-      const keepalivePromise = fetchPromise.then(async (res) => {
-        if (keepaliveInFlightVersion === syncVersion) {
-          keepaliveInFlightVersion = -1;
-        }
-        if (res && res.ok) {
-          const rows = await res.json().catch(() => null);
-          if (Array.isArray(rows) && rows.length > 0) {
-            const updatedRow = rows[0];
-            if (syncVersion >= lastSyncedEditVersion) {
-              const idx = studentsListCache.findIndex(item => item.id === syncStudentId);
-              if (idx >= 0) {
-                studentsListCache[idx] = {
-                  ...studentsListCache[idx],
-                  full_name: updatedRow.full_name || payload.full_name,
-                  field_of_study: payload.field_of_study,
-                  weeks_passed: payload.weeks_passed,
-                  school_name: payload.school_name,
-                  updated_at: updatedRow.updated_at || payload.updated_at,
-                };
+      const keepaliveExecution = (async () => {
+        try {
+          const res = await fetchPromise;
+          if (keepaliveInFlightVersion === syncVersion) {
+            keepaliveInFlightVersion = -1;
+          }
+          if (res && res.ok) {
+            const rows = await res.json().catch(() => null);
+            if (Array.isArray(rows) && rows.length > 0) {
+              const updatedRow = rows[0];
+              if (syncVersion >= lastSyncedEditVersion) {
+                const idx = studentsListCache.findIndex(item => item.id === syncStudentId);
+                if (idx >= 0) {
+                  studentsListCache[idx] = {
+                    ...studentsListCache[idx],
+                    full_name: updatedRow.full_name || payload.full_name,
+                    field_of_study: payload.field_of_study,
+                    weeks_passed: payload.weeks_passed,
+                    school_name: payload.school_name,
+                    updated_at: updatedRow.updated_at || payload.updated_at,
+                  };
+                }
+                if (activeStudentId === syncStudentId && (updatedRow.full_name || payload.full_name)) {
+                  activeStudentOriginalName = updatedRow.full_name || payload.full_name;
+                  persistActiveStudentOriginalName(activeStudentOriginalName);
+                }
+                if (activeStudentId === syncStudentId && (updatedRow.updated_at || payload.updated_at)) {
+                  activeStudentUpdatedAt = updatedRow.updated_at || payload.updated_at;
+                  persistActiveStudentUpdatedAt(activeStudentUpdatedAt);
+                }
               }
-              if (activeStudentId === syncStudentId && (updatedRow.full_name || payload.full_name)) {
-                activeStudentOriginalName = updatedRow.full_name || payload.full_name;
-                persistActiveStudentOriginalName(activeStudentOriginalName);
+              if (activeStudentId === syncStudentId) {
+                lastSyncedEditVersion = Math.max(lastSyncedEditVersion, syncVersion);
+                if (localEditVersion === syncVersion || lastSyncedEditVersion >= localEditVersion) {
+                  setCloudDirtyFlag(false);
+                } else {
+                  setCloudDirtyFlag(true);
+                  shouldFlushNewerLocalEdits = true;
+                }
               }
-              if (activeStudentId === syncStudentId && (updatedRow.updated_at || payload.updated_at)) {
-                activeStudentUpdatedAt = updatedRow.updated_at || payload.updated_at;
-                persistActiveStudentUpdatedAt(activeStudentUpdatedAt);
-              }
+              return { ok: true, data: updatedRow };
             }
-            if (activeStudentId === syncStudentId) {
-              lastSyncedEditVersion = Math.max(lastSyncedEditVersion, syncVersion);
-              if (localEditVersion === syncVersion || lastSyncedEditVersion >= localEditVersion) {
-                setCloudDirtyFlag(false);
+          }
+          if (lastKeepaliveEditVersion === syncVersion) {
+            lastKeepaliveEditVersion = -1;
+          }
+          needsRetry = true;
+          return { ok: false };
+        } catch (err) {
+          if (keepaliveInFlightVersion === syncVersion) {
+            keepaliveInFlightVersion = -1;
+          }
+          if (lastKeepaliveEditVersion === syncVersion) {
+            lastKeepaliveEditVersion = -1;
+          }
+          needsRetry = true;
+          return { ok: false };
+        } finally {
+          syncSettled = true;
+          if (cloudSyncInFlightPromise === keepaliveExecution) {
+            isCloudSyncInFlight = false;
+            cloudSyncInFlightPromise = null;
+            inFlightCloudSyncVersion = -1;
+            updateActiveStudentBarUI();
+          }
+          if (
+            shouldFlushNewerLocalEdits &&
+            activeStudentId === syncStudentId &&
+            pendingCloudSync &&
+            lastSyncedEditVersion < localEditVersion &&
+            !isCloudSyncInFlight &&
+            !hasActiveStudentNameChanged() &&
+            !(typeof navigator !== 'undefined' && navigator.onLine === false)
+          ) {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+              const followUpRes = flushCloudSyncKeepalive();
+              if (!followUpRes.sent && followUpRes.reason === 'tooLarge') {
+                flushCloudSync({ silent: true });
               }
+            } else if (!cloudSaveTimeout) {
+              cloudSaveTimeout = setTimeout(() => {
+                cloudSaveTimeout = null;
+                flushCloudSync({ silent: true });
+              }, 50);
             }
-            return { ok: true, data: updatedRow };
+          } else if (needsRetry) {
+            scheduleRetryIfVisible();
           }
         }
-        if (lastKeepaliveEditVersion === syncVersion) {
-          lastKeepaliveEditVersion = -1;
-        }
-        needsRetry = true;
-        return { ok: false };
-      }).catch(() => {
-        if (keepaliveInFlightVersion === syncVersion) {
-          keepaliveInFlightVersion = -1;
-        }
-        if (lastKeepaliveEditVersion === syncVersion) {
-          lastKeepaliveEditVersion = -1;
-        }
-        needsRetry = true;
-        return { ok: false };
-      });
+      })();
 
-      const trackedInFlightPromise = previousInFlightPromise
-        ? Promise.allSettled([previousInFlightPromise, keepalivePromise])
-        : keepalivePromise;
-      cloudSyncInFlightPromise = trackedInFlightPromise;
-      trackedInFlightPromise.finally(() => {
-        if (cloudSyncInFlightPromise === trackedInFlightPromise) {
-          isCloudSyncInFlight = false;
+      if (!syncSettled) {
+        cloudSyncInFlightPromise = keepaliveExecution;
+      } else {
+        isCloudSyncInFlight = false;
+        if (cloudSyncInFlightPromise === keepaliveExecution) {
           cloudSyncInFlightPromise = null;
-          inFlightCloudSyncVersion = -1;
-          updateActiveStudentBarUI();
         }
-        if (needsRetry) {
-          scheduleRetryIfVisible();
-        }
-      });
+        inFlightCloudSyncVersion = -1;
+        updateActiveStudentBarUI();
+      }
 
       return { sent: true, reason: 'dispatched' };
     } catch (err) {

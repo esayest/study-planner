@@ -168,7 +168,7 @@ mark.marker-hl {
 
 .hl-floating-toolbar {
   position: fixed;
-  z-index: 95;
+  z-index: 65;
   display: inline-flex;
   align-items: center;
   gap: 4px;

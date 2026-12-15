@@ -164,7 +164,8 @@
   function truncateHighlightedText(raw, maxLen) {
     if (raw === null || raw === undefined) return '';
     const str = String(raw);
-    if (!Number.isFinite(maxLen) || maxLen <= 0) return str;
+    if (!Number.isFinite(maxLen)) return str;
+    if (maxLen <= 0) return '';
     if (!hasHighlightMarkup(str)) {
       return str.length > maxLen ? str.slice(0, maxLen) : str;
     }
@@ -1324,17 +1325,22 @@
   }
 
   function applyHighlightFromCurrentSelection(mode = 'toggle') {
-    let ctx = highlightToolbarContext;
-    if (!ctx || !ctx.el || !document.body.contains(ctx.el)) {
-      const sel = window.getSelection ? window.getSelection() : null;
-      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false;
+    let ctx = null;
+    const sel = window.getSelection ? window.getSelection() : null;
+    if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
       const range = sel.getRangeAt(0);
       const editable = findHighlightEditableForNode(range.commonAncestorContainer);
-      if (!editable) return false;
-      const offsets = getEditableSelectionOffsets(editable);
-      if (offsets.collapsed) return false;
-      ctx = { el: editable, start: offsets.start, end: offsets.end };
+      if (editable) {
+        const offsets = getEditableSelectionOffsets(editable);
+        if (!offsets.collapsed) {
+          ctx = { el: editable, start: offsets.start, end: offsets.end };
+        }
+      }
     }
+    if (!ctx && highlightToolbarContext && highlightToolbarContext.el && document.body.contains(highlightToolbarContext.el)) {
+      ctx = highlightToolbarContext;
+    }
+    if (!ctx) return false;
 
     const el = ctx.el;
     if (!el || el.getAttribute('contenteditable') !== 'true') return false;
@@ -1385,6 +1391,9 @@
     if (singleLine) {
       cleanInsert = cleanInsert.replace(/\n+/g, ' ');
     }
+    if (!isHighlightedPayload) {
+      cleanInsert = stripHighlightMarkup(cleanInsert);
+    }
 
     const rawCurrent = serializeHighlightEditorElement(el);
     const offsets = getEditableSelectionOffsets(el);
@@ -1406,7 +1415,7 @@
 
     const beforeRaw = sliceHighlightedByVisibleRange(rawCurrent, 0, offsets.start);
     const afterRaw = sliceHighlightedByVisibleRange(rawCurrent, offsets.end, plainCurrent.length);
-    const middleRaw = isHighlightedPayload ? cleanInsert : stripHighlightMarkup(cleanInsert);
+    const middleRaw = cleanInsert;
     const combinedRaw = serializeHighlightSegments([
       ...parseHighlightSegments(beforeRaw),
       ...parseHighlightSegments(middleRaw),
@@ -1520,7 +1529,7 @@
       // در لمس (سوایپ جدول/صفحه) انتخاب متن حفظ می‌شود؛ مخفی‌سازی را به selectionchange/focusout بسپار
       if (e.pointerType === 'touch') return;
       const editable = findHighlightEditableForNode(e.target);
-      if (!editable) {
+      if (!editable || (highlightToolbarContext && highlightToolbarContext.el !== editable)) {
         hideHighlightToolbar();
       }
     }, true);
@@ -1610,8 +1619,8 @@
         return;
       }
 
-      // مخفی‌سازی نوار ابزار هنگام تایپ عادی
-      if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1) {
+      // مخفی‌سازی نوار ابزار هنگام تایپ یا حذف عادی
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete')) {
         hideHighlightToolbar();
       }
 
@@ -1666,6 +1675,51 @@
       }
       const plain = dt.getData('text/plain') || dt.getData('text') || '';
       insertPlainOrHighlightedTextAtSelection(editable, plain, false);
+    }, true);
+
+    // جلوگیری از تزریق HTML/تصویر بیرونی هنگام Drag & Drop داخل فیلدهای contenteditable
+    document.addEventListener('drop', (e) => {
+      const editable = findHighlightEditableForNode(e.target);
+      if (!editable) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const dt = e.dataTransfer;
+      if (!dt || typeof dt.getData !== 'function') return;
+      if (typeof editable.focus === 'function') {
+        editable.focus({ preventScroll: true });
+      }
+      try {
+        let dropRange = null;
+        if (typeof document.caretRangeFromPoint === 'function') {
+          dropRange = document.caretRangeFromPoint(e.clientX, e.clientY);
+        } else if (typeof document.caretPositionFromPoint === 'function') {
+          const pos = document.caretPositionFromPoint(e.clientX, e.clientY);
+          if (pos && pos.offsetNode && typeof document.createRange === 'function') {
+            dropRange = document.createRange();
+            dropRange.setStart(pos.offsetNode, pos.offset);
+            dropRange.collapse(true);
+          }
+        }
+        if (dropRange && editable.contains(dropRange.startContainer) && window.getSelection) {
+          const sel = window.getSelection();
+          if (sel) {
+            sel.removeAllRanges();
+            sel.addRange(dropRange);
+          }
+        }
+      } catch (err) {}
+      let internalHl = '';
+      try {
+        internalHl = dt.getData(HL_CLIPBOARD_MIME) || '';
+      } catch (err) {}
+      if (internalHl) {
+        insertPlainOrHighlightedTextAtSelection(editable, internalHl, true);
+        return;
+      }
+      const plain = dt.getData('text/plain') || dt.getData('text') || '';
+      if (plain) {
+        insertPlainOrHighlightedTextAtSelection(editable, plain, false);
+      }
     }, true);
 
     // پاک‌سازی حالت خالی، کنترل حداکثر طول و ثبت تاریخچه Undo پس از تایپ عادی

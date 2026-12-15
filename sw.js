@@ -2,10 +2,10 @@
  * Service Worker for Study Planner PWA
  * آکادمی دکتر شهروز فروتن کیا
  * طراح و توسعه‌دهنده: محمد شکیبا (Mohammad Shakiba)
- * نسخه: 1.3.28
+ * نسخه: 1.3.29
  */
 
-const CACHE_NAME = 'study-planner-pwa-v1.3.28';
+const CACHE_NAME = 'study-planner-pwa-v1.3.29';
 
 // فایل‌های حیاتی مورد نیاز برنامه در حالت آفلاین
 const CORE_ASSETS = [
@@ -116,9 +116,10 @@ self.addEventListener('fetch', (event) => {
             const clean = await cleanRedirectedResponse(responseToCache);
             if (isShellRoute) {
               await cache.put('./', clean.clone());
-              await cache.put('./index.html', clean.clone());
+              await cache.put('./index.html', clean);
+            } else {
+              await cache.put(event.request, clean);
             }
-            await cache.put(event.request, clean);
           } catch (err) {
             console.warn('[SW] Navigate cache update failed:', err);
           }
@@ -127,11 +128,14 @@ self.addEventListener('fetch', (event) => {
       return networkResponse;
     }).catch(async () => {
       const cache = await caches.open(CACHE_NAME);
-      const cached =
-        (await cache.match(event.request)) ||
-        (await cache.match(event.request, { ignoreSearch: true })) ||
-        (await cache.match('./index.html')) ||
-        (await cache.match('./'));
+      const cached = isShellRoute
+        ? ((await cache.match('./index.html')) || (await cache.match('./')))
+        : (
+            (await cache.match(event.request)) ||
+            (await cache.match(event.request, { ignoreSearch: true })) ||
+            (await cache.match('./index.html')) ||
+            (await cache.match('./'))
+          );
 
       if (cached) {
         return cleanRedirectedResponse(cached);
@@ -224,11 +228,39 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
+function buildSafePushTargetUrl(data, scopeHref) {
+  const scopeUrl = new URL(scopeHref);
+  const rawUrl = data && typeof data.url === 'string' ? data.url.trim() : '';
+  let targetUrl = new URL('./', scopeUrl);
+
+  if (rawUrl) {
+    try {
+      // مسیرهای شروع‌شده با «/» نسبت به scope اپلیکیشن (شامل زیرمسیر GitHub Pages) حل می‌شوند
+      const normalizedInput = rawUrl.startsWith('/') && !rawUrl.startsWith('//')
+        ? rawUrl.replace(/^\/+/, './')
+        : rawUrl;
+      const candidate = new URL(normalizedInput, scopeUrl);
+      if (candidate.origin === scopeUrl.origin && candidate.href.startsWith(scopeUrl.href)) {
+        targetUrl = candidate;
+      }
+    } catch (e) {
+      targetUrl = new URL('./', scopeUrl);
+    }
+  }
+
+  if (data && data.studentId && !targetUrl.searchParams.has('student')) {
+    targetUrl.searchParams.set('student', String(data.studentId));
+  } else if (data && data.openStudentsModal && !targetUrl.searchParams.has('open_students')) {
+    targetUrl.searchParams.set('open_students', '1');
+  }
+  return targetUrl.href;
+}
+
 // باز کردن مستقیم پرونده دانش‌آموز یا فهرست دانش‌آموزان هنگام کلیک روی اعلان
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = (event.notification && event.notification.data) || {};
-  const targetUrl = new URL(data.url || './', self.registration.scope).href;
+  const targetUrl = buildSafePushTargetUrl(data, self.registration.scope);
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {

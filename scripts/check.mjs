@@ -80,7 +80,7 @@ function extractAppBundleCode(compiledHtml = null) {
   return cachedBundleCode;
 }
 
-export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, html = null, exposeUndoForTest = false } = {}) {
+export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, html = null, exposeUndoForTest = false, exposeCloudSyncForTest = false } = {}) {
   const storage = new Map();
   const session = new Map();
   const elements = new Map();
@@ -110,6 +110,8 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
   const sandbox = {
     console, setTimeout, clearTimeout, setInterval, clearInterval, Event,
     URL, Blob, TextEncoder, crypto, Intl, structuredClone,
+    requestAnimationFrame: (fn) => { fn(); return 0; },
+    cancelAnimationFrame: noop,
     window: null,
     document: {
       readyState: 'loading',
@@ -150,10 +152,12 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   let bundleCode = extractAppBundleCode(html);
-  if (exposeUndoForTest) {
+  if (exposeUndoForTest || exposeCloudSyncForTest) {
     const closingIife = bundleCode.lastIndexOf('})();');
     assert.ok(closingIife > 0, 'App bundle must end with an IIFE');
-    const testHooks = `
+    let testHooks = '';
+    if (exposeUndoForTest) {
+      testHooks += `
       window.undoTest = {
         bindGlobalEvents, attachTextInputUndoHistory, ensureHighlightFieldHistory,
         setEditableFieldValue, getEditableFieldValue, updateMobileUndoButton,
@@ -161,12 +165,45 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
         recordTextInputUndoCheckpoint, syncTextInputUndoCurrent,
         applyHighlightFromCurrentSelection, renderPlannerClipboardBarHtml,
         updateMobileCopyControls, bindPlannerEditorEvents,
+        truncateHighlightedText, insertPlainOrHighlightedTextAtSelection,
         getTextHistory: el => textInputHistory.get(el),
         getHighlightHistory: el => highlightFieldHistory.get(el),
         setHighlightSelection: (el, start, end) => { highlightToolbarContext = { el, start, end }; },
         setActiveTab: tab => { activeTab = tab; },
       };
     `;
+    }
+    if (exposeCloudSyncForTest) {
+      testHooks += `
+      window.cloudSyncTest = {
+        setMockClient: client => { supabaseClient = client; },
+        setAuthSession: session => { currentAuthSession = session; },
+        setActiveStudentTracking,
+        markLocalEditDirty: () => { localEditVersion++; setCloudDirtyFlag(true); },
+        flushPendingSave,
+        flushCloudSync,
+        flushCloudSyncKeepalive,
+        hasRemoteTimestampChanged,
+        handlePushNavigationTarget,
+        consumePendingPushNavigationParams,
+        sanitizeMeasuredHeightsCache,
+        initApp,
+        showSyncConflictModal,
+        closeSyncConflictModal,
+        getStatus: () => ({
+          activeStudentId,
+          activeStudentUpdatedAt,
+          pendingCloudSync,
+          isCloudSyncInFlight,
+          isSyncConflictModalOpen,
+          deferredSyncConflictKey,
+          localEditVersion,
+          lastSyncedEditVersion,
+          cloudSyncInFlightPromise,
+        }),
+      };
+    `;
+    }
     bundleCode = bundleCode.slice(0, closingIife) + testHooks + bundleCode.slice(closingIife);
   }
   vm.runInContext(bundleCode, sandbox, { filename: 'custom-app-bundle.js' });
@@ -823,12 +860,508 @@ const runtimeTests = [
     assert.equal(app.parseTimeframeEndDate('11/9 until 17/9', opts)?.isoDate, '2026-12-08');
     assert.equal(app.parseTimeframeEndDate('۱۵ آذر تا ۲۰ ذر', opts)?.isoDate, '2026-12-11');
     assert.equal(app.parseTimeframeEndDate('۲۸ اسفند تا ۵ فروردین', opts)?.isoDate, '2027-03-25');
+    assert.equal(app.parseTimeframeEndDate('15 آبان تا 21 آبان پنج‌شنبه', opts)?.isoDate, '2026-11-12');
+    assert.equal(app.parseTimeframeEndDate('1405/08/20 پنج‌شنبه', opts)?.isoDate, '2026-11-11');
+    assert.equal(app.parseTimeframeEndDate('10/08/1405 تا 16/08/1405', opts)?.isoDate, '2026-11-07');
+    assert.equal(app.parseTimeframeEndDate('05/08/1405 تا 11/08/1405', opts)?.isoDate, '2026-11-02');
+    assert.equal(app.parseTimeframeEndDate('25/09/05 تا 02/10/05', opts)?.isoDate, '2026-12-23');
     assert.equal(app.parseTimeframeEndDate('۱۸ آذر تا', opts), null);
+    assert.equal(app.parseTimeframeEndDate('۱۴۰۵/۰۸/۲۰ به', opts), null);
     assert.equal(app.parseTimeframeEndDate('', opts), null);
+  }],
+  ['cloud sync serializes flushCloudSync & keepalive without overwriting newer edits or returning arrays', async (html) => {
+    const { app, sandbox } = createAppTestContext({ html, exposeCloudSyncForTest: true });
+    const sync = sandbox.cloudSyncTest;
+    const studentId = 'student-race-1';
+    const initialUpdatedAt = '2026-12-15T10:00:00.000Z';
+
+    const state = app.getInitialState();
+    state.student.fullName = 'علی رضایی';
+    state.student.schoolName = 'مدرسه ۱';
+    app.setState(state);
+    app.cancelPendingSave();
+
+    let serverRow = {
+      id: studentId,
+      counselor_id: 'counselor-1',
+      full_name: 'علی رضایی',
+      field_of_study: state.student.fieldOfStudy,
+      weeks_passed: state.student.weeksPassed,
+      school_name: 'مدرسه ۱',
+      plan_data: structuredClone(state),
+      updated_at: initialUpdatedAt,
+    };
+
+    let releaseUpdateV1 = null;
+    let updateV1Started = null;
+    const updateV1StartedPromise = new Promise((resolve) => { updateV1Started = resolve; });
+    const updateFiltersSeen = [];
+
+    const mockSupabase = {
+      from(table) {
+        assert.equal(table, 'students');
+        const filters = {};
+        let op = 'select';
+        let pendingPayload = null;
+        const builder = {
+          select() { return builder; },
+          update(payload) { op = 'update'; pendingPayload = payload; return builder; },
+          eq(col, val) { filters[col] = val; return builder; },
+          async maybeSingle() {
+            if (op === 'select') {
+              if (!serverRow || filters.id !== serverRow.id) return { data: null, error: null };
+              return { data: { id: serverRow.id, full_name: serverRow.full_name, updated_at: serverRow.updated_at }, error: null };
+            }
+            updateFiltersSeen.push({ ...filters });
+            updateV1Started();
+            await new Promise((resolve) => { releaseUpdateV1 = resolve; });
+            if (!serverRow || filters.id !== serverRow.id) return { data: null, error: null };
+            if (filters.updated_at && filters.updated_at !== serverRow.updated_at) {
+              return { data: null, error: null };
+            }
+            serverRow = { ...serverRow, ...pendingPayload };
+            return { data: { ...serverRow }, error: null };
+          },
+        };
+        return builder;
+      },
+    };
+
+    const keepaliveCalls = [];
+    sandbox.fetch = async (url, init) => {
+      const parsedUrl = new URL(url);
+      const expectedUpdatedAt = parsedUrl.searchParams.get('updated_at');
+      const body = JSON.parse(init.body);
+      keepaliveCalls.push({ url, expectedUpdatedAt, schoolName: body.school_name, updatedAt: body.updated_at });
+      if (expectedUpdatedAt && expectedUpdatedAt !== `eq.${serverRow.updated_at}`) {
+        return { ok: true, json: async () => [] };
+      }
+      serverRow = { ...serverRow, ...body };
+      return {
+        ok: true,
+        json: async () => [{ id: serverRow.id, full_name: serverRow.full_name, updated_at: serverRow.updated_at }],
+      };
+    };
+
+    sync.setMockClient(mockSupabase);
+    sync.setAuthSession({ access_token: 'tok-1', user: { id: 'counselor-1' } });
+    sync.setActiveStudentTracking(studentId, 'counselor-1', 'علی رضایی', initialUpdatedAt);
+
+    // Edit v1 -> start flushCloudSync and pause mid-UPDATE
+    app.getState().student.schoolName = 'مدرسه ۲ (v1)';
+    sync.markLocalEditDirty();
+    const v1Promise = sync.flushCloudSync({ silent: true });
+    await updateV1StartedPromise;
+
+    // Edit v2 while v1 is in-flight, then hide tab and trigger keepalive flush
+    app.getState().student.schoolName = 'مدرسه ۳ (v2)';
+    sync.markLocalEditDirty();
+    sandbox.document.visibilityState = 'hidden';
+    const keepaliveAttempt = sync.flushPendingSave({ forUnload: true });
+    assert.deepEqual({ ...keepaliveAttempt }, { sent: false, reason: 'inFlight' });
+    assert.equal(keepaliveCalls.length, 0, 'Must not dispatch concurrent keepalive PATCH while flushCloudSync is in flight');
+
+    // Release v1 -> should commit v1 with updated_at lock, then chain keepalive for v2 with T1
+    releaseUpdateV1();
+    const v1Result = await v1Promise;
+    assert.equal(v1Result.ok, true);
+    assert.equal(updateFiltersSeen[0].updated_at, initialUpdatedAt, 'flushCloudSync UPDATE must include optimistic lock');
+
+    // Await chained keepalive promise and verify it resolves to an object (not an array)
+    const chainedPromise = sync.getStatus().cloudSyncInFlightPromise;
+    assert.ok(chainedPromise, 'Chained keepalive sync should start for newer v2 edits when tab is hidden');
+    const chainedResult = await chainedPromise;
+    assert.equal(Array.isArray(chainedResult), false, 'cloudSyncInFlightPromise must not resolve to an array');
+    assert.equal(chainedResult.ok, true);
+    assert.equal(keepaliveCalls.length, 1);
+    assert.equal(keepaliveCalls[0].schoolName, 'مدرسه ۳ (v2)');
+    assert.equal(serverRow.school_name, 'مدرسه ۳ (v2)', 'Server must hold v2, never overwritten by stale v1');
+    assert.equal(sync.getStatus().pendingCloudSync, false);
+    assert.equal(sync.getStatus().activeStudentUpdatedAt, serverRow.updated_at);
+    app.cancelPendingSave();
+  }],
+  ['flushCloudSync detects remote conflict between SELECT and UPDATE without clobbering or clearing tracking', async (html) => {
+    const { app, sandbox } = createAppTestContext({ html, exposeCloudSyncForTest: true });
+    const sync = sandbox.cloudSyncTest;
+    const studentId = 'student-conflict-1';
+    const initialUpdatedAt = '2026-12-15T10:00:00.000Z';
+    const remoteUpdatedAt = '2026-12-15T10:05:00.000Z';
+
+    const state = app.getInitialState();
+    state.student.fullName = 'سارا محمدی';
+    state.student.schoolName = 'نسخه محلی';
+    app.setState(state);
+    app.cancelPendingSave();
+
+    let serverRow = {
+      id: studentId,
+      counselor_id: 'counselor-1',
+      full_name: 'سارا محمدی',
+      school_name: 'نسخه اولیه',
+      updated_at: initialUpdatedAt,
+    };
+    let selectCount = 0;
+
+    const mockSupabase = {
+      from() {
+        const filters = {};
+        let op = 'select';
+        let pendingPayload = null;
+        const builder = {
+          select() { return builder; },
+          update(payload) { op = 'update'; pendingPayload = payload; return builder; },
+          eq(col, val) { filters[col] = val; return builder; },
+          async maybeSingle() {
+            if (op === 'select') {
+              selectCount += 1;
+              const snapshot = { id: serverRow.id, full_name: serverRow.full_name, updated_at: serverRow.updated_at };
+              // Simulate another device updating the row right after initial SELECT passes
+              if (selectCount === 1) {
+                serverRow = { ...serverRow, school_name: 'نسخه دستگاه دیگر', updated_at: remoteUpdatedAt };
+              }
+              return { data: snapshot, error: null };
+            }
+            if (filters.updated_at && filters.updated_at !== serverRow.updated_at) {
+              return { data: null, error: null };
+            }
+            serverRow = { ...serverRow, ...pendingPayload };
+            return { data: { ...serverRow }, error: null };
+          },
+        };
+        return builder;
+      },
+    };
+
+    sync.setMockClient(mockSupabase);
+    sync.setAuthSession({ access_token: 'tok-1', user: { id: 'counselor-1' } });
+    sync.setActiveStudentTracking(studentId, 'counselor-1', 'سارا محمدی', initialUpdatedAt);
+    sync.markLocalEditDirty();
+
+    const res = await sync.flushCloudSync({ silent: true });
+    assert.equal(res.ok, false);
+    assert.equal(res.conflict, true);
+    assert.equal(res.serverUpdatedAt, remoteUpdatedAt);
+    assert.equal(serverRow.school_name, 'نسخه دستگاه دیگر', 'Concurrent remote edit must not be overwritten');
+    assert.equal(sync.getStatus().activeStudentId, studentId, 'Must not treat optimistic-lock mismatch as notFound');
+    assert.equal(sync.getStatus().pendingCloudSync, true);
+    app.cancelPendingSave();
+  }],
+  ['keepalive rejects expired JWTs and conflict detection catches clock skew & sub-second edits', (html) => {
+    const { app, sandbox } = createAppTestContext({ html, exposeCloudSyncForTest: true });
+    const sync = sandbox.cloudSyncTest;
+    const state = app.getInitialState();
+    state.student.fullName = 'رضا احمدی';
+    app.setState(state);
+    app.cancelPendingSave();
+
+    let fetchCalled = false;
+    sandbox.fetch = async () => { fetchCalled = true; return { ok: true, json: async () => [] }; };
+
+    sync.setAuthSession({
+      access_token: 'expired-tok',
+      expires_at: Math.floor(Date.now() / 1000) - 60,
+      user: { id: 'counselor-1' },
+    });
+    sync.setActiveStudentTracking('student-exp-1', 'counselor-1', 'رضا احمدی', '2026-12-15T10:00:00.000Z');
+    sync.markLocalEditDirty();
+
+    const res = sync.flushCloudSyncKeepalive();
+    assert.deepEqual({ ...res }, { sent: false, reason: 'tokenExpired' });
+    assert.equal(fetchCalled, false, 'Expired JWT must not fire keepalive PATCH');
+
+    // Clock skew (remote earlier than local) and sub-second changes must both register as changed
+    assert.equal(sync.hasRemoteTimestampChanged('2026-12-15T10:00:08.000Z', '2026-12-15T10:00:10.000Z'), true);
+    assert.equal(sync.hasRemoteTimestampChanged('2026-12-15T10:00:10.250Z', '2026-12-15T10:00:10.000Z'), true);
+    assert.equal(sync.hasRemoteTimestampChanged('2026-12-15T10:00:10.000+00:00', '2026-12-15T10:00:10.000Z'), false);
+    app.cancelPendingSave();
+  }],
+  ['corrupted measured heights JSON does not crash startup or stringify pagination math', (html) => {
+    const { app, sandbox } = createAppTestContext({ html, exposeCloudSyncForTest: true });
+    const sync = sandbox.cloudSyncTest;
+
+    assert.deepEqual({ ...sync.sanitizeMeasuredHeightsCache(123) }, {});
+    assert.deepEqual({ ...sync.sanitizeMeasuredHeightsCache({ '6': 'bad' }) }, {});
+    assert.deepEqual({ ...sync.sanitizeMeasuredHeightsCache({ '6': { sat: { sig: 'x', height: '100' } } }) }, {});
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(sync.sanitizeMeasuredHeightsCache({ '6': { sat: { sig: 'ok', height: 95 } } }))),
+      { '6': { sat: { sig: 'ok', height: 95 } } }
+    );
+
+    sandbox.localStorage.setItem('forootan_kia_measured_heights_v3', '123');
+    sync.initApp({ deferInitialRender: false });
+    assert.equal(typeof app.getCachedMeasuredHeights(), 'object');
+    assert.ok(app.getCachedMeasuredHeights() !== null);
+    const pages = app.partitionPlannerDays(
+      [{ key: 'sat', label: 'شنبه' }, { key: 'sun', label: 'یکشنبه' }],
+      app.getState().planner,
+      app.getState().planner.rowCount
+    );
+    assert.ok(Array.isArray(pages) && pages.length === 1);
+    app.cancelPendingSave();
+  }],
+  ['sw.js push deep links stay within subpath scope, queue while locked, and confirm modals carry .no-print', (html) => {
+    // 1. Validate sw.js buildSafePushTargetUrl directly in an isolated VM
+    const swCode = fs.readFileSync(path.join(ROOT_DIR, 'sw.js'), 'utf8');
+    const swSandbox = {
+      URL,
+      self: {
+        addEventListener: () => {},
+        registration: { scope: 'https://esayest.github.io/study-planner/' },
+      },
+    };
+    vm.createContext(swSandbox);
+    vm.runInContext(swCode, swSandbox, { filename: 'sw.js' });
+    assert.equal(
+      swSandbox.buildSafePushTargetUrl({ url: '/?student=abc', studentId: 'abc' }, 'https://esayest.github.io/study-planner/'),
+      'https://esayest.github.io/study-planner/?student=abc'
+    );
+    assert.equal(
+      swSandbox.buildSafePushTargetUrl({ studentId: 'abc' }, 'https://esayest.github.io/study-planner/'),
+      'https://esayest.github.io/study-planner/?student=abc'
+    );
+    assert.equal(
+      swSandbox.buildSafePushTargetUrl({ url: 'https://evil.example/phish', studentId: 'abc' }, 'https://esayest.github.io/study-planner/'),
+      'https://esayest.github.io/study-planner/?student=abc'
+    );
+
+    // 2. Push target arriving while unauthenticated is queued and consumed on login
+    const { app, sandbox } = createAppTestContext({ html, exposeCloudSyncForTest: true });
+    const sync = sandbox.cloudSyncTest;
+    assert.equal(sync.handlePushNavigationTarget({ studentId: 'stu-42', openStudents: false }), false);
+    assert.deepEqual(
+      { ...sync.consumePendingPushNavigationParams() },
+      { studentId: 'stu-42', openStudents: false }
+    );
+    assert.equal(sync.consumePendingPushNavigationParams(), null);
+
+    // 3. Dynamic confirm modal includes .no-print so it never prints over A4 pages
+    let createdModal = null;
+    sandbox.document.body.appendChild = (el) => { createdModal = el; };
+    app.showConfirmModal({ title: 'تست', message: 'پیام تست' });
+    assert.ok(createdModal && createdModal.className.includes('no-print'), 'Confirm modal overlay must include .no-print');
+    app.cancelPendingSave();
+  }],
+  ['planner ArrowLeft/ArrowRight respects plaintext LTR direction for numeric cells and RTL for Persian cells', (html) => {
+    const { app, undo, sandbox, ensureElement } = createUndoTestContext(html);
+    app.setState(app.getInitialState());
+
+    const tableContainer = ensureElement('planner-editor-table-scroll');
+    const makeCell = (day, row, field, text) => {
+      const el = createFakeElement();
+      el.setAttribute('data-day', day);
+      el.setAttribute('data-row', String(row));
+      el.setAttribute('data-highlightable', 'true');
+      el.setAttribute('contenteditable', 'true');
+      el.className = field === 'tests' ? 'planner-input-tests' : 'planner-input-topic';
+      el.childNodes = [{ nodeType: 3, nodeValue: text }];
+      el.contains = (node) => node === el || el.childNodes.includes(node);
+      el.closest = (sel) => (sel === (field === 'tests' ? '.planner-input-tests' : '.planner-input-topic') ? el : null);
+      el.focus = () => { sandbox.document.activeElement = el; };
+      el.scrollIntoView = () => {};
+      return el;
+    };
+
+    const numCell = makeCell('sat', 1, 'tests', '۳۰');
+    const rtlCell = makeCell('sat', 1, 'topic', 'فیزیک');
+    const nextTests = makeCell('sat', 2, 'tests', '');
+    const prevTests = makeCell('sat', 0, 'tests', '');
+    const nextTopic = makeCell('sat', 2, 'topic', '');
+    const prevTopic = makeCell('sat', 0, 'topic', '');
+
+    const cellMap = new Map([
+      ['.planner-input-tests[data-day="sat"][data-row="2"]', nextTests],
+      ['.planner-input-tests[data-day="sat"][data-row="0"]', prevTests],
+      ['.planner-input-topic[data-day="sat"][data-row="2"]', nextTopic],
+      ['.planner-input-topic[data-day="sat"][data-row="0"]', prevTopic],
+    ]);
+    tableContainer.querySelector = (sel) => cellMap.get(sel) || null;
+    tableContainer.querySelectorAll = () => [];
+    const editorPanel = sandbox.document.getElementById('editor-content-panel');
+    editorPanel.querySelector = (sel) => (sel === '#planner-editor-table-container' ? tableContainer : null);
+    editorPanel.querySelectorAll = () => [];
+
+    // Mock Selection so getEditableSelectionOffsets reads desired caret position
+    let caretOffset = 0;
+    sandbox.window.getSelection = () => ({
+      rangeCount: 1,
+      getRangeAt: () => ({
+        startContainer: sandbox.document.activeElement.childNodes[0],
+        startOffset: caretOffset,
+        endContainer: sandbox.document.activeElement.childNodes[0],
+        endOffset: caretOffset,
+        collapsed: true,
+        cloneRange: () => ({
+          selectNodeContents: () => {},
+          setEnd: () => {},
+          cloneContents: () => ({
+            childNodes: [{ nodeType: 3, nodeValue: sandbox.document.activeElement.childNodes[0].nodeValue.slice(0, caretOffset) }],
+          }),
+        }),
+      }),
+      removeAllRanges: () => {},
+      addRange: () => {},
+    });
+    sandbox.document.createRange = () => ({
+      selectNodeContents: () => {},
+      setStart: () => {},
+      setEnd: () => {},
+      collapse: () => {},
+      cloneContents: () => ({
+        childNodes: [{ nodeType: 3, nodeValue: sandbox.document.activeElement.childNodes[0].nodeValue.slice(0, caretOffset) }],
+      }),
+    });
+    const origCreateEl = sandbox.document.createElement;
+    sandbox.document.createElement = (tag) => {
+      const d = origCreateEl(tag);
+      d.childNodes = [];
+      d.appendChild = (frag) => { d.childNodes = frag.childNodes || []; };
+      return d;
+    };
+
+    undo.bindPlannerEditorEvents();
+
+    const pressArrow = (target, key, offset) => {
+      sandbox.document.activeElement = target;
+      caretOffset = offset;
+      const ev = new Event('keydown', { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'target', { value: target });
+      Object.defineProperty(ev, 'key', { value: key });
+      tableContainer.dispatchEvent(ev);
+      return ev;
+    };
+
+    // Numeric-only "۳۰" renders LTR: at end (offset 2, visual right), ArrowLeft moves inward (does NOT jump)
+    assert.equal(pressArrow(numCell, 'ArrowLeft', 2).defaultPrevented, false);
+    // At start (offset 0, visual left), ArrowLeft jumps left to next column
+    assert.equal(pressArrow(numCell, 'ArrowLeft', 0).defaultPrevented, true);
+    // At start (offset 0, visual left), ArrowRight moves inward (does NOT jump)
+    assert.equal(pressArrow(numCell, 'ArrowRight', 0).defaultPrevented, false);
+    // At end (offset 2, visual right), ArrowRight jumps right to previous column
+    assert.equal(pressArrow(numCell, 'ArrowRight', 2).defaultPrevented, true);
+
+    // Persian "فیزیک" renders RTL: at end (offset 5, visual left), ArrowLeft jumps left; at start (offset 0, visual right), ArrowRight jumps right
+    assert.equal(pressArrow(rtlCell, 'ArrowLeft', 5).defaultPrevented, true);
+    assert.equal(pressArrow(rtlCell, 'ArrowLeft', 0).defaultPrevented, false);
+    assert.equal(pressArrow(rtlCell, 'ArrowRight', 0).defaultPrevented, true);
+    assert.equal(pressArrow(rtlCell, 'ArrowRight', 5).defaultPrevented, false);
+    app.cancelPendingSave();
+  }],
+  ['truncateHighlightedText(raw, 0), plain paste stripping, Shift+Click gating & copy-mode blur', (html) => {
+    const { app, undo, sandbox, ensureElement } = createUndoTestContext(html);
+    app.setState(app.getInitialState());
+
+    // 1. truncateHighlightedText(raw, 0) must return empty string, not full text
+    assert.equal(undo.truncateHighlightedText('[[hl]]hello[[/hl]]', 0), '');
+    assert.equal(undo.truncateHighlightedText('hello', 0), '');
+    assert.equal(undo.truncateHighlightedText('[[hl]]hello[[/hl]]', 2), '[[hl]]he[[/hl]]');
+
+    // 2. Shift+Click inside planner card is allowed in normal editing, blocked only in copy/multi-select mode
+    const tableContainer = ensureElement('planner-editor-table-scroll');
+    const card = createFakeElement();
+    card.closest = (sel) => (sel.includes('.planner-editor-card') ? card : null);
+    let blurCount = 0;
+    const focusedInput = createFakeElement();
+    focusedInput.closest = (sel) => (sel.includes('.planner-input-topic') ? focusedInput : null);
+    focusedInput.blur = () => { blurCount += 1; sandbox.document.activeElement = null; };
+    tableContainer.contains = (el) => el === focusedInput || el === card;
+    tableContainer.querySelectorAll = () => [];
+    const editorPanel = sandbox.document.getElementById('editor-content-panel');
+    editorPanel.querySelectorAll = () => [];
+    undo.bindPlannerEditorEvents();
+
+    const makeShiftMouseDown = () => {
+      const ev = new Event('mousedown', { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'target', { value: card });
+      Object.defineProperty(ev, 'shiftKey', { value: true });
+      tableContainer.dispatchEvent(ev);
+      return ev;
+    };
+    assert.equal(makeShiftMouseDown().defaultPrevented, false, 'Shift+Click must work in normal editing');
+
+    // 3. Entering copy mode blurs focused planner input and blocks Shift+Click text selection
+    sandbox.document.activeElement = focusedInput;
+    app.copySinglePart('sat', 0);
+    assert.equal(blurCount, 1, 'Entering copy mode must blur focused planner input');
+    assert.equal(makeShiftMouseDown().defaultPrevented, true, 'Shift+Click must be prevented in copy mode');
+    app.resetPlannerCopying();
+    app.cancelPendingSave();
+  }],
+  ['sync conflict modal closes cleanly on sign-out and respects deferral after dismissal', async (html) => {
+    const { app, sandbox } = createAppTestContext({ html, exposeCloudSyncForTest: true });
+    const sync = sandbox.cloudSyncTest;
+    const studentId = 'student-defer-1';
+    const initialUpdatedAt = '2026-12-15T10:00:00.000Z';
+    const remoteUpdatedAt = '2026-12-15T10:05:00.000Z';
+
+    const state = app.getInitialState();
+    state.student.fullName = 'نرگس کریمی';
+    app.setState(state);
+    app.cancelPendingSave();
+
+    const overlays = [];
+    const cancelListeners = [];
+    const origCreateEl = sandbox.document.createElement;
+    sandbox.document.createElement = (tag) => {
+      const el = origCreateEl(tag);
+      el.isConnected = true;
+      el.remove = () => {
+        el.isConnected = false;
+        const idx = overlays.indexOf(el);
+        if (idx >= 0) overlays.splice(idx, 1);
+      };
+      const cancelBtn = origCreateEl('button');
+      cancelBtn.addEventListener = (type, fn) => { if (type === 'click') cancelListeners.push(fn); };
+      el.querySelector = (sel) => (sel === '#btn-sync-conflict-cancel' ? cancelBtn : null);
+      return el;
+    };
+    sandbox.document.body.appendChild = (el) => { overlays.push(el); };
+    sandbox.document.querySelectorAll = (sel) => (sel === '#sync-conflict-modal-overlay' ? overlays.slice() : []);
+
+    const mockSupabase = {
+      from() {
+        const builder = {
+          select() { return builder; },
+          eq() { return builder; },
+          async maybeSingle() {
+            return { data: { id: studentId, full_name: 'نرگس کریمی', updated_at: remoteUpdatedAt }, error: null };
+          },
+        };
+        return builder;
+      },
+    };
+    sync.setMockClient(mockSupabase);
+    sync.setAuthSession({ access_token: 'tok-1', user: { id: 'counselor-1' } });
+    sync.setActiveStudentTracking(studentId, 'counselor-1', 'نرگس کریمی', initialUpdatedAt);
+    sync.markLocalEditDirty();
+
+    // First conflict opens modal
+    const r1 = await sync.flushCloudSync({ silent: true });
+    assert.equal(r1.conflict, true);
+    assert.equal(sync.getStatus().isSyncConflictModalOpen, true);
+    assert.equal(overlays.length, 1);
+
+    // Dismissing with "فعلاً دست نزن" defers this conflict
+    cancelListeners.pop()();
+    assert.equal(sync.getStatus().isSyncConflictModalOpen, false);
+    assert.equal(sync.getStatus().deferredSyncConflictKey, `${studentId}|${remoteUpdatedAt}`);
+
+    // Subsequent silent sync does NOT pop the modal back up
+    const r2 = await sync.flushCloudSync({ silent: true });
+    assert.equal(r2.conflict, true);
+    assert.equal(sync.getStatus().isSyncConflictModalOpen, false);
+
+    // Explicit non-silent sync DOES show the modal again, and closeSyncConflictModal(true) removes it cleanly
+    const r3 = await sync.flushCloudSync({ silent: false });
+    assert.equal(r3.conflict, true);
+    assert.equal(sync.getStatus().isSyncConflictModalOpen, true);
+    sync.closeSyncConflictModal(true);
+    assert.equal(sync.getStatus().isSyncConflictModalOpen, false);
+    assert.equal(overlays.length, 0);
+    app.cancelPendingSave();
   }],
 ];
 
-function main() {
+async function main() {
   let failures = 0;
   const pass = (msg) => console.log(`PASS ${msg}`);
   const fail = (msg, detail) => {
@@ -912,7 +1445,7 @@ function main() {
     let passedTests = 0;
     for (const [name, fn] of runtimeTests) {
       try {
-        fn(compiledHtml);
+        await fn(compiledHtml);
         passedTests += 1;
       } catch (err) {
         fail(`test: ${name}`, err && err.message ? err.message : String(err));
@@ -928,5 +1461,8 @@ function main() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
-  main();
+  main().catch((err) => {
+    console.error('FAIL unexpected error:', err && err.stack ? err.stack : err);
+    process.exitCode = 1;
+  });
 }

@@ -17,7 +17,12 @@
     activeStudentCounselorId = null;
     activeStudentOriginalName = null;
     activeStudentUpdatedAt = null;
-    isSyncConflictModalOpen = false;
+    deferredSyncConflictKey = '';
+    if (typeof closeSyncConflictModal === 'function') {
+      closeSyncConflictModal(true);
+    } else {
+      isSyncConflictModalOpen = false;
+    }
     lastKeepaliveEditVersion = -1;
     keepaliveInFlightVersion = -1;
     inFlightCloudSyncVersion = -1;
@@ -37,6 +42,7 @@
     isCreatingCloudStudent = false;
     isOpeningCloudStudent = false;
     isDeletingCloudStudent = false;
+    isImportingJson = false;
     openStudentRequestSeq++;
     cancelPendingSave();
     resetPlannerCopying();
@@ -61,9 +67,11 @@
     const editorPanel = document.getElementById('editor-content-panel');
     if (editorPanel) editorPanel.innerHTML = '';
     if (typeof isPushSubscribedLocal !== 'undefined') {
+      if (typeof pushInitSeq !== 'undefined') pushInitSeq++;
       isPushSubscribedLocal = false;
       if (typeof hasPushInitCompleted !== 'undefined') hasPushInitCompleted = false;
       if (typeof pendingPushOnlineSync !== 'undefined') pendingPushOnlineSync = false;
+      if (typeof queuedPushNavigationTarget !== 'undefined') queuedPushNavigationTarget = null;
       if (typeof closePushOptInPopup === 'function') closePushOptInPopup();
     }
     applyLockedUI();
@@ -107,25 +115,34 @@
             }
           }
 
+          let logoutTabMode = null;
           try {
-            sessionStorage.removeItem(AUTH_PERSIST_MODE_KEY);
-            localStorage.removeItem(AUTH_PERSIST_MODE_KEY);
+            logoutTabMode = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(AUTH_PERSIST_MODE_KEY) : null;
           } catch (e) {}
 
-          if (typeof cleanupPushSubscriptionOnLogout === 'function') {
-            try {
-              await cleanupPushSubscriptionOnLogout();
-            } catch (pushErr) {
-              console.warn('[Logout Push Cleanup]', pushErr);
+          try {
+            if (typeof cleanupPushSubscriptionOnLogout === 'function') {
+              try {
+                await cleanupPushSubscriptionOnLogout();
+              } catch (pushErr) {
+                console.warn('[Logout Push Cleanup]', pushErr);
+              }
             }
-          }
 
-          const sb = initSupabaseClient();
-          if (sb && sb.auth) {
-            const { error } = await sb.auth.signOut();
-            if (error) {
-              console.warn('[Logout] signOut error, falling back to local sign-out:', error);
+            const sb = initSupabaseClient();
+            if (sb && sb.auth) {
+              const { error } = await sb.auth.signOut();
+              if (error) {
+                console.warn('[Logout] signOut error, falling back to local sign-out:', error);
+              }
             }
+          } finally {
+            try {
+              if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(AUTH_PERSIST_MODE_KEY);
+              if (logoutTabMode !== 'session' && typeof localStorage !== 'undefined') {
+                localStorage.removeItem(AUTH_PERSIST_MODE_KEY);
+              }
+            } catch (e) {}
           }
 
           if (currentAuthSession) {
@@ -201,7 +218,7 @@
       type: 'warning',
       icon: hasUnsavedRename ? '⚠️' : '📄',
       onConfirm: async () => {
-        if (isResettingPlan) return;
+        if (isResettingPlan || isImportingJson) return;
         isResettingPlan = true;
         try {
           const canProceed = await flushActiveStudentBeforeReset();
@@ -251,7 +268,7 @@
       type: hasUnsavedRename ? 'warning' : 'info',
       icon: hasUnsavedRename ? '⚠️' : '✨',
       onConfirm: async () => {
-        if (isResettingPlan) return;
+        if (isResettingPlan || isImportingJson) return;
         isResettingPlan = true;
         try {
           const canProceed = await flushActiveStudentBeforeReset();
@@ -309,7 +326,9 @@
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(() => {
+        try { URL.revokeObjectURL(url); } catch (e) {}
+      }, 1500);
       showToast('فایل JSON با موفقیت دریافت و ذخیره شد.', 'success');
     } catch (err) {
       showToast('خطا در دریافت فایل JSON: ' + err.message, 'error');
@@ -362,7 +381,7 @@
       return;
     }
 
-    if (isCreatingCloudStudent || isDeletingCloudStudent) {
+    if (isCreatingCloudStudent || isOpeningCloudStudent || isDeletingCloudStudent || isResettingPlan || isImportingJson) {
       showToast('لطفاً تا پایان عملیات فعلی صبر کنید.', 'warning');
       return;
     }
@@ -408,12 +427,19 @@
         // پالایش عمیق کلیدهای شیء برای تضمین امنیت کامل
         sanitizeObjectKeys(data);
 
+        const hasNonEmptyStringField = (obj, keys) => keys.some(
+          (k) => typeof obj[k] === 'string' && obj[k].trim().length > 0
+        );
         const hasAnyValidData = Boolean(
-          data.student || data.planner || data.report ||
-          data.fullName || data.firstName || data.lastName || data.name ||
-          data.schoolName || data.school || data.fieldOfStudy || data.field || data.major ||
-          data.phone || data.counselorName || data.counselor || data.supervisorCounselor || data.supervisor ||
-          data['نام'] || data['نام خانوادگی'] || data['نام و نام خانوادگی'] || data['رشته'] || data['مدرسه']
+          (isPlainObject(data.student) && Object.keys(data.student).length > 0) ||
+          (isPlainObject(data.planner) && Object.keys(data.planner).length > 0) ||
+          (isPlainObject(data.report) && Object.keys(data.report).length > 0) ||
+          hasNonEmptyStringField(data, [
+            'fullName', 'firstName', 'lastName', 'name',
+            'schoolName', 'school', 'fieldOfStudy', 'field', 'major',
+            'phone', 'counselorName', 'counselor', 'supervisorCounselor', 'supervisor',
+            'نام', 'نام خانوادگی', 'نام و نام خانوادگی', 'رشته', 'مدرسه',
+          ])
         );
 
         if (!hasAnyValidData) {
@@ -433,11 +459,12 @@
         }
 
         const commitImport = async () => {
+          if (isCreatingCloudStudent || isOpeningCloudStudent || isDeletingCloudStudent || isResettingPlan || isImportingJson) {
+            showToast('لطفاً تا پایان عملیات قبلی صبر کنید.', 'warning');
+            return;
+          }
+          isImportingJson = true;
           try {
-            if (isCreatingCloudStudent || isOpeningCloudStudent || isDeletingCloudStudent) {
-              showToast('لطفاً تا پایان عملیات قبلی صبر کنید.', 'warning');
-              return;
-            }
             // اگر تغییراتی روی دانش‌آموز قبلی در صف بوده ابتدا با اطلاعات همان دانش‌آموز ذخیره شود
             const canProceed = await flushActiveStudentBeforeReset();
             if (!canProceed) return;
@@ -473,6 +500,8 @@
             }
           } catch (commitErr) {
             showToast('خطا در بارگذاری فایل: ' + (commitErr && commitErr.message ? commitErr.message : commitErr), 'error');
+          } finally {
+            isImportingJson = false;
           }
         };
 

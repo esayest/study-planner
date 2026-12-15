@@ -66,6 +66,9 @@
       setCloudDirtyFlag(false);
     }
     updateActiveStudentBarUI();
+    if (typeof showCorruptLocalBackupModalIfNeeded === 'function') {
+      showCorruptLocalBackupModalIfNeeded();
+    }
 
     const list = await fetchStudentsList();
     if (!currentAuthSession || currentAuthSession.user.id !== uid) return;
@@ -83,6 +86,14 @@
       await waitForInFlightCloudSync();
       if (pushTarget && currentAuthSession && currentAuthSession.user.id === uid) {
         if (pushTarget.studentId && list.some(s => s.id === pushTarget.studentId)) {
+          if (
+            activeStudentId &&
+            activeStudentId !== pushTarget.studentId &&
+            typeof confirmDiscardUnsavedRenameIfNeeded === 'function' &&
+            confirmDiscardUnsavedRenameIfNeeded(() => { openStudentById(pushTarget.studentId); })
+          ) {
+            return;
+          }
           await openStudentById(pushTarget.studentId);
         } else if (pushTarget.openStudents) {
           openStudentsModal();
@@ -93,6 +104,14 @@
 
     if (pushTarget) {
       if (pushTarget.studentId && list.some(s => s.id === pushTarget.studentId)) {
+        if (
+          activeStudentId &&
+          activeStudentId !== pushTarget.studentId &&
+          typeof confirmDiscardUnsavedRenameIfNeeded === 'function' &&
+          confirmDiscardUnsavedRenameIfNeeded(() => { openStudentById(pushTarget.studentId); })
+        ) {
+          return;
+        }
         const openedTarget = await openStudentById(pushTarget.studentId);
         if (openedTarget) return;
       } else if (pushTarget.openStudents) {
@@ -222,6 +241,9 @@
     if (typeof closePushOptInPopup === 'function') {
       closePushOptInPopup();
     }
+    if (typeof closeSyncConflictModal === 'function') {
+      closeSyncConflictModal(true);
+    }
     document.querySelectorAll('#admin-reset-pass-modal-overlay').forEach((el) => {
       if (typeof el._closeModal === 'function') el._closeModal(true);
       else el.remove();
@@ -251,6 +273,9 @@
   function initAuthSystem() {
     if (initAuthSystem._initialized) return;
     initAuthSystem._initialized = true;
+    if (typeof bindPushSwMessageListener === 'function') {
+      bindPushSwMessageListener();
+    }
 
     const loginForm = document.getElementById('auth-login-form');
     const userInput = document.getElementById('auth-username');
@@ -448,8 +473,16 @@
           if (!currentAuthSession) return;
           resetWorkspaceOnSignOut();
         } else if (event === 'SIGNED_IN' && session && session.user) {
-          // همگام‌سازی ورود از تب دیگر زمانی که این تب روی صفحه ورود مانده است
-          if (!currentAuthSession && !isManualLoginInFlight) {
+          if (isManualLoginInFlight) return;
+          if (!currentAuthSession) {
+            // همگام‌سازی ورود از تب دیگر زمانی که این تب روی صفحه ورود مانده است
+            applyAuthenticatedUI(session);
+          } else if (currentAuthSession.user && currentAuthSession.user.id === session.user.id) {
+            // به‌روزرسانی توکن دسترسی جدید پس از احیای نشست یا همگام‌سازی بین تب‌ها
+            currentAuthSession = session;
+          } else {
+            // تغییر حساب کاربری در تب دیگر روی فضای ذخیره‌سازی مشترک: بازنشانی و ورود به نشست جدید
+            resetWorkspaceOnSignOut();
             applyAuthenticatedUI(session);
           }
         } else if (event === 'TOKEN_REFRESHED' && session) {

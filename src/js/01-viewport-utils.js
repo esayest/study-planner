@@ -330,7 +330,7 @@
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '1.3.28';
+  const APP_VERSION = '1.3.29';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {

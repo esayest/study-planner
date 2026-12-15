@@ -292,9 +292,25 @@
   let cloudSyncRetryStudentId = null;
   let cloudSyncRetryVersion = -1;
 
+  function closeSyncConflictModal(immediate = false) {
+    isSyncConflictModalOpen = false;
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+    document.querySelectorAll('#sync-conflict-modal-overlay').forEach((el) => {
+      if (typeof el._closeModal === 'function') {
+        el._closeModal(immediate);
+      } else {
+        el.remove();
+      }
+    });
+  }
+
   function showSyncConflictModal({ studentId, studentName, serverUpdatedAt, localUpdatedAt }) {
     if (typeof document === 'undefined' || !studentId || isSyncConflictModalOpen) return;
+    if (typeof hideHighlightToolbar === 'function') {
+      hideHighlightToolbar();
+    }
     isSyncConflictModalOpen = true;
+    const conflictKey = `${studentId}|${serverUpdatedAt || ''}`;
 
     const existing = document.getElementById('sync-conflict-modal-overlay');
     if (existing) existing.remove();
@@ -305,7 +321,7 @@
 
     const overlay = document.createElement('div');
     overlay.id = 'sync-conflict-modal-overlay';
-    overlay.className = 'fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm transition-opacity duration-200 opacity-0';
+    overlay.className = 'no-print fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm transition-opacity duration-200 opacity-0';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-labelledby', 'sync-conflict-modal-title');
@@ -361,14 +377,22 @@
       if (card) card.classList.remove('scale-95');
     });
 
-    const closeConflictModal = () => {
+    const closeConflictModal = (immediate = false, { defer = false } = {}) => {
       document.removeEventListener('keydown', onConflictKeyDown);
       isSyncConflictModalOpen = false;
+      if (defer && studentId) {
+        deferredSyncConflictKey = conflictKey;
+      }
+      if (immediate) {
+        overlay.remove();
+        return;
+      }
       overlay.classList.add('opacity-0');
       const card = overlay.querySelector('.modal-card');
       if (card) card.classList.add('scale-95');
       setTimeout(() => overlay.remove(), 180);
     };
+    overlay._closeModal = (immediate = false) => closeConflictModal(immediate, { defer: false });
 
     const onConflictKeyDown = (ev) => {
       if (!overlay.isConnected) {
@@ -378,25 +402,27 @@
       }
       if (ev.key === 'Escape') {
         ev.preventDefault();
-        closeConflictModal();
+        closeConflictModal(false, { defer: true });
       }
     };
     document.addEventListener('keydown', onConflictKeyDown);
 
-    overlay.querySelector('#btn-sync-conflict-close-x')?.addEventListener('click', closeConflictModal);
-    overlay.querySelector('#btn-sync-conflict-cancel')?.addEventListener('click', closeConflictModal);
+    overlay.querySelector('#btn-sync-conflict-close-x')?.addEventListener('click', () => closeConflictModal(false, { defer: true }));
+    overlay.querySelector('#btn-sync-conflict-cancel')?.addEventListener('click', () => closeConflictModal(false, { defer: true }));
     overlay.addEventListener('click', (ev) => {
-      if (ev.target === overlay) closeConflictModal();
+      if (ev.target === overlay) closeConflictModal(false, { defer: true });
     });
 
     overlay.querySelector('#btn-sync-conflict-load-server')?.addEventListener('click', async () => {
-      closeConflictModal();
+      deferredSyncConflictKey = '';
+      closeConflictModal(false, { defer: false });
       cloudSyncFailed = false;
       await openStudentById(studentId, { silent: false, skipPreFlush: true });
     });
 
     overlay.querySelector('#btn-sync-conflict-overwrite-server')?.addEventListener('click', async () => {
-      closeConflictModal();
+      deferredSyncConflictKey = '';
+      closeConflictModal(false, { defer: false });
       if (activeStudentId !== studentId) return;
       setCloudDirtyFlag(true);
       await flushCloudSync({ silent: false, forceOverwrite: true });
@@ -475,9 +501,13 @@
       cloudSyncRetryStudentId = syncStudentId;
       cloudSyncRetryVersion = syncVersion;
     }
+    if (!silent) {
+      deferredSyncConflictKey = '';
+    }
     cloudSyncFailed = false;
     let syncSettled = false;
     let shouldScheduleRetry = false;
+    let shouldFlushNewerLocalEdits = false;
     inFlightCloudSyncVersion = syncVersion;
 
     const syncExecution = (async () => {
@@ -499,7 +529,10 @@
           return { ok: false, duplicateName: true };
         }
 
-        if (!forceOverwrite && activeStudentUpdatedAt) {
+        const expectedUpdatedAt = activeStudentUpdatedAt;
+        let lockUpdatedAt = expectedUpdatedAt || null;
+
+        if (!forceOverwrite && expectedUpdatedAt) {
           const { data: remoteMeta, error: remoteCheckErr } = await sb
             .from('students')
             .select('id, full_name, updated_at')
@@ -518,31 +551,77 @@
             }
             return { ok: false, notFound: true };
           }
-          if (isRemoteTimestampNewer(remoteMeta.updated_at, activeStudentUpdatedAt)) {
+          if (hasRemoteTimestampChanged(remoteMeta.updated_at, expectedUpdatedAt)) {
             if (activeStudentId === syncStudentId) {
               cloudSyncFailed = true;
               setCloudDirtyFlag(true);
-              showSyncConflictModal({
-                studentId: syncStudentId,
-                studentName: remoteMeta.full_name || payload.full_name,
-                serverUpdatedAt: remoteMeta.updated_at,
-                localUpdatedAt: activeStudentUpdatedAt,
-              });
+              const conflictKey = `${syncStudentId}|${remoteMeta.updated_at || ''}`;
+              if (!silent || deferredSyncConflictKey !== conflictKey) {
+                showSyncConflictModal({
+                  studentId: syncStudentId,
+                  studentName: remoteMeta.full_name || payload.full_name,
+                  serverUpdatedAt: remoteMeta.updated_at,
+                  localUpdatedAt: expectedUpdatedAt,
+                });
+              }
             }
             return { ok: false, conflict: true, serverUpdatedAt: remoteMeta.updated_at };
           }
+          if (remoteMeta.updated_at) {
+            lockUpdatedAt = remoteMeta.updated_at;
+          }
         }
 
-        payload.updated_at = new Date().toISOString();
-        const { data, error } = await sb
+        if (activeStudentId === syncStudentId && lastSyncedEditVersion > syncVersion) {
+          return { ok: true, superseded: true };
+        }
+
+        payload.updated_at = getNextSyncTimestamp(lockUpdatedAt || expectedUpdatedAt);
+        let updateQuery = sb
           .from('students')
           .update(payload)
-          .eq('id', syncStudentId)
+          .eq('id', syncStudentId);
+        if (!forceOverwrite && lockUpdatedAt) {
+          updateQuery = updateQuery.eq('updated_at', lockUpdatedAt);
+        }
+        const { data, error } = await updateQuery
           .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, updated_at')
           .maybeSingle();
 
         if (error) throw error;
         if (!data) {
+          if (!forceOverwrite && lockUpdatedAt) {
+            if (activeStudentId === syncStudentId && lastSyncedEditVersion > syncVersion) {
+              return { ok: true, superseded: true };
+            }
+            const { data: latestMeta, error: latestCheckErr } = await sb
+              .from('students')
+              .select('id, full_name, updated_at')
+              .eq('id', syncStudentId)
+              .maybeSingle();
+
+            if (latestCheckErr) throw latestCheckErr;
+            if (latestMeta) {
+              if (activeStudentId === syncStudentId && lastSyncedEditVersion > syncVersion) {
+                return { ok: true, superseded: true };
+              }
+              if (activeStudentId === syncStudentId) {
+                cloudSyncFailed = true;
+                setCloudDirtyFlag(true);
+                const conflictKey = `${syncStudentId}|${latestMeta.updated_at || ''}`;
+                if (!silent || deferredSyncConflictKey !== conflictKey) {
+                  showSyncConflictModal({
+                    studentId: syncStudentId,
+                    studentName: latestMeta.full_name || payload.full_name,
+                    serverUpdatedAt: latestMeta.updated_at,
+                    localUpdatedAt: expectedUpdatedAt || lockUpdatedAt,
+                  });
+                }
+              }
+              return { ok: false, conflict: true, serverUpdatedAt: latestMeta.updated_at };
+            }
+          }
+
           studentsListCache = studentsListCache.filter(item => item.id !== syncStudentId);
           // فقط در صورتی که پرونده فعال جاری هنوز همان پرونده در حال ارسال باشد ردگیری پاک شود
           if (activeStudentId === syncStudentId) {
@@ -591,18 +670,9 @@
               showToast('برنامه با موفقیت در سایت ذخیره شد.', 'success');
             }
           } else {
-            // ویرایش‌های جدیدی در حین آپلود در فرم ثبت شده است؛ پرچم حفظ شده و در حالت نمایانی صفحه همگام‌سازی مجدد زمان‌بندی می‌شود
+            // ویرایش‌های جدیدی در حین آپلود در فرم ثبت شده است؛ پس از اتمام قفل همگام‌سازی جاری ارسال می‌شوند
             setCloudDirtyFlag(true);
-            if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
-              if (cloudSaveTimeout) {
-                clearTimeout(cloudSaveTimeout);
-                cloudSaveTimeout = null;
-              }
-              cloudSaveTimeout = setTimeout(() => {
-                cloudSaveTimeout = null;
-                flushCloudSync({ silent: true });
-              }, 50);
-            }
+            shouldFlushNewerLocalEdits = true;
           }
         }
 
@@ -644,6 +714,30 @@
           updateActiveStudentBarUI();
         }
         if (
+          shouldFlushNewerLocalEdits &&
+          activeStudentId === syncStudentId &&
+          pendingCloudSync &&
+          lastSyncedEditVersion < localEditVersion &&
+          !isCloudSyncInFlight &&
+          !hasActiveStudentNameChanged() &&
+          !(typeof navigator !== 'undefined' && navigator.onLine === false)
+        ) {
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+            const followUpRes = flushCloudSyncKeepalive();
+            if (!followUpRes.sent && followUpRes.reason === 'tooLarge') {
+              flushCloudSync({ silent: true });
+            }
+          } else {
+            if (cloudSaveTimeout) {
+              clearTimeout(cloudSaveTimeout);
+              cloudSaveTimeout = null;
+            }
+            cloudSaveTimeout = setTimeout(() => {
+              cloudSaveTimeout = null;
+              flushCloudSync({ silent: true });
+            }, 50);
+          }
+        } else if (
           shouldScheduleRetry &&
           activeStudentId === syncStudentId &&
           pendingCloudSync &&

@@ -70,7 +70,10 @@
     }
 
     const rowCount = (appState.planner && appState.planner.rowCount) || 6;
-    if (!cachedMeasuredHeights[rowCount]) {
+    if (!isPlainObject(cachedMeasuredHeights)) {
+      cachedMeasuredHeights = {};
+    }
+    if (!isPlainObject(cachedMeasuredHeights[rowCount])) {
       cachedMeasuredHeights[rowCount] = {};
     }
 
@@ -91,12 +94,15 @@
         // اگر سطر هنوز رندر نشده باشد (ارتفاع ۰)، از ثبت مقدار نامعتبر خودداری می‌شود
         if (rawOffsetH <= 0) return;
 
-        const domH = Math.max(88, Math.ceil(rawOffsetH));
+        const minRowFloor = rowCount >= 10 ? 80 : 88;
+        const domH = Math.max(minRowFloor, Math.ceil(rawOffsetH));
         if (dKey && domH > 0) {
           const sig = getDayContentSignature(dKey, appState.planner);
           const oldEntry = cachedMeasuredHeights[rowCount][dKey];
-          const oldH = (oldEntry && typeof oldEntry === 'object') ? oldEntry.height : (typeof oldEntry === 'number' ? oldEntry : 0);
-          const oldSig = oldEntry && oldEntry.sig;
+          const oldH = (isPlainObject(oldEntry) && typeof oldEntry.height === 'number' && Number.isFinite(oldEntry.height))
+            ? oldEntry.height
+            : (typeof oldEntry === 'number' && Number.isFinite(oldEntry) ? oldEntry : 0);
+          const oldSig = isPlainObject(oldEntry) ? oldEntry.sig : null;
           if (oldSig !== sig || Math.abs(domH - oldH) >= 2) {
             cachedMeasuredHeights[rowCount][dKey] = { sig, height: domH };
             anyMeasurementChanged = true;
@@ -692,7 +698,10 @@
 
     if (plannerDays.length > 0 && appState && appState.planner) {
       const rowCount = appState.planner.rowCount || 6;
-      if (!cachedMeasuredHeights[rowCount]) {
+      if (!isPlainObject(cachedMeasuredHeights)) {
+        cachedMeasuredHeights = {};
+      }
+      if (!isPlainObject(cachedMeasuredHeights[rowCount])) {
         cachedMeasuredHeights[rowCount] = {};
       }
       let needsPlannerOverflowFix = false;
@@ -706,9 +715,12 @@
           continue;
         }
         const rawOffsetH = tr.offsetHeight || 0;
-        const domH = rawOffsetH > 0 ? Math.max(88, Math.ceil(rawOffsetH)) : 0;
+        const minRowFloor = rowCount >= 10 ? 80 : 88;
+        const domH = rawOffsetH > 0 ? Math.max(minRowFloor, Math.ceil(rawOffsetH)) : 0;
         const oldEntry = cachedMeasuredHeights[rowCount][dayKey];
-        const oldH = (oldEntry && typeof oldEntry === 'object') ? oldEntry.height : (typeof oldEntry === 'number' ? oldEntry : 0);
+        const oldH = (isPlainObject(oldEntry) && typeof oldEntry.height === 'number' && Number.isFinite(oldEntry.height))
+          ? oldEntry.height
+          : (typeof oldEntry === 'number' && Number.isFinite(oldEntry) ? oldEntry : 0);
         const heightChanged = domH <= 0 || oldH <= 0 || Math.abs(domH - oldH) >= 2;
 
         const page = tr.closest('.page-planner');

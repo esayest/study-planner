@@ -226,7 +226,7 @@
       return;
     }
 
-    const actionsLocked = Boolean(isDeletingCloudStudent || isCreatingCloudStudent);
+    const actionsLocked = Boolean(isDeletingCloudStudent || isCreatingCloudStudent || isImportingJson);
     const openLocked = Boolean(actionsLocked || isOpeningCloudStudent);
     const openDisabledAttr = openLocked ? 'disabled' : '';
     const openDisabledCls = openLocked ? ' opacity-60 pointer-events-none' : '';
@@ -260,6 +260,9 @@
   }
 
   function openStudentsModal() {
+    if (typeof hideHighlightToolbar === 'function') {
+      hideHighlightToolbar();
+    }
     const modal = document.getElementById('students-manager-modal');
     if (!modal) return;
     modal.classList.remove('hidden');
@@ -316,7 +319,7 @@
     const sb = initSupabaseClient();
     if (!sb || !studentId) return false;
     const isExplicitOpen = !abortOnLocalEdit;
-    if (isCreatingCloudStudent || isDeletingCloudStudent) {
+    if (isCreatingCloudStudent || isDeletingCloudStudent || isImportingJson) {
       if (isExplicitOpen) {
         showToast('لطفاً تا پایان عملیات فعلی صبر کنید.', 'warning');
       }
@@ -410,7 +413,7 @@
 
   async function createNewCloudStudent({ fromCurrentState = false } = {}) {
     const sb = initSupabaseClient();
-    if (!sb || !currentAuthSession || !currentAuthSession.user || isCreatingCloudStudent || isDeletingCloudStudent) return null;
+    if (!sb || !currentAuthSession || !currentAuthSession.user || isCreatingCloudStudent || isDeletingCloudStudent || isImportingJson) return null;
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       showToast('اتصال اینترنت برقرار نیست؛ امکان ذخیره پرونده در سایت وجود ندارد.', 'warning');
@@ -524,20 +527,26 @@
       updateActiveStudentBarUI();
       return null;
     }
-    const ownerId = currentAuthSession.user.id;
-    const isSameSession = () => Boolean(currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === ownerId);
-
-    await waitForInFlightCloudSync();
-    if (!isSameSession()) return null;
-
-    setActiveStudentTracking(null);
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      updateActiveStudentBarUI();
-      showToast('برنامه در مرورگر بارگذاری شد؛ به دلیل آفلاین بودن، پس از اتصال به اینترنت با دکمه «ذخیره» آن را در سایت ذخیره کنید.', 'info');
+    if (isCreatingCloudStudent || isDeletingCloudStudent || isOpeningCloudStudent) {
+      showToast('عملیات ذخیره‌سازی یا حذف دیگری در حال انجام است؛ لطفاً مجدداً روی «ذخیره» کلیک کنید.', 'warning');
       return null;
     }
+    const ownerId = currentAuthSession.user.id;
+    const isSameSession = () => Boolean(currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === ownerId);
+    const importStartEditVersion = localEditVersion;
 
+    isCreatingCloudStudent = true;
     try {
+      await waitForInFlightCloudSync();
+      if (!isSameSession()) return null;
+
+      setActiveStudentTracking(null);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        updateActiveStudentBarUI();
+        showToast('برنامه در مرورگر بارگذاری شد؛ به دلیل آفلاین بودن، پس از اتصال به اینترنت با دکمه «ذخیره» آن را در سایت ذخیره کنید.', 'info');
+        return null;
+      }
+
       // همیشه فهرست سرور را تازه می‌کنیم تا پرونده‌های تکراری به‌دقت تشخیص داده شوند
       await fetchStudentsList();
       if (!isSameSession()) return null;
@@ -600,80 +609,81 @@
         }
       }
 
-      if (isCreatingCloudStudent || isDeletingCloudStudent) {
-        showToast('عملیات ذخیره‌سازی یا حذف دیگری در حال انجام است؛ لطفاً مجدداً روی «ذخیره» کلیک کنید.', 'warning');
-        return null;
-      }
-
-      isCreatingCloudStudent = true;
-      try {
-        if (dupStudent) {
-          // ۱. دانش‌آموز با این نام از قبل در سرور وجود دارد: به‌روزرسانی پس از تأیید کاربر
-          const updatePayload = buildStudentRowPayload(clean);
-          updatePayload.updated_at = new Date().toISOString();
-          const { data, error } = await sb
-            .from('students')
-            .update(updatePayload)
-            .eq('id', dupStudent.id)
-            .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
-            .single();
-
-          if (!isSameSession()) return null;
-          if (error || !data) throw error || new Error('خطا در به‌روزرسانی پرونده دانش‌آموز در سرور');
-
-          cloudSyncFailed = false;
-          studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
-          setActiveStudentTracking(data.id, data.counselor_id, data.full_name, data.updated_at);
+      const applySyncedImportResult = (data, successMsg) => {
+        cloudSyncFailed = false;
+        studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
+        setActiveStudentTracking(data.id, data.counselor_id, data.full_name, data.updated_at);
+        const userEditedDuringImport = localEditVersion !== importStartEditVersion;
+        if (!userEditedDuringImport) {
           setCloudDirtyFlag(false);
           appState = normalizeState(data.plan_data);
           saveCurrentToLocalStorage(appState);
           renderAll();
-          updateActiveStudentBarUI();
-          renderStudentsModalList();
-          populateStudentsCounselorFilter();
-          showToast(`برنامه «${data.full_name || studentName}» در سایت به‌روزرسانی و بارگذاری شد.`, 'success');
-          return data;
         } else {
-          // ۲. دانش‌آموز با این نام در سرور وجود ندارد: ایجاد پرونده جدید در سرور با محتوای JSON
-          const insertPayload = buildStudentRowPayload(clean, ownerId);
-          const { data, error } = await sb
-            .from('students')
-            .insert(insertPayload)
-            .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
-            .single();
-
-          if (!isSameSession()) return null;
-          if (error || !data) throw error || new Error('خطا در ایجاد پرونده جدید در سرور');
-
-          cloudSyncFailed = false;
-          studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
-          setActiveStudentTracking(data.id, data.counselor_id, data.full_name, data.updated_at);
-          setCloudDirtyFlag(false);
-          appState = normalizeState(data.plan_data);
+          // کاربر حین ارسال فایل ورودی ویرایش جدیدی در فرم انجام داده است؛ تغییرات جدید حفظ و همگام‌سازی مجدد می‌شود
+          setCloudDirtyFlag(true);
           saveCurrentToLocalStorage(appState);
-          renderAll();
-          updateActiveStudentBarUI();
-          renderStudentsModalList();
-          populateStudentsCounselorFilter();
-          showToast(`پرونده جدید «${data.full_name || studentName}» در سایت ایجاد و بارگذاری شد.`, 'success');
-          return data;
+          if (!hasActiveStudentNameChanged() && !(typeof navigator !== 'undefined' && navigator.onLine === false)) {
+            if (cloudSaveTimeout) {
+              clearTimeout(cloudSaveTimeout);
+              cloudSaveTimeout = null;
+            }
+            cloudSaveTimeout = setTimeout(() => {
+              cloudSaveTimeout = null;
+              flushCloudSync({ silent: true });
+            }, 50);
+          }
         }
-      } finally {
-        isCreatingCloudStudent = false;
+        updateActiveStudentBarUI();
+        renderStudentsModalList();
+        populateStudentsCounselorFilter();
+        showToast(successMsg, 'success');
+        return data;
+      };
+
+      if (dupStudent) {
+        // ۱. دانش‌آموز با این نام از قبل در سرور وجود دارد: به‌روزرسانی پس از تأیید کاربر
+        const updatePayload = buildStudentRowPayload(clean);
+        updatePayload.updated_at = getNextSyncTimestamp(dupStudent.updated_at);
+        const { data, error } = await sb
+          .from('students')
+          .update(updatePayload)
+          .eq('id', dupStudent.id)
+          .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
+          .single();
+
+        if (!isSameSession()) return null;
+        if (error || !data) throw error || new Error('خطا در به‌روزرسانی پرونده دانش‌آموز در سرور');
+
+        return applySyncedImportResult(data, `برنامه «${data.full_name || studentName}» در سایت به‌روزرسانی و بارگذاری شد.`);
+      } else {
+        // ۲. دانش‌آموز با این نام در سرور وجود ندارد: ایجاد پرونده جدید در سرور با محتوای JSON
+        const insertPayload = buildStudentRowPayload(clean, ownerId);
+        const { data, error } = await sb
+          .from('students')
+          .insert(insertPayload)
+          .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
+          .single();
+
+        if (!isSameSession()) return null;
+        if (error || !data) throw error || new Error('خطا در ایجاد پرونده جدید در سرور');
+
+        return applySyncedImportResult(data, `پرونده جدید «${data.full_name || studentName}» در سایت ایجاد و بارگذاری شد.`);
       }
     } catch (err) {
       console.warn('[Sync Imported JSON]', err);
       if (isSameSession()) {
-        if (activeStudentId) setCloudDirtyFlag(true);
         updateActiveStudentBarUI();
         showToast('برنامه در مرورگر اعمال شد؛ خطا در ذخیره سرور: ' + (err.message || err), 'warning');
       }
       return null;
+    } finally {
+      isCreatingCloudStudent = false;
     }
   }
 
   function deleteCloudStudent(studentId) {
-    if (isCreatingCloudStudent || isDeletingCloudStudent) {
+    if (isCreatingCloudStudent || isDeletingCloudStudent || isImportingJson) {
       showToast('لطفاً تا پایان عملیات فعلی صبر کنید.', 'warning');
       return;
     }

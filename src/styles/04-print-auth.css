@@ -32,6 +32,11 @@ body.is-printing #editor-panel-wrapper,
 body.is-printing #preview-toolbar,
 body.is-printing .btn-remove-book,
 body.is-printing #file-input-json,
+body.is-printing #highlight-floating-toolbar,
+body.is-printing #app-confirm-modal-overlay,
+body.is-printing #sync-conflict-modal-overlay,
+body.is-printing #push-optin-popup-overlay,
+body.is-printing #admin-reset-pass-modal-overlay,
 body.is-printing .no-print:not(#toast-container) {
   display: none !important;
 }
@@ -77,6 +82,11 @@ body.is-printing #pdf-pages-wrapper {
   #editor-panel-wrapper,
   #preview-toolbar,
   #toast-container,
+  #highlight-floating-toolbar,
+  #app-confirm-modal-overlay,
+  #sync-conflict-modal-overlay,
+  #push-optin-popup-overlay,
+  #admin-reset-pass-modal-overlay,
   .btn-remove-book,
   #file-input-json {
     display: none !important;

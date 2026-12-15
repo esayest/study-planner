@@ -371,6 +371,16 @@
     if (isLocked && typeof hideHighlightToolbar === 'function') {
       hideHighlightToolbar();
     }
+    if (isLocked && typeof document !== 'undefined' && document.activeElement) {
+      const activeEl = document.activeElement;
+      const inPlannerTable = Boolean(
+        (tableContainer && typeof tableContainer.contains === 'function' && tableContainer.contains(activeEl)) ||
+        (typeof activeEl.closest === 'function' && activeEl.closest('.planner-input-topic, .planner-input-tests'))
+      );
+      if (inPlannerTable && typeof activeEl.blur === 'function') {
+        activeEl.blur();
+      }
+    }
 
     document.querySelectorAll('.planner-editor-card').forEach(card => {
       const inputs = card.querySelectorAll('.planner-input-topic, .planner-input-tests');
@@ -848,6 +858,21 @@
       if (testsInp) { setEditableFieldValue(testsInp, '', { recordUndo: true }); autoResizePlannerInput(testsInp); }
     });
     if (previousCells.length === 0) return;
+
+    if (typeof hideHighlightToolbar === 'function') {
+      hideHighlightToolbar();
+    }
+    if (typeof document !== 'undefined' && document.activeElement) {
+      const activeEl = document.activeElement;
+      const tableContainer = document.getElementById('planner-editor-table-scroll');
+      const inPlannerTable = Boolean(
+        (tableContainer && typeof tableContainer.contains === 'function' && tableContainer.contains(activeEl)) ||
+        (typeof activeEl.closest === 'function' && activeEl.closest('.planner-input-topic, .planner-input-tests'))
+      );
+      if (inPlannerTable && typeof activeEl.blur === 'function') {
+        activeEl.blur();
+      }
+    }
 
     touchedDays.forEach(dayKey => {
       if (cachedMeasuredHeights[appState.planner.rowCount]) {

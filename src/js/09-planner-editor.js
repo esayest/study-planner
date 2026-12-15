@@ -392,9 +392,9 @@
         }
       });
 
-      // جلوگیری از انتخاب ناخواسته متن با Shift+Click در جدول
+      // جلوگیری از انتخاب ناخواسته متن با Shift+Click هنگام انتخاب بازه‌ای پارت‌ها در حالت کپی
       tableContainer.addEventListener('mousedown', (e) => {
-        if (e.shiftKey && e.target.closest('.btn-toggle-select-part, .planner-editor-card')) {
+        if ((isCopyMode || isMultiSelectMode) && e.shiftKey && e.target.closest('.btn-toggle-select-part, .btn-toggle-part-tick, .planner-editor-card')) {
           e.preventDefault();
         }
       });
@@ -416,6 +416,38 @@
       const findPlannerCellInput = (dayKey, rowIdx, field) => {
         const cls = field === 'tests' ? '.planner-input-tests' : '.planner-input-topic';
         return tableContainer.querySelector(cls + '[data-day="' + dayKey + '"][data-row="' + rowIdx + '"]');
+      };
+
+      const isPlaintextParagraphRtl = (text, offset) => {
+        const str = String(text || '');
+        const pos = Math.max(0, Math.min(offset || 0, str.length));
+        const lineStart = str.lastIndexOf('\n', Math.max(0, pos - 1)) + 1;
+        const nextNl = str.indexOf('\n', pos);
+        const lineEnd = nextNl === -1 ? str.length : nextNl;
+        const line = str.slice(lineStart, lineEnd);
+        for (let i = 0; i < line.length; i++) {
+          const code = line.charCodeAt(i);
+          if (
+            (code >= 0x0041 && code <= 0x005A) ||
+            (code >= 0x0061 && code <= 0x007A) ||
+            (code >= 0x00C0 && code <= 0x02B8)
+          ) {
+            return false;
+          }
+          if (
+            (code >= 0x0590 && code <= 0x05FF) ||
+            (code >= 0x0620 && code <= 0x064A) ||
+            (code >= 0x066E && code <= 0x06D5 && code !== 0x0670) ||
+            (code >= 0x06FA && code <= 0x06FF) ||
+            (code >= 0x0750 && code <= 0x077F) ||
+            (code >= 0x08A0 && code <= 0x08FF) ||
+            (code >= 0xFB1D && code <= 0xFDFF) ||
+            (code >= 0xFE70 && code <= 0xFEFF)
+          ) {
+            return true;
+          }
+        }
+        return false;
       };
 
       tableContainer.addEventListener('keydown', (e) => {
@@ -494,11 +526,13 @@
             } else if (e.key === 'ArrowDown') {
               shouldMove = val.indexOf('\n') === -1 || val.indexOf('\n', selEnd) === -1;
             } else if (e.key === 'ArrowLeft') {
-              // در چیدمان RTL، سمت چپ معادل انتهای متن و پارت بعدی است
-              shouldMove = val.length === 0 || selEnd === val.length;
+              // با unicode-bidi: plaintext، در پاراگراف RTL سمت چپ انتهای متن و در پاراگراف LTR (مثل اعداد و انگلیسی) ابتدای متن است
+              const isRtlLine = isPlaintextParagraphRtl(val, selStart);
+              shouldMove = val.length === 0 || (isRtlLine ? selEnd === val.length : selStart === 0);
             } else if (e.key === 'ArrowRight') {
-              // در چیدمان RTL، سمت راست معادل ابتدای متن و پارت قبلی است
-              shouldMove = val.length === 0 || selStart === 0;
+              // با unicode-bidi: plaintext، در پاراگراف RTL سمت راست ابتدای متن و در پاراگراف LTR انتهای متن است
+              const isRtlLine = isPlaintextParagraphRtl(val, selStart);
+              shouldMove = val.length === 0 || (isRtlLine ? selStart === 0 : selEnd === val.length);
             }
           }
 
@@ -684,6 +718,9 @@
     onConfirm = () => {},
     onCancel = () => {},
   }) {
+    if (typeof hideHighlightToolbar === 'function') {
+      hideHighlightToolbar();
+    }
     const existingOverlays = document.querySelectorAll('#app-confirm-modal-overlay');
     existingOverlays.forEach((oldOverlay) => {
       if (typeof oldOverlay._closeModal === 'function') {
@@ -695,7 +732,7 @@
 
     const overlay = document.createElement('div');
     overlay.id = 'app-confirm-modal-overlay';
-    overlay.className = 'fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center z-[90] p-4 transition-opacity';
+    overlay.className = 'no-print fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center z-[90] p-4 transition-opacity';
 
     let dotColor = 'bg-rose-600';
     let iconBg = 'bg-rose-100 text-rose-700';
