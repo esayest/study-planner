@@ -900,36 +900,8 @@
     clearPlannerCells([{ dayKey, r }]);
   }
 
-  function handleClearDay(dayKey, dayLabel) {
-    const formattedDayLabel = getDayLabel(dayKey) || dayLabel || dayKey;
-    let hasContent = false;
-    for (let r = 0; r < appState.planner.rowCount; r++) {
-      const item = (appState.planner.blocks[r] && appState.planner.blocks[r][dayKey]) || {};
-      if ((item.topic && item.topic.trim()) || (item.tests && item.tests.trim())) {
-        hasContent = true;
-        break;
-      }
-    }
-
-    if (!hasContent) {
-      return;
-    }
-
-    showConfirmModal({
-      title: 'پاک‌سازی برنامه روز «' + formattedDayLabel + '»',
-      message: [
-        'آیا از پاک‌سازی تمامی پارت‌های روز ',
-        { strong: '«' + formattedDayLabel + '»' },
-        ' اطمینان دارید؟ تمامی مباحث و تست‌های ثبت‌شده برای این روز خالی خواهند شد.'
-      ],
-      confirmText: 'بله، پاک‌سازی شود',
-      cancelText: 'انصراف',
-      type: 'danger',
-      icon: '🗑️',
-      onConfirm: () => {
-        clearPlannerCells(Array.from({ length: appState.planner.rowCount }, (_, r) => ({ dayKey, r })));
-      }
-    });
+  function handleClearDay(dayKey) {
+    clearPlannerCells(Array.from({ length: appState.planner.rowCount }, (_, r) => ({ dayKey, r })));
   }
 
   // مخفی‌سازی / نمایش روز در جدول برنامه و پیش‌نمایش PDF (روز تعطیل)
@@ -993,39 +965,9 @@
     debouncedSaveToLocalStorage(appState);
   }
 
-  function handleClearPartColumn(partIdx, partTitle) {
-    const formattedTitle = partTitle || ('پارت ' + toPersianDigits(partIdx + 1));
+  function handleClearPartColumn(partIdx) {
     const orderedDays = getOrderedDays(appState.planner.startDay, appState.planner.dayCount);
-    let hasContent = false;
-    const block = appState.planner.blocks[partIdx] || {};
-    for (let i = 0; i < orderedDays.length; i++) {
-      const dayKey = orderedDays[i].key;
-      const item = block[dayKey] || {};
-      if ((item.topic && item.topic.trim()) || (item.tests && item.tests.trim())) {
-        hasContent = true;
-        break;
-      }
-    }
-
-    if (!hasContent) {
-      return;
-    }
-
-    showConfirmModal({
-      title: 'پاک‌سازی ستون «' + formattedTitle + '»',
-      message: [
-        'آیا از پاک‌سازی کامل ',
-        { strong: '«' + formattedTitle + '»' },
-        ' در تمامی روزهای برنامه اطمینان دارید؟ تمامی مباحث و تست‌های ثبت‌شده برای این ستون خالی خواهند شد.'
-      ],
-      confirmText: 'بله، پاک‌سازی شود',
-      cancelText: 'انصراف',
-      type: 'danger',
-      icon: '🗑️',
-      onConfirm: () => {
-        clearPlannerCells(orderedDays.map(d => ({ dayKey: d.key, r: partIdx })));
-      }
-    });
+    clearPlannerCells(orderedDays.map(d => ({ dayKey: d.key, r: partIdx })));
   }
 
   function resetPlannerCopying(keepUndo) {
