@@ -294,8 +294,8 @@
         preview.style.display = 'none';
 
         if (tabEditor && tabPreview) {
-          tabEditor.className = 'h-9 px-3.5 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap';
-          tabPreview.className = 'h-9 px-3.5 rounded-full text-slate-300 hover:text-white hover:bg-slate-800/80 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap';
+          tabEditor.className = 'h-8 px-3 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap';
+          tabPreview.className = 'h-8 px-3 rounded-full text-slate-300 hover:text-white hover:bg-slate-800/80 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap';
         }
 
         if (typeof requestAnimationFrame === 'function') {
@@ -309,8 +309,8 @@
         preview.style.display = 'flex';
 
         if (tabEditor && tabPreview) {
-          tabEditor.className = 'h-9 px-3.5 rounded-full text-slate-300 hover:text-white hover:bg-slate-800/80 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap';
-          tabPreview.className = 'h-9 px-3.5 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap';
+          tabEditor.className = 'h-8 px-3 rounded-full text-slate-300 hover:text-white hover:bg-slate-800/80 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap';
+          tabPreview.className = 'h-8 px-3 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap';
         }
 
         if (previewIsDirty || pendingPatchPages.size > 0) {
