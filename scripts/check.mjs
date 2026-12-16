@@ -14,7 +14,7 @@ const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 
 const JSON_FILES = ['package.json', 'manifest.json'];
-const ROOT_JS_FILES = ['sw.js', 'scripts/build.mjs', 'scripts/bump-version.mjs', 'scripts/check.mjs', 'scripts/serve.mjs'];
+const ROOT_JS_FILES = ['sw.js', 'tailwind.config.cjs', 'scripts/build.mjs', 'scripts/bump-version.mjs', 'scripts/check.mjs', 'scripts/serve.mjs'];
 const APP_BUNDLE_ID = 'custom-app-bundle';
 const ALLOWED_SCRIPT_TYPES = new Set(['', 'text/javascript', 'application/javascript']);
 const noop = () => {};
@@ -1429,6 +1429,14 @@ async function main() {
     }
     if (!appBundleFound) fail('inline scripts', `#${APP_BUNDLE_ID} missing or empty`);
     else pass(`inline scripts (${inlineCount} checked)`);
+
+    if (/js\/tailwindcss\.js/i.test(html)) {
+      fail('build-time Tailwind CSS', 'dist/index.html still references runtime js/tailwindcss.js');
+    } else if (!html.includes('.bg-slate-900') || !html.includes('.font-peyda')) {
+      fail('build-time Tailwind CSS', 'compiled Tailwind utility classes missing from dist/index.html');
+    } else {
+      pass('build-time Tailwind CSS compiled & inlined');
+    }
   } catch (err) {
     fail('build / inline script check', err.message);
   }

@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -9,6 +10,9 @@ const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const SRC_DIR = path.join(ROOT_DIR, 'src');
 const TEMPLATE_PATH = path.join(SRC_DIR, 'template.html');
+const TAILWIND_CONFIG_PATH = path.join(ROOT_DIR, 'tailwind.config.cjs');
+const TAILWIND_INPUT_PATH = path.join(SRC_DIR, 'tailwind.css');
+const TAILWIND_CLI_PATH = path.join(ROOT_DIR, 'node_modules', 'tailwindcss', 'lib', 'cli.js');
 const STYLES_DIR = path.join(SRC_DIR, 'styles');
 const JS_DIR = path.join(SRC_DIR, 'js');
 export const DIST_DIR = path.join(ROOT_DIR, 'dist');
@@ -34,6 +38,46 @@ const MIME_BY_EXT = {
 
 const isRemoteOrData = (href) => /^(?:https?:|\/\/|data:|blob:)/i.test(href.trim());
 const escapeInlineScript = (code) => code.replace(/<\/(script)\b/gi, '<\\/$1');
+const escapeInlineStyle = (css) => css.replace(/<\/(style)\b/gi, '<\\/$1');
+
+export function compileTailwindCss() {
+  if (!fs.existsSync(TAILWIND_CLI_PATH)) {
+    throw new Error('Tailwind CSS CLI not found in node_modules. Run "npm ci" (or "npm install") first.');
+  }
+  if (!fs.existsSync(TAILWIND_CONFIG_PATH)) {
+    throw new Error(`Missing Tailwind config: ${TAILWIND_CONFIG_PATH}`);
+  }
+  if (!fs.existsSync(TAILWIND_INPUT_PATH)) {
+    throw new Error(`Missing Tailwind entry stylesheet: ${TAILWIND_INPUT_PATH}`);
+  }
+
+  const result = spawnSync(
+    process.execPath,
+    [
+      TAILWIND_CLI_PATH,
+      '-c', TAILWIND_CONFIG_PATH,
+      '-i', TAILWIND_INPUT_PATH,
+      '--minify',
+    ],
+    {
+      cwd: ROOT_DIR,
+      encoding: 'utf8',
+      maxBuffer: 10 * 1024 * 1024,
+      env: { ...process.env, BROWSERSLIST_IGNORE_OLD_DATA: '1' },
+    }
+  );
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    throw new Error(
+      `Tailwind CSS build failed (exit ${result.status}): ${(result.stderr || result.stdout || '').trim()}`
+    );
+  }
+  const compiled = result.stdout.replace(/\r\n/g, '\n').trim();
+  if (!compiled) {
+    throw new Error('Tailwind CSS build produced empty output.');
+  }
+  return compiled;
+}
 
 export function listOrderedFiles(dirPath, extension) {
   return fs
@@ -62,9 +106,11 @@ export function buildIndexHtmlString() {
     throw new Error('No JS files found in src/js/');
   }
 
-  const cssBundle = styleFiles
+  const tailwindCss = compileTailwindCss();
+  const customCssBundle = styleFiles
     .map((file) => fs.readFileSync(path.join(STYLES_DIR, file), 'utf8').replace(/\r\n/g, '\n').replace(/\n$/, ''))
     .join('\n');
+  const cssBundle = escapeInlineStyle(`${tailwindCss}\n${customCssBundle}`);
 
   const jsBundle = jsFiles
     .map((file) => fs.readFileSync(path.join(JS_DIR, file), 'utf8').replace(/\r\n/g, '\n').replace(/\n$/, ''))
@@ -74,7 +120,7 @@ export function buildIndexHtmlString() {
     .replace(STYLES_MARKER, () => cssBundle)
     .replace(SCRIPT_MARKER, () => jsBundle);
 
-  return { html, styleFiles, jsFiles };
+  return { html, styleFiles, jsFiles, tailwindSizeKB: (Buffer.byteLength(tailwindCss, 'utf8') / 1024).toFixed(1) };
 }
 
 function copyDirRecursive(srcDir, destDir, excludedNames = null) {
@@ -92,7 +138,7 @@ function copyDirRecursive(srcDir, destDir, excludedNames = null) {
 }
 
 export function buildDist() {
-  const { html, styleFiles, jsFiles } = buildIndexHtmlString();
+  const { html, styleFiles, jsFiles, tailwindSizeKB } = buildIndexHtmlString();
 
   fs.mkdirSync(DIST_DIR, { recursive: true });
   fs.writeFileSync(DIST_INDEX_PATH, html, 'utf8');
@@ -113,7 +159,7 @@ export function buildDist() {
     }
   }
 
-  return { html, styleFiles, jsFiles };
+  return { html, styleFiles, jsFiles, tailwindSizeKB };
 }
 
 export function buildStandalone({ inputFile = DIST_INDEX_PATH, outputFile = DIST_STANDALONE_PATH } = {}) {
@@ -227,9 +273,9 @@ function main() {
     return;
   }
 
-  const { html, styleFiles, jsFiles } = buildDist();
+  const { html, styleFiles, jsFiles, tailwindSizeKB } = buildDist();
   const sizeKB = (Buffer.byteLength(html, 'utf8') / 1024).toFixed(1);
-  console.log(`[BUILD] dist/index.html (${styleFiles.length} CSS + ${jsFiles.length} JS modules, ${sizeKB} KB)`);
+  console.log(`[BUILD] dist/index.html (Tailwind ${tailwindSizeKB} KB + ${styleFiles.length} CSS + ${jsFiles.length} JS modules, ${sizeKB} KB)`);
 
   if (standalone) {
     const res = buildStandalone();

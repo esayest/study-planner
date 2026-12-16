@@ -1,9 +1,9 @@
 # سامانه هوشمند برنامه‌ریزی تحصیلی آکادمی دکتر فروتن کیا
-### Dr. Forootan Kia Study Planner — نسخه ۱.۳.۳۰ (Web & PWA Edition)
+### Dr. Forootan Kia Study Planner — نسخه ۱.۳.۳۱ (Web & PWA Edition)
 
 [![Live Web App](https://img.shields.io/badge/Web%20App-Online%20Platform-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](https://esayest.github.io/study-planner/)
 [![PWA Ready](https://img.shields.io/badge/PWA-Installable%20%26%20Offline-059669?style=for-the-badge&logo=pwa&logoColor=white)](https://esayest.github.io/study-planner/)
-[![Version](https://img.shields.io/badge/Version-1.3.30-blueviolet?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/Version-1.3.31-blueviolet?style=for-the-badge)](package.json)
 [![Database](https://img.shields.io/badge/Database-Supabase%20Cloud-3ecf8e?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber?style=for-the-badge)](LICENSE)
 
@@ -134,8 +134,7 @@ Study Planner Redesign/
 │   ├── cover-autumn-bg.jpg          # تصویر پس‌زمینه جلد تم پاییزی
 │   └── *.png                        # لوگوهای رسمی آکادمی و آیکون اصلی برنامه
 ├── js/
-│   ├── supabase.min.js              # کتابخانه کلاینت رسمی Supabase
-│   └── tailwindcss.js               # کتابخانه سبک استایل‌دهی Tailwind CSS
+│   └── supabase.min.js              # کتابخانه کلاینت رسمی Supabase
 ├── scripts/
 │   ├── build.mjs                    # کامپایل ماژول‌های src/ به dist/ (و نسخه تک‌فایلی موبایل با --standalone)
 │   ├── bump-version.mjs             # به‌روزرسانی یکپارچه شماره نسخه در تمامی فایل‌های پروژه
@@ -143,6 +142,7 @@ Study Planner Redesign/
 │   └── serve.mjs                    # سرور محلی سبک، ایمن و مستقل از پیش‌نیازها (از پوشه dist/)
 ├── src/
 │   ├── template.html                # پوسته HTML، سربرگ‌ها، مودال‌ها و نشانگرهای تزریق بیلد
+│   ├── tailwind.css                 # نقطه ورودی دستورات Tailwind CSS (کامپایل در زمان بیلد)
 │   ├── styles/                      # ماژول‌های تفکیک‌شده CSS (فونت، پیش‌نمایش A4، ویرایشگر/موبایل، چاپ/ورود، هایلایت)
 │   └── js/                          # ماژول‌های تفکیک‌شده جاوااسکریپت (وضعیت، مبدل شمسی، ویرایشگر، پیش‌نمایش، چاپ، همگام‌سازی Supabase و Web Push)
 ├── dist/                            # خروجی ساخته‌شده (gitignored — تولیدشده در بیلد محلی و GitHub Actions)
@@ -156,7 +156,8 @@ Study Planner Redesign/
 ├── package.json                     # اطلاعات نگارش، پدیدآورنده و دستورات اجرایی
 ├── package-lock.json                # قفل نسخه بسته بدون وابستگی خارجی
 ├── README.md                        # مستندات جامع، راهنما و کالبدشناسی سامانه
-└── sw.js                            # سرویس‌ورکر پیشرفته جهت عملکرد آفلاین
+├── sw.js                            # سرویس‌ورکر پیشرفته جهت عملکرد آفلاین
+└── tailwind.config.cjs              # پیکربندی زمان بیلد Tailwind CSS
 ```
 
 ---

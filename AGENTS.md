@@ -2,7 +2,7 @@
 
 ## Important: Token-Saving Rules
 - **NEVER read or edit generated files under `dist/`** (`dist/index.html`, `dist/index-mobile-standalone.html`) — `dist/` is gitignored and rebuilt by `scripts/build.mjs` and GitHub Actions.
-- **NEVER read vendored bundles** (`js/tailwindcss.js`, `js/supabase.min.js`) or binary files in `assets/fonts/`.
+- **NEVER read vendored bundles** (`js/supabase.min.js`) or binary files in `assets/fonts/`.
 - **ALWAYS edit source files under `src/`**, then run `npm run build` (and `npm run check`). Run `npm run build:standalone` when testing or exporting `dist/index-mobile-standalone.html`.
 
 ## Commands
@@ -13,7 +13,8 @@
 - `npm run dev` — builds `dist/` and starts local server on port 3000 (`scripts/serve.mjs`)
 
 ## Source File Map (`src/`)
-- `src/template.html` — HTML shell, `<head>`, Tailwind config, modals, and `/* @INJECT_STYLES */` / `/* @INJECT_APP_SCRIPT */` markers
+- `src/template.html` — HTML shell, `<head>`, modals, and `/* @INJECT_STYLES */` / `/* @INJECT_APP_SCRIPT */` markers
+- `tailwind.config.cjs` & `src/tailwind.css` — Build-time Tailwind CSS configuration and entry directives (compiled and minified into `/* @INJECT_STYLES */` by `scripts/build.mjs`)
 - `src/styles/01-fonts-typography.css` — `@font-face` (Dana & Peyda) and typography weight adjustments
 - `src/styles/02-a4-preview.css` — `.a4-page` (297mm×210mm) and 4-page print preview styling
 - `src/styles/03-editor-mobile.css` — Report editor tables, CSS equal-height editor row stretching, responsive mobile/tablet UI, compact mobile Undo/copy controls; only Undo floats above the keyboard, while copy controls stay in the bottom bar

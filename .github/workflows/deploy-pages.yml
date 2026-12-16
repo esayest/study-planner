@@ -7,6 +7,9 @@ on:
     paths:
       - 'src/**'
       - 'scripts/build.mjs'
+      - 'tailwind.config.cjs'
+      - 'package.json'
+      - 'package-lock.json'
       - 'manifest.json'
       - 'sw.js'
       - 'assets/**'
@@ -34,6 +37,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: 'npm'
+
+      - name: Install build dependencies
+        run: npm ci
 
       - name: Verify build and syntax checks
         run: npm run build:standalone && npm run check
