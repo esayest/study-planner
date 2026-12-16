@@ -1352,6 +1352,21 @@ const runtimeTests = [
     assert.equal(overlays.length, 0);
     app.cancelPendingSave();
   }],
+  ['planner preview test badges keep day background colors without bg-white conflict', (html) => {
+    const ctx = createAppTestContext({ html });
+    const sample = ctx.app.getSampleState();
+    for (const theme of ['navy', 'pink', 'autumn']) {
+      const st = structuredClone(sample);
+      st.meta.theme = theme;
+      ctx.app.setState(st);
+      const previewHtml = ctx.getPreviewHtml();
+      const badges = [...previewHtml.matchAll(/class="planner-test-badge ([^"]+)"/g)].map(m => m[1]);
+      assert.ok(badges.length > 0, `expected planner test badges for theme ${theme}`);
+      for (const cls of badges) {
+        assert.ok(!/\bbg-white\b/.test(cls), `planner-test-badge must not include bg-white (${theme}): ${cls}`);
+      }
+    }
+  }],
 ];
 
 async function main() {

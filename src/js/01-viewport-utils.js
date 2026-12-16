@@ -330,7 +330,7 @@
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '1.3.31';
+  const APP_VERSION = '1.3.32';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {
@@ -499,7 +499,7 @@
     if (typeof toast.setAttribute === 'function') {
       toast.setAttribute('data-toast-message', normalizedMessage);
     }
-    toast.className = `toast toast-${type} toast-animate-in animate-slide-in inline-flex items-center gap-2.5 sm:gap-3 px-3.5 py-2.5 sm:px-4 sm:py-2.5 rounded-2xl shadow-xl shadow-black/25 text-xs sm:text-sm font-semibold text-white transition-all duration-200 pointer-events-auto cursor-pointer select-none w-auto max-w-[calc(100vw-2rem)] sm:max-w-sm backdrop-blur-md border border-white/15`;
+    toast.className = `toast toast-${type} toast-animate-in animate-slide-in inline-flex items-center gap-2.5 sm:gap-3 px-3.5 py-2.5 sm:px-4 sm:py-2.5 rounded-2xl shadow-xl text-xs sm:text-sm font-semibold text-white transition-all duration-200 pointer-events-auto cursor-pointer select-none w-auto max-w-[calc(100vw-2rem)] sm:max-w-sm backdrop-blur-md border`;
 
     let bgClass = 'bg-slate-900/95 border-slate-700/80 shadow-slate-950/30';
     let iconSvg = '';

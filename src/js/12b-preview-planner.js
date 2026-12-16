@@ -294,7 +294,7 @@
                         : `${theme.cardBg} border ${theme.border} shadow-2xs`;
                       const testBadgeClass = (isNight && hasTests)
                         ? cfg.plannerNightTestBadge
-                        : (hasTests ? `${cfg.isAutumn ? '' : 'bg-white '}border ${theme.testBadge} font-bold` : '');
+                        : (hasTests ? `border ${theme.testBadge} font-bold` : '');
 
                       return `
                         <td class="${tdPaddingClass} align-middle" data-row="${r}">

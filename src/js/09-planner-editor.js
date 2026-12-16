@@ -176,7 +176,7 @@
             const isSelected = isCopyMode && selectedParts.has(makePartKey(d.key, r));
             const cardStateClasses = isSelected
               ? 'bg-indigo-50/95 border-2 border-indigo-600 ring-2 ring-indigo-500/20 shadow-md'
-              : defaultCardClasses;
+              : `${defaultCardClasses} shadow-sm hover:border-indigo-300`;
             const topicPlaceholder = 'مبحث / کتاب...';
             const partLabelText = isNight ? 'روتین شبانه' : ('پارت ' + toPersianDigits(r + 1));
             const isLocked = Boolean(isCopyMode || isMultiSelectMode);
@@ -186,7 +186,7 @@
             return `
               <td class="p-1.5 align-middle h-full" style="width: ${partColWidth}px; min-width: ${partColWidth}px; max-width: ${partColWidth}px;">
                 <div
-                  class="planner-editor-card ${cardStateClasses} rounded-xl p-2 flex flex-col gap-1.5 transition shadow-sm hover:border-indigo-300"
+                  class="planner-editor-card ${cardStateClasses} rounded-xl p-2 flex flex-col gap-1.5 transition"
                   data-day="${d.key}"
                   data-row="${r}"
                   data-default-classes="${defaultCardClasses}"

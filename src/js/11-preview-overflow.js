@@ -859,7 +859,7 @@
                 : 'text-[9px]';
         const testBadgeClass = (isNight && hasTests)
           ? cfg.plannerNightTestBadge
-          : (hasTests ? `${cfg.isAutumn ? '' : 'bg-white '}border ${theme.testBadge} font-bold` : '');
+          : (hasTests ? `border ${theme.testBadge} font-bold` : '');
         testBar.innerHTML = hasTests
           ? `<span class="planner-test-badge ${testBadgeClass} px-1.5 py-0.5 rounded w-full ${testFontSizeClass} shadow-2xs" title="${sanitizeHtml(toPersianDigits(stripHighlightMarkup(rawValue)))}"><span class="w-full text-center">${renderPreviewHighlightedHtml(rawValue)}</span></span>`
           : `<span class="planner-test-badge text-slate-300 font-bold w-full ${testFontSizeClass}">-</span>`;
@@ -892,7 +892,7 @@
     const hasVal = Boolean(rawValue !== undefined && rawValue !== null && rawValue !== '' && stripHighlightMarkup(rawValue).trim() !== '');
 
     if (gradeKey === 'farhangian') {
-      td.className = `py-2 px-1 font-bold text-center break-words whitespace-normal align-middle ${hasVal ? cfg.humanitiesFarhangianCellActive + ' text-[11.5px]' : 'text-slate-300 font-normal'}`;
+      td.className = `py-2 px-1 text-center break-words whitespace-normal align-middle ${hasVal ? 'font-bold ' + cfg.humanitiesFarhangianCellActive + ' text-[11.5px]' : 'text-slate-300 font-normal'}`;
     } else {
       const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
       if (!streamCfg) return false;
@@ -902,8 +902,8 @@
       const colWidth = gradeCfg.previewColWidth || 'w-[10%]';
       const cellPadCls = streamCfg.previewCellPaddingClass || 'py-1.5 px-1';
       const cellValTextCls = streamCfg.previewCellValTextClass || 'text-[11.5px]';
-      const cellCls = hasVal ? (statusCell + ' ' + cfg.reportActiveCellBg + ' ' + cellValTextCls) : 'text-slate-300 font-normal';
-      td.className = `${cellPadCls} ${colWidth} font-bold text-center break-words whitespace-normal align-middle ${cellCls}`;
+      const cellCls = hasVal ? ('font-bold ' + statusCell + ' ' + cfg.reportActiveCellBg + ' ' + cellValTextCls) : 'text-slate-300 font-normal';
+      td.className = `${cellPadCls} ${colWidth} text-center break-words whitespace-normal align-middle ${cellCls}`;
     }
     td.innerHTML = hasVal ? renderPreviewHighlightedHtml(rawValue) : '-';
     if (tr) {
