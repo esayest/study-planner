@@ -1,5 +1,5 @@
   // ==========================================
-  // پارت مناسبتی شب یلدا (ویژه مدیر سامانه)
+  // پارت مناسبتی شب یلدا
   // ==========================================
   const YALDA_DEFAULT_TITLE = 'شب یلدا مبارک';
   const YALDA_DEFAULT_SUBTITLE = 'با آرزوی شبی گرم، شاد و پر از لحظات قشنگ در کنار خانواده';
@@ -24,14 +24,6 @@
       subtitle: 'عمرتان به بلندی یلدا و لحظه‌هایتان سرشار از شادی و لبخند',
     }),
   ]);
-
-  function isCurrentUserAdmin() {
-    return Boolean(
-      typeof currentUserProfile !== 'undefined' &&
-      currentUserProfile &&
-      currentUserProfile.role === 'admin'
-    );
-  }
 
   function isPlannerCellYalda(cell) {
     return Boolean(cell && typeof cell === 'object' && cell.yalda === true);

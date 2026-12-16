@@ -54,7 +54,7 @@
             r,
             topic: item.topic || '',
             tests: item.tests || '',
-            yalda: isCurrentUserAdmin() && isPlannerCellYalda(item)
+            yalda: isPlannerCellYalda(item)
           });
         }
       }
@@ -146,7 +146,7 @@
         const currentBlock = appState.planner.blocks[destRow] || {};
         const currentCell = currentBlock[destDayKey] || {};
         const prevYalda = isPlannerCellYalda(currentCell);
-        const nextYalda = isCurrentUserAdmin() && Boolean(item.yalda);
+        const nextYalda = Boolean(item.yalda);
         if (prevYalda !== nextYalda) {
           anyYaldaChanged = true;
         }
@@ -445,7 +445,7 @@
       } else {
         tableContainer.classList.remove('mode-interactive-locked');
       }
-      tableContainer.classList.toggle('planner-yalda-mode-active', Boolean(isYaldaMode && isCurrentUserAdmin()));
+      tableContainer.classList.toggle('planner-yalda-mode-active', Boolean(isYaldaMode));
     }
 
     if (isLocked && typeof hideHighlightToolbar === 'function') {
@@ -503,7 +503,7 @@
       ? isYaldaOverride
       : isPlannerCellYalda(appState?.planner?.blocks?.[r]?.[dayKey]);
 
-    if (isYaldaMode && isCurrentUserAdmin()) {
+    if (isYaldaMode) {
       if (isYalda) {
         return `
           <div class="flex items-center justify-center pb-0.5 min-h-[28px]">
@@ -968,8 +968,8 @@
   }
 
   function renderPlannerClipboardBarHtml() {
-    // ۰. در حالت انتخاب پارت‌های شب یلدا (ویژه مدیر در دسکتاپ)
-    if (isYaldaMode && isCurrentUserAdmin()) {
+    // ۰. در حالت انتخاب پارت‌های شب یلدا (در دسکتاپ)
+    if (isYaldaMode) {
       const yaldaCount = countActiveYaldaParts(appState && appState.planner);
       const msg = getPlannerYaldaMessage(appState && appState.planner);
       const countText = yaldaCount > 0
@@ -1306,13 +1306,13 @@
     }
   }
 
-  // ==================== مدیریت حالت انتخاب پارت یلدا (ویژه مدیر) ====================
+  // ==================== مدیریت حالت انتخاب پارت یلدا ====================
   function updateDesktopYaldaSetupChip() {
     if (typeof document === 'undefined') return;
     const chip = document.getElementById('btn-desktop-yalda-mode');
     if (!chip) return;
     const yaldaCount = countActiveYaldaParts(appState && appState.planner);
-    const active = Boolean(isYaldaMode && isCurrentUserAdmin());
+    const active = Boolean(isYaldaMode);
     chip.setAttribute('aria-pressed', active ? 'true' : 'false');
     chip.className = active
       ? 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-rose-600 bg-rose-700 text-white shadow-xs transition cursor-pointer select-none shrink-0 text-[11px] font-bold leading-none active:scale-95'
@@ -1338,7 +1338,6 @@
     const shouldShow = Boolean(
       isYaldaMode &&
       isYaldaMessageEditorOpen &&
-      isCurrentUserAdmin() &&
       activeTab === 'planner'
     );
     if (textBtn) {
@@ -1370,10 +1369,10 @@
   function updateMobileYaldaControls() {
     if (typeof document === 'undefined') return;
     const bar = document.getElementById('mobile-view-toggle-bar');
-    const isAdminPlanner = Boolean(isCurrentUserAdmin() && activeTab === 'planner');
-    const yaldaActive = Boolean(isAdminPlanner && isYaldaMode);
+    const isPlannerTab = Boolean(activeTab === 'planner');
+    const yaldaActive = Boolean(isPlannerTab && isYaldaMode);
     if (bar) {
-      bar.setAttribute('data-yalda-available', String(isAdminPlanner));
+      bar.setAttribute('data-yalda-available', String(isPlannerTab));
       bar.setAttribute('data-yalda-mode', String(yaldaActive));
     }
     const counter = document.getElementById('mobile-yalda-count');
@@ -1386,7 +1385,6 @@
   }
 
   function enterYaldaMode() {
-    if (!isCurrentUserAdmin()) return false;
     if (activeTab !== 'planner') return false;
     if (isCopyMode || isMultiSelectMode) {
       resetPlannerCopying(true);
@@ -1434,7 +1432,6 @@
   }
 
   function setYaldaMessageEditorOpen(open) {
-    if (!isCurrentUserAdmin()) return false;
     isYaldaMessageEditorOpen = Boolean(open) && isYaldaMode;
     syncMobileYaldaPopoverUI();
     updateClipboardBar();
@@ -1442,7 +1439,7 @@
   }
 
   function applyPlannerYaldaMessage({ title, subtitle } = {}, { source = '' } = {}) {
-    if (!isCurrentUserAdmin() || !appState || !appState.planner) return false;
+    if (!appState || !appState.planner) return false;
     setPlannerYaldaMessage(appState, { title, subtitle });
     const msg = getPlannerYaldaMessage(appState.planner);
 
@@ -1495,7 +1492,7 @@
   }
 
   function togglePlannerCellYalda(dayKey, partIdx, isShift = false) {
-    if (!isCurrentUserAdmin() || !appState || !appState.planner) return false;
+    if (!appState || !appState.planner) return false;
     const rowCount = appState.planner.rowCount || 6;
     const orderedDays = getOrderedDays(appState.planner.startDay || 'sat', appState.planner.dayCount || 7);
     const dayIdx = orderedDays.findIndex(d => d.key === dayKey);

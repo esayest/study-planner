@@ -11,10 +11,9 @@
     const dayCount = appState.planner.dayCount || 7;
     const hasNightRoutine = Boolean(appState.planner && appState.planner.hasNightRoutine);
     const orderedDays = getOrderedDays(startDayKey, dayCount);
-    const isAdminUser = isCurrentUserAdmin();
     const yaldaActiveCount = countActiveYaldaParts(appState.planner);
     const yaldaMsg = getPlannerYaldaMessage(appState.planner);
-    const yaldaModeActive = Boolean(isYaldaMode && isAdminUser);
+    const yaldaModeActive = Boolean(isYaldaMode);
     const hasClipboard = Boolean(partClipboard && Array.isArray(partClipboard.items) && partClipboard.items.length > 0);
     const dayColWidth = 92;
     const partColWidth = 172;
@@ -88,20 +87,18 @@
                 <span>تبدیل پارت آخر به روتین شبانه</span>
               </span>
             </label>
-            ${isAdminUser ? `
-              <!-- ۵. حالت انتخاب پارت شب یلدا (فقط مدیر در دسکتاپ؛ در موبایل درون نوار شناور پایین است) -->
-              <button
-                type="button"
-                id="btn-desktop-yalda-mode"
-                aria-pressed="${yaldaModeActive ? 'true' : 'false'}"
-                class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${yaldaModeActive ? 'border-rose-600 bg-rose-700 text-white shadow-xs' : (yaldaActiveCount > 0 ? 'border-rose-300 bg-rose-50/90 text-rose-900 hover:bg-rose-100/90' : 'border-slate-200 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50/70 hover:text-rose-900')} transition cursor-pointer select-none shrink-0 text-[11px] font-bold leading-none active:scale-95"
-                title="تنظیم پارت‌های مناسبتی شب یلدا (ویژه مدیر)"
-              >
-                ${renderYaldaMiniIconSvg('w-3.5 h-3.5 shrink-0')}
-                <span class="whitespace-nowrap">پارت یلدا</span>
-                <span class="desktop-yalda-count-badge ${yaldaActiveCount > 0 ? '' : 'hidden'} px-1.5 py-0.5 rounded-full text-[10px] leading-none ${yaldaModeActive ? 'bg-white/20 text-white' : 'bg-rose-600 text-white'}">${yaldaActiveCount > 0 ? toPersianDigits(yaldaActiveCount) : ''}</span>
-              </button>
-            ` : ''}
+            <!-- ۵. حالت انتخاب پارت شب یلدا (در دسکتاپ؛ در موبایل درون نوار شناور پایین است) -->
+            <button
+              type="button"
+              id="btn-desktop-yalda-mode"
+              aria-pressed="${yaldaModeActive ? 'true' : 'false'}"
+              class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${yaldaModeActive ? 'border-rose-600 bg-rose-700 text-white shadow-xs' : (yaldaActiveCount > 0 ? 'border-rose-300 bg-rose-50/90 text-rose-900 hover:bg-rose-100/90' : 'border-slate-200 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50/70 hover:text-rose-900')} transition cursor-pointer select-none shrink-0 text-[11px] font-bold leading-none active:scale-95"
+              title="تنظیم پارت‌های مناسبتی شب یلدا"
+            >
+              ${renderYaldaMiniIconSvg('w-3.5 h-3.5 shrink-0')}
+              <span class="whitespace-nowrap">پارت یلدا</span>
+              <span class="desktop-yalda-count-badge ${yaldaActiveCount > 0 ? '' : 'hidden'} px-1.5 py-0.5 rounded-full text-[10px] leading-none ${yaldaModeActive ? 'bg-white/20 text-white' : 'bg-rose-600 text-white'}">${yaldaActiveCount > 0 ? toPersianDigits(yaldaActiveCount) : ''}</span>
+            </button>
           </div>
         </div>
 
@@ -325,7 +322,7 @@
     const tableContainer = document.getElementById('planner-editor-table-scroll');
     if (tableContainer) {
       tableContainer.addEventListener('click', (e) => {
-        // ۰. دکمه انتخاب/لغو پارت یلدا در حالت یلدا (ویژه مدیر)
+        // ۰. دکمه انتخاب/لغو پارت یلدا در حالت یلدا
         const toggleYaldaBtn = e.target.closest('.btn-toggle-yalda-part');
         if (toggleYaldaBtn) {
           e.stopPropagation();
@@ -449,7 +446,7 @@
         }
 
         // ۶. لمس یا کلیک روی بدنه کارت در حالت یلدا یا حالت کپی
-        if (isYaldaMode && isCurrentUserAdmin()) {
+        if (isYaldaMode) {
           const card = e.target.closest('.planner-editor-card');
           if (card) {
             e.preventDefault();

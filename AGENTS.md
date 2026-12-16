@@ -27,7 +27,7 @@
 - `src/js/02a-themes.js` — Day/theme palettes (`DAY_THEMES`, `AUTUMN_DAY_THEMES`, `getThemeConfig`), `createEmptyBlock`
 - `src/js/02b-cover-doodles.js` — Field-specific SVG cover doodle patterns (`renderCoverDoodleLayerHtml`, `getCoverDoodleInfo`)
 - `src/js/02c-empty-unit-warnings.js` — Empty/optional textbook unit detector (`EMPTY_BOOK_UNITS`, `detectEmptyPlannerUnits`, `getPlannerCellEmptyUnitWarning`) for Page 2 planner warnings
-- `src/js/02d-yalda-part.js` — Admin-only Yalda planner part presets, segment merger (`getPlannerDaySegments`), inline SVG pomegranate/watermelon artwork, and A4 preview banner renderer (`renderPlannerYaldaPreviewBannerHtml`)
+- `src/js/02d-yalda-part.js` — Yalda planner part presets, segment merger (`getPlannerDaySegments`), inline SVG pomegranate/watermelon artwork, and A4 preview banner renderer (`renderPlannerYaldaPreviewBannerHtml`)
 - `src/js/03a-state-migration.js` — Legacy schema migration (`CURRENT_SCHEMA_VERSION`, `MIGRATIONS`), `getInitialState`
 - `src/js/03b-sample-state.js` — Sample Persian plan payload (`getSampleState`)
 - `src/js/04-storage-tracking.js` — Active student tracking (`activeStudentId`, `activeStudentUpdatedAt`), `localStorage`, debounced save, dirty-flag persistence caching, conditional `flushPendingSave`, serialized keepalive sync & JWT expiry check

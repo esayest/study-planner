@@ -2012,7 +2012,7 @@ const runtimeTests = [
 
     app.cancelPendingSave();
   }],
-  ['admin Yalda part auto-merges contiguous spans, preserves hidden study text, and renders pure Persian congratulations', (html) => {
+  ['Yalda part works for all counselors, auto-merges contiguous spans, preserves hidden study text, and renders pure Persian congratulations', (html) => {
     const { app, undo, ensureElement, getPreviewHtml, getEditorHtml } = createUndoTestContext(html);
     const bar = ensureElement('mobile-view-toggle-bar');
     bar.firstElementChild = createFakeElement();
@@ -2026,23 +2026,15 @@ const runtimeTests = [
     state.planner.blocks[4].sun = { topic: 'ریاضی فصل ۲', tests: '۱۵ تست' };
     app.setState(state);
 
-    // Non-admin counselor cannot enter Yalda mode or see admin controls
+    // Regular counselor sees bottom floating bar trigger on Page 2 Planner (and not on Cover)
     undo.setUserProfile({ id: 'u_counselor', username: 'c1', display_name: 'مشاور', role: 'counselor' });
-    app.switchTab('planner');
-    assert.equal(bar.getAttribute('data-yalda-available'), 'false');
-    assert.equal(app.enterYaldaMode(), false);
-    assert.equal(app.togglePlannerCellYalda('sun', 3, false), false);
-    assert.ok(!getEditorHtml().includes('btn-desktop-yalda-mode'), 'Counselor must not see desktop Yalda chip');
-
-    // Admin sees bottom floating bar trigger on Page 2 Planner (and not on Cover)
-    undo.setUserProfile({ id: 'u_admin', username: 'admin', display_name: 'مدیر', role: 'admin' });
     app.switchTab('cover');
     assert.equal(bar.getAttribute('data-yalda-available'), 'false');
     app.switchTab('planner');
     assert.equal(bar.getAttribute('data-yalda-available'), 'true');
-    assert.ok(getEditorHtml().includes('btn-desktop-yalda-mode'), 'Admin should see desktop Yalda chip');
+    assert.ok(getEditorHtml().includes('btn-desktop-yalda-mode'), 'Counselor should see desktop Yalda chip');
 
-    // Enter Yalda mode and mark 4 consecutive parts (3..6, including Night Routine at 6) via Shift+click
+    // Enter Yalda mode as counselor and mark 4 consecutive parts (3..6, including Night Routine at 6) via Shift+click
     assert.equal(app.enterYaldaMode(), true);
     assert.equal(app.isYaldaMode(), true);
     assert.equal(bar.getAttribute('data-yalda-mode'), 'true');
@@ -2090,7 +2082,7 @@ const runtimeTests = [
     assert.equal(bar.getAttribute('data-yalda-mode'), 'false');
     app.cancelPendingSave();
   }],
-  ['Yalda copy/paste, counselor removal, and clear/undo respect permissions and restore state', (html) => {
+  ['Yalda copy/paste, removal, and clear/undo work for counselors and admins and restore state', (html) => {
     const { app, undo, button, ensureElement, getPreviewHtml } = createUndoTestContext(html);
     const bar = ensureElement('mobile-view-toggle-bar');
     bar.firstElementChild = createFakeElement();
@@ -2103,30 +2095,28 @@ const runtimeTests = [
     state.planner.blocks[1].sat = { topic: 'شیمی فصل ۲', tests: '۲۵ تست' };
     app.setState(state);
 
-    // Admin marks two parts as Yalda and copies one to another day
-    undo.setUserProfile({ id: 'u_admin', username: 'admin', display_name: 'مدیر', role: 'admin' });
+    // Regular counselor marks two parts as Yalda and copies one to another day
+    undo.setUserProfile({ id: 'u_counselor', username: 'c1', display_name: 'مشاور', role: 'counselor' });
     app.switchTab('planner');
-    app.enterYaldaMode();
+    assert.equal(app.enterYaldaMode(), true);
     app.togglePlannerCellYalda('sat', 0, false);
     app.togglePlannerCellYalda('sat', 1, false);
     app.exitYaldaMode();
 
+    assert.match(getPreviewHtml(), /colspan="2"[^>]*data-yalda-span="2"/);
     app.copySinglePart('sat', 0);
     app.pasteClipboardAt('tue', 0);
-    assert.equal(app.getState().planner.blocks[0].tue.yalda, true, 'Admin copy/paste preserves Yalda');
+    assert.equal(app.getState().planner.blocks[0].tue.yalda, true, 'Counselor copy/paste preserves Yalda');
     app.undoPlannerAction();
     assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[0].tue), false, 'Undo reverses pasted Yalda');
 
-    // Switch to regular counselor: preview still renders Yalda, cannot duplicate via copy, CAN remove & clear
-    undo.setUserProfile({ id: 'u_counselor', username: 'c1', display_name: 'مشاور', role: 'counselor' });
-    app.patchPreviewPage('planner');
-    assert.match(getPreviewHtml(), /colspan="2"[^>]*data-yalda-span="2"/);
-
+    // Admin also retains full Yalda access
+    undo.setUserProfile({ id: 'u_admin', username: 'admin', display_name: 'مدیر', role: 'admin' });
     app.copySinglePart('sat', 0);
     app.pasteClipboardAt('wed', 0);
-    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[0].wed), false, 'Counselor copy/paste must not duplicate Yalda');
+    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[0].wed), true, 'Admin copy/paste preserves Yalda');
 
-    // Counselor removes Yalda on sat:0 -> restores preserved topic/tests underneath, Undo restores Yalda
+    // Removing Yalda on sat:0 restores preserved topic/tests underneath, Mobile Undo restores Yalda
     assert.equal(app.removeYaldaSinglePart('sat', 0), true);
     assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[0].sat), false);
     assert.equal(app.getState().planner.blocks[0].sat.topic, 'زیست فصل ۱');
