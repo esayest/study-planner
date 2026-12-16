@@ -53,7 +53,8 @@
             dayKey: d.key,
             r,
             topic: item.topic || '',
-            tests: item.tests || ''
+            tests: item.tests || '',
+            yalda: isCurrentUserAdmin() && isPlannerCellYalda(item)
           });
         }
       }
@@ -65,7 +66,8 @@
       dayOffset: item.dayIdx - minDayIdx,
       rowOffset: item.r - minRowIdx,
       topic: item.topic,
-      tests: item.tests
+      tests: item.tests,
+      yalda: Boolean(item.yalda)
     }));
   }
 
@@ -133,6 +135,7 @@
     const touchedDays = new Set();
     let lastPastedInput = null;
     const previousCells = [];
+    let anyYaldaChanged = false;
 
     payload.forEach(item => {
       const destDayIdx = targetDayIdx + item.dayOffset;
@@ -142,13 +145,20 @@
         const destDayKey = orderedDays[destDayIdx].key;
         const currentBlock = appState.planner.blocks[destRow] || {};
         const currentCell = currentBlock[destDayKey] || {};
+        const prevYalda = isPlannerCellYalda(currentCell);
+        const nextYalda = isCurrentUserAdmin() && Boolean(item.yalda);
+        if (prevYalda !== nextYalda) {
+          anyYaldaChanged = true;
+        }
         previousCells.push({
           destRow,
           destDayKey,
           prevTopic: currentCell.topic || '',
           prevTests: currentCell.tests || '',
+          prevYalda,
           newTopic: item.topic || '',
-          newTests: item.tests || ''
+          newTests: item.tests || '',
+          newYalda: nextYalda
         });
         if (!appState.planner.blocks[destRow]) {
           appState.planner.blocks[destRow] = createEmptyBlock();
@@ -158,6 +168,11 @@
         }
         appState.planner.blocks[destRow][destDayKey].topic = item.topic || '';
         appState.planner.blocks[destRow][destDayKey].tests = item.tests || '';
+        if (nextYalda) {
+          appState.planner.blocks[destRow][destDayKey].yalda = true;
+        } else {
+          delete appState.planner.blocks[destRow][destDayKey].yalda;
+        }
         touchedDays.add(destDayKey);
         pastedCount++;
 
@@ -173,6 +188,9 @@
           setEditableFieldValue(testsInp, item.tests || '', { recordUndo: true });
           autoResizePlannerInput(testsInp);
           lastPastedInput = testsInp;
+        }
+        if (!anyYaldaChanged) {
+          syncPlannerCardEmptyUnitWarning(destDayKey, destRow);
         }
       }
     });
@@ -202,6 +220,11 @@
 
     // ریست کردن فرآیند کپی پس از جای‌گذاری و حفظ امکان بازگردانی محتوا
     resetPlannerCopying(true);
+    if (anyYaldaChanged) {
+      refreshPlannerEditorPreservingScroll();
+      updateMobileYaldaControls();
+      updateDesktopYaldaSetupChip();
+    }
     resetPlannerBudgets();
     syncPlannerDayRowHeights();
     patchPreviewPage('planner');
@@ -340,25 +363,81 @@
     updatePlannerInteractionModeVisuals();
   }
 
+  function getPlannerCellEmptyUnitWarningByCoord(dayKey, r) {
+    if (!appState || !appState.planner || !Array.isArray(appState.planner.blocks)) return null;
+    const block = appState.planner.blocks[r];
+    const item = block && block[dayKey];
+    if (!item) return null;
+    return getPlannerCellEmptyUnitWarning(item);
+  }
+
+  function getPlannerCardClasses(defaultClasses, isSelected, hasWarning, isYalda = false) {
+    const baseDefault = (defaultClasses || '').trim();
+    if (isSelected) {
+      return 'planner-editor-card bg-indigo-50/95 border-2 border-indigo-600 ring-2 ring-indigo-500/20 shadow-md rounded-xl p-2 flex flex-col gap-1.5 transition';
+    }
+    if (isYalda) {
+      return 'planner-editor-card planner-card-yalda rounded-xl p-2 flex flex-col gap-1.5 transition shadow-sm';
+    }
+    if (hasWarning) {
+      return 'planner-editor-card planner-card-empty-unit-warning bg-red-100/90 border-2 border-red-500 ring-2 ring-red-500/20 shadow-sm rounded-xl p-2 flex flex-col gap-1.5 transition';
+    }
+    return ('planner-editor-card ' + baseDefault + ' rounded-xl p-2 flex flex-col gap-1.5 transition shadow-sm hover:border-indigo-300').trim();
+  }
+
+  function syncPlannerCardEmptyUnitWarning(dayKey, r) {
+    if (typeof document === 'undefined') return;
+    const card = document.querySelector(`.planner-editor-card[data-day="${dayKey}"][data-row="${r}"]`);
+    if (!card) return;
+    const cellItem = appState?.planner?.blocks?.[r]?.[dayKey];
+    const isYalda = isPlannerCellYalda(cellItem);
+    const warning = isYalda ? null : getPlannerCellEmptyUnitWarningByCoord(dayKey, r);
+    const hasWarning = Boolean(warning);
+    const nextSig = warning ? warning.signature : '';
+    const prevSig = card.getAttribute('data-empty-unit-sig') || '';
+    const prevFlag = card.getAttribute('data-empty-unit-warning') === 'true';
+    if (nextSig === prevSig && hasWarning === prevFlag) return;
+
+    card.setAttribute('data-empty-unit-warning', hasWarning ? 'true' : 'false');
+    card.setAttribute('data-empty-unit-sig', nextSig);
+
+    const isSelected = isCopyMode && selectedParts.has(makePartKey(dayKey, r));
+    const defaultClasses = (card.getAttribute('data-default-classes') || '').trim();
+    card.className = getPlannerCardClasses(defaultClasses, isSelected, hasWarning, isYalda);
+
+    if (!isCopyMode && !isYaldaMode) {
+      const slot = card.querySelector('.planner-card-header-slot');
+      if (slot) {
+        const rowCount = (appState && appState.planner && appState.planner.rowCount) || 6;
+        const hasNight = Boolean(appState && appState.planner && appState.planner.hasNightRoutine);
+        const isNight = Boolean(hasNight && r === rowCount - 1);
+        slot.innerHTML = renderPartCardHeaderHtml(dayKey, r, isNight, false, false, selectedParts.size, warning, isYalda);
+      }
+    }
+  }
+
   function updatePlannerSelectionVisuals() {
     document.querySelectorAll('.planner-editor-card').forEach(card => {
       const dayKey = card.getAttribute('data-day');
       const partIdx = parseInt(card.getAttribute('data-row'), 10);
       const isSelected = isCopyMode && selectedParts.has(makePartKey(dayKey, partIdx));
       const defaultClasses = (card.getAttribute('data-default-classes') || '').trim();
+      const cellItem = appState?.planner?.blocks?.[partIdx]?.[dayKey];
+      const isYalda = isPlannerCellYalda(cellItem);
+      const warning = isYalda ? null : getPlannerCellEmptyUnitWarningByCoord(dayKey, partIdx);
+      const hasWarning = Boolean(warning);
 
-      if (isSelected) {
-        card.className = 'planner-editor-card bg-indigo-50/95 border-2 border-indigo-600 ring-2 ring-indigo-500/20 shadow-md rounded-xl p-2 flex flex-col gap-1.5 transition';
-      } else {
-        card.className = ('planner-editor-card ' + defaultClasses + ' rounded-xl p-2 flex flex-col gap-1.5 transition shadow-sm hover:border-indigo-300').trim();
-      }
+      card.setAttribute('data-empty-unit-warning', hasWarning ? 'true' : 'false');
+      card.setAttribute('data-empty-unit-sig', warning ? warning.signature : '');
+      card.setAttribute('data-yalda', isYalda ? 'true' : 'false');
+      card.className = getPlannerCardClasses(defaultClasses, isSelected, hasWarning, isYalda);
     });
 
     updateClipboardBar();
   }
 
   function updateCardInputLockStates() {
-    const isLocked = Boolean(isCopyMode || isMultiSelectMode);
+    const isLocked = Boolean(isCopyMode || isMultiSelectMode || isYaldaMode);
     const tableContainer = document.getElementById('planner-editor-table-scroll');
     if (tableContainer) {
       if (isLocked) {
@@ -366,6 +445,7 @@
       } else {
         tableContainer.classList.remove('mode-interactive-locked');
       }
+      tableContainer.classList.toggle('planner-yalda-mode-active', Boolean(isYaldaMode && isCurrentUserAdmin()));
     }
 
     if (isLocked && typeof hideHighlightToolbar === 'function') {
@@ -415,10 +495,46 @@
     updateClipboardBar();
   }
 
-  function renderPartCardHeaderHtml(dayKey, r, isNight, isSelected, copyMode, count) {
+  function renderPartCardHeaderHtml(dayKey, r, isNight, isSelected, copyMode, count, warningInfo, isYaldaOverride) {
     const isCopy = (typeof copyMode === 'boolean') ? copyMode : isCopyMode;
     const selCount = (typeof count === 'number') ? count : selectedParts.size;
     const isSel = (typeof isSelected === 'boolean') ? isSelected : (isCopy && selectedParts.has(makePartKey(dayKey, r)));
+    const isYalda = (typeof isYaldaOverride === 'boolean')
+      ? isYaldaOverride
+      : isPlannerCellYalda(appState?.planner?.blocks?.[r]?.[dayKey]);
+
+    if (isYaldaMode && isCurrentUserAdmin()) {
+      if (isYalda) {
+        return `
+          <div class="flex items-center justify-center pb-0.5 min-h-[28px]">
+            <button
+              type="button"
+              class="btn-toggle-yalda-part w-full h-7 px-2 rounded-lg bg-rose-700 hover:bg-rose-800 text-white border border-rose-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer shadow-2xs"
+              data-day="${dayKey}"
+              data-row="${r}"
+              title="لغو پارت یلدا"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+              <span>پارت یلدا</span>
+            </button>
+          </div>
+        `;
+      }
+      return `
+        <div class="flex items-center justify-center pb-0.5 min-h-[28px]">
+          <button
+            type="button"
+            class="btn-toggle-yalda-part w-full h-7 px-2 rounded-lg bg-white hover:bg-rose-50 text-rose-800 border border-rose-300/90 text-[11px] font-bold inline-flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer shadow-2xs"
+            data-day="${dayKey}"
+            data-row="${r}"
+            title="انتخاب این پارت برای شب یلدا (Shift+کلیک برای انتخاب بازه‌ای)"
+          >
+            ${renderYaldaMiniIconSvg('w-3.5 h-3.5 shrink-0')}
+            <span>انتخاب یلدا</span>
+          </button>
+        </div>
+      `;
+    }
 
     if (isCopy) {
       if (isSel) {
@@ -467,6 +583,60 @@
           >
             <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
             <span class="truncate">جای‌گذاری</span>
+          </button>
+        </div>
+      `;
+    }
+
+    if (isYalda) {
+      return `
+        <div class="flex items-center justify-between gap-1.5 pb-0.5 min-h-[28px] w-full" dir="rtl">
+          <span class="inline-flex items-center gap-1 text-[11px] font-bold text-rose-900 min-w-0 truncate">
+            ${renderYaldaMiniIconSvg('w-4 h-4 shrink-0')}
+            <span class="truncate">پارت یلدا</span>
+          </span>
+          <button
+            type="button"
+            class="btn-remove-yalda-part shrink-0 h-7 px-2 rounded-lg bg-white hover:bg-rose-600 hover:text-white text-rose-700 hover:border-rose-600 border border-rose-300 text-[11px] font-bold inline-flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer shadow-2xs"
+            data-day="${dayKey}"
+            data-row="${r}"
+            title="حذف حالت یلدا و بازگشت به پارت عادی"
+            aria-label="حذف پارت یلدا"
+          >
+            <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M6 18L18 6M6 6l12 12"/></svg>
+            <span>حذف</span>
+          </button>
+        </div>
+      `;
+    }
+
+    const warning = (warningInfo !== undefined) ? warningInfo : getPlannerCellEmptyUnitWarningByCoord(dayKey, r);
+    if (warning) {
+      const safeWarningMsg = sanitizeHtml(warning.message);
+      return `
+        <div class="flex items-center gap-1.5 pb-0.5 min-h-[28px] w-full" dir="rtl">
+          <button
+            type="button"
+            class="btn-empty-unit-warning flex-1 min-w-0 h-7 px-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white border border-red-700 text-[11px] font-bold inline-flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer shadow-2xs overflow-visible"
+            data-day="${dayKey}"
+            data-row="${r}"
+            data-warning-message="${safeWarningMsg}"
+            title="${safeWarningMsg}"
+            aria-label="${safeWarningMsg}"
+          >
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            <span class="whitespace-nowrap overflow-visible">درس آزاد</span>
+          </button>
+          <button
+            type="button"
+            class="btn-clear-single-part shrink-0 h-7 px-2 rounded-lg bg-white hover:bg-rose-600 hover:text-white text-red-700 hover:border-rose-600 border border-red-300 text-xs font-bold inline-flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer shadow-2xs overflow-visible"
+            data-day="${dayKey}"
+            data-row="${r}"
+            title="حذف محتوای این پارت"
+            aria-label="حذف پارت"
+          >
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            <span class="whitespace-nowrap overflow-visible">حذف</span>
           </button>
         </div>
       `;
@@ -653,6 +823,7 @@
     lastPlannerUndoAction = null;
     const touchedDays = new Set();
     let lastRestoredInput = null;
+    let anyYaldaChanged = false;
     const restoreInput = (input, value) => {
       if (!input) return;
       setEditableFieldValue(input, value);
@@ -666,15 +837,25 @@
     };
 
     action.cells.forEach(item => {
-      const { destRow, destDayKey, prevTopic, prevTests } = item;
+      const { destRow, destDayKey, prevTopic, prevTests, prevYalda } = item;
       if (!appState.planner.blocks[destRow]) {
         appState.planner.blocks[destRow] = createEmptyBlock();
       }
       if (!appState.planner.blocks[destRow][destDayKey]) {
         appState.planner.blocks[destRow][destDayKey] = { topic: '', tests: '' };
       }
+      const hadYalda = isPlannerCellYalda(appState.planner.blocks[destRow][destDayKey]);
+      const nextYalda = Boolean(prevYalda);
+      if (hadYalda !== nextYalda) {
+        anyYaldaChanged = true;
+      }
       appState.planner.blocks[destRow][destDayKey].topic = prevTopic || '';
       appState.planner.blocks[destRow][destDayKey].tests = prevTests || '';
+      if (nextYalda) {
+        appState.planner.blocks[destRow][destDayKey].yalda = true;
+      } else {
+        delete appState.planner.blocks[destRow][destDayKey].yalda;
+      }
       touchedDays.add(destDayKey);
 
       // به‌روزرسانی جراحی و مستقیم مقادیر اینپوت‌ها بدون بازسازی DOM
@@ -682,6 +863,9 @@
       restoreInput(topicInp, prevTopic || '');
       const testsInp = document.querySelector(`.planner-input-tests[data-row="${destRow}"][data-day="${destDayKey}"]`);
       restoreInput(testsInp, prevTests || '');
+      if (!anyYaldaChanged) {
+        syncPlannerCardEmptyUnitWarning(destDayKey, destRow);
+      }
     });
 
     if (lastRestoredInput) {
@@ -694,6 +878,11 @@
       }
     });
 
+    if (anyYaldaChanged) {
+      refreshPlannerEditorPreservingScroll();
+      updateMobileYaldaControls();
+      updateDesktopYaldaSetupChip();
+    }
     updateClipboardBar();
     resetPlannerBudgets();
     syncPlannerDayRowHeights();
@@ -737,9 +926,117 @@
         clearPlannerUndoAction();
       });
     }
+    const btnYaldaDone = bar.querySelector('#btn-yalda-mode-done');
+    if (btnYaldaDone) {
+      btnYaldaDone.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        exitYaldaMode();
+      });
+    }
+    const btnYaldaTextToggle = bar.querySelector('#btn-desktop-yalda-text-toggle');
+    if (btnYaldaTextToggle) {
+      btnYaldaTextToggle.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setYaldaMessageEditorOpen(!isYaldaMessageEditorOpen);
+      });
+    }
+    bar.querySelectorAll('.btn-desktop-yalda-preset').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const presetId = btn.getAttribute('data-yalda-preset');
+        const preset = YALDA_MESSAGE_PRESETS.find(p => p.id === presetId);
+        if (preset) {
+          applyPlannerYaldaMessage({ title: preset.title, subtitle: preset.subtitle }, { source: 'preset' });
+        }
+      });
+    });
+    const desktopTitleInp = bar.querySelector('#desktop-yalda-title-input');
+    if (desktopTitleInp) {
+      desktopTitleInp.addEventListener('input', (e) => {
+        applyPlannerYaldaMessage({ title: e.target.value }, { source: 'desktop' });
+      });
+    }
+    const desktopSubInp = bar.querySelector('#desktop-yalda-subtitle-input');
+    if (desktopSubInp) {
+      desktopSubInp.addEventListener('input', (e) => {
+        applyPlannerYaldaMessage({ subtitle: e.target.value }, { source: 'desktop' });
+      });
+    }
   }
 
   function renderPlannerClipboardBarHtml() {
+    // ۰. در حالت انتخاب پارت‌های شب یلدا (ویژه مدیر در دسکتاپ)
+    if (isYaldaMode && isCurrentUserAdmin()) {
+      const yaldaCount = countActiveYaldaParts(appState && appState.planner);
+      const msg = getPlannerYaldaMessage(appState && appState.planner);
+      const countText = yaldaCount > 0
+        ? `${toPersianDigits(yaldaCount)} پارت یلدا فعال`
+        : 'پارت‌های شب یلدا را انتخاب کنید';
+      return `
+        <div id="planner-clipboard-bar" class="w-full bg-rose-50/95 border border-rose-300/90 text-rose-950 px-3 py-2 rounded-xl shadow-2xs hidden lg:flex flex-col gap-2 animate-fade-in mb-2 select-none" dir="rtl">
+          <div class="flex items-center justify-between gap-3 w-full">
+            <div class="flex items-center gap-2 min-w-0">
+              ${renderYaldaMiniIconSvg('w-4 h-4 shrink-0')}
+              <span class="text-xs font-bold text-rose-950 whitespace-nowrap">${countText}</span>
+              <span class="text-[11px] text-rose-700/85 font-medium truncate">(روی هر پارت کلیک کنید؛ Shift+کلیک برای انتخاب بازه‌ای)</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                id="btn-desktop-yalda-text-toggle"
+                class="h-6 px-2.5 rounded-lg ${isYaldaMessageEditorOpen ? 'bg-rose-700 text-white border-rose-800' : 'bg-white hover:bg-rose-100 text-rose-800 border-rose-300'} border text-[11px] font-bold inline-flex items-center gap-1 transition active:scale-95 cursor-pointer shadow-2xs"
+                title="ویرایش متن تبریک یلدا"
+              >
+                <span>متن تبریک</span>
+              </button>
+              <button
+                type="button"
+                id="btn-yalda-mode-done"
+                class="h-6 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 text-[11px] font-bold inline-flex items-center gap-1 transition active:scale-95 cursor-pointer shadow-2xs"
+                title="اتمام حالت یلدا (Esc)"
+              >
+                <span>✓ اتمام</span>
+              </button>
+            </div>
+          </div>
+          ${isYaldaMessageEditorOpen ? `
+            <div class="pt-2 border-t border-rose-200/80 flex flex-col gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[10.5px] font-bold text-rose-800 ml-1">متن آماده:</span>
+                ${YALDA_MESSAGE_PRESETS.map(p => {
+                  const isActive = msg.title === p.title && msg.subtitle === p.subtitle;
+                  return `<button type="button" class="btn-desktop-yalda-preset px-2.5 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${isActive ? 'bg-rose-700 text-white border-rose-800 shadow-2xs' : 'bg-white hover:bg-rose-100 text-rose-800 border-rose-200'}" data-yalda-preset="${p.id}">${p.label}</button>`;
+                }).join('')}
+              </div>
+              <div class="grid grid-cols-12 gap-2">
+                <input
+                  type="text"
+                  id="desktop-yalda-title-input"
+                  maxlength="${FIELD_MAX_LENGTHS.planner.yaldaTitle}"
+                  data-maxlength-label="${FIELD_LENGTH_LABELS.yaldaTitle}"
+                  value="${sanitizeHtml(msg.title)}"
+                  placeholder="عنوان تبریک (مثلاً شب یلدا مبارک)"
+                  class="col-span-4 h-8 px-2.5 rounded-lg border border-rose-300 bg-white text-xs font-bold text-rose-950 focus:border-rose-500 focus:ring-1 focus:ring-rose-400 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  id="desktop-yalda-subtitle-input"
+                  maxlength="${FIELD_MAX_LENGTHS.planner.yaldaSubtitle}"
+                  data-maxlength-label="${FIELD_LENGTH_LABELS.yaldaSubtitle}"
+                  value="${sanitizeHtml(msg.subtitle)}"
+                  placeholder="متن زیرعنوان تبریک (اختیاری)"
+                  class="col-span-8 h-8 px-2.5 rounded-lg border border-rose-300 bg-white text-xs text-slate-800 focus:border-rose-500 focus:ring-1 focus:ring-rose-400 focus:outline-none"
+                />
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
     // ۱. در حالت کپی و انتخاب پارت‌ها: ساختار فشرده، استاندارد و شکیل مطابق طراحی سیستم
     if (isCopyMode && selectedParts.size > 0) {
       const count = selectedParts.size;
@@ -768,11 +1065,14 @@
     // ۲. نوار بازگردانی محتوای جای‌گذاری‌شده یا پاک‌شده (Undo)
     if (!isCopyMode && lastPlannerUndoAction?.cells?.length > 0) {
       const isClear = lastPlannerUndoAction.type === 'clear';
+      const isYaldaRemove = lastPlannerUndoAction.type === 'yalda-remove';
       const count = lastPlannerUndoAction.pastedCount || lastPlannerUndoAction.cells.length;
-      const message = isClear
-        ? `✓ ${toPersianDigits(count)} پارت پاک‌سازی شد.`
-        : `✓ ${toPersianDigits(count)} پارت با موفقیت جای‌گذاری شد.`;
-      const undoTitle = isClear ? 'بازگردانی محتوای پاک‌شده (Undo / Ctrl+Z)' : 'بازگردانی محتوای کپی‌شده (Undo / Ctrl+Z)';
+      const message = isYaldaRemove
+        ? '✓ پارت یلدا حذف شد.'
+        : (isClear
+            ? `✓ ${toPersianDigits(count)} پارت پاک‌سازی شد.`
+            : `✓ ${toPersianDigits(count)} پارت با موفقیت جای‌گذاری شد.`);
+      const undoTitle = (isClear || isYaldaRemove) ? 'بازگردانی محتوای پاک‌شده (Undo / Ctrl+Z)' : 'بازگردانی محتوای کپی‌شده (Undo / Ctrl+Z)';
       return `
         <div id="planner-clipboard-bar" class="w-full bg-emerald-50/90 border border-emerald-200/90 text-emerald-950 px-2.5 sm:px-3 py-1.5 rounded-xl shadow-2xs hidden lg:flex items-center justify-between gap-1.5 sm:gap-3 animate-fade-in mb-2 select-none" dir="rtl">
           <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
@@ -823,18 +1123,19 @@
         </button>
       `;
       const cancelButton = controls.querySelector('#btn-mobile-cancel-copy');
-      cancelButton.addEventListener('click', () => resetPlannerCopying());
+      cancelButton?.addEventListener('click', () => resetPlannerCopying());
       actions.appendChild(controls);
     }
     const copying = activeTab === 'planner' && (isCopyMode || isMultiSelectMode);
     bar.setAttribute('data-copy-mode', String(copying));
     const counter = controls.querySelector('#mobile-copy-selected-count');
     const label = `${toPersianDigits(selectedParts.size)} پارت انتخاب شده`;
-    if (counter.textContent !== label) counter.textContent = label;
+    if (counter && counter.textContent !== label) counter.textContent = label;
   }
 
   function updateClipboardBar() {
     updateMobileCopyControls();
+    updateMobileYaldaControls();
     updateMobileUndoButton();
     const container = document.getElementById('planner-clipboard-bar-container');
     if (!container) return;
@@ -845,10 +1146,19 @@
   function clearPlannerCells(cells) {
     const previousCells = [];
     const touchedDays = new Set();
+    let anyYaldaCleared = false;
     cells.forEach(({ dayKey, r }) => {
       const current = appState.planner.blocks?.[r]?.[dayKey];
-      if (!current || (!current.topic && !current.tests)) return;
-      previousCells.push({ destRow: r, destDayKey: dayKey, prevTopic: current.topic || '', prevTests: current.tests || '' });
+      const prevYalda = isPlannerCellYalda(current);
+      if (!current || (!current.topic && !current.tests && !prevYalda)) return;
+      if (prevYalda) anyYaldaCleared = true;
+      previousCells.push({
+        destRow: r,
+        destDayKey: dayKey,
+        prevTopic: current.topic || '',
+        prevTests: current.tests || '',
+        prevYalda
+      });
       appState.planner.blocks[r][dayKey] = { topic: '', tests: '' };
       touchedDays.add(dayKey);
 
@@ -856,6 +1166,9 @@
       const testsInp = document.querySelector(`.planner-input-tests[data-row="${r}"][data-day="${dayKey}"]`);
       if (topicInp) { setEditableFieldValue(topicInp, '', { recordUndo: true }); autoResizePlannerInput(topicInp); }
       if (testsInp) { setEditableFieldValue(testsInp, '', { recordUndo: true }); autoResizePlannerInput(testsInp); }
+      if (!prevYalda) {
+        syncPlannerCardEmptyUnitWarning(dayKey, r);
+      }
     });
     if (previousCells.length === 0) return;
 
@@ -889,6 +1202,11 @@
       resetPlannerCopying(true);
     } else {
       updateClipboardBar();
+    }
+    if (anyYaldaCleared) {
+      refreshPlannerEditorPreservingScroll();
+      updateMobileYaldaControls();
+      updateDesktopYaldaSetupChip();
     }
     syncPlannerDayRowHeights();
 
@@ -986,5 +1304,317 @@
       hasPushedCopyHistory = false;
       silentHistoryBack();
     }
+  }
+
+  // ==================== مدیریت حالت انتخاب پارت یلدا (ویژه مدیر) ====================
+  function updateDesktopYaldaSetupChip() {
+    if (typeof document === 'undefined') return;
+    const chip = document.getElementById('btn-desktop-yalda-mode');
+    if (!chip) return;
+    const yaldaCount = countActiveYaldaParts(appState && appState.planner);
+    const active = Boolean(isYaldaMode && isCurrentUserAdmin());
+    chip.setAttribute('aria-pressed', active ? 'true' : 'false');
+    chip.className = active
+      ? 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-rose-600 bg-rose-700 text-white shadow-xs transition cursor-pointer select-none shrink-0 text-[11px] font-bold leading-none active:scale-95'
+      : (yaldaCount > 0
+          ? 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-rose-300 bg-rose-50/90 text-rose-900 hover:bg-rose-100/90 transition cursor-pointer select-none shrink-0 text-[11px] font-bold leading-none active:scale-95'
+          : 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50/70 hover:text-rose-900 transition cursor-pointer select-none shrink-0 text-[11px] font-bold leading-none active:scale-95');
+    const countBadge = chip.querySelector('.desktop-yalda-count-badge');
+    if (countBadge) {
+      if (yaldaCount > 0) {
+        countBadge.textContent = toPersianDigits(yaldaCount);
+        countBadge.classList.remove('hidden');
+      } else {
+        countBadge.textContent = '';
+        countBadge.classList.add('hidden');
+      }
+    }
+  }
+
+  function syncMobileYaldaPopoverUI() {
+    if (typeof document === 'undefined') return;
+    const popover = document.getElementById('mobile-yalda-message-popover');
+    const textBtn = document.getElementById('btn-mobile-yalda-text');
+    const shouldShow = Boolean(
+      isYaldaMode &&
+      isYaldaMessageEditorOpen &&
+      isCurrentUserAdmin() &&
+      activeTab === 'planner'
+    );
+    if (textBtn) {
+      textBtn.setAttribute('aria-expanded', shouldShow ? 'true' : 'false');
+    }
+    if (!popover) return;
+    popover.classList.toggle('hidden', !shouldShow);
+    if (!shouldShow) return;
+
+    const msg = getPlannerYaldaMessage(appState && appState.planner);
+    const titleInput = document.getElementById('mobile-yalda-title-input');
+    const subtitleInput = document.getElementById('mobile-yalda-subtitle-input');
+    if (titleInput && document.activeElement !== titleInput && titleInput.value !== msg.title) {
+      titleInput.value = msg.title;
+    }
+    if (subtitleInput && document.activeElement !== subtitleInput && subtitleInput.value !== msg.subtitle) {
+      subtitleInput.value = msg.subtitle;
+    }
+    popover.querySelectorAll('.btn-yalda-preset').forEach(btn => {
+      const pid = btn.getAttribute('data-yalda-preset');
+      const preset = YALDA_MESSAGE_PRESETS.find(p => p.id === pid);
+      const isMatch = Boolean(preset && preset.title === msg.title && preset.subtitle === msg.subtitle);
+      btn.classList.toggle('bg-rose-600', isMatch);
+      btn.classList.toggle('border-rose-300', isMatch);
+      btn.classList.toggle('bg-rose-900/60', !isMatch);
+    });
+  }
+
+  function updateMobileYaldaControls() {
+    if (typeof document === 'undefined') return;
+    const bar = document.getElementById('mobile-view-toggle-bar');
+    const isAdminPlanner = Boolean(isCurrentUserAdmin() && activeTab === 'planner');
+    const yaldaActive = Boolean(isAdminPlanner && isYaldaMode);
+    if (bar) {
+      bar.setAttribute('data-yalda-available', String(isAdminPlanner));
+      bar.setAttribute('data-yalda-mode', String(yaldaActive));
+    }
+    const counter = document.getElementById('mobile-yalda-count');
+    if (counter) {
+      const count = countActiveYaldaParts(appState && appState.planner);
+      const label = count > 0 ? `${toPersianDigits(count)} پارت یلدا` : 'انتخاب یلدا';
+      if (counter.textContent !== label) counter.textContent = label;
+    }
+    syncMobileYaldaPopoverUI();
+  }
+
+  function enterYaldaMode() {
+    if (!isCurrentUserAdmin()) return false;
+    if (activeTab !== 'planner') return false;
+    if (isCopyMode || isMultiSelectMode) {
+      resetPlannerCopying(true);
+    }
+    if (!isYaldaMode) {
+      isYaldaMode = true;
+      lastYaldaCoord = null;
+      lastPlannerUndoAction = null;
+      if (typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
+        if (pendingProgrammaticBacks === 0) {
+          try {
+            window.history.pushState({ plannerYaldaMode: true }, '');
+            hasPushedYaldaHistory = true;
+          } catch (e) {}
+        } else {
+          hasPushedYaldaHistory = false;
+        }
+      }
+    }
+    if (typeof document !== 'undefined') {
+      updatePlannerInteractionModeVisuals();
+      updateMobileYaldaControls();
+      updateDesktopYaldaSetupChip();
+    }
+    return true;
+  }
+
+  function exitYaldaMode({ skipVisualUpdate = false } = {}) {
+    const wasActive = Boolean(isYaldaMode || isYaldaMessageEditorOpen);
+    isYaldaMode = false;
+    isYaldaMessageEditorOpen = false;
+    lastYaldaCoord = null;
+    if (hasPushedYaldaHistory) {
+      hasPushedYaldaHistory = false;
+      silentHistoryBack();
+    }
+    if (typeof document !== 'undefined') {
+      if (wasActive && !skipVisualUpdate) {
+        updatePlannerInteractionModeVisuals();
+        updateDesktopYaldaSetupChip();
+      }
+      updateMobileYaldaControls();
+    }
+    return wasActive;
+  }
+
+  function setYaldaMessageEditorOpen(open) {
+    if (!isCurrentUserAdmin()) return false;
+    isYaldaMessageEditorOpen = Boolean(open) && isYaldaMode;
+    syncMobileYaldaPopoverUI();
+    updateClipboardBar();
+    return isYaldaMessageEditorOpen;
+  }
+
+  function applyPlannerYaldaMessage({ title, subtitle } = {}, { source = '' } = {}) {
+    if (!isCurrentUserAdmin() || !appState || !appState.planner) return false;
+    setPlannerYaldaMessage(appState, { title, subtitle });
+    const msg = getPlannerYaldaMessage(appState.planner);
+
+    const rowCount = appState.planner.rowCount || 6;
+    if (cachedMeasuredHeights[rowCount]) {
+      const orderedDays = getOrderedDays(appState.planner.startDay || 'sat', appState.planner.dayCount || 7);
+      orderedDays.forEach(d => {
+        for (let r = 0; r < rowCount; r++) {
+          if (isPlannerCellYalda(appState.planner.blocks?.[r]?.[d.key])) {
+            delete cachedMeasuredHeights[rowCount][d.key];
+            break;
+          }
+        }
+      });
+    }
+    resetPlannerBudgets();
+
+    if (typeof document !== 'undefined') {
+      document.querySelectorAll('.planner-yalda-editor-title').forEach(el => {
+        el.textContent = toPersianDigits(msg.title);
+      });
+      if (source !== 'mobile') {
+        const mobTitle = document.getElementById('mobile-yalda-title-input');
+        const mobSub = document.getElementById('mobile-yalda-subtitle-input');
+        if (mobTitle && mobTitle.value !== msg.title) mobTitle.value = msg.title;
+        if (mobSub && mobSub.value !== msg.subtitle) mobSub.value = msg.subtitle;
+        syncMobileYaldaPopoverUI();
+      }
+      if (source !== 'desktop') {
+        const deskTitle = document.getElementById('desktop-yalda-title-input');
+        const deskSub = document.getElementById('desktop-yalda-subtitle-input');
+        if (deskTitle && deskTitle.value !== msg.title) deskTitle.value = msg.title;
+        if (deskSub && deskSub.value !== msg.subtitle) deskSub.value = msg.subtitle;
+      }
+      document.querySelectorAll('.btn-desktop-yalda-preset').forEach(btn => {
+        const pid = btn.getAttribute('data-yalda-preset');
+        const preset = YALDA_MESSAGE_PRESETS.find(p => p.id === pid);
+        const isActive = Boolean(preset && preset.title === msg.title && preset.subtitle === msg.subtitle);
+        btn.className = `btn-desktop-yalda-preset px-2.5 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${isActive ? 'bg-rose-700 text-white border-rose-800 shadow-2xs' : 'bg-white hover:bg-rose-100 text-rose-800 border-rose-200'}`;
+      });
+      if (source === 'preset') {
+        updateClipboardBar();
+        syncMobileYaldaPopoverUI();
+      }
+    }
+
+    patchPreviewPage('planner');
+    debouncedSaveToLocalStorage(appState);
+    return true;
+  }
+
+  function togglePlannerCellYalda(dayKey, partIdx, isShift = false) {
+    if (!isCurrentUserAdmin() || !appState || !appState.planner) return false;
+    const rowCount = appState.planner.rowCount || 6;
+    const orderedDays = getOrderedDays(appState.planner.startDay || 'sat', appState.planner.dayCount || 7);
+    const dayIdx = orderedDays.findIndex(d => d.key === dayKey);
+    if (dayIdx === -1 || !Number.isInteger(partIdx) || partIdx < 0 || partIdx >= rowCount) return false;
+
+    const clickedCell = appState.planner.blocks?.[partIdx]?.[dayKey];
+    const touchedDays = new Set();
+    let appliedState = !isPlannerCellYalda(clickedCell);
+    let anyChanged = false;
+
+    if (isShift && lastYaldaCoord) {
+      appliedState = typeof lastYaldaCoord.appliedState === 'boolean'
+        ? lastYaldaCoord.appliedState
+        : !isPlannerCellYalda(clickedCell);
+      const minDay = Math.min(lastYaldaCoord.dayIndex, dayIdx);
+      const maxDay = Math.max(lastYaldaCoord.dayIndex, dayIdx);
+      const minRow = Math.min(lastYaldaCoord.rowIndex, partIdx);
+      const maxRow = Math.max(lastYaldaCoord.rowIndex, partIdx);
+      for (let d = minDay; d <= maxDay; d++) {
+        const dKey = orderedDays[d].key;
+        for (let r = minRow; r <= maxRow; r++) {
+          if (setPlannerCellYalda(appState, dKey, r, appliedState)) {
+            anyChanged = true;
+            touchedDays.add(dKey);
+          }
+        }
+      }
+    } else {
+      if (setPlannerCellYalda(appState, dayKey, partIdx, appliedState)) {
+        anyChanged = true;
+        touchedDays.add(dayKey);
+      }
+    }
+
+    lastYaldaCoord = { dayIndex: dayIdx, rowIndex: partIdx, appliedState };
+    if (!anyChanged) return false;
+
+    lastPlannerUndoAction = null;
+    touchedDays.forEach(dKey => {
+      if (cachedMeasuredHeights[rowCount]) {
+        delete cachedMeasuredHeights[rowCount][dKey];
+      }
+    });
+    resetPlannerBudgets();
+    refreshPlannerEditorPreservingScroll();
+    updateMobileYaldaControls();
+    updateDesktopYaldaSetupChip();
+    updateClipboardBar();
+    patchPreviewPage('planner');
+    debouncedSaveToLocalStorage(appState);
+    return true;
+  }
+
+  function removeYaldaSinglePart(dayKey, partIdx) {
+    if (!appState || !appState.planner || !dayKey) return false;
+    const cell = appState.planner.blocks?.[partIdx]?.[dayKey];
+    if (!isPlannerCellYalda(cell)) return false;
+
+    lastPlannerUndoAction = {
+      type: 'yalda-remove',
+      cells: [{
+        destRow: partIdx,
+        destDayKey: dayKey,
+        prevTopic: cell.topic || '',
+        prevTests: cell.tests || '',
+        prevYalda: true
+      }],
+      timestamp: Date.now()
+    };
+
+    delete cell.yalda;
+    const rowCount = appState.planner.rowCount || 6;
+    if (cachedMeasuredHeights[rowCount]) {
+      delete cachedMeasuredHeights[rowCount][dayKey];
+    }
+    resetPlannerBudgets();
+    refreshPlannerEditorPreservingScroll();
+    updateClipboardBar();
+    updateMobileYaldaControls();
+    updateDesktopYaldaSetupChip();
+    patchPreviewPage('planner');
+    debouncedSaveToLocalStorage(appState);
+    return true;
+  }
+
+  function bindMobileYaldaBarEvents() {
+    if (bindMobileYaldaBarEvents._bound || typeof document === 'undefined') return;
+    bindMobileYaldaBarEvents._bound = true;
+
+    document.getElementById('btn-mobile-yalda')?.addEventListener('click', () => {
+      if (isYaldaMode) {
+        exitYaldaMode();
+      } else {
+        enterYaldaMode();
+      }
+    });
+    document.getElementById('btn-mobile-yalda-done')?.addEventListener('click', () => {
+      exitYaldaMode();
+    });
+    document.getElementById('btn-mobile-yalda-text')?.addEventListener('click', () => {
+      setYaldaMessageEditorOpen(!isYaldaMessageEditorOpen);
+    });
+    document.getElementById('btn-mobile-yalda-popover-close')?.addEventListener('click', () => {
+      setYaldaMessageEditorOpen(false);
+    });
+    document.getElementById('mobile-yalda-presets')?.addEventListener('click', (e) => {
+      const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.btn-yalda-preset') : null;
+      if (!btn) return;
+      const presetId = btn.getAttribute('data-yalda-preset');
+      const preset = YALDA_MESSAGE_PRESETS.find(p => p.id === presetId);
+      if (preset) {
+        applyPlannerYaldaMessage({ title: preset.title, subtitle: preset.subtitle }, { source: 'preset' });
+      }
+    });
+    document.getElementById('mobile-yalda-title-input')?.addEventListener('input', (e) => {
+      applyPlannerYaldaMessage({ title: e.target.value }, { source: 'mobile' });
+    });
+    document.getElementById('mobile-yalda-subtitle-input')?.addEventListener('input', (e) => {
+      applyPlannerYaldaMessage({ subtitle: e.target.value }, { source: 'mobile' });
+    });
   }
 

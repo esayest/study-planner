@@ -26,6 +26,8 @@
 - `src/js/02-subjects.js` — Subject lists (Humanities, Tajrobi, Riyazi, Tizhooshan, Maaref, Farhangian), stream configs, ordered days
 - `src/js/02a-themes.js` — Day/theme palettes (`DAY_THEMES`, `AUTUMN_DAY_THEMES`, `getThemeConfig`), `createEmptyBlock`
 - `src/js/02b-cover-doodles.js` — Field-specific SVG cover doodle patterns (`renderCoverDoodleLayerHtml`, `getCoverDoodleInfo`)
+- `src/js/02c-empty-unit-warnings.js` — Empty/optional textbook unit detector (`EMPTY_BOOK_UNITS`, `detectEmptyPlannerUnits`, `getPlannerCellEmptyUnitWarning`) for Page 2 planner warnings
+- `src/js/02d-yalda-part.js` — Admin-only Yalda planner part presets, segment merger (`getPlannerDaySegments`), inline SVG pomegranate/watermelon artwork, and A4 preview banner renderer (`renderPlannerYaldaPreviewBannerHtml`)
 - `src/js/03a-state-migration.js` — Legacy schema migration (`CURRENT_SCHEMA_VERSION`, `MIGRATIONS`), `getInitialState`
 - `src/js/03b-sample-state.js` — Sample Persian plan payload (`getSampleState`)
 - `src/js/04-storage-tracking.js` — Active student tracking (`activeStudentId`, `activeStudentUpdatedAt`), `localStorage`, debounced save, dirty-flag persistence caching, conditional `flushPendingSave`, serialized keepalive sync & JWT expiry check
@@ -54,7 +56,7 @@
 - **`appState.meta`**: `{ id, schemaVersion, updatedAt, academicYear, theme ('navy'|'pink'|'autumn'), showCoverDoodles, showCoverQuote, coverQuote, coverQuoteAuthor }`
 - **`appState.student`**: `{ fullName, firstName, lastName, schoolName, exams, phone, supervisorCounselor, counselorName, fieldOfStudy, weeksPassed, timeframe, extraNotes, counselorPrivateNotes }`
 - **`appState.planner`**: `{ rowCount (3–11), startDay ('sat'..), dayCount (2–14), hasNightRoutine, hiddenDays: string[], blocks: Array<{ [dayKey]: { topic, tests } }> }`
-- **`appState.report`**: `{ showFarhangian, showVideoClasses, videoClasses: Array<{ id, subject, source, progress }>, books: Array<{ id, name, topicsCovered, notes }>, humanitiesProgress, maarefProgress, tajrobiProgress, riyaziProgress, tizhooshanProgress }`
+- **`appState.report`**: `{ showFarhangian, showVideoClasses, showGrade10, showGrade11, showGrade12, videoClasses: Array<{ id, subject, source, progress }>, books: Array<{ id, name, topicsCovered, notes }>, humanitiesProgress, maarefProgress, tajrobiProgress, riyaziProgress, tizhooshanProgress }`
   - Each `*Progress` matrix maps grade/section keys (`grade10`, `grade11`, `grade12`, `farhangian`, etc.) → `{ [subjectId]: { status, r1, r2, r3 } }`.
 - **Supabase `students` table**: `id`, `counselor_id`, `full_name`, `field_of_study`, `weeks_passed`, `school_name`, `plan_end_date` (ISO `date` auto-parsed from `student.timeframe`), `plan_data` (full `appState` JSON), `updated_at` (used for sync conflict detection via `activeStudentUpdatedAt`).
 - **Supabase `profiles` table**: `id`, `username`, `display_name`, `role` (`'admin' | 'counselor'`).

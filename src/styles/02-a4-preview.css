@@ -165,6 +165,189 @@
   min-height: 72px !important;
 }
 
+/* ==========================================================================
+   بنر مناسبتی شب یلدا در جدول برنامه هفتگی (پیش‌نمایش و چاپ A4)
+   ========================================================================== */
+.planner-yalda-td {
+  height: 1px !important;
+}
+
+.planner-yalda-banner {
+  position: relative !important;
+  min-height: 78px !important;
+  height: 100% !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 7px 14px 6px 14px !important;
+  background:
+    radial-gradient(circle at 12% 20%, rgba(217, 119, 6, 0.08) 0%, transparent 36%),
+    radial-gradient(circle at 88% 82%, rgba(5, 150, 105, 0.07) 0%, transparent 38%),
+    linear-gradient(135deg, #fffaf4 0%, #fff1f3 52%, #fef7eb 100%) !important;
+  border: 1.5px solid #be123c !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(217, 119, 6, 0.22),
+    0 2px 6px -2px rgba(136, 19, 55, 0.14) !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.planner-yalda-banner.yalda-theme-autumn {
+  background:
+    radial-gradient(circle at 12% 20%, rgba(217, 119, 6, 0.10) 0%, transparent 36%),
+    radial-gradient(circle at 88% 82%, rgba(5, 150, 105, 0.07) 0%, transparent 38%),
+    linear-gradient(135deg, #fdf8ee 0%, #fbf0ee 54%, #f9f2e1 100%) !important;
+  border-color: #9f1239 !important;
+}
+
+.planner-yalda-banner .yalda-ribbon-top {
+  position: absolute !important;
+  top: 0 !important;
+  inset-inline: 0 !important;
+  height: 2.5px !important;
+  background: linear-gradient(90deg, #047857 0%, #d97706 28%, #be123c 50%, #d97706 72%, #047857 100%) !important;
+  pointer-events: none !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.planner-yalda-banner .yalda-corner-dot {
+  position: absolute !important;
+  width: 4.5px !important;
+  height: 4.5px !important;
+  border-radius: 9999px !important;
+  background: #d97706 !important;
+  opacity: 0.55 !important;
+  pointer-events: none !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+.planner-yalda-banner .yalda-corner-tr { top: 6px !important; right: 6px !important; }
+.planner-yalda-banner .yalda-corner-tl { top: 6px !important; left: 6px !important; }
+.planner-yalda-banner .yalda-corner-br { bottom: 5px !important; right: 6px !important; background: #059669 !important; }
+.planner-yalda-banner .yalda-corner-bl { bottom: 5px !important; left: 6px !important; background: #059669 !important; }
+
+.planner-yalda-banner .yalda-art-side {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+}
+
+.planner-yalda-banner.yalda-span-wide .yalda-art-svg {
+  width: 48px !important;
+  height: 48px !important;
+}
+
+.planner-yalda-banner.yalda-span-medium {
+  padding: 6px 8px !important;
+  gap: 5px !important;
+}
+
+.planner-yalda-banner.yalda-span-medium .yalda-art-svg {
+  width: 34px !important;
+  height: 34px !important;
+}
+
+.planner-yalda-banner.yalda-span-single {
+  flex-direction: column !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  padding: 5px 5px 4px 5px !important;
+}
+
+.planner-yalda-banner .yalda-single-icons {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  flex-shrink: 0 !important;
+}
+
+.planner-yalda-banner .yalda-art-mini {
+  width: 20px !important;
+  height: 20px !important;
+}
+
+.planner-yalda-banner .yalda-copy-wrap {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  gap: 3px !important;
+}
+
+.planner-yalda-banner .yalda-title-row {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  max-width: 100% !important;
+}
+
+.planner-yalda-banner .yalda-title-star {
+  width: 11px !important;
+  height: 11px !important;
+  flex-shrink: 0 !important;
+}
+
+.planner-yalda-banner .yalda-title {
+  color: #881337 !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.1px !important;
+  word-break: break-word !important;
+  overflow-wrap: break-word !important;
+}
+
+.planner-yalda-banner .yalda-divider {
+  width: 44px !important;
+  height: 1.5px !important;
+  border-radius: 9999px !important;
+  background: linear-gradient(90deg, transparent 0%, #059669 25%, #d97706 50%, #be123c 75%, transparent 100%) !important;
+  opacity: 0.72 !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.planner-yalda-banner .yalda-subtitle {
+  color: #5c192b !important;
+  font-weight: 600 !important;
+  word-break: break-word !important;
+  overflow-wrap: break-word !important;
+  max-width: 100% !important;
+}
+
+.page-planner.planner-dense .planner-yalda-banner {
+  min-height: 72px !important;
+  padding: 5px 8px 4px 8px !important;
+}
+
+.page-planner.planner-dense .planner-yalda-banner.yalda-span-single {
+  padding: 4px 4px 3px 4px !important;
+}
+
+.page-planner.planner-dense .planner-yalda-banner.yalda-span-wide .yalda-art-svg {
+  width: 40px !important;
+  height: 40px !important;
+}
+
+.page-planner.planner-dense .planner-yalda-banner.yalda-span-medium .yalda-art-svg {
+  width: 28px !important;
+  height: 28px !important;
+}
+
+.page-planner.planner-dense .planner-yalda-banner .yalda-art-mini {
+  width: 17px !important;
+  height: 17px !important;
+}
+
 .page-planner.planner-dense .planner-topic-wrapper {
   min-height: 34px !important;
   margin-bottom: 2px !important;

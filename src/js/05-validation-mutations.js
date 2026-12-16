@@ -68,6 +68,21 @@
       }
     });
 
+    if (planner.yaldaTitle !== undefined && planner.yaldaTitle !== null && String(planner.yaldaTitle).length > FIELD_MAX_LENGTHS.planner.yaldaTitle) {
+      lengthIssues.push({
+        label: FIELD_LENGTH_LABELS.yaldaTitle,
+        maxLen: FIELD_MAX_LENGTHS.planner.yaldaTitle,
+        actualLen: String(planner.yaldaTitle).length,
+      });
+    }
+    if (planner.yaldaSubtitle !== undefined && planner.yaldaSubtitle !== null && String(planner.yaldaSubtitle).length > FIELD_MAX_LENGTHS.planner.yaldaSubtitle) {
+      lengthIssues.push({
+        label: FIELD_LENGTH_LABELS.yaldaSubtitle,
+        maxLen: FIELD_MAX_LENGTHS.planner.yaldaSubtitle,
+        actualLen: String(planner.yaldaSubtitle).length,
+      });
+    }
+
     if (Array.isArray(planner.blocks)) {
       planner.blocks.forEach(block => {
         if (!block || typeof block !== 'object') return;
@@ -225,6 +240,7 @@
       });
     });
     resetPlannerCopying();
+    if (typeof lastYaldaCoord !== 'undefined') lastYaldaCoord = null;
   }
 
   function setPlannerDayCount(state, newDayCount) {
@@ -245,6 +261,7 @@
       });
     }
     resetPlannerCopying();
+    if (typeof lastYaldaCoord !== 'undefined') lastYaldaCoord = null;
   }
 
   function setPlannerStartDay(state, dayKey) {
@@ -261,6 +278,7 @@
     resetPlannerBudgets();
     try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
     resetPlannerCopying();
+    if (typeof lastYaldaCoord !== 'undefined') lastYaldaCoord = null;
 
     // تغییر روز شروع فقط برچسب روزها را جابه‌جا می‌کند؛ داده‌های هر ردیف در همان ردیف می‌مانند و روزهای پنهان دست‌نخورده باقی می‌مانند
     if (Array.isArray(state.planner.blocks)) {
@@ -273,7 +291,9 @@
         });
         const rowCells = oldOrderedDays.map(day => {
           const cell = block[day.key] || {};
-          return { topic: cell.topic || '', tests: cell.tests || '' };
+          const nextCell = { topic: cell.topic || '', tests: cell.tests || '' };
+          if (cell.yalda === true) nextCell.yalda = true;
+          return nextCell;
         });
         newOrderedDays.forEach((day, index) => {
           block[day.key] = rowCells[index];
@@ -292,6 +312,52 @@
       try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
       state.planner.hasNightRoutine = Boolean(enabled);
       resetPlannerCopying();
+    }
+  }
+
+  function setPlannerCellYalda(state, dayKey, rowIdx, enabled) {
+    if (!state || !state.planner || !dayKey) return false;
+    const rowCount = state.planner.rowCount || 6;
+    if (!Number.isInteger(rowIdx) || rowIdx < 0 || rowIdx >= rowCount) return false;
+    if (!Array.isArray(state.planner.blocks)) {
+      state.planner.blocks = [];
+    }
+    while (state.planner.blocks.length <= rowIdx) {
+      state.planner.blocks.push(createEmptyBlock());
+    }
+    if (!state.planner.blocks[rowIdx]) {
+      state.planner.blocks[rowIdx] = createEmptyBlock();
+    }
+    if (!state.planner.blocks[rowIdx][dayKey] || typeof state.planner.blocks[rowIdx][dayKey] !== 'object') {
+      state.planner.blocks[rowIdx][dayKey] = { topic: '', tests: '' };
+    }
+    const cell = state.planner.blocks[rowIdx][dayKey];
+    const nextVal = Boolean(enabled);
+    const prevVal = isPlannerCellYalda(cell);
+    if (prevVal === nextVal) return false;
+    if (nextVal) {
+      cell.yalda = true;
+    } else {
+      delete cell.yalda;
+    }
+    return true;
+  }
+
+  function setPlannerYaldaMessage(state, { title, subtitle } = {}) {
+    if (!state || !state.planner) return;
+    if (title !== undefined) {
+      state.planner.yaldaTitle = truncateWithWarning(
+        String(title),
+        FIELD_MAX_LENGTHS.planner.yaldaTitle,
+        FIELD_LENGTH_LABELS.yaldaTitle
+      );
+    }
+    if (subtitle !== undefined) {
+      state.planner.yaldaSubtitle = truncateWithWarning(
+        String(subtitle),
+        FIELD_MAX_LENGTHS.planner.yaldaSubtitle,
+        FIELD_LENGTH_LABELS.yaldaSubtitle
+      );
     }
   }
 

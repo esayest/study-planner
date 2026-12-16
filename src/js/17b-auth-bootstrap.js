@@ -17,6 +17,9 @@
     resetPlannerBudgets();
     resetStudentBudgets();
     resetReportBudgets();
+    if (typeof exitYaldaMode === 'function') {
+      exitYaldaMode({ skipVisualUpdate: true });
+    }
     resetPlannerCopying();
     studentsListCache = [];
 

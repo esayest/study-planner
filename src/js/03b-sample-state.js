@@ -2,7 +2,7 @@
     const sample = {
         "meta": {
             "id": "plan_1794089894761",
-            "schemaVersion": 7,
+            "schemaVersion": 8,
             "updatedAt": "2026-11-10T20:56:36.542Z",
             "academicYear": "۱۴۰۵ - ۱۴۰۶",
             "theme": "navy",
@@ -217,6 +217,9 @@
         },
         "report": {
             "showFarhangian": true,
+            "showGrade10": true,
+            "showGrade11": true,
+            "showGrade12": true,
             "humanitiesProgress": getInitialHumanitiesProgress(),
             "maarefProgress": getInitialMaarefProgress(),
             "tajrobiProgress": getInitialTajrobiProgress(),

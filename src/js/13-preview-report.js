@@ -159,16 +159,17 @@
     ) + (streamCfg.heightOffset || 0);
   }
 
-  function partitionReportByStream(streamKey, progress, maxPageBudget = 640, includeFarhangian = true) {
+  function partitionReportByStream(streamKey, progress, maxPageBudget = 640, includeFarhangian = true, gradeKeys = null) {
     const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
     if (!streamCfg) return [];
     const useFarhangian = Boolean(streamCfg.allowFarhangian && includeFarhangian);
+    const targetGradeKeys = Array.isArray(gradeKeys) ? gradeKeys : streamCfg.gradeKeys;
     return partitionStreamReport(
       progress,
       (prog, g) => estimateStreamReportGradeHeight(streamKey, prog, g),
       maxPageBudget,
       useFarhangian,
-      streamCfg.gradeKeys
+      targetGradeKeys
     ).map(({ grades, hasFarhangian, estHeight }) => ({ grades, hasFarhangian, estHeight }));
   }
 
@@ -469,7 +470,8 @@
     const progress = (state.report && state.report[streamCfg.progressKey]) || streamCfg.getInitialProgress();
     const themeName = normalizeThemeName(state.meta && state.meta.theme);
     const cfg = getThemeConfig(themeName);
-    const basePages = partitionReportByStream(streamKey, progress, humanitiesPageBudget, isFarhangianEnabled(state));
+    const enabledGradeKeys = getEnabledStreamGradeKeys(streamKey, state);
+    const basePages = partitionReportByStream(streamKey, progress, humanitiesPageBudget, isFarhangianEnabled(state), enabledGradeKeys);
     const pages = buildStreamReportPagesWithVideoClasses(state, basePages);
     const totalPages = pages.length;
 

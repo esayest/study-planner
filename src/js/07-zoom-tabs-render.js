@@ -312,10 +312,16 @@
     hideHighlightToolbar();
     activeTab = tabName;
     updateEditorTabButtons(tabName);
+    if (tabName !== 'planner' && isYaldaMode && typeof exitYaldaMode === 'function') {
+      exitYaldaMode({ skipVisualUpdate: true });
+    }
     if (tabName !== 'planner' && (isCopyMode || isMultiSelectMode)) {
       resetPlannerCopying();
     }
     renderEditorPanel();
+    if (typeof updateMobileYaldaControls === 'function') {
+      updateMobileYaldaControls();
+    }
 
     const isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
     if ((isMobile && mobileView === 'editor') || isPcEditorFullscreen()) {
@@ -405,8 +411,14 @@
     resetPlannerBudgets();
     resetStudentBudgets();
     resetReportBudgets();
+    if (typeof exitYaldaMode === 'function') {
+      exitYaldaMode({ skipVisualUpdate: true });
+    }
     resetPlannerCopying();
     renderEditorPanel();
+    if (typeof updateMobileYaldaControls === 'function') {
+      updateMobileYaldaControls();
+    }
     renderPreviewPages();
     saveCurrentToLocalStorage(appState);
     updateActiveStudentBarUI();
@@ -471,6 +483,9 @@
     panel.querySelectorAll('input[type="text"], input[type="tel"], textarea').forEach(attachTextInputUndoHistory);
     mobileUndoFields.clear();
     updateMobileUndoButton();
+    if (typeof updateMobileYaldaControls === 'function') {
+      updateMobileYaldaControls();
+    }
 
     // بازگردانی بی‌درنگ موقعیت اسکرول‌ها پس از درج HTML جدید
     if (shouldPreserve) {

@@ -47,7 +47,33 @@
       ? 16
       : (rowCount <= 7 ? 15 : (rowCount <= 9 ? 13.5 : (rowCount === 10 ? 12.5 : 12)));
 
-    for (let r = 0; r < rowCount; r++) {
+    const segments = getPlannerDaySegments(dKey, planner, rowCount);
+    const yaldaMsg = segments.some(s => s.type === 'yalda') ? getPlannerYaldaMessage(planner) : null;
+
+    for (let sIdx = 0; sIdx < segments.length; sIdx++) {
+      const seg = segments[sIdx];
+      if (seg.type === 'yalda') {
+        const segWidth = colWidth * seg.span;
+        const sideArtW = seg.span >= 3 ? (isDense ? 92 : 112) : (seg.span === 2 ? (isDense ? 66 : 78) : 14);
+        const usableW = Math.max(48, segWidth - sideArtW - 18);
+        const titleCharW = seg.span >= 3 ? 7.6 : (seg.span === 2 ? 6.6 : 5.6);
+        const subCharW = seg.span >= 3 ? 5.8 : (seg.span === 2 ? 5.2 : 4.6);
+        const titleLines = Math.max(1, Math.ceil((yaldaMsg.title || '').length / Math.max(6, Math.floor(usableW / titleCharW))));
+        const subLines = yaldaMsg.subtitle
+          ? Math.max(1, Math.ceil(yaldaMsg.subtitle.length / Math.max(6, Math.floor(usableW / subCharW))))
+          : 0;
+        const iconRowH = seg.span === 1 ? (isDense ? 18 : 22) : 0;
+        const yaldaH = Math.max(
+          minCardH,
+          Math.ceil(16 + iconRowH + titleLines * (seg.span >= 3 ? 22 : 17) + (subLines > 0 ? (8 + subLines * (seg.span >= 3 ? 16 : 13)) : 0))
+        );
+        if (yaldaH > maxCellHeight) {
+          maxCellHeight = yaldaH;
+        }
+        continue;
+      }
+
+      const r = seg.row;
       const block = (planner.blocks && planner.blocks[r]) || createEmptyBlock();
       const item = block[dKey] || { topic: '', tests: '' };
       const topic = (item.topic !== undefined && item.topic !== null) ? stripHighlightMarkup(item.topic).trim() : '';
@@ -281,8 +307,23 @@
                         ${d.cycle > 1 ? `<span class="text-[9.5px] font-bold text-slate-700 bg-white/90 border border-slate-300 px-1.5 py-0.5 rounded-md leading-none whitespace-nowrap">هفته ${toPersianDigits(d.cycle)}</span>` : ''}
                       </div>
                     </td>
-                    <!-- ستون‌های پارت‌های ۱ تا N با ابعاد منعطف و گسترش خودکار ارتفاع متناسب با نیاز محتوا -->
-                    ${Array.from({ length: rowCount }).map((_, r) => {
+                    <!-- ستون‌های پارت‌های ۱ تا N با پشتیبانی از ادغام خودکار پارت‌های متوالی شب یلدا -->
+                    ${getPlannerDaySegments(d.key, state.planner, rowCount).map((seg) => {
+                      if (seg.type === 'yalda') {
+                        return `
+                          <td colspan="${seg.span}" class="${tdPaddingClass} align-middle planner-yalda-td" data-row="${seg.startRow}" data-yalda-span="${seg.span}">
+                            ${renderPlannerYaldaPreviewBannerHtml({
+                              span: seg.span,
+                              rowCount,
+                              isDense,
+                              planner: state.planner,
+                              themeName,
+                            })}
+                          </td>
+                        `;
+                      }
+
+                      const r = seg.row;
                       const isLast = r === rowCount - 1;
                       const isNight = Boolean(hasNightRoutine && isLast);
                       const block = state.planner.blocks[r] || createEmptyBlock();

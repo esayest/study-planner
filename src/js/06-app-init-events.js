@@ -11,6 +11,10 @@
   let cachedMeasuredHeights = {};
   let isCopyMode = false;
   let isMultiSelectMode = false;
+  let isYaldaMode = false;
+  let isYaldaMessageEditorOpen = false;
+  let lastYaldaCoord = null;
+  let hasPushedYaldaHistory = false;
   let hasPushedCopyHistory = false;
   let pendingProgrammaticBacks = 0;
 
@@ -37,6 +41,9 @@
   }
 
   function enterCopyMode() {
+    if (isYaldaMode && typeof exitYaldaMode === 'function') {
+      exitYaldaMode({ skipVisualUpdate: true });
+    }
     if (!isCopyMode) {
       isCopyMode = true;
       isMultiSelectMode = true;
@@ -88,12 +95,12 @@
   }
 
   function getMobileUndoAction() {
-    if (typeof document === 'undefined' || document.body?.classList.contains('auth-locked') || isCopyMode || isMultiSelectMode) return null;
+    if (typeof document === 'undefined' || document.body?.classList.contains('auth-locked') || isCopyMode || isMultiSelectMode || isYaldaMode) return null;
     // Restore cleared cells together; otherwise match Ctrl+Z in the focused field first.
     const focusedField = findHighlightEditableForNode(document.activeElement) || document.activeElement;
     const focusedHistory = highlightFieldHistory.get(focusedField) || textInputHistory.get(focusedField);
     if (focusedHistory?.isComposing) return null;
-    if (activeTab === 'planner' && lastPlannerUndoAction?.type === 'clear') {
+    if (activeTab === 'planner' && (lastPlannerUndoAction?.type === 'clear' || lastPlannerUndoAction?.type === 'yalda-remove')) {
       return { type: 'clear' };
     }
     const focusedAction = getMobileFieldUndoAction(focusedField);
@@ -468,6 +475,9 @@
     };
 
     report.showVideoClasses = Boolean(report.showVideoClasses);
+    report.showGrade10 = report.showGrade10 !== false;
+    report.showGrade11 = report.showGrade11 !== false;
+    report.showGrade12 = report.showGrade12 !== false;
     if (!Array.isArray(report.videoClasses)) {
       report.videoClasses = [];
     } else {
@@ -749,6 +759,9 @@
     document.getElementById('mobile-tab-editor')?.addEventListener('click', () => setMobileView('editor'));
     document.getElementById('mobile-tab-preview')?.addEventListener('click', () => setMobileView('preview'));
     document.getElementById('btn-preview-back-editor')?.addEventListener('click', () => setMobileView('editor'));
+    if (typeof bindMobileYaldaBarEvents === 'function') {
+      bindMobileYaldaBarEvents();
+    }
     const mobileUndoButton = document.getElementById('btn-mobile-undo');
     const preserveKeyboardFocus = (e) => {
       if (document.body?.classList.contains('keyboard-open') || getMobileFieldUndoAction(document.activeElement)) e.preventDefault();
@@ -1080,6 +1093,9 @@
             } catch (err) {}
           }
 
+          if (typeof exitYaldaMode === 'function') {
+            exitYaldaMode({ skipVisualUpdate: true });
+          }
           resetPlannerCopying();
           resetPlannerBudgets();
           resetStudentBudgets();
@@ -1143,7 +1159,7 @@
           const hasOpenModal = hasTopOverlayModal || isAdminModalOpen || isStudentsModalOpen;
           const activeEl = document.activeElement;
           const isInputFocused = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable);
-          if (!hasOpenModal && activeTab === 'planner' && !isInputFocused && lastPlannerUndoAction && !isCopyMode && !isMultiSelectMode) {
+          if (!hasOpenModal && activeTab === 'planner' && !isInputFocused && lastPlannerUndoAction && !isCopyMode && !isMultiSelectMode && !isYaldaMode) {
             e.preventDefault();
             undoPlannerAction();
             return;
@@ -1172,6 +1188,16 @@
             return;
           }
 
+          if (isYaldaMode) {
+            e.preventDefault();
+            if (isYaldaMessageEditorOpen && typeof setYaldaMessageEditorOpen === 'function') {
+              setYaldaMessageEditorOpen(false);
+            } else if (typeof exitYaldaMode === 'function') {
+              exitYaldaMode();
+            }
+            return;
+          }
+
           if (isCopyMode || isMultiSelectMode) {
             e.preventDefault();
             resetPlannerCopying();
@@ -1185,7 +1211,7 @@
         }
       });
 
-      // خروج از حالت کپی در صورت لمس دکمه یا ژست بازگشت در موبایل (Back gesture / Back button on mobile)
+      // خروج از حالت کپی یا یلدا در صورت لمس دکمه یا ژست بازگشت در موبایل (Back gesture / Back button on mobile)
       window.addEventListener('popstate', (e) => {
         if (pendingProgrammaticBacks > 0) {
           pendingProgrammaticBacks--;
@@ -1196,6 +1222,21 @@
                 hasPushedCopyHistory = true;
               } catch (err) {}
             }
+          } else if (isYaldaMode && !hasPushedYaldaHistory) {
+            if (typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
+              try {
+                window.history.pushState({ plannerYaldaMode: true }, '');
+                hasPushedYaldaHistory = true;
+              } catch (err) {}
+            }
+          }
+          return;
+        }
+
+        if (isYaldaMode) {
+          hasPushedYaldaHistory = false;
+          if (typeof exitYaldaMode === 'function') {
+            exitYaldaMode();
           }
           return;
         }

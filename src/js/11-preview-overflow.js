@@ -5,13 +5,23 @@
     if (!planner || !planner.blocks) return '';
     const parts = [];
     const count = planner.rowCount || 6;
+    let hasYaldaOnDay = false;
     for (let r = 0; r < count; r++) {
       const item = (planner.blocks[r] && planner.blocks[r][dKey]) || {};
-      const topicStr = (item.topic !== undefined && item.topic !== null) ? String(item.topic) : '';
-      const testsStr = (item.tests !== undefined && item.tests !== null) ? String(item.tests) : '';
-      parts.push(`${topicStr}\x00${testsStr}`);
+      const isYalda = isPlannerCellYalda(item);
+      if (isYalda) {
+        hasYaldaOnDay = true;
+        parts.push('Y');
+      } else {
+        const topicStr = (item.topic !== undefined && item.topic !== null) ? String(item.topic) : '';
+        const testsStr = (item.tests !== undefined && item.tests !== null) ? String(item.tests) : '';
+        parts.push(`${topicStr}\x00${testsStr}`);
+      }
     }
-    return `${count}|${planner.hasNightRoutine ? 1 : 0}|${parts.join('\x01')}`;
+    const yaldaMeta = hasYaldaOnDay
+      ? `|${planner.yaldaTitle ?? ''}\x00${planner.yaldaSubtitle ?? ''}`
+      : '';
+    return `${count}|${planner.hasNightRoutine ? 1 : 0}|${parts.join('\x01')}${yaldaMeta}`;
   }
 
   let isAdjustingPlannerDom = false;
@@ -465,8 +475,9 @@
     const streamCfg = getActiveStreamConfig(state);
     if (!streamCfg) return null;
     const includeFarhangian = isFarhangianEnabled(state);
+    const enabledGradeKeys = getEnabledStreamGradeKeys(streamCfg.key, state);
     const progress = (state.report && state.report[streamCfg.progressKey]) || streamCfg.getInitialProgress();
-    return partitionReportByStream(streamCfg.key, progress, humanitiesPageBudget, includeFarhangian);
+    return partitionReportByStream(streamCfg.key, progress, humanitiesPageBudget, includeFarhangian, enabledGradeKeys);
   }
 
   function checkAndFixReportDomOverflow(pass = 0) {
@@ -817,12 +828,13 @@
   // به‌روزرسانی مستقیم و فوری سلول ویرایش‌شده در پیش‌نمایش برنامه هفتگی + بررسی آنی سرریز در فریم بعد
   function patchPlannerPreviewCellDirect(dayKey, rowIdx, field, rawValue) {
     if (isPreviewHiddenForUpdates() || typeof document === 'undefined') return false;
+    if (isPlannerCellYalda(appState?.planner?.blocks?.[rowIdx]?.[dayKey])) return false;
     const container = document.getElementById('pdf-pages-wrapper');
     if (!container || typeof container.querySelector !== 'function') return false;
     const tr = container.querySelector(`.page-planner tbody tr[data-day="${dayKey}"]`);
     if (!tr) return false;
     const td = tr.querySelector(`td[data-row="${rowIdx}"]`);
-    if (!td) return false;
+    if (!td || td.hasAttribute('data-yalda-span')) return false;
 
     let updated = false;
     if (field === 'topic') {
@@ -961,21 +973,26 @@
     }
 
     const existingPages = Array.from(container.querySelectorAll(selector));
+    const temp = document.createElement('div');
+    temp.innerHTML = newHtml;
+    const newPages = Array.from(temp.children);
+
     if (existingPages.length === 0) {
+      if (newPages.length === 0) return;
       renderPreviewPages();
       return;
     }
 
-    const temp = document.createElement('div');
-    temp.innerHTML = newHtml;
-    const newPages = Array.from(temp.children);
-    if (newPages.length === 0) return;
-
-    const firstExisting = existingPages[0];
-    newPages.forEach(newPage => {
-      container.insertBefore(newPage, firstExisting);
-    });
-    existingPages.forEach(el => el.remove());
+    if (newPages.length === 0) {
+      if (pageKey !== 'report') return;
+      existingPages.forEach(el => el.remove());
+    } else {
+      const firstExisting = existingPages[0];
+      newPages.forEach(newPage => {
+        container.insertBefore(newPage, firstExisting);
+      });
+      existingPages.forEach(el => el.remove());
+    }
 
     // بررسی سرریز DOM بر اساس رندر واقعی در مرورگر
     let overflowChangedDom = false;

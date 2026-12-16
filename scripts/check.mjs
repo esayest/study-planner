@@ -170,6 +170,10 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
         getHighlightHistory: el => highlightFieldHistory.get(el),
         setHighlightSelection: (el, start, end) => { highlightToolbarContext = { el, start, end }; },
         setActiveTab: tab => { activeTab = tab; },
+        setUserProfile: profile => { currentUserProfile = profile; updateHeaderAccountUI(); },
+        updateMobileYaldaControls,
+        renderPlannerEditorHtml,
+        setPlannerStartDay,
       };
     `;
     }
@@ -354,27 +358,51 @@ const runtimeTests = [
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8').replace(/^\uFEFF/, ''));
     const { app, versionBadge } = createAppTestContext({ html });
     assert.equal(app.version, pkg.version);
-    assert.equal(app.schemaVersion, 7);
+    assert.equal(app.schemaVersion, 8);
     assert.equal(versionBadge.textContent, app.toPersianDigits(pkg.version));
   }],
   ['initial & sample states are valid', (html) => {
     const { app } = createAppTestContext({ html });
     const init = app.getInitialState();
-    assert.equal(init.meta.schemaVersion, 7);
+    assert.equal(init.meta.schemaVersion, 8);
     assert.equal(init.student.counselorPrivateNotes, '');
+    assert.equal(init.report.showGrade10, true);
+    assert.equal(init.report.showGrade11, true);
+    assert.equal(init.report.showGrade12, true);
     const sample = app.getSampleState();
-    assert.equal(sample.meta.schemaVersion, 7);
+    assert.equal(sample.meta.schemaVersion, 8);
+    assert.equal(sample.report.showGrade10, true);
+    assert.equal(sample.report.showGrade11, true);
+    assert.equal(sample.report.showGrade12, true);
     assert.ok(sample.student.counselorPrivateNotes.length > 0);
     const val = app.validateState(sample);
     assert.equal(val.isValid, true);
     assert.equal(val.warnings.length, 0);
   }],
-  ['schema migration v0/v6 -> v7 & legacy counselorNotes compatibility', (html) => {
+  ['schema migration v0/v6/v7 -> v8 & legacy counselorNotes compatibility', (html) => {
     const { app } = createAppTestContext({ html });
     const fromV6 = app.normalizeState({ meta: { schemaVersion: 6 }, student: { fullName: 'تست', extraNotes: 'نکته ۱' } });
-    assert.equal(fromV6.meta.schemaVersion, 7);
+    assert.equal(fromV6.meta.schemaVersion, 8);
     assert.equal(fromV6.student.extraNotes, 'نکته ۱');
     assert.equal(fromV6.student.counselorPrivateNotes, '');
+    assert.equal(fromV6.report.showGrade10, true);
+    assert.equal(fromV6.report.showGrade11, true);
+    assert.equal(fromV6.report.showGrade12, true);
+
+    const fromV7 = app.normalizeState({ meta: { schemaVersion: 7 }, student: { fullName: 'تست ۷' }, report: { showFarhangian: true } });
+    assert.equal(fromV7.meta.schemaVersion, 8);
+    assert.equal(fromV7.report.showGrade10, true);
+    assert.equal(fromV7.report.showGrade11, true);
+    assert.equal(fromV7.report.showGrade12, true);
+
+    const explicitHidden = app.normalizeState({
+      meta: { schemaVersion: 8 },
+      student: { fullName: 'تست ۸' },
+      report: { showGrade10: false, showGrade11: true, showGrade12: false },
+    });
+    assert.equal(explicitHidden.report.showGrade10, false);
+    assert.equal(explicitHidden.report.showGrade11, true);
+    assert.equal(explicitHidden.report.showGrade12, false);
 
     const legacyOnly = app.normalizeState({ student: { fullName: 'قدیمی', counselorNotes: 'نکته قدیمی' } });
     assert.equal(legacyOnly.student.extraNotes, 'نکته قدیمی');
@@ -1366,6 +1394,757 @@ const runtimeTests = [
         assert.ok(!/\bbg-white\b/.test(cls), `planner-test-badge must not include bg-white (${theme}): ${cls}`);
       }
     }
+  }],
+  ['study report grade toggles default on, update selector bar & preview, preserve data, and exclude Tizhooshan', (html) => {
+    const ctx = createAppTestContext({ html });
+    const { app, sandbox, ensureElement } = ctx;
+    const editorPanel = ensureElement('editor-content-panel');
+    let latestEditorHtml = '';
+    let currentToggleList = [];
+    const toggleByGrade = new Map();
+    Object.defineProperty(editorPanel, 'innerHTML', {
+      get: () => latestEditorHtml,
+      set: (val) => {
+        latestEditorHtml = String(val ?? '');
+        currentToggleList = [];
+        toggleByGrade.clear();
+        for (const match of latestEditorHtml.matchAll(/<input\b([^>]*class="[^"]*report-grade-toggle[^"]*"[^>]*)>/g)) {
+          const attrs = match[1];
+          const id = getAttr(attrs, 'id') || '';
+          const gradeKey = getAttr(attrs, 'data-grade') || '';
+          const el = createFakeElement(id);
+          el.setAttribute('data-grade', gradeKey);
+          el.checked = /\bchecked\b/.test(attrs);
+          currentToggleList.push(el);
+          toggleByGrade.set(gradeKey, el);
+        }
+      },
+      enumerable: true,
+      configurable: true,
+    });
+    sandbox.document.querySelectorAll = (sel) => (sel === '.report-grade-toggle' ? currentToggleList : []);
+
+    const getSelectorTabKeys = (editorHtml) => {
+      const barMatch = editorHtml.match(/<div class="report-grade-tabs[\s\S]*?<\/div>/);
+      if (!barMatch) return [];
+      return [...barMatch[0].matchAll(/data-grade="([^"]+)"/g)].map(m => m[1]);
+    };
+
+    // 1. All 4 high-school streams render the 3 grade toggles before Farhangian & video-classes toggles, enabled by default in sky color
+    for (const field of ['علوم تجربی', 'ریاضی و فیزیک', 'ادبیات و علوم انسانی', 'علوم و معارف اسلامی']) {
+      const st = app.getInitialState();
+      st.student.fieldOfStudy = field;
+      app.setState(st);
+      app.switchTab('report');
+      const editorHtml = ctx.getEditorHtml();
+      const idxG10 = editorHtml.indexOf('id="report-grade10-toggle"');
+      const idxG11 = editorHtml.indexOf('id="report-grade11-toggle"');
+      const idxG12 = editorHtml.indexOf('id="report-grade12-toggle"');
+      const idxFar = editorHtml.indexOf('id="report-farhangian-toggle"');
+      const idxVid = editorHtml.indexOf('id="report-video-classes-toggle"');
+      assert.ok(idxG10 > 0 && idxG11 > idxG10 && idxG12 > idxG11 && idxFar > idxG12 && idxVid > idxFar, `Expected 3 grade toggles before Farhangian & video-classes toggles for ${field}`);
+      assert.equal(toggleByGrade.get('grade10')?.checked, true);
+      assert.equal(toggleByGrade.get('grade11')?.checked, true);
+      assert.equal(toggleByGrade.get('grade12')?.checked, true);
+      for (const gradeId of ['report-grade10-toggle', 'report-grade11-toggle', 'report-grade12-toggle']) {
+        const labelRe = new RegExp(`<label for="${gradeId}"[^>]*border-sky-300/90 bg-sky-50/70 text-sky-950`);
+        assert.match(editorHtml, labelRe, `Expected sky color scheme on ${gradeId} for ${field}`);
+      }
+      assert.ok(editorHtml.includes('bg-sky-400 w-2 h-2 rounded-full'), `Expected sky header dot on grade table for ${field}`);
+      assert.ok(!editorHtml.includes('bg-amber-400 w-2 h-2 rounded-full'), `Unexpected amber header dot on grade table for ${field}`);
+      assert.ok(!editorHtml.includes('bg-purple-400 w-2 h-2 rounded-full'), `Unexpected purple header dot on grade table for ${field}`);
+      assert.deepEqual(getSelectorTabKeys(editorHtml), ['grade10', 'grade11', 'grade12', 'all']);
+      const previewHtml = ctx.getPreviewHtml();
+      assert.ok(previewHtml.includes('data-grade="grade10"'));
+      assert.ok(previewHtml.includes('data-grade="grade11"'));
+      assert.ok(previewHtml.includes('data-grade="grade12"'));
+    }
+
+    // 2. Interactive toggle disabling updates selector bar, active tab fallback, and preview while keeping data intact
+    const state = app.getInitialState();
+    state.student.fieldOfStudy = 'علوم تجربی';
+    state.report.tajrobiProgress.grade10.zist10.status = 'فصل ۳ تمام';
+    app.setState(state);
+    app.switchTab('report');
+
+    // Disable active grade10 -> selector drops grade10, falls back to grade11, preview omits grade10
+    const g10Toggle = toggleByGrade.get('grade10');
+    g10Toggle.checked = false;
+    g10Toggle.dispatchEvent(new Event('change'));
+    assert.equal(app.isReportGradeEnabled('grade10'), false);
+    assert.deepEqual([...app.getEnabledStreamGradeKeys()], ['grade11', 'grade12']);
+    assert.equal(toggleByGrade.get('grade10')?.checked, false);
+    assert.equal(toggleByGrade.get('grade11')?.checked, true);
+    assert.equal(toggleByGrade.get('grade12')?.checked, true);
+    let editorHtml = ctx.getEditorHtml();
+    assert.deepEqual(getSelectorTabKeys(editorHtml), ['grade11', 'grade12', 'all']);
+    assert.match(editorHtml, /data-grade="grade11"[^>]*aria-pressed="true"/);
+    let previewHtml = ctx.getPreviewHtml();
+    assert.ok(!previewHtml.includes('data-grade="grade10"'));
+    assert.ok(previewHtml.includes('data-grade="grade11"'));
+    assert.ok(previewHtml.includes('data-grade="grade12"'));
+    assert.equal(app.getState().report.tajrobiProgress.grade10.zist10.status, 'فصل ۳ تمام');
+
+    // Disable grade11 too -> only grade12 remains (no redundant "all" tab)
+    const g11Toggle = toggleByGrade.get('grade11');
+    g11Toggle.checked = false;
+    g11Toggle.dispatchEvent(new Event('change'));
+    editorHtml = ctx.getEditorHtml();
+    assert.deepEqual(getSelectorTabKeys(editorHtml), ['grade12']);
+    assert.match(editorHtml, /data-grade="grade12"[^>]*aria-pressed="true"/);
+    previewHtml = ctx.getPreviewHtml();
+    assert.ok(!previewHtml.includes('data-grade="grade10"'));
+    assert.ok(!previewHtml.includes('data-grade="grade11"'));
+    assert.ok(previewHtml.includes('data-grade="grade12"'));
+
+    // Disable grade12 too -> empty state in editor, no .page-report in preview, toggles still present
+    const g12Toggle = toggleByGrade.get('grade12');
+    g12Toggle.checked = false;
+    g12Toggle.dispatchEvent(new Event('change'));
+    editorHtml = ctx.getEditorHtml();
+    assert.deepEqual(getSelectorTabKeys(editorHtml), []);
+    assert.ok(editorHtml.includes('id="report-grade10-toggle"'));
+    assert.ok(editorHtml.includes('هیچ پایه یا جدولی برای نمایش در کارنامه فعال نیست'));
+    previewHtml = ctx.getPreviewHtml();
+    assert.ok(!previewHtml.includes('class="a4-page page-report'));
+
+    // With all 3 grades disabled, enabling Farhangian renders standalone Farhangian tab & page
+    const farOnly = structuredClone(app.getState());
+    farOnly.report.showFarhangian = true;
+    app.setState(farOnly);
+    app.switchTab('report');
+    assert.deepEqual(getSelectorTabKeys(ctx.getEditorHtml()), ['farhangian']);
+    assert.ok(ctx.getPreviewHtml().includes('data-grade="farhangian"'));
+    assert.ok(!ctx.getPreviewHtml().includes('data-grade="grade10"'));
+
+    // With all 3 grades & Farhangian disabled, enabling Video Classes renders standalone classes tab & page-4
+    const videoOnly = structuredClone(app.getState());
+    videoOnly.report.showFarhangian = false;
+    videoOnly.report.showVideoClasses = true;
+    videoOnly.report.videoClasses = [{ id: 'v1', subject: 'زیست', source: 'کلاس آنلاین', progress: 'جلسه ۵' }];
+    app.setState(videoOnly);
+    app.switchTab('report');
+    assert.deepEqual(getSelectorTabKeys(ctx.getEditorHtml()), ['classes']);
+    assert.ok(ctx.getPreviewHtml().includes('id="pdf-page-4"'));
+    assert.ok(ctx.getPreviewHtml().includes('پیشروی کلاس‌ها و منابع'));
+
+    // Re-enabling grade10 restores tab & previously entered grade10 data in preview
+    const g10Reenable = toggleByGrade.get('grade10');
+    g10Reenable.checked = true;
+    g10Reenable.dispatchEvent(new Event('change'));
+    assert.deepEqual(getSelectorTabKeys(ctx.getEditorHtml()), ['grade10', 'classes', 'all']);
+    assert.ok(ctx.getPreviewHtml().includes('فصل ۳ تمام'));
+
+    // 3. patchPreviewPage('report') cleanly removes existing .page-report when all sections turn off and restores when re-enabled
+    const wrapper = ensureElement('pdf-pages-wrapper');
+    const mockReportPage = createFakeElement('pdf-page-4');
+    let reportPageRemoved = false;
+    mockReportPage.remove = () => { reportPageRemoved = true; };
+    const origQuerySelector = wrapper.querySelector;
+    const origQuerySelectorAll = wrapper.querySelectorAll;
+    const origCreateEl = sandbox.document.createElement;
+    sandbox.document.createElement = (tag) => {
+      const el = origCreateEl(tag);
+      let raw = '';
+      Object.defineProperty(el, 'innerHTML', {
+        get: () => raw,
+        set: (v) => {
+          raw = String(v ?? '');
+          el.children = raw.includes('class="a4-page') ? [createFakeElement()] : [];
+        },
+        configurable: true,
+      });
+      el.children = [];
+      return el;
+    };
+    wrapper.querySelector = (sel) => (sel === '.a4-page' ? createFakeElement('pdf-page-1') : null);
+    wrapper.querySelectorAll = (sel) => {
+      if (sel === '.page-report') return reportPageRemoved ? [] : [mockReportPage];
+      if (sel === '.a4-page') return reportPageRemoved ? [1, 2, 3] : [1, 2, 3, 4];
+      return [];
+    };
+    const allOff = app.getInitialState();
+    allOff.student.fieldOfStudy = 'علوم تجربی';
+    allOff.report.showGrade10 = false;
+    allOff.report.showGrade11 = false;
+    allOff.report.showGrade12 = false;
+    allOff.report.showFarhangian = false;
+    allOff.report.showVideoClasses = false;
+    app.setState(allOff);
+    reportPageRemoved = false;
+    app.patchPreviewPage('report');
+    assert.equal(reportPageRemoved, true, 'patchPreviewPage(report) must remove existing .page-report when 0 report sections are enabled');
+    // Re-enable grade12 while 0 .page-report elements exist -> triggers renderPreviewPages() and restores report HTML
+    app.getState().report.showGrade12 = true;
+    app.patchPreviewPage('report');
+    assert.ok(ctx.getPreviewHtml().includes('data-grade="grade12"'), 'patchPreviewPage(report) must restore report page when a grade is re-enabled');
+    wrapper.querySelector = origQuerySelector;
+    wrapper.querySelectorAll = origQuerySelectorAll;
+    sandbox.document.createElement = origCreateEl;
+
+    // 4. Tizhooshan does not show grade toggles and ignores showGrade10/11/12 flags
+    const tiz = app.getInitialState();
+    tiz.student.fieldOfStudy = 'تیزهوشان';
+    tiz.report.showGrade10 = false;
+    tiz.report.showGrade11 = false;
+    tiz.report.showGrade12 = false;
+    app.setState(tiz);
+    app.switchTab('report');
+    const tizEditor = ctx.getEditorHtml();
+    assert.ok(!tizEditor.includes('report-grade10-toggle'));
+    assert.ok(!tizEditor.includes('report-grade11-toggle'));
+    assert.ok(!tizEditor.includes('report-grade12-toggle'));
+    assert.ok(!tizEditor.includes('report-farhangian-toggle'));
+    assert.ok(tizEditor.includes('report-video-classes-toggle'));
+    assert.deepEqual(getSelectorTabKeys(tizEditor), ['tahsili', 'tahlili', 'all']);
+    const tizPreview = ctx.getPreviewHtml();
+    assert.ok(tizPreview.includes('data-grade="tahsili"'));
+    assert.ok(tizPreview.includes('data-grade="tahlili"'));
+    app.cancelPendingSave();
+  }],
+  ['empty-unit detector covers all 7 empty units across Persian writing styles with zero false positives', (html) => {
+    const { app } = createAppTestContext({ html });
+    const matchKeys = (topic, tests = '') =>
+      Array.from(app.detectEmptyPlannerUnits(topic, tests), m => `${m.subjectKey}:${m.grade}:${m.unit}`);
+
+    // 1. All 7 canonical empty/optional units + variations (مرور، ارقام فارسی/عربی/انگلیسی، حروفی، پایه/شماره کتاب، ترتیب معکوس، د۴، بازه، هایلایت، تفکیک مبحث/تست)
+    const positives = [
+      // جامعه شناسی دهم درس 14
+      ['جامعه شناسی دهم درس 14', '', ['jameeh:10:14']],
+      ['جامعه‌شناسی دهم درس ۱۴', '', ['jameeh:10:14']],
+      ['جامعهشناسی دهم درس ۱۴', '', ['jameeh:10:14']],
+      ['جامعۀ شناسي دهم درس ١٤', '', ['jameeh:10:14']],
+      ['جامعه دهم درس 14', '', ['jameeh:10:14']],
+      ['جامعه ی دهم درس ۱۴', '', ['jameeh:10:14']],
+      ['جامعه ۱۰ درس ۱۴', '', ['jameeh:10:14']],
+      ['جامعه 10 درس 14', '', ['jameeh:10:14']],
+      ['جامعه10درس14', '', ['jameeh:10:14']],
+      ['جامعه(۱۰)درس(۱۴)', '', ['jameeh:10:14']],
+      ['جامعه دهم مرور 14', '', ['jameeh:10:14']],
+      ['جامعه شناسی دهم مرور ۱۴', '', ['jameeh:10:14']],
+      ['جامعه دهم مرور ۱۳و۱۴', '', ['jameeh:10:14']],
+      ['جامعه دهم مرور ۱۲تا۱۴', '', ['jameeh:10:14']],
+      ['جامعه دهم مرور ۱۳ و ۱۴ + ۲۰ تست', '', ['jameeh:10:14']],
+      ['جامعه دهم درس چهارده', '', ['jameeh:10:14']],
+      ['جامعه دهم درس چهاردهم', '', ['jameeh:10:14']],
+      ['جامعه شناسی ۱ درس ۱۴', '', ['jameeh:10:14']],
+      ['جامعه 1 مرور 14', '', ['jameeh:10:14']],
+      ['جامعه دهم د۱۴', '', ['jameeh:10:14']],
+      ['جامعه دهم ۱۴', '', ['jameeh:10:14']],
+      ['جامعهدهم درس۱۴', '', ['jameeh:10:14']],
+      ['مرور جامعه دهم ۱۴', '', ['jameeh:10:14']],
+      ['درس ۱۴ جامعه دهم', '', ['jameeh:10:14']],
+      ['جامعه درس ۱۴ دهم', '', ['jameeh:10:14']],
+      ['جامعه دهم مرور ۱ تا ۱۴', '', ['jameeh:10:14']],
+      ['جامعه دهم از درس ۱۲ تا درس ۱۴', '', ['jameeh:10:14']],
+      ['جامعه دهم فصل ۲ درس ۱۴', '', ['jameeh:10:14']],
+      ['جامعه دهم جمع‌بندی ۱۴', '', ['jameeh:10:14']],
+      ['جامعه شناسی دهم', 'درس ۱۴ + ۱۵ تست آموزشی', ['jameeh:10:14']],
+      ['جامعه دهم', 'مرور ۱۴', ['jameeh:10:14']],
+      ['جامعه', 'دهم درس ۱۴', ['jameeh:10:14']],
+      ['جامعه', '۱۰ درس ۱۴', ['jameeh:10:14']],
+      ['جامعه ۱', 'درس ۱۴', ['jameeh:10:14']],
+
+      // فارسی دهم درس 4 و 15
+      ['فارسی دهم درس 4', '', ['farsi:10:4']],
+      ['فارسی دهم درس 15', '', ['farsi:10:15']],
+      ['فارسي دهم درس ٤', '', ['farsi:10:4']],
+      ['فارسی دهم مرور ۴', '', ['farsi:10:4']],
+      ['فارسی دهم مرور ۱۵', '', ['farsi:10:15']],
+      ['فارسی ۱۰ درس ۴', '', ['farsi:10:4']],
+      ['فارسی ۱۰ درس: ۴', '', ['farsi:10:4']],
+      ['فارسی دهم مرور ۱الی۱۵', '', ['farsi:10:15']],
+      ['فارسی 10 مرور 15', '', ['farsi:10:15']],
+      ['فارسی10درس4', '', ['farsi:10:4']],
+      ['فارسی ۱ درس ۴', '', ['farsi:10:4']],
+      ['فارسی (۱) درس ۱۵', '', ['farsi:10:15']],
+      ['ادبیات فارسی دهم درس ۴', '', ['farsi:10:4']],
+      ['ادبیات دهم مرور ۱۵', '', ['farsi:10:15']],
+      ['ادبیات عمومی دهم درس ۴', '', ['farsi:10:4']],
+      ['تاریخ ادبیات فارسی دهم درس ۴', '', ['farsi:10:4']],
+      ['فارسی دهم درس چهار', '', ['farsi:10:4']],
+      ['فارسی دهم درس چهارم', '', ['farsi:10:4']],
+      ['فارسی دهم درس پانزده', '', ['farsi:10:15']],
+      ['فارسی دهم درس پانزدهم', '', ['farsi:10:15']],
+      ['فارسی دهم مرور پونزده', '', ['farsi:10:15']],
+      ['فارسی دهم مرور پونزدهم', '', ['farsi:10:15']],
+      ['فارسی دهم د۴', '', ['farsi:10:4']],
+      ['فارسی دهم د.۱۵', '', ['farsi:10:15']],
+      ['فارسی دهم درس‌های ۴ و ۱۵', '', ['farsi:10:4', 'farsi:10:15']],
+      ['فارسی دهم دروس ۳ و ۴', '', ['farsi:10:4']],
+      ['فارسی دهم مرور ۳و۴', '', ['farsi:10:4']],
+      ['فارسی دهم مرور ۳، ۴، ۵', '', ['farsi:10:4']],
+      ['فارسی دهم مرور ۳-۴', '', ['farsi:10:4']],
+      ['فارسی دهم مرور ۳-۴-۵', '', ['farsi:10:4']],
+      ['فارسی دهم درس ۴/۵', '', ['farsi:10:4']],
+      ['فارسی دهم درس ۳ تا ۴', '', ['farsi:10:4']],
+      ['فارسی دهم درس ۴ تا ۶', '', ['farsi:10:4']],
+      ['فارسی دهم از درس ۳ تا درس ۴', '', ['farsi:10:4']],
+      ['درس ۴ فارسی دهم', '', ['farsi:10:4']],
+      ['مرور ۱۵ فارسی ۱۰', '', ['farsi:10:15']],
+      ['فارسی درس ۴ دهم', '', ['farsi:10:4']],
+      ['پایه دهم فارسی درس ۴', '', ['farsi:10:4']],
+      ['مرور فارسی دهم ۴', '', ['farsi:10:4']],
+      ['فارسی دهم ۴', '', ['farsi:10:4']],
+      ['فارسی دهم چهارم', '', ['farsi:10:4']],
+      ['فارسی دهم درس ۱۵ تست', '', ['farsi:10:15']],
+      ['فارسی دهم درس ۴ لغات', '', ['farsi:10:4']],
+      ['فارسی دهم درس ۴ صفحه ۳۰', '', ['farsi:10:4']],
+      ['فارسی دهم بدون تست درس ۴', '', ['farsi:10:4']],
+      ['[[hl]]فارسی دهم[[/hl]] درس [[hl]]۴[[/hl]]', '', ['farsi:10:4']],
+      ['فارسی دهم', 'درس ۴ + ۱۵ تست آموزشی', ['farsi:10:4']],
+      ['فارسی دهم درس ۳', 'مرور درس ۴', ['farsi:10:4']],
+
+      // فارسی یازدهم درس 4 و 13
+      ['فارسی یازدهم درس 4', '', ['farsi:11:4']],
+      ['فارسی یازدهم درس 13', '', ['farsi:11:13']],
+      ['فارسی یازدهم مرور ۴', '', ['farsi:11:4']],
+      ['فارسی یازدهم مرور ۱۳', '', ['farsi:11:13']],
+      ['فارسی ۱۱ درس ۴', '', ['farsi:11:4']],
+      ['فارسی 11 مرور 13', '', ['farsi:11:13']],
+      ['فارسی۱۱مرور۱۳', '', ['farsi:11:13']],
+      ['فارسی ۲ درس ۴', '', ['farsi:11:4']],
+      ['فارسی 2 مرور 13', '', ['farsi:11:13']],
+      ['فارسی یازدهم درس سیزده', '', ['farsi:11:13']],
+      ['فارسی یازدهم درس سیزدهم', '', ['farsi:11:13']],
+      ['فارسی یازدهم د۱۳', '', ['farsi:11:13']],
+      ['فارسی یازدهم ۱۳', '', ['farsi:11:13']],
+      ['فارسی یازدهم فصل ۴ درس ۱۳', '', ['farsi:11:13']],
+      ['فارسی دهم و یازدهم درس ۱۳', '', ['farsi:11:13']],
+      ['فارسی ۱ و ۲ درس ۴', '', ['farsi:10:4', 'farsi:11:4']],
+      ['فارسی یازدهم', 'مرور ۱۳ + ۱۵ تست', ['farsi:11:13']],
+      ['فارسی', '۱۱ درس ۱۳', ['farsi:11:13']],
+
+      // فارسی دوازدهم درس 4 و 15
+      ['فارسی دوازدهم درس 4', '', ['farsi:12:4']],
+      ['فارسی دوازدهم درس 15', '', ['farsi:12:15']],
+      ['فارسی دوازدهم مرور ۴', '', ['farsi:12:4']],
+      ['فارسی دوازدهم مرور ۱۵', '', ['farsi:12:15']],
+      ['فارسی ۱۲ درس ۴', '', ['farsi:12:4']],
+      ['فارسی 12 مرور 15', '', ['farsi:12:15']],
+      ['فارسی ۳ درس ۴', '', ['farsi:12:4']],
+      ['فارسی 3 مرور 15', '', ['farsi:12:15']],
+      ['فارسی دوازدهم درس پانزدهم', '', ['farsi:12:15']],
+      ['فارسی دوازدهم د:۱۵', '', ['farsi:12:15']],
+      ['فارسی دوازدهم ۱۵', '', ['farsi:12:15']],
+      ['مرور درس ۱۵ فارسی دوازدهم', '', ['farsi:12:15']],
+      ['فارسی دهم و دوازدهم درس ۱۵', '', ['farsi:10:15', 'farsi:12:15']],
+      ['فارسی دهم درس ۳\nفارسی دوازدهم درس ۱۵', '', ['farsi:12:15']],
+      ['عربی دهم درس ۱ + فارسی دوازدهم درس ۴', '', ['farsi:12:4']],
+      ['فارسی دوازدهم', 'درس ۱۵ + تست', ['farsi:12:15']],
+    ];
+
+    for (const [topic, tests, expected] of positives) {
+      assert.deepEqual(
+        matchKeys(topic, tests),
+        expected,
+        `Expected ${JSON.stringify(expected)} for topic="${topic}" tests="${tests}"`
+      );
+    }
+
+    // 2. False-positive suite: MUST ALL return []
+    const negatives = [
+      // Wrong grades or valid lessons
+      ['جامعه یازدهم درس ۱۴', ''],
+      ['جامعه دوازدهم درس ۱۴', ''],
+      ['جامعه ۱۱ مرور ۱۴', ''],
+      ['جامعه دهم درس ۱۳', ''],
+      ['جامعه دهم مرور ۱و۲', ''],
+      ['جامعه دهم درس ۴', ''],
+      ['فارسی یازدهم درس ۱۵', ''],
+      ['فارسی دوازدهم درس ۱۳', ''],
+      ['فارسی دهم درس ۱۳', ''],
+      ['فارسی دهم درس ۱۴', ''],
+      ['فارسی یازدهم درس ۱۴', ''],
+      ['فارسی دوازدهم درس ۱۴', ''],
+      ['فارسی دهم درس ۳', ''],
+      ['فارسی دهم درس ۵', ''],
+      ['فارسی دهم درس ۴۰', ''],
+      ['فارسی دهم درس ۴۱', ''],
+      ['فارسی دهم درس ۵ و ۱۶', ''],
+
+      // Middle school / elementary / unspecified grade
+      ['فارسی نهم درس ۴', ''],
+      ['فارسی هشتم درس ۴', ''],
+      ['فارسی هفتم درس ۴', ''],
+      ['فارسی ششم درس ۴', ''],
+      ['فارسی اول درس ۴', ''],
+      ['فارسی پایه ۹ درس ۴', ''],
+      ['فارسی ۹ درس ۴', ''],
+      ['فارسی درس ۴', ''],
+      ['جامعه درس ۱۴', ''],
+      ['فارسی ۱ و ۴', ''],
+      ['فارسی ۱ تا ۴', ''],
+      ['فارسی ۱ - ۴', ''],
+      ['فارسی ۱ ۴', ''],
+      ['فارسی ۱۰ و ۱۵', ''],
+      ['فارسی ۱۰ تا ۱۵', ''],
+      ['فارسی درس ۱۰ و ۱۵', ''],
+      ['جامعه درس ۱۰ و ۱۴', ''],
+
+      // Quantifiers, counts, chapters, sessions, pages, exams, dates, times, decimals
+      ['فارسی دهم ۱۵ تست', ''],
+      ['فارسی دهم مرور ۱۵ تست', ''],
+      ['فارسی دهم درس ۳ و ۱۵ تست', ''],
+      ['جامعه دهم ۱۴ تست آموزشی', ''],
+      ['فارسی دهم ۴ صفحه', ''],
+      ['فارسی دهم مرور ۴ صفحه', ''],
+      ['فارسی دهم ص ۱۵', ''],
+      ['فارسی دهم صفحه ۴ تا ۱۵', ''],
+      ['فارسی دهم ۴ تا ۵ صفحه', ''],
+      ['فارسی دهم مرور ۴ تا ۶ تست', ''],
+      ['فارسی دهم ۴ یا ۵ تست', ''],
+      ['فارسی دهم ۱۵ تا تست', ''],
+      ['فارسی دهم ۱۵ د', ''],
+      ['فارسی دهم ۴۵ دقیقه', ''],
+      ['فارسی دهم ۴ ساعت', ''],
+      ['فارسی دهم ۱۴ تا ۱۵ عصر', ''],
+      ['فارسی دهم ۴ پارت', ''],
+      ['فارسی دهم بار چهارم', ''],
+      ['فارسی دهم دور چهارم', ''],
+      ['فارسی دهم ۴ درس اول', ''],
+      ['فارسی دهم مرور ۴ درس اول', ''],
+      ['فارسی دهم ۱۵ لغت', ''],
+      ['فارسی دهم مرور ۱۵ لغت', ''],
+      ['فارسی دهم ۱۵٪', ''],
+      ['فارسی دهم (۱۵) تست', ''],
+      ['فارسی دهم فصل ۴', ''],
+      ['فارسی یازدهم فصل ۴', ''],
+      ['فارسی دهم فصل ۴ درس ۳', ''],
+      ['فارسی دهم جلسه ۴', ''],
+      ['فارسی دهم مرور ج۴', ''],
+      ['جامعه دهم آزمون ۱۴', ''],
+      ['فارسی دهم تست ۱۵', ''],
+      ['جامعه دهم هفته ۱۴', ''],
+      ['فارسی دهم 14:00 تا 15:30', ''],
+      ['جامعه دهم ساعت 14:00', ''],
+      ['فارسی دهم 1405/04/15', ''],
+      ['فارسی دهم ۴/۱۵', ''],
+      ['فارسی دهم ۴ آبان', ''],
+      ['فارسی دهم درس ۴.۵', ''],
+
+      // Bare numbers in tests box (test counts)
+      ['فارسی دهم', '۱۵'],
+      ['فارسی دهم', '۴'],
+      ['جامعه دهم', '۱۴'],
+      ['فارسی دهم', '۱۵ تست آموزشی'],
+      ['فارسی دهم', 'درس ۳ + ۱۵'],
+      ['فارسی ۱', '۴'],
+
+      // Wide ranges & explicit exclusions
+      ['فارسی دهم درس ۱ تا ۶', ''],
+      ['فارسی دهم مرور ۱ تا ۱۸', ''],
+      ['فارسی یازدهم مرور ۱ تا ۱۶', ''],
+      ['جامعه دهم مرور ۱ تا ۱۳', ''],
+      ['فارسی دهم از درس ۱ تا درس ۱۰', ''],
+      ['فارسی دهم درس ۱ تا ۵ بجز ۴', ''],
+      ['فارسی دهم مرور ۳ تا ۵ به جز درس ۴', ''],
+      ['فارسی دهم بدون درس ۴', ''],
+      ['جامعه دهم غیر از ۱۴', ''],
+      ['فارسی دهم منهای ۴', ''],
+
+      // Other subjects & look-alikes
+      ['زیست جامع دهم درس ۱۴', ''],
+      ['ریاضی جامع دهم درس ۱۴', ''],
+      ['تاریخ دهم درس ۱۴', ''],
+      ['عربی دهم درس ۴', ''],
+      ['علوم و فنون دهم درس ۴', ''],
+      ['فنون یازدهم درس ۴', ''],
+      ['ادبیات اختصاصی دهم درس ۴', ''],
+      ['ادبیات تخصصی یازدهم درس ۴', ''],
+      ['ادبیات عربی دهم درس ۴', ''],
+      ['تاریخ ادبیات دهم درس ۴', ''],
+      ['نگارش دهم درس ۴', ''],
+      ['نگارش فارسی دهم درس ۴', ''],
+      ['فارسی و نگارش دهم درس ۴', ''],
+      ['دینی دوازدهم درس ۴', ''],
+
+      // Cross-subject & cross-grade isolation
+      ['فارسی دهم درس ۳ + عربی دهم درس ۴', ''],
+      ['جامعه دهم درس ۲\nجامعه یازدهم درس ۱۴', ''],
+      ['فارسی دهم درس ۱۳ و یازدهم درس ۵', ''],
+      ['فارسی یازدهم درس ۱۵ و دوازدهم درس ۱۳', ''],
+      ['فارسی دهم درس ۳', 'عربی دهم درس ۴'],
+      ['جامعه دهم درس ۱', 'تاریخ دهم درس ۱۴'],
+    ];
+
+    for (const [topic, tests] of negatives) {
+      assert.deepEqual(
+        matchKeys(topic, tests),
+        [],
+        `Expected NO warning (false positive!) for topic="${topic}" tests="${tests}"`
+      );
+    }
+
+    // 3. Entire sample state must have zero false positives
+    const sample = app.getSampleState();
+    for (const block of sample.planner.blocks) {
+      for (const cell of Object.values(block)) {
+        assert.deepEqual(matchKeys(cell.topic, cell.tests), [], `Sample cell triggered warning: ${cell.topic} / ${cell.tests}`);
+      }
+    }
+    app.cancelPendingSave();
+  }],
+  ['planner editor marks empty-unit cards red, swaps copy pill for warning pill, and syncs live on edit/clear/undo/paste', (html) => {
+    const ctx = createUndoTestContext(html);
+    const { app, undo, sandbox, makeField, edit, ensureElement, fieldSelectors } = ctx;
+    const state = app.getInitialState();
+    state.planner.blocks[0].sat = { topic: 'فارسی دهم درس ۴', tests: '۱۵ تست آموزشی' };
+    state.planner.blocks[0].sun = { topic: 'فارسی دهم درس ۳', tests: '۱۵ تست آموزشی' };
+    app.setState(state);
+    app.switchTab('planner');
+
+    // 1. Initial editor HTML: warning card is red with warning pill instead of copy pill; normal card keeps copy pill; preview stays clean
+    const editorHtml = ctx.getEditorHtml();
+    const satCardMatch = editorHtml.match(/<div\s+class="[^"]*planner-editor-card[^"]*"[^>]*data-day="sat"[^>]*data-row="0"[\s\S]*?<\/td>/);
+    const sunCardMatch = editorHtml.match(/<div\s+class="[^"]*planner-editor-card[^"]*"[^>]*data-day="sun"[^>]*data-row="0"[\s\S]*?<\/td>/);
+    assert.ok(satCardMatch, 'Expected sat row 0 card markup');
+    assert.ok(sunCardMatch, 'Expected sun row 0 card markup');
+    assert.ok(satCardMatch[0].includes('planner-card-empty-unit-warning'), 'Warning card must include red warning class');
+    assert.ok(satCardMatch[0].includes('data-empty-unit-warning="true"'), 'Warning card must set data-empty-unit-warning="true"');
+    assert.ok(satCardMatch[0].includes('bg-red-100/90') && satCardMatch[0].includes('border-red-500'), 'Warning card must have red box styles');
+    assert.ok(satCardMatch[0].includes('btn-empty-unit-warning') && satCardMatch[0].includes('درس آزاد'), 'Warning card must render red warning pill');
+    assert.ok(!satCardMatch[0].includes('btn-copy-single-part'), 'Warning card must replace copy pill with warning pill');
+    assert.ok(satCardMatch[0].includes('btn-clear-single-part'), 'Warning card must keep delete button pill');
+
+    assert.ok(!sunCardMatch[0].includes('planner-card-empty-unit-warning'), 'Normal card must not have red warning class');
+    assert.ok(sunCardMatch[0].includes('data-empty-unit-warning="false"'), 'Normal card must set data-empty-unit-warning="false"');
+    assert.ok(sunCardMatch[0].includes('btn-copy-single-part'), 'Normal card must render copy button pill');
+    assert.ok(!sunCardMatch[0].includes('btn-empty-unit-warning'), 'Normal card must not render warning pill');
+
+    const previewHtml = ctx.getPreviewHtml();
+    assert.ok(!previewHtml.includes('planner-card-empty-unit-warning'), 'PDF preview must never include editor warning styling');
+    assert.ok(!previewHtml.includes('btn-empty-unit-warning'), 'PDF preview must never include warning pills');
+
+    // 2. Live DOM sync on typing, clearing, undo, and paste
+    const makeCardMock = (dayKey, rowIdx, defaultClasses) => {
+      const card = createFakeElement();
+      const slot = createFakeElement();
+      card.setAttribute('data-day', dayKey);
+      card.setAttribute('data-row', String(rowIdx));
+      card.setAttribute('data-default-classes', defaultClasses);
+      card.setAttribute('data-empty-unit-warning', 'false');
+      card.setAttribute('data-empty-unit-sig', '');
+      card.querySelector = (sel) => (sel === '.planner-card-header-slot' ? slot : null);
+      card.querySelectorAll = () => [];
+      card._slot = slot;
+      return card;
+    };
+
+    const satCard = makeCardMock('sat', 0, 'bg-white/95 border border-blue-200/90');
+    const sunCard = makeCardMock('sun', 0, 'bg-white/95 border border-purple-200/90');
+    satCard.setAttribute('data-empty-unit-warning', 'true');
+    satCard.setAttribute('data-empty-unit-sig', 'farsi:10:4');
+    const satTopic = makeField({ value: 'فارسی دهم درس ۴', highlight: true });
+    const satTests = makeField({ value: '۱۵ تست آموزشی', highlight: true });
+    const sunTopic = makeField({ value: 'فارسی دهم درس ۳', highlight: true });
+    const sunTests = makeField({ value: '۱۵ تست آموزشی', highlight: true });
+    for (const [el, day, field] of [[satTopic, 'sat', 'topic'], [satTests, 'sat', 'tests'], [sunTopic, 'sun', 'topic'], [sunTests, 'sun', 'tests']]) {
+      el.setAttribute('data-day', day);
+      el.setAttribute('data-row', '0');
+      el.setAttribute('data-field', field);
+      fieldSelectors.set(`.planner-input-${field}[data-row="0"][data-day="${day}"]`, el);
+    }
+    fieldSelectors.set('.planner-editor-card[data-day="sat"][data-row="0"]', satCard);
+    fieldSelectors.set('.planner-editor-card[data-day="sun"][data-row="0"]', sunCard);
+
+    sandbox.requestAnimationFrame = noop;
+    sandbox.document.querySelectorAll = (sel) => {
+      if (sel === '.planner-input-topic') return [satTopic, sunTopic];
+      if (sel === '.planner-input-tests') return [satTests, sunTests];
+      if (sel === '.planner-editor-card') return [satCard, sunCard];
+      return [];
+    };
+
+    const tableContainer = ensureElement('planner-editor-table-scroll');
+    const toastContainer = ensureElement('toast-container');
+    const toasts = [];
+    toastContainer.children = toasts;
+    toastContainer.appendChild = (el) => { toasts.push(el); };
+
+    undo.bindPlannerEditorEvents();
+
+    // Typing an empty unit in sun turns it red & swaps pill live
+    edit(sunTopic, 'جامعه شناسی دهم مرور ۱۴');
+    assert.equal(sunCard.getAttribute('data-empty-unit-warning'), 'true');
+    assert.ok(sunCard.className.includes('planner-card-empty-unit-warning'));
+    assert.ok(sunCard._slot.innerHTML.includes('btn-empty-unit-warning'));
+    assert.ok(!sunCard._slot.innerHTML.includes('btn-copy-single-part'));
+
+    // Clicking the warning pill displays an informative toast
+    const fakeWarnBtn = createFakeElement();
+    fakeWarnBtn.setAttribute('data-warning-message', 'هشدار: «جامعه‌شناسی دهم درس ۱۴» درس آزاد (بدون محتوا و اختیاری) است.');
+    fakeWarnBtn.closest = (sel) => (sel === '.btn-empty-unit-warning' ? fakeWarnBtn : null);
+    const clickEv = new Event('click', { bubbles: true, cancelable: true });
+    Object.defineProperty(clickEv, 'target', { value: fakeWarnBtn });
+    tableContainer.dispatchEvent(clickEv);
+    assert.equal(toasts.length, 1, 'Clicking warning pill should show warning toast');
+    assert.ok(toasts[0].className.includes('toast-warning'));
+
+    // Editing sun away from empty unit restores normal card & copy pill live
+    edit(sunTopic, 'جامعه شناسی دهم مرور ۱۳');
+    assert.equal(sunCard.getAttribute('data-empty-unit-warning'), 'false');
+    assert.ok(!sunCard.className.includes('planner-card-empty-unit-warning'));
+    assert.ok(sunCard._slot.innerHTML.includes('btn-copy-single-part'));
+    assert.ok(!sunCard._slot.innerHTML.includes('btn-empty-unit-warning'));
+
+    // Clearing sat removes its warning; Undo restores its warning
+    app.clearSinglePart('sat', 0);
+    assert.equal(satCard.getAttribute('data-empty-unit-warning'), 'false');
+    assert.ok(satCard._slot.innerHTML.includes('btn-copy-single-part'));
+    app.undoPlannerAction();
+    assert.equal(satCard.getAttribute('data-empty-unit-warning'), 'true');
+    assert.ok(satCard.className.includes('planner-card-empty-unit-warning'));
+    assert.ok(satCard._slot.innerHTML.includes('btn-empty-unit-warning'));
+
+    // Pasting warning cell sat onto sun marks sun red & swaps its pill; pasting valid cell over sat clears sat
+    app.copySinglePart('sat', 0);
+    app.pasteClipboardAt('sun', 0);
+    assert.equal(sunCard.getAttribute('data-empty-unit-warning'), 'true');
+    assert.ok(sunCard.className.includes('planner-card-empty-unit-warning'));
+    assert.ok(sunCard._slot.innerHTML.includes('btn-empty-unit-warning'));
+    edit(sunTopic, 'فارسی دهم درس ۵');
+    app.copySinglePart('sun', 0);
+    app.pasteClipboardAt('sat', 0);
+    assert.equal(satCard.getAttribute('data-empty-unit-warning'), 'false');
+    assert.ok(!satCard.className.includes('planner-card-empty-unit-warning'));
+    assert.ok(satCard._slot.innerHTML.includes('btn-copy-single-part'));
+
+    app.cancelPendingSave();
+  }],
+  ['admin Yalda part auto-merges contiguous spans, preserves hidden study text, and renders pure Persian congratulations', (html) => {
+    const { app, undo, ensureElement, getPreviewHtml, getEditorHtml } = createUndoTestContext(html);
+    const bar = ensureElement('mobile-view-toggle-bar');
+    bar.firstElementChild = createFakeElement();
+    const state = app.getInitialState();
+    state.planner.rowCount = 7;
+    state.planner.hasNightRoutine = true;
+    while (state.planner.blocks.length < 7) {
+      state.planner.blocks.push(JSON.parse(JSON.stringify(state.planner.blocks[0])));
+    }
+    state.planner.blocks[3].sun = { topic: 'فارسی دهم درس ۴', tests: '۲۰ تست' };
+    state.planner.blocks[4].sun = { topic: 'ریاضی فصل ۲', tests: '۱۵ تست' };
+    app.setState(state);
+
+    // Non-admin counselor cannot enter Yalda mode or see admin controls
+    undo.setUserProfile({ id: 'u_counselor', username: 'c1', display_name: 'مشاور', role: 'counselor' });
+    app.switchTab('planner');
+    assert.equal(bar.getAttribute('data-yalda-available'), 'false');
+    assert.equal(app.enterYaldaMode(), false);
+    assert.equal(app.togglePlannerCellYalda('sun', 3, false), false);
+    assert.ok(!getEditorHtml().includes('btn-desktop-yalda-mode'), 'Counselor must not see desktop Yalda chip');
+
+    // Admin sees bottom floating bar trigger on Page 2 Planner (and not on Cover)
+    undo.setUserProfile({ id: 'u_admin', username: 'admin', display_name: 'مدیر', role: 'admin' });
+    app.switchTab('cover');
+    assert.equal(bar.getAttribute('data-yalda-available'), 'false');
+    app.switchTab('planner');
+    assert.equal(bar.getAttribute('data-yalda-available'), 'true');
+    assert.ok(getEditorHtml().includes('btn-desktop-yalda-mode'), 'Admin should see desktop Yalda chip');
+
+    // Enter Yalda mode and mark 4 consecutive parts (3..6, including Night Routine at 6) via Shift+click
+    assert.equal(app.enterYaldaMode(), true);
+    assert.equal(app.isYaldaMode(), true);
+    assert.equal(bar.getAttribute('data-yalda-mode'), 'true');
+    assert.match(undo.renderPlannerClipboardBarHtml(), /btn-yalda-mode-done/);
+    assert.equal(app.togglePlannerCellYalda('sun', 3, false), true);
+    assert.equal(app.togglePlannerCellYalda('sun', 6, true), true);
+    // Also mark a single non-adjacent part on Monday
+    assert.equal(app.togglePlannerCellYalda('mon', 1, false), true);
+
+    const sunSegments = app.getPlannerDaySegments('sun');
+    assert.equal(sunSegments.length, 4, '3 normal cells + 1 merged 4-part Yalda segment');
+    assert.deepEqual({ ...sunSegments[3] }, { type: 'yalda', startRow: 3, endRow: 6, span: 4 });
+
+    // Underlying topic/tests are preserved and empty-unit warning is suppressed on Yalda cell
+    assert.equal(app.getState().planner.blocks[3].sun.topic, 'فارسی دهم درس ۴');
+    assert.equal(app.getState().planner.blocks[3].sun.tests, '۲۰ تست');
+    assert.equal(app.getPlannerCellEmptyUnitWarning(app.getState().planner.blocks[3].sun), null);
+    assert.ok(getEditorHtml().includes('متن قبلی محفوظ است'));
+
+    // Preview HTML merges the 4 parts with colspan="4", renders pure congratulations (no mention of rest)
+    const previewHtml = getPreviewHtml();
+    assert.match(previewHtml, /colspan="4"[^>]*data-yalda-span="4"/);
+    assert.match(previewHtml, /colspan="1"[^>]*data-yalda-span="1"/);
+    assert.ok(previewHtml.includes('شب یلدا مبارک'));
+    assert.ok(previewHtml.includes('با آرزوی شبی گرم، شاد و پر از لحظات قشنگ در کنار خانواده'));
+    assert.ok(!previewHtml.includes('استراحت'), 'Yalda banner must not mention rest');
+
+    // Customizing Yalda message & presets updates preview and normalizes cleanly
+    const poetic = app.YALDA_MESSAGE_PRESETS.find(p => p.id === 'poetic');
+    assert.equal(app.setPlannerYaldaMessage({ title: poetic.title, subtitle: poetic.subtitle }), true);
+    assert.ok(getPreviewHtml().includes(poetic.title));
+    assert.ok(getPreviewHtml().includes(poetic.subtitle));
+    const roundtripped = app.normalizeState(JSON.parse(JSON.stringify(app.getState())));
+    assert.equal(roundtripped.planner.blocks[3].sun.yalda, true);
+    assert.equal(roundtripped.planner.blocks[6].sun.yalda, true);
+    assert.equal(roundtripped.planner.yaldaTitle, poetic.title);
+    assert.equal(roundtripped.planner.yaldaSubtitle, poetic.subtitle);
+
+    // Shifting startDay keeps Yalda aligned with the row data
+    undo.setPlannerStartDay(app.getState(), 'sun');
+    assert.equal(app.getState().planner.blocks[3].mon.yalda, true);
+
+    app.exitYaldaMode();
+    assert.equal(app.isYaldaMode(), false);
+    assert.equal(bar.getAttribute('data-yalda-mode'), 'false');
+    app.cancelPendingSave();
+  }],
+  ['Yalda copy/paste, counselor removal, and clear/undo respect permissions and restore state', (html) => {
+    const { app, undo, button, ensureElement, getPreviewHtml } = createUndoTestContext(html);
+    const bar = ensureElement('mobile-view-toggle-bar');
+    bar.firstElementChild = createFakeElement();
+    const controls = ensureElement('mobile-copy-controls');
+    const counter = ensureElement('mobile-copy-selected-count');
+    controls.querySelector = selector => selector === '#mobile-copy-selected-count' ? counter : null;
+
+    const state = app.getInitialState();
+    state.planner.blocks[0].sat = { topic: 'زیست فصل ۱', tests: '۳۰ تست' };
+    state.planner.blocks[1].sat = { topic: 'شیمی فصل ۲', tests: '۲۵ تست' };
+    app.setState(state);
+
+    // Admin marks two parts as Yalda and copies one to another day
+    undo.setUserProfile({ id: 'u_admin', username: 'admin', display_name: 'مدیر', role: 'admin' });
+    app.switchTab('planner');
+    app.enterYaldaMode();
+    app.togglePlannerCellYalda('sat', 0, false);
+    app.togglePlannerCellYalda('sat', 1, false);
+    app.exitYaldaMode();
+
+    app.copySinglePart('sat', 0);
+    app.pasteClipboardAt('tue', 0);
+    assert.equal(app.getState().planner.blocks[0].tue.yalda, true, 'Admin copy/paste preserves Yalda');
+    app.undoPlannerAction();
+    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[0].tue), false, 'Undo reverses pasted Yalda');
+
+    // Switch to regular counselor: preview still renders Yalda, cannot duplicate via copy, CAN remove & clear
+    undo.setUserProfile({ id: 'u_counselor', username: 'c1', display_name: 'مشاور', role: 'counselor' });
+    app.patchPreviewPage('planner');
+    assert.match(getPreviewHtml(), /colspan="2"[^>]*data-yalda-span="2"/);
+
+    app.copySinglePart('sat', 0);
+    app.pasteClipboardAt('wed', 0);
+    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[0].wed), false, 'Counselor copy/paste must not duplicate Yalda');
+
+    // Counselor removes Yalda on sat:0 -> restores preserved topic/tests underneath, Undo restores Yalda
+    assert.equal(app.removeYaldaSinglePart('sat', 0), true);
+    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[0].sat), false);
+    assert.equal(app.getState().planner.blocks[0].sat.topic, 'زیست فصل ۱');
+    assert.equal(app.getState().planner.blocks[0].sat.tests, '۳۰ تست');
+    assert.equal(button.disabled, false);
+    button.dispatchEvent(new Event('click'));
+    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[0].sat), true, 'Mobile Undo restores removed Yalda');
+
+    // Clear Day clears Yalda cells too, and Undo restores them cleanly
+    app.clearDay('sat');
+    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[0].sat), false);
+    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[1].sat), false);
+    app.undoPlannerAction();
+    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[0].sat), true);
+    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[1].sat), true);
+    assert.equal(app.getState().planner.blocks[1].sat.topic, 'شیمی فصل ۲');
+
+    app.cancelPendingSave();
   }],
 ];
 

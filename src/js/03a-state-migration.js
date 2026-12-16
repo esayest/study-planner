@@ -245,10 +245,14 @@
         } else if (val && typeof val === 'object') {
           const topic = val.topic ?? val.lesson ?? val.subject ?? val.title ?? val.name ?? val.dars ?? val.mabhas ?? '';
           const tests = val.tests ?? val.count ?? val.test ?? val.testCount ?? val.test_count ?? val.tedad ?? '';
-          row[day] = {
+          const cellObj = {
             topic: truncateWithWarning(topic ?? '', FIELD_MAX_LENGTHS.planner.topic, FIELD_LENGTH_LABELS.topic, truncations),
             tests: truncateWithWarning(tests ?? '', FIELD_MAX_LENGTHS.planner.tests, FIELD_LENGTH_LABELS.tests, truncations),
           };
+          if (val.yalda === true) {
+            cellObj.yalda = true;
+          }
+          row[day] = cellObj;
         } else {
           row[day] = { topic: '', tests: '' };
         }
@@ -291,6 +295,22 @@
       hiddenDays,
       blocks: cleanBlocks,
     };
+    if (typeof p.yaldaTitle === 'string') {
+      plannerObj.yaldaTitle = truncateWithWarning(
+        p.yaldaTitle,
+        FIELD_MAX_LENGTHS.planner.yaldaTitle,
+        FIELD_LENGTH_LABELS.yaldaTitle,
+        truncations
+      );
+    }
+    if (typeof p.yaldaSubtitle === 'string') {
+      plannerObj.yaldaSubtitle = truncateWithWarning(
+        p.yaldaSubtitle,
+        FIELD_MAX_LENGTHS.planner.yaldaSubtitle,
+        FIELD_LENGTH_LABELS.yaldaSubtitle,
+        truncations
+      );
+    }
     ensureAtLeastOneVisibleDay(plannerObj);
     return plannerObj;
   }
@@ -343,10 +363,22 @@
     const showVideoClasses = r.showVideoClasses !== undefined
       ? Boolean(r.showVideoClasses)
       : Boolean(defaults.report.showVideoClasses);
+    const showGrade10 = r.showGrade10 !== undefined
+      ? Boolean(r.showGrade10)
+      : Boolean(defaults.report.showGrade10);
+    const showGrade11 = r.showGrade11 !== undefined
+      ? Boolean(r.showGrade11)
+      : Boolean(defaults.report.showGrade11);
+    const showGrade12 = r.showGrade12 !== undefined
+      ? Boolean(r.showGrade12)
+      : Boolean(defaults.report.showGrade12);
 
     return {
       showFarhangian,
       showVideoClasses,
+      showGrade10,
+      showGrade11,
+      showGrade12,
       videoClasses: Array.isArray(r.videoClasses) ? r.videoClasses : defaults.report.videoClasses,
       books,
       humanitiesProgress: isPlainObject(r.humanitiesProgress) ? r.humanitiesProgress : defaults.report.humanitiesProgress,
@@ -422,7 +454,7 @@
     return data;
   }
 
-  const CURRENT_SCHEMA_VERSION = 7;
+  const CURRENT_SCHEMA_VERSION = 8;
 
   function clonePlainData(value) {
     if (typeof structuredClone === 'function') {
@@ -613,6 +645,16 @@
       }
       return next;
     },
+    // ارتقای داده‌های نسخه ۷ به نسخه ۸: افزودن قابلیت نمایش یا حذف پایه‌های دهم، یازدهم و دوازدهم در گزارش وضعیت
+    7: (data) => {
+      const next = isPlainObject(data) ? data : {};
+      next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 8 } : { schemaVersion: 8 };
+      next.report = isPlainObject(next.report) ? next.report : {};
+      if (next.report.showGrade10 === undefined) next.report.showGrade10 = true;
+      if (next.report.showGrade11 === undefined) next.report.showGrade11 = true;
+      if (next.report.showGrade12 === undefined) next.report.showGrade12 = true;
+      return next;
+    },
   };
 
   function migrateState(raw) {
@@ -697,6 +739,9 @@
       report: {
         showFarhangian: false,
         showVideoClasses: false,
+        showGrade10: true,
+        showGrade11: true,
+        showGrade12: true,
         videoClasses: [],
         humanitiesProgress: getInitialHumanitiesProgress(),
         maarefProgress: getInitialMaarefProgress(),

@@ -318,6 +318,7 @@
       getInitialProgress: getInitialTajrobiProgress,
       matchField: isTajrobiField,
       allowFarhangian: true,
+      allowGradeToggles: true,
       defaultActiveGrade: 'grade10',
       tableClass: 'tajrobi-editor-table',
       inputClass: 'tajrobi-progress-input',
@@ -329,8 +330,8 @@
       separateGradeBoxes: false,
       gradeKeys: ['grade10', 'grade11', 'grade12'],
       grades: {
-        grade10: { title: 'پایه دهم', badgeColor: 'bg-amber-400', styleSlot: 'g10', previewColWidth: 'w-[11.25%]' },
-        grade11: { title: 'پایه یازدهم', badgeColor: 'bg-purple-400', styleSlot: 'g11', previewColWidth: 'w-[10%]' },
+        grade10: { title: 'پایه دهم', badgeColor: 'bg-sky-400', styleSlot: 'g10', previewColWidth: 'w-[11.25%]' },
+        grade11: { title: 'پایه یازدهم', badgeColor: 'bg-sky-400', styleSlot: 'g11', previewColWidth: 'w-[10%]' },
         grade12: { title: 'پایه دوازدهم', badgeColor: 'bg-sky-400', styleSlot: 'g12', previewColWidth: 'w-[9%]' },
         farhangian: { title: 'کنکور فرهنگیان', badgeColor: 'bg-emerald-400' },
       },
@@ -343,6 +344,7 @@
       getInitialProgress: getInitialRiyaziProgress,
       matchField: isRiyaziField,
       allowFarhangian: true,
+      allowGradeToggles: true,
       defaultActiveGrade: 'grade10',
       tableClass: 'riyazi-editor-table',
       inputClass: 'riyazi-progress-input',
@@ -354,8 +356,8 @@
       separateGradeBoxes: false,
       gradeKeys: ['grade10', 'grade11', 'grade12'],
       grades: {
-        grade10: { title: 'پایه دهم', badgeColor: 'bg-amber-400', styleSlot: 'g10', previewColWidth: 'w-[11.25%]' },
-        grade11: { title: 'پایه یازدهم', badgeColor: 'bg-purple-400', styleSlot: 'g11', previewColWidth: 'w-[9%]' },
+        grade10: { title: 'پایه دهم', badgeColor: 'bg-sky-400', styleSlot: 'g10', previewColWidth: 'w-[11.25%]' },
+        grade11: { title: 'پایه یازدهم', badgeColor: 'bg-sky-400', styleSlot: 'g11', previewColWidth: 'w-[9%]' },
         grade12: { title: 'پایه دوازدهم', badgeColor: 'bg-sky-400', styleSlot: 'g12', previewColWidth: 'w-[8.18%]' },
         farhangian: { title: 'کنکور فرهنگیان', badgeColor: 'bg-emerald-400' },
       },
@@ -368,6 +370,7 @@
       getInitialProgress: getInitialTizhooshanProgress,
       matchField: isTizhooshanField,
       allowFarhangian: false,
+      allowGradeToggles: false,
       defaultActiveGrade: 'tahsili',
       tableClass: 'tizhooshan-editor-table',
       inputClass: 'tizhooshan-progress-input',
@@ -392,6 +395,7 @@
       getInitialProgress: getInitialHumanitiesProgress,
       matchField: isHumanitiesField,
       allowFarhangian: true,
+      allowGradeToggles: true,
       defaultActiveGrade: 'grade10',
       tableClass: 'humanities-editor-table',
       inputClass: 'humanities-progress-input',
@@ -403,8 +407,8 @@
       separateGradeBoxes: false,
       gradeKeys: ['grade10', 'grade11', 'grade12'],
       grades: {
-        grade10: { title: 'پایه دهم', badgeColor: 'bg-amber-400', styleSlot: 'g10', previewColWidth: 'w-[8.18%]' },
-        grade11: { title: 'پایه یازدهم', badgeColor: 'bg-purple-400', styleSlot: 'g11', previewColWidth: 'w-[8.18%]' },
+        grade10: { title: 'پایه دهم', badgeColor: 'bg-sky-400', styleSlot: 'g10', previewColWidth: 'w-[8.18%]' },
+        grade11: { title: 'پایه یازدهم', badgeColor: 'bg-sky-400', styleSlot: 'g11', previewColWidth: 'w-[8.18%]' },
         grade12: { title: 'پایه دوازدهم', badgeColor: 'bg-sky-400', styleSlot: 'g12', previewColWidth: 'w-[8.18%]' },
         farhangian: { title: 'کنکور فرهنگیان', badgeColor: 'bg-emerald-400' },
       },
@@ -417,6 +421,7 @@
       getInitialProgress: getInitialMaarefProgress,
       matchField: isMaarefField,
       allowFarhangian: true,
+      allowGradeToggles: true,
       defaultActiveGrade: 'grade10',
       tableClass: 'maaref-editor-table',
       inputClass: 'maaref-progress-input',
@@ -434,8 +439,8 @@
       previewCellValTextClass: 'text-[10.5px]',
       gradeKeys: ['grade10', 'grade11', 'grade12'],
       grades: {
-        grade10: { title: 'پایه دهم', badgeColor: 'bg-amber-400', styleSlot: 'g10', previewColWidth: 'w-[6.5%]' },
-        grade11: { title: 'پایه یازدهم', badgeColor: 'bg-purple-400', styleSlot: 'g11', previewColWidth: 'w-[6.5%]' },
+        grade10: { title: 'پایه دهم', badgeColor: 'bg-sky-400', styleSlot: 'g10', previewColWidth: 'w-[6.5%]' },
+        grade11: { title: 'پایه یازدهم', badgeColor: 'bg-sky-400', styleSlot: 'g11', previewColWidth: 'w-[6.5%]' },
         grade12: { title: 'پایه دوازدهم', badgeColor: 'bg-sky-400', styleSlot: 'g12', previewColWidth: 'w-[6.5%]' },
         farhangian: { title: 'کنکور فرهنگیان', badgeColor: 'bg-emerald-400' },
       },
@@ -472,6 +477,27 @@
   function getActiveStreamConfig(state) {
     const key = getActiveStreamKey(state);
     return key ? REPORT_STREAM_CONFIGS[key] : null;
+  }
+
+  const REPORT_GRADE_VISIBILITY_PROPS = Object.freeze({
+    grade10: 'showGrade10',
+    grade11: 'showGrade11',
+    grade12: 'showGrade12',
+  });
+
+  function isReportGradeEnabled(state, gradeKey) {
+    const prop = REPORT_GRADE_VISIBILITY_PROPS[gradeKey];
+    if (!prop) return true;
+    if (isTizhooshanField(state)) return true;
+    return !(state && state.report && state.report[prop] === false);
+  }
+
+  function getEnabledStreamGradeKeys(streamKey, state) {
+    const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
+    if (!streamCfg) return [];
+    const allKeys = Array.isArray(streamCfg.gradeKeys) ? streamCfg.gradeKeys : [];
+    if (!streamCfg.allowGradeToggles) return allKeys.slice();
+    return allKeys.filter((gradeKey) => isReportGradeEnabled(state, gradeKey));
   }
 
   function getOrderedDays(startDayKey = 'sat', dayCount = 7) {

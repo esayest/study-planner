@@ -52,19 +52,46 @@
     `;
   }
 
+  function getStreamReportSectionKeys(streamKey, state) {
+    const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
+    if (!streamCfg) return [];
+    const keys = getEnabledStreamGradeKeys(streamKey, state);
+    if (streamCfg.allowFarhangian && isFarhangianEnabled(state) && streamCfg.grades.farhangian) {
+      keys.push('farhangian');
+    }
+    if (isVideoClassesEnabled(state)) {
+      keys.push('classes');
+    }
+    return keys;
+  }
+
+  function resolveStreamActiveGrade(streamKey, state) {
+    const sectionKeys = getStreamReportSectionKeys(streamKey, state);
+    if (sectionKeys.length === 0) {
+      streamEditorActiveGrades[streamKey] = null;
+      return null;
+    }
+    const validTabs = sectionKeys.length >= 2 ? [...sectionKeys, 'all'] : sectionKeys;
+    const current = streamEditorActiveGrades[streamKey];
+    if (current && validTabs.includes(current)) {
+      return current;
+    }
+    const fallback = sectionKeys[0];
+    streamEditorActiveGrades[streamKey] = fallback;
+    return fallback;
+  }
+
   function renderStreamReportEditorHtml(streamKey) {
     const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
     if (!streamCfg) return '';
     const allowFarhangian = Boolean(streamCfg.allowFarhangian);
+    const allowGradeToggles = Boolean(streamCfg.allowGradeToggles);
     const showFarhangian = allowFarhangian ? isFarhangianEnabled(appState) : false;
-    if (!showFarhangian && streamEditorActiveGrades[streamKey] === 'farhangian') {
-      streamEditorActiveGrades[streamKey] = streamCfg.defaultActiveGrade;
-    }
-    if (!isVideoClassesEnabled(appState) && streamEditorActiveGrades[streamKey] === 'classes') {
-      streamEditorActiveGrades[streamKey] = streamCfg.defaultActiveGrade;
-    }
-    const activeGrade = streamEditorActiveGrades[streamKey];
-    const gradeSections = streamCfg.gradeKeys.map((gKey) => ({
+    const showVideoClasses = isVideoClassesEnabled(appState);
+    const enabledGradeKeys = getEnabledStreamGradeKeys(streamKey, appState);
+    const activeGrade = resolveStreamActiveGrade(streamKey, appState);
+
+    const gradeSections = enabledGradeKeys.map((gKey) => ({
       key: gKey,
       title: streamCfg.grades[gKey].title,
       badge: streamCfg.grades[gKey].badgeColor,
@@ -77,26 +104,48 @@
       });
     }
 
+    const totalSelectableSections = gradeSections.length + (showVideoClasses ? 1 : 0);
     let tablesHtml = '';
-    if (activeGrade === 'all') {
+    if (totalSelectableSections === 0) {
       tablesHtml = `
-        <div class="space-y-2.5 sm:space-y-3.5">
-          ${gradeSections.map(g => renderStreamGradeEditorTable(streamKey, g.key, g.title, g.badge)).join('')}
+        <div class="border border-dashed border-slate-300 rounded-xl bg-slate-50/70 px-4 py-7 text-center space-y-1.5">
+          <p class="text-xs font-bold text-slate-700">هیچ پایه یا جدولی برای نمایش در کارنامه فعال نیست.</p>
+          <p class="text-[11px] font-medium text-slate-500">از گزینه‌های بالا پایه‌ها یا جداول مورد نظر را فعال کنید.</p>
         </div>
       `;
-    } else if (activeGrade !== 'classes') {
+    } else if (activeGrade === 'all') {
+      if (gradeSections.length > 0) {
+        tablesHtml = `
+          <div class="space-y-2.5 sm:space-y-3.5">
+            ${gradeSections.map(g => renderStreamGradeEditorTable(streamKey, g.key, g.title, g.badge)).join('')}
+          </div>
+        `;
+      }
+    } else if (activeGrade && activeGrade !== 'classes') {
       const selected = gradeSections.find(g => g.key === activeGrade) || gradeSections[0];
-      tablesHtml = renderStreamGradeEditorTable(streamKey, selected.key, selected.title, selected.badge);
+      if (selected) {
+        tablesHtml = renderStreamGradeEditorTable(streamKey, selected.key, selected.title, selected.badge);
+      }
     }
+
+    const gradeToggles = allowGradeToggles
+      ? streamCfg.gradeKeys.map((gKey) => ({
+          key: gKey,
+          title: streamCfg.grades[gKey].title,
+          enabled: isReportGradeEnabled(appState, gKey),
+        }))
+      : [];
 
     return renderStreamReportSetupHtml({
       tabClass: streamCfg.tabClass,
       activeGrade,
       showFarhangian,
       allowFarhangian,
-      includeAllTab: true,
-      showVideoClasses: isVideoClassesEnabled(appState),
-      grades: streamCfg.gradeKeys.map((gKey) => ({
+      allowGradeToggles,
+      gradeToggles,
+      includeAllTab: totalSelectableSections >= 2,
+      showVideoClasses,
+      grades: enabledGradeKeys.map((gKey) => ({
         key: gKey,
         label: `${streamCfg.grades[gKey].title} (${toPersianDigits((streamCfg.subjectsMap[gKey] || []).length)} درس)`,
       })),
@@ -156,7 +205,7 @@
 
   function renderReportFarhangianToggleHtml(showFarhangian) {
     return `
-      <label for="report-farhangian-toggle" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border ${showFarhangian ? 'border-emerald-300/90 bg-emerald-50/70 text-emerald-950' : 'border-slate-200 bg-white text-slate-600'} hover:bg-emerald-50/60 transition cursor-pointer select-none shrink-0" title="نمایش جدول کنکور فرهنگیان در کارنامه">
+      <label for="report-farhangian-toggle" class="report-toggle-chip inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1 min-h-[30px] rounded-lg border ${showFarhangian ? 'border-emerald-300/90 bg-emerald-50/70 text-emerald-950' : 'border-slate-200 bg-white text-slate-600'} hover:bg-emerald-50/60 transition cursor-pointer select-none min-w-0" title="نمایش جدول کنکور فرهنگیان در کارنامه">
         <input
           type="checkbox"
           id="report-farhangian-toggle"
@@ -170,7 +219,7 @@
 
   function renderReportVideoClassesToggleHtml(showVideoClasses) {
     return `
-      <label for="report-video-classes-toggle" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border ${showVideoClasses ? 'border-indigo-300/90 bg-indigo-50/70 text-indigo-950' : 'border-slate-200 bg-white text-slate-600'} hover:bg-indigo-50/60 transition cursor-pointer select-none shrink-0" title="نمایش جدول پیشروی کلاس‌ها و منابع در کارنامه">
+      <label for="report-video-classes-toggle" class="report-toggle-chip inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1 min-h-[30px] rounded-lg border ${showVideoClasses ? 'border-indigo-300/90 bg-indigo-50/70 text-indigo-950' : 'border-slate-200 bg-white text-slate-600'} hover:bg-indigo-50/60 transition cursor-pointer select-none min-w-0" title="نمایش جدول پیشروی کلاس‌ها و منابع در کارنامه">
         <input
           type="checkbox"
           id="report-video-classes-toggle"
@@ -178,6 +227,29 @@
           class="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 transition cursor-pointer accent-indigo-600 shrink-0"
         />
         <span class="text-[11px] font-bold leading-none whitespace-nowrap">جدول پیشروی کلاس‌ها</span>
+      </label>
+    `;
+  }
+
+  const REPORT_GRADE_TOGGLE_IDS = Object.freeze({
+    grade10: 'report-grade10-toggle',
+    grade11: 'report-grade11-toggle',
+    grade12: 'report-grade12-toggle',
+  });
+
+  function renderReportGradeToggleHtml(gradeKey, title, isEnabled) {
+    const id = REPORT_GRADE_TOGGLE_IDS[gradeKey];
+    if (!id) return '';
+    return `
+      <label for="${id}" class="report-toggle-chip inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1 min-h-[30px] rounded-lg border ${isEnabled ? 'border-sky-300/90 bg-sky-50/70 text-sky-950' : 'border-slate-200 bg-white text-slate-600'} hover:bg-sky-50/60 transition cursor-pointer select-none min-w-0" title="نمایش جدول ${sanitizeHtml(title)} در کارنامه">
+        <input
+          type="checkbox"
+          id="${id}"
+          data-grade="${gradeKey}"
+          ${isEnabled ? 'checked' : ''}
+          class="report-grade-toggle w-3.5 h-3.5 rounded text-sky-600 focus:ring-sky-500 accent-sky-600 border-slate-300 transition cursor-pointer shrink-0"
+        />
+        <span class="text-[11px] font-bold leading-none whitespace-nowrap">${sanitizeHtml(title)}</span>
       </label>
     `;
   }
@@ -273,7 +345,7 @@
     `;
   }
 
-  function renderStreamReportSetupHtml({ tabClass, activeGrade, showFarhangian, allowFarhangian = true, includeAllTab = true, showVideoClasses, grades, tablesHtml }) {
+  function renderStreamReportSetupHtml({ tabClass, activeGrade, showFarhangian, allowFarhangian = true, allowGradeToggles = false, gradeToggles = [], includeAllTab = true, showVideoClasses, grades, tablesHtml }) {
     const shortLabels = {
       tahsili: 'استعداد تحصیلی',
       tahlili: 'استعداد تحلیلی',
@@ -333,20 +405,37 @@
     }).join('');
 
     const showVideoClassesEditor = videoClassesEnabled && (activeGrade === 'classes' || activeGrade === 'all');
+    const hasGradeToggles = allowGradeToggles && Array.isArray(gradeToggles) && gradeToggles.length > 0;
+    const togglesMetaHtml = hasGradeToggles
+      ? `
+          <div class="report-setup-meta w-full flex flex-col gap-1.5">
+            <div class="report-grade-toggles-group grid grid-cols-3 gap-1.5 w-full" role="group" aria-label="نمایش یا حذف پایه‌ها در کارنامه">
+              ${gradeToggles.map(g => renderReportGradeToggleHtml(g.key, g.title, g.enabled)).join('')}
+            </div>
+            <span class="report-toggles-divider hidden w-px h-4 bg-slate-300/80 mx-0.5 shrink-0" aria-hidden="true"></span>
+            <div class="report-extra-toggles-group grid ${allowFarhangian ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5 w-full" role="group" aria-label="جداول تکمیلی کارنامه">
+              ${allowFarhangian ? renderReportFarhangianToggleHtml(showFarhangian) : ''}
+              ${renderReportVideoClassesToggleHtml(videoClassesEnabled)}
+            </div>
+          </div>
+      `
+      : `
+          <div class="report-setup-meta flex items-center gap-1.5 px-0.5 flex-wrap">
+            ${allowFarhangian ? renderReportFarhangianToggleHtml(showFarhangian) : ''}
+            ${renderReportVideoClassesToggleHtml(videoClassesEnabled)}
+          </div>
+      `;
 
     return `
       <div class="space-y-2 sm:space-y-3">
         <!-- نوار فشرده انتخاب پایه و تنظیمات کارنامه (بهینه‌شده برای موبایل و دسکتاپ) -->
         <div class="report-setup-bar bg-slate-50/90 p-1.5 sm:p-2 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col gap-1.5">
+          ${items.length > 0 ? `
           <div class="report-grade-tabs w-full flex items-center gap-1 bg-slate-200/65 p-1 rounded-lg overflow-x-auto no-scrollbar" role="group" aria-label="انتخاب پایه یا نمای جدول">
             ${buttonsHtml}
           </div>
-          <div class="report-setup-meta flex items-center justify-between gap-2 px-0.5 flex-wrap">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              ${allowFarhangian ? renderReportFarhangianToggleHtml(showFarhangian) : ''}
-              ${renderReportVideoClassesToggleHtml(videoClassesEnabled)}
-            </div>
-          </div>
+          ` : ''}
+          ${togglesMetaHtml}
         </div>
 
         <!-- جدول ویرایش پایه انتخابی -->
@@ -424,13 +513,9 @@
         const enabled = Boolean(e.target.checked);
         if (!appState.report) appState.report = {};
         appState.report.showFarhangian = enabled;
-        if (!enabled) {
-          REPORT_STREAM_ORDER.forEach((key) => {
-            if (streamEditorActiveGrades[key] === 'farhangian') {
-              streamEditorActiveGrades[key] = REPORT_STREAM_CONFIGS[key].defaultActiveGrade;
-            }
-          });
-        }
+        REPORT_STREAM_ORDER.forEach((key) => {
+          resolveStreamActiveGrade(key, appState);
+        });
         resetReportBudgets();
         renderEditorPanel();
         patchPreviewPage('report');
@@ -450,19 +535,34 @@
         if (enabled && appState.report.videoClasses.length === 0) {
           appState.report.videoClasses.push(createEmptyVideoClass());
         }
-        if (!enabled) {
-          REPORT_STREAM_ORDER.forEach((key) => {
-            if (streamEditorActiveGrades[key] === 'classes') {
-              streamEditorActiveGrades[key] = REPORT_STREAM_CONFIGS[key].defaultActiveGrade;
-            }
-          });
-        }
+        REPORT_STREAM_ORDER.forEach((key) => {
+          resolveStreamActiveGrade(key, appState);
+        });
         resetReportBudgets();
         renderEditorPanel();
         requestPagePatch('report', { immediate: true });
         debouncedSaveToLocalStorage(appState);
       });
     }
+
+    document.querySelectorAll('.report-grade-toggle').forEach((toggle) => {
+      toggle.addEventListener('change', (e) => {
+        const target = e.target || toggle;
+        const gradeKey = target.getAttribute('data-grade');
+        const prop = REPORT_GRADE_VISIBILITY_PROPS[gradeKey];
+        if (!prop) return;
+        const enabled = Boolean(target.checked);
+        if (!appState.report) appState.report = {};
+        appState.report[prop] = enabled;
+        REPORT_STREAM_ORDER.forEach((key) => {
+          resolveStreamActiveGrade(key, appState);
+        });
+        resetReportBudgets();
+        renderEditorPanel();
+        requestPagePatch('report', { immediate: true });
+        debouncedSaveToLocalStorage(appState);
+      });
+    });
 
     document.getElementById('btn-add-video-class')?.addEventListener('click', () => {
       resetReportBudgets();
