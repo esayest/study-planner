@@ -1103,7 +1103,7 @@
     const themeName = normalizeThemeName(appState.meta && appState.meta.theme);
     syncHighlightThemeAttribute(themeName);
     container.setAttribute('data-theme', themeName);
-    container.classList.remove('theme-navy', 'theme-pink', 'theme-autumn');
+    container.classList.remove('theme-navy', 'theme-pink', 'theme-autumn', 'theme-winter');
     container.classList.add(`theme-${themeName}`);
 
     container.innerHTML = `

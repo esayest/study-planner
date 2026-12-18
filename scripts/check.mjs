@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -8,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { buildIndexHtmlString, DIST_INDEX_PATH, listOrderedFiles } from './build.mjs';
 import { buildUpdatePlan } from './bump-version.mjs';
+import { createStaticServer, resolveSafeFilePath } from './serve.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -182,12 +184,27 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
       window.cloudSyncTest = {
         setMockClient: client => { supabaseClient = client; },
         setAuthSession: session => { currentAuthSession = session; },
+        setUserProfile: profile => { currentUserProfile = profile; },
+        setStudentsListCache: list => { studentsListCache = Array.isArray(list) ? list : []; },
         setActiveStudentTracking,
         markLocalEditDirty: () => { localEditVersion++; setCloudDirtyFlag(true); },
+        setCloudSyncFailed: val => { cloudSyncFailed = Boolean(val); },
+        setDeferredSyncConflictKey: key => { deferredSyncConflictKey = String(key || ''); },
+        setSyncConflictModalOpen: val => { isSyncConflictModalOpen = Boolean(val); },
         flushPendingSave,
         flushCloudSync,
         flushCloudSyncKeepalive,
+        flushActiveStudentBeforeReset,
+        hasActiveStudentNameChanged,
         hasRemoteTimestampChanged,
+        handleLogout,
+        handleNewPlan,
+        resetWorkspaceOnSignOut,
+        loadWorkspaceForCurrentUser,
+        openStudentById,
+        openStudentsModal,
+        createNewCloudStudent,
+        saveCurrentPlanAsStudent,
         handlePushNavigationTarget,
         consumePendingPushNavigationParams,
         sanitizeMeasuredHeightsCache,
@@ -196,14 +213,17 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
         closeSyncConflictModal,
         getStatus: () => ({
           activeStudentId,
+          activeStudentOriginalName,
           activeStudentUpdatedAt,
           pendingCloudSync,
+          cloudSyncFailed,
           isCloudSyncInFlight,
           isSyncConflictModalOpen,
           deferredSyncConflictKey,
           localEditVersion,
           lastSyncedEditVersion,
           cloudSyncInFlightPromise,
+          cloudSaveTimeout: Boolean(cloudSaveTimeout),
         }),
       };
     `;
@@ -889,6 +909,39 @@ const runtimeTests = [
     assert.equal(app.parseTimeframeEndDate('۱۸ آذر تا', opts), null);
     assert.equal(app.parseTimeframeEndDate('۱۴۰۵/۰۸/۲۰ به', opts), null);
     assert.equal(app.parseTimeframeEndDate('', opts), null);
+
+    // Regression: «ماه» suffix, attached «*ماه», numeric + bare end day, and mixed numeric + named ranges
+    const r1 = app.parseTimeframeEndDate('۱۵ آذر ماه تا ۲۰', opts);
+    assert.equal(r1?.isoDate, '2026-12-11');
+    assert.equal(r1?.startIsoDate, '2026-12-06');
+
+    const r2 = app.parseTimeframeEndDate('۱۵ آبانماه تا ۲۲ آبانماه', opts);
+    assert.equal(r2?.isoDate, '2026-11-13');
+    assert.equal(r2?.startIsoDate, '2026-11-06');
+
+    const r3 = app.parseTimeframeEndDate('۲۸ آبان تا ۴ آذرماه', opts);
+    assert.equal(r3?.isoDate, '2026-11-25');
+    assert.equal(r3?.startIsoDate, '2026-11-19');
+
+    const r4 = app.parseTimeframeEndDate('۱۴۰۵/۰۹/۱۵ تا ۲۲', opts);
+    assert.equal(r4?.isoDate, '2026-12-13');
+    assert.equal(r4?.startIsoDate, '2026-12-06');
+
+    const r5 = app.parseTimeframeEndDate('۱۴۰۵/۰۹/۱۵ تا ۲۲ آذر', opts);
+    assert.equal(r5?.isoDate, '2026-12-13');
+    assert.equal(r5?.startIsoDate, '2026-12-06');
+
+    const r6 = app.parseTimeframeEndDate('۱۴۰۵/۰۸/۲۸ تا ۴ آذر', opts);
+    assert.equal(r6?.isoDate, '2026-11-25');
+    assert.equal(r6?.startIsoDate, '2026-11-19');
+
+    const r7 = app.parseTimeframeEndDate('۲۸ آبان تا ۰۴/۰۹/۱۴۰۵', opts);
+    assert.equal(r7?.isoDate, '2026-11-25');
+    assert.equal(r7?.startIsoDate, '2026-11-19');
+
+    const r8 = app.parseTimeframeEndDate('۱۴۰۴/۱۲/۲۸ تا ۵ فروردین', opts);
+    assert.equal(r8?.isoDate, '2026-03-25');
+    assert.equal(r8?.startIsoDate, '2026-03-19');
   }],
   ['cloud sync serializes flushCloudSync & keepalive without overwriting newer edits or returning arrays', async (html) => {
     const { app, sandbox } = createAppTestContext({ html, exposeCloudSyncForTest: true });
@@ -1383,7 +1436,7 @@ const runtimeTests = [
   ['planner preview test badges keep day background colors without bg-white conflict', (html) => {
     const ctx = createAppTestContext({ html });
     const sample = ctx.app.getSampleState();
-    for (const theme of ['navy', 'pink', 'autumn']) {
+    for (const theme of ['navy', 'pink', 'autumn', 'winter']) {
       const st = structuredClone(sample);
       st.meta.theme = theme;
       ctx.app.setState(st);
@@ -1392,6 +1445,49 @@ const runtimeTests = [
       assert.ok(badges.length > 0, `expected planner test badges for theme ${theme}`);
       for (const cls of badges) {
         assert.ok(!/\bbg-white\b/.test(cls), `planner-test-badge must not include bg-white (${theme}): ${cls}`);
+      }
+    }
+  }],
+  ['winter theme renders seasonal cover folio, doodles, quote, and interior palettes', (html) => {
+    const ctx = createAppTestContext({ html });
+    const st = structuredClone(ctx.app.getSampleState());
+    st.meta.theme = 'winter';
+    st.meta.showCoverDoodles = true;
+    st.meta.showCoverQuote = true;
+    st.meta.coverQuote = 'تلاش پیوسته، زمستان را به بهار می‌رساند.';
+    st.meta.coverQuoteAuthor = 'مشاور';
+    ctx.app.setState(st);
+
+    assert.equal(ctx.app.getState().meta.theme, 'winter');
+    const previewHtml = ctx.getPreviewHtml();
+    assert.ok(previewHtml.includes('page-cover theme-winter'), 'expected winter cover page class');
+    assert.ok(previewHtml.includes('assets/cover-winter-bg.jpg'), 'expected winter cover artwork src');
+    assert.ok(previewHtml.includes('cover-winter-folio'), 'expected winter editorial folio card');
+    assert.ok(previewHtml.includes('cover-doodle-layer-winter'), 'expected winter doodle layer inside folio');
+    assert.ok(previewHtml.includes('cover-quote-winter'), 'expected winter quote box');
+    assert.ok(previewHtml.includes('page-planner') && previewHtml.includes('theme-winter'), 'expected winter planner page');
+    assert.ok(previewHtml.includes('page-student theme-winter'), 'expected winter student dossier page');
+    assert.ok(previewHtml.includes('page-report theme-winter'), 'expected winter report page');
+    assert.ok(previewHtml.includes('bg-[#2b4c6f]'), 'expected winter icy river slate-blue table header');
+
+    const editorPanel = ctx.ensureElement('editor-content-panel');
+    ctx.app.renderAll();
+    assert.ok(String(editorPanel.innerHTML).includes('data-theme="winter"'), 'expected winter theme picker button in cover editor');
+    assert.ok(String(editorPanel.innerHTML).includes('>زمستان<'), 'expected Persian label for winter theme');
+    assert.ok(String(editorPanel.innerHTML).includes('>پاییز<'), 'expected Persian label for autumn theme');
+
+    // Switching away from winter to pink/navy must remove stale theme-winter class on #pdf-pages-wrapper
+    const wrapper = ctx.ensureElement('pdf-pages-wrapper');
+    for (const nextTheme of ['pink', 'navy', 'autumn', 'winter']) {
+      const nextSt = structuredClone(ctx.app.getState());
+      nextSt.meta.theme = nextTheme;
+      ctx.app.setState(nextSt);
+      for (const candidate of ['navy', 'pink', 'autumn', 'winter']) {
+        assert.equal(
+          wrapper.classList.contains(`theme-${candidate}`),
+          candidate === nextTheme,
+          `expected #pdf-pages-wrapper theme-${candidate} to be ${candidate === nextTheme} after switching to ${nextTheme}`
+        );
       }
     }
   }],
@@ -2135,6 +2231,415 @@ const runtimeTests = [
     assert.equal(app.getState().planner.blocks[1].sat.topic, 'شیمی فصل ۲');
 
     app.cancelPendingSave();
+  }],
+  ['Safari < 16.4 compatibility: zero regex lookbehinds in src/js and long highlighted sentence split works', (html) => {
+    const srcJsDir = path.join(ROOT_DIR, 'src', 'js');
+    for (const file of listOrderedFiles(srcJsDir, '.js')) {
+      const content = fs.readFileSync(path.join(srcJsDir, file), 'utf8');
+      assert.equal(
+        /\(\?<[=!]/.test(content),
+        false,
+        `Found ES2018 lookbehind in src/js/${file} (breaks Safari < 16.4)`
+      );
+    }
+    const { app } = createAppTestContext({ html });
+    const longLine = `${'مرور دقیق [[hl]]فصل اول زیست[[/hl]] با تست زمان‌دار. '.repeat(9)}جمع‌بندی نهایی!`;
+    const pages = app.partitionStudentNotes(longLine, 430, 580);
+    assert.ok(Array.isArray(pages) && pages.length >= 1);
+    const joined = pages.flat().join(' ');
+    assert.ok(joined.includes('[[hl]]فصل اول زیست[[/hl]]'));
+    assert.ok(joined.includes('جمع‌بندی نهایی!'));
+    app.cancelPendingSave();
+  }],
+  ['logout falls back to local signOut when network signOut fails or browser is offline', async (html) => {
+    const { app, sandbox } = createAppTestContext({ html, exposeCloudSyncForTest: true });
+    const sync = sandbox.cloudSyncTest;
+    const signOutCalls = [];
+    const wireAutoConfirm = () => {
+      sandbox.document.body.appendChild = (overlay) => {
+        const confirmBtn = createFakeElement('btn-modal-confirm');
+        const origQuery = overlay.querySelector;
+        overlay.querySelector = (sel) => (sel === '#btn-modal-confirm' ? confirmBtn : origQuery(sel));
+        setTimeout(() => confirmBtn.dispatchEvent(new Event('click')), 0);
+      };
+    };
+
+    // Case 1: online global signOut returns an error -> must invoke scope: 'local'
+    wireAutoConfirm();
+    sync.setAuthSession({ access_token: 'tok-1', user: { id: 'u-logout-1' } });
+    sync.setUserProfile({ id: 'u-logout-1', role: 'counselor', display_name: 'مشاور ۱' });
+    sync.setMockClient({
+      auth: {
+        signOut: async (opts) => {
+          signOutCalls.push(opts || null);
+          if (!opts) return { error: new Error('network failed') };
+          return { error: null };
+        },
+      },
+    });
+    sync.handleLogout();
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(signOutCalls.length, 2);
+    assert.equal(signOutCalls[0], null);
+    assert.deepEqual({ ...signOutCalls[1] }, { scope: 'local' });
+
+    // Case 2: offline -> directly calls scope: 'local'
+    signOutCalls.length = 0;
+    sandbox.navigator.onLine = false;
+    sync.setAuthSession({ access_token: 'tok-2', user: { id: 'u-logout-2' } });
+    sync.handleLogout();
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(signOutCalls.length, 1);
+    assert.deepEqual({ ...signOutCalls[0] }, { scope: 'local' });
+    app.cancelPendingSave();
+  }],
+  ['manual save and force-overwrite errors after a prior sync are not swallowed', async (html) => {
+    const { app, sandbox } = createAppTestContext({ html, exposeCloudSyncForTest: true });
+    const sync = sandbox.cloudSyncTest;
+    const studentId = 'stu-manual-err';
+    const state = app.getInitialState();
+    state.student.fullName = 'نرگس راد';
+    app.setState(state);
+    app.cancelPendingSave();
+
+    let shouldFail = false;
+    sync.setMockClient({
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({
+              data: { id: studentId, full_name: 'نرگس راد', updated_at: '2026-12-15T10:00:00.000Z' },
+              error: null,
+            }),
+          }),
+        }),
+        update: (payload) => {
+          const chain = {
+            eq: () => chain,
+            select: () => ({
+              maybeSingle: async () => {
+                if (shouldFail) {
+                  return { data: null, error: { message: 'Bad Request', status: 400 } };
+                }
+                return {
+                  data: {
+                    id: studentId,
+                    counselor_id: 'c-1',
+                    full_name: payload.full_name,
+                    field_of_study: payload.field_of_study,
+                    weeks_passed: payload.weeks_passed,
+                    school_name: payload.school_name,
+                    updated_at: payload.updated_at,
+                  },
+                  error: null,
+                };
+              },
+            }),
+          };
+          return chain;
+        },
+      }),
+    });
+    sync.setAuthSession({ access_token: 'tok', user: { id: 'c-1' } });
+    sync.setActiveStudentTracking(studentId, 'c-1', 'نرگس راد', '2026-12-15T10:00:00.000Z');
+    sync.markLocalEditDirty();
+
+    // First sync succeeds -> lastSyncedEditVersion === localEditVersion
+    const first = await sync.flushCloudSync({ silent: true });
+    assert.equal(first.ok, true);
+    assert.equal(sync.getStatus().lastSyncedEditVersion, sync.getStatus().localEditVersion);
+
+    // Subsequent manual save fails with non-retryable 400 -> must set cloudSyncFailed = true (not swallowed!)
+    shouldFail = true;
+    sync.saveCurrentPlanAsStudent();
+    await new Promise((r) => setTimeout(r, 25));
+    const st = sync.getStatus();
+    assert.equal(st.cloudSyncFailed, true, 'Manual save error must set cloudSyncFailed instead of being swallowed');
+    assert.equal(st.pendingCloudSync, true);
+    app.cancelPendingSave();
+  }],
+  ['startup blank fallback without local draft clears stale activeStudentId instead of binding empty plan', async (html) => {
+    const { app, sandbox, storage } = createAppTestContext({ html, exposeCloudSyncForTest: true });
+    const sync = sandbox.cloudSyncTest;
+    const uid = 'u-startup-offline';
+    storage.set(`forootan_kia_active_student_${uid}`, 'stu-server-real');
+    storage.set(`forootan_kia_active_student_name_${uid}`, 'امیرحسین واقعی');
+    storage.set(`forootan_kia_active_student_updated_at_${uid}`, '2026-12-15T10:00:00.000Z');
+    sandbox.navigator.onLine = false;
+    sync.setAuthSession({ access_token: 'tok', user: { id: uid } });
+    sync.setUserProfile({ id: uid, role: 'counselor', display_name: 'مشاور تست' });
+
+    await sync.loadWorkspaceForCurrentUser();
+    assert.equal(sync.getStatus().activeStudentId, null, 'Offline blank fallback must not stay bound to server student');
+    assert.equal(storage.has(`forootan_kia_active_student_${uid}`), false);
+    app.cancelPendingSave();
+  }],
+  ['keepalive blocks during unresolved conflict or failed sync and does not lock unnamed initial name', async (html) => {
+    const { app, sandbox } = createAppTestContext({ html, exposeCloudSyncForTest: true });
+    const sync = sandbox.cloudSyncTest;
+    const studentId = 'stu-ka-1';
+    const state = app.getInitialState();
+    state.student.fullName = 'عل';
+    app.setState(state);
+    app.cancelPendingSave();
+
+    let fetchCount = 0;
+    sandbox.fetch = async () => {
+      fetchCount += 1;
+      return {
+        ok: true,
+        json: async () => [{ id: studentId, full_name: 'عل', updated_at: '2026-12-15T10:05:00.000Z' }],
+      };
+    };
+
+    sync.setAuthSession({
+      access_token: 'valid-tok',
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      user: { id: 'c-1' },
+    });
+    sync.setActiveStudentTracking(studentId, 'c-1', 'دانش‌آموز بدون نام', '2026-12-15T10:00:00.000Z');
+    sync.markLocalEditDirty();
+
+    // Conflict modal open -> keepalive must NOT dispatch
+    sync.setSyncConflictModalOpen(true);
+    assert.deepEqual({ ...sync.flushCloudSyncKeepalive() }, { sent: false, reason: 'conflict' });
+    sync.setSyncConflictModalOpen(false);
+
+    // Deferred conflict -> keepalive must NOT dispatch
+    sync.setDeferredSyncConflictKey(`${studentId}|2026-12-15T10:01:00.000Z`);
+    assert.deepEqual({ ...sync.flushCloudSyncKeepalive() }, { sent: false, reason: 'conflict' });
+    sync.setDeferredSyncConflictKey('');
+
+    // Permanent sync failure -> keepalive must NOT dispatch
+    sync.setCloudSyncFailed(true);
+    assert.deepEqual({ ...sync.flushCloudSyncKeepalive() }, { sent: false, reason: 'syncFailed' });
+    sync.setCloudSyncFailed(false);
+    assert.equal(fetchCount, 0);
+
+    // Unnamed student keepalive succeeds -> must NOT lock activeStudentOriginalName to partial name 'عل'
+    const kaRes = sync.flushCloudSyncKeepalive();
+    assert.deepEqual({ ...kaRes }, { sent: true, reason: 'dispatched' });
+    await sync.getStatus().cloudSyncInFlightPromise;
+    assert.equal(sync.getStatus().activeStudentOriginalName, 'دانش‌آموز بدون نام');
+    app.getState().student.fullName = 'علی رضایی';
+    assert.equal(sync.hasActiveStudentNameChanged(), false);
+    app.cancelPendingSave();
+  }],
+  ['session sign-out aborts reset flush, New Plan invalidates background openStudentById, and createNewCloudStudent preserves mid-flight edits', async (html) => {
+    const { app, sandbox, ensureElement } = createAppTestContext({ html, exposeCloudSyncForTest: true });
+    const sync = sandbox.cloudSyncTest;
+
+    // 1. Sign-out during flushActiveStudentBeforeReset must return false
+    let releaseSync = null;
+    sync.setMockClient({
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: () => new Promise((resolve) => {
+              releaseSync = () => resolve({ data: { id: 'stu-a', full_name: 'الف', updated_at: '2026-12-15T10:00:00.000Z' }, error: null });
+            }),
+          }),
+        }),
+        update: () => {
+          const chain = {
+            eq: () => chain,
+            select: () => ({ maybeSingle: async () => ({ data: { id: 'stu-a', full_name: 'الف', updated_at: '2026-12-15T10:01:00.000Z' }, error: null }) }),
+          };
+          return chain;
+        },
+      }),
+    });
+    const stA = app.getInitialState();
+    stA.student.fullName = 'الف';
+    app.setState(stA);
+    app.cancelPendingSave();
+    sync.setAuthSession({ access_token: 'tok-a', user: { id: 'u-a' } });
+    sync.setActiveStudentTracking('stu-a', 'u-a', 'الف', '2026-12-15T10:00:00.000Z');
+    sync.markLocalEditDirty();
+    const resetFlushPromise = sync.flushActiveStudentBeforeReset();
+    sync.resetWorkspaceOnSignOut();
+    releaseSync();
+    assert.equal(await resetFlushPromise, false, 'Sign-out mid-flush must abort reset');
+
+    // 2. Background openStudentById must not clobber handleNewPlan
+    let resolveBgOpen = null;
+    sync.setAuthSession({ access_token: 'tok-b', user: { id: 'u-b' } });
+    sync.setUserProfile({ id: 'u-b', role: 'counselor', display_name: 'مشاور ب' });
+    sync.setMockClient({
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            single: () => new Promise((resolve) => {
+              const remotePlan = app.getInitialState();
+              remotePlan.student.fullName = 'پرونده قدیمی';
+              resolveBgOpen = () => resolve({
+                data: { id: 'stu-old', counselor_id: 'u-b', full_name: 'پرونده قدیمی', plan_data: remotePlan, updated_at: '2026-12-15T10:00:00.000Z' },
+                error: null,
+              });
+            }),
+          }),
+        }),
+      }),
+    });
+    const bgOpenPromise = sync.openStudentById('stu-old', { abortOnLocalEdit: true, silent: true });
+    sandbox.document.body.appendChild = (overlay) => {
+      const confirmBtn = createFakeElement('btn-modal-confirm');
+      const origQuery = overlay.querySelector;
+      overlay.querySelector = (sel) => (sel === '#btn-modal-confirm' ? confirmBtn : origQuery(sel));
+      setTimeout(() => confirmBtn.dispatchEvent(new Event('click')), 0);
+    };
+    sync.handleNewPlan();
+    await new Promise((r) => setTimeout(r, 25));
+    resolveBgOpen();
+    assert.equal(await bgOpenPromise, false, 'Stale background openStudentById must abort after New Plan');
+    assert.equal(app.getState().student.fullName, '');
+
+    // 3. createNewCloudStudent({ fromCurrentState: true }) preserves edits typed while insert is in-flight
+    let resolveInsert = null;
+    const planToSave = app.getInitialState();
+    planToSave.student.fullName = 'سارا جدید';
+    planToSave.planner.blocks[0].sat.topic = 'نسخه اول';
+    app.setState(planToSave);
+    app.cancelPendingSave();
+    sync.setStudentsListCache([]);
+    sync.setMockClient({
+      from: () => ({
+        insert: (payload) => ({
+          select: () => ({
+            single: () => new Promise((resolve) => {
+              resolveInsert = () => resolve({
+                data: {
+                  id: 'stu-new-1',
+                  counselor_id: 'u-b',
+                  full_name: payload.full_name,
+                  plan_data: payload.plan_data,
+                  updated_at: '2026-12-15T11:00:00.000Z',
+                },
+                error: null,
+              });
+            }),
+          }),
+        }),
+      }),
+    });
+    const createPromise = sync.createNewCloudStudent({ fromCurrentState: true });
+    await new Promise((r) => setTimeout(r, 0));
+    // User types while insert is in flight
+    app.getState().planner.blocks[0].sat.topic = 'ویرایش حین ذخیره';
+    sync.markLocalEditDirty();
+    resolveInsert();
+    const created = await createPromise;
+    assert.equal(created?.id, 'stu-new-1');
+    assert.equal(app.getState().planner.blocks[0].sat.topic, 'ویرایش حین ذخیره');
+    assert.equal(sync.getStatus().pendingCloudSync, true);
+    app.cancelPendingSave();
+
+    // 4. Duplicate update uses monotonic getNextSyncTimestamp (never earlier than dupStudent.updated_at)
+    let capturedUpdateTimestamp = null;
+    sync.setActiveStudentTracking(null);
+    sync.setStudentsListCache([{ id: 'stu-dup', counselor_id: 'u-b', full_name: 'سارا جدید', updated_at: '2099-01-01T00:00:00.000Z' }]);
+    sync.setMockClient({
+      from: () => ({
+        update: (payload) => {
+          capturedUpdateTimestamp = payload.updated_at;
+          return {
+            eq: () => ({
+              select: () => ({
+                single: async () => ({
+                  data: {
+                    id: 'stu-dup',
+                    counselor_id: 'u-b',
+                    full_name: payload.full_name,
+                    plan_data: payload.plan_data,
+                    updated_at: payload.updated_at,
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        },
+      }),
+    });
+    await sync.createNewCloudStudent({ fromCurrentState: true });
+    assert.ok(Date.parse(capturedUpdateTimestamp) > Date.parse('2099-01-01T00:00:00.000Z'));
+
+    // 5. resetWorkspaceOnSignOut clears admin counselor filter & modal DOM completely
+    const filterEl = ensureElement('students-counselor-filter');
+    filterEl.classList.remove('hidden');
+    filterEl.innerHTML = '<option value="c2">مشاور مخفی</option>';
+    filterEl.value = 'c2';
+    const searchEl = ensureElement('students-search-input');
+    searchEl.value = 'جستجو';
+    const listEl = ensureElement('students-modal-list');
+    listEl.innerHTML = '<div>leak</div>';
+    const adminListEl = ensureElement('admin-counselors-list');
+    adminListEl.innerHTML = '<div>admin-leak</div>';
+    const newPassEl = ensureElement('new-counselor-password');
+    newPassEl.type = 'text';
+    newPassEl.value = 'secret123';
+
+    sync.resetWorkspaceOnSignOut();
+    assert.equal(filterEl.classList.contains('hidden'), true);
+    assert.equal(filterEl.value, '');
+    assert.equal(filterEl.innerHTML.includes('مشاور مخفی'), false);
+    assert.equal(searchEl.value, '');
+    assert.equal(listEl.innerHTML, '');
+    assert.equal(adminListEl.innerHTML, '');
+    assert.equal(newPassEl.value, '');
+    assert.equal(newPassEl.type, 'password');
+
+    // Offline counselor opening Students modal also enforces hidden/empty counselor filter
+    filterEl.classList.remove('hidden');
+    filterEl.value = 'c2';
+    ensureElement('students-manager-modal');
+    sandbox.navigator.onLine = false;
+    sync.setUserProfile({ id: 'u-c', role: 'counselor', display_name: 'مشاور' });
+    sync.openStudentsModal();
+    assert.equal(filterEl.classList.contains('hidden'), true);
+    assert.equal(filterEl.value, '');
+    app.cancelPendingSave();
+  }],
+  ['desktop tab CSS allows shrinking beside fullscreen button and serve.mjs blocks backslash open redirects', async () => {
+    const mobileCss = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', '03-editor-mobile.css'), 'utf8');
+    assert.equal(
+      /^\.editor-tab-btn\s*\{\s*flex-shrink:\s*0\s*!important;\s*\}/m.test(mobileCss),
+      false,
+      'Global .editor-tab-btn { flex-shrink: 0 !important; } must not clip #btn-editor-fullscreen on desktop'
+    );
+    assert.ok(mobileCss.includes('body:not(.pc-editor-fullscreen) #editor-nav-tabs .editor-tab-btn'));
+
+    // serve.mjs rejects backslash and encoded-backslash paths
+    assert.deepEqual(resolveSafeFilePath('/\\assets', path.join(ROOT_DIR, 'dist')), { errorStatus: 400, filePath: null });
+    assert.deepEqual(resolveSafeFilePath('/%5Cassets', path.join(ROOT_DIR, 'dist')), { errorStatus: 400, filePath: null });
+
+    // Live HTTP test for canonical directory redirects (no protocol-relative Location)
+    const server = createStaticServer(path.join(ROOT_DIR, 'dist'));
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address();
+    const rawGet = (reqPath) => new Promise((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port, path: reqPath, method: 'GET' }, (res) => {
+        res.resume();
+        resolve({ status: res.statusCode, location: res.headers.location || null });
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    try {
+      const backslashRes = await rawGet('/\\assets');
+      assert.equal(backslashRes.status, 400);
+      assert.equal(backslashRes.location, null);
+
+      const doubleSlashRes = await rawGet('//assets');
+      assert.equal(doubleSlashRes.status, 301);
+      assert.equal(doubleSlashRes.location, '/assets/');
+
+      const dirQueryRes = await rawGet('/assets?v=2');
+      assert.equal(dirQueryRes.status, 301);
+      assert.equal(dirQueryRes.location, '/assets/?v=2');
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
   }],
 ];
 

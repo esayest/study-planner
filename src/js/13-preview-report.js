@@ -582,7 +582,7 @@
                     const isEven = index % 2 === 0;
                     const rowBg = isEven ? 'bg-white' : cfg.reportRowAlt;
                     const rowNumber = pageStart + index + 1;
-                    const numPillClass = cfg.isAutumn
+                    const numPillClass = (cfg.isAutumn || cfg.isWinter)
                       ? cfg.noteCardNum
                       : 'bg-white border-slate-300 text-slate-800';
                     return `

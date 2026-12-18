@@ -24,7 +24,7 @@
         <!-- انتخاب تم رنگی قالب پی‌دی‌اف -->
         <div class="space-y-2">
           <label class="block font-bold text-slate-700 text-xs">تم رنگی قالب پی‌دی‌اف:</label>
-          <div class="grid grid-cols-3 gap-2.5">
+          <div class="grid grid-cols-2 gap-2.5">
             <!-- گزینه ۱: سرمه‌ای -->
             <button 
               type="button" 
@@ -53,7 +53,7 @@
               ${currentTheme === 'pink' ? '<span class="absolute top-1.5 left-1.5 text-pink-600 font-bold text-xs">✓</span>' : ''}
             </button>
 
-            <!-- گزینه ۳: پاییزی -->
+            <!-- گزینه ۳: پاییز -->
             <button 
               type="button" 
               class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 transition-all cursor-pointer text-center ${currentTheme === 'autumn' ? 'border-[#b45309] bg-[#fdf5e6] shadow-sm ring-2 ring-[#d97706]/25' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
@@ -63,8 +63,22 @@
                 <span class="w-5 h-5 rounded-full bg-gradient-to-br from-[#6b341b] via-[#b33b20] to-[#d98a2b] border border-[#f5d58c] shadow-2xs shrink-0 inline-block"></span>
                 <span class="w-3.5 h-3.5 rounded-full bg-[#f0b429] border border-[#d99316]/40 shrink-0 inline-block"></span>
               </div>
-              <div class="font-bold text-[11px] sm:text-xs text-slate-800">پاییزی</div>
+              <div class="font-bold text-[11px] sm:text-xs text-slate-800">پاییز</div>
               ${currentTheme === 'autumn' ? '<span class="absolute top-1.5 left-1.5 text-[#b45309] font-bold text-xs">✓</span>' : ''}
+            </button>
+
+            <!-- گزینه ۴: زمستان -->
+            <button 
+              type="button" 
+              class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 transition-all cursor-pointer text-center ${currentTheme === 'winter' ? 'border-[#2b4c6f] bg-[#eef5fb] shadow-sm ring-2 ring-[#3b72a6]/25' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
+              data-theme="winter"
+            >
+              <div class="flex items-center gap-1.5 mb-2">
+                <span class="w-5 h-5 rounded-full bg-[#2b4c6f] border border-[#7dd3fc] shadow-2xs shrink-0 inline-block"></span>
+                <span class="w-3.5 h-3.5 rounded-full bg-[#7dd3fc] border border-[#0284c7]/35 shrink-0 inline-block"></span>
+              </div>
+              <div class="font-bold text-[11px] sm:text-xs text-slate-800">زمستان</div>
+              ${currentTheme === 'winter' ? '<span class="absolute top-1.5 left-1.5 text-[#2b4c6f] font-bold text-xs">✓</span>' : ''}
             </button>
           </div>
 
@@ -208,7 +222,8 @@
     const themeLabels = {
       navy: 'تم سرمه‌ای (کلاسیک) فعال شد.',
       pink: 'تم صورتی و سرخابی فعال شد.',
-      autumn: 'تم پاییزی فعال شد.',
+      autumn: 'تم پاییز فعال شد.',
+      winter: 'تم زمستان فعال شد.',
     };
     themeButtons.forEach(btn => {
       btn.addEventListener('click', () => {

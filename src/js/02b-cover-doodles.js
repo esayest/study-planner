@@ -404,10 +404,12 @@
   function renderCoverDoodleLayerHtml(state, themeName) {
     if (!isCoverDoodlesEnabled(state)) return '';
     const info = getCoverDoodleInfo(state);
-    const isAutumn = themeName === 'autumn';
+    const isSeasonalFolio = themeName === 'autumn' || themeName === 'winter';
     const patternId = `cover-doodle-${info.key}-${themeName}`;
-    const patternTransform = isAutumn ? ' patternTransform="scale(0.76)"' : '';
-    const extraClass = isAutumn ? ' cover-doodle-layer-autumn' : '';
+    const patternTransform = isSeasonalFolio ? ' patternTransform="scale(0.76)"' : '';
+    const extraClass = themeName === 'autumn'
+      ? ' cover-doodle-layer-autumn'
+      : (themeName === 'winter' ? ' cover-doodle-layer-winter' : '');
     const tileMarkup = buildCoverDoodleTileMarkup(info.key);
 
     return `

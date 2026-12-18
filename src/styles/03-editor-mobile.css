@@ -205,6 +205,56 @@
   print-color-adjust: exact !important;
 }
 
+.page-cover.theme-winter,
+.theme-winter .page-cover {
+  background: #e4ecf5;
+  color: #1b3148;
+}
+
+.page-cover.theme-winter .cover-bottom-bar,
+.theme-winter .cover-bottom-bar,
+.page-cover.theme-winter::after,
+.theme-winter .page-cover::after {
+  background: #2b4c6f;
+  background: linear-gradient(90deg, #2b4c6f 0%, #5c6e99 34%, #d67663 68%, #e8a454 100%);
+}
+
+.cover-winter-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left center;
+  z-index: 0;
+  pointer-events: none;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.cover-winter-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(270deg, rgba(35, 58, 86, 0.16) 0%, rgba(238, 244, 251, 0.12) 44%, rgba(255, 255, 255, 0) 68%);
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.cover-winter-folio {
+  position: relative;
+  overflow: hidden;
+  background-color: #f9fcff;
+  border: 1px solid rgba(54, 85, 117, 0.28);
+  border-radius: 3px;
+  box-shadow:
+    0 14px 30px -10px rgba(24, 46, 71, 0.24),
+    0 2px 6px rgba(24, 46, 71, 0.10);
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
 /* لایه وکتور طرح پس‌زمینه اختصاصی رشته روی جلد */
 .cover-doodle-layer {
   position: absolute;
@@ -236,7 +286,13 @@
   opacity: 0.075;
 }
 
-/* کادر جمله انگیزشی صفحه جلد در هر سه تم (سرمه‌ای، صورتی و پاییزی) */
+.cover-winter-folio .cover-doodle-layer-winter {
+  z-index: 0;
+  color: #41658a;
+  opacity: 0.075;
+}
+
+/* کادر جمله انگیزشی صفحه جلد در هر چهار تم (سرمه‌ای، صورتی، پاییزی و زمستانی) */
 .cover-quote-card {
   -webkit-print-color-adjust: exact !important;
   print-color-adjust: exact !important;
@@ -280,6 +336,14 @@
 .cover-quote-autumn {
   background-color: #f6efe0;
   border: 1px solid #e4d6bc;
+  border-radius: 3px;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.cover-quote-winter {
+  background-color: #f0f5fb;
+  border: 1px solid #d7e3f0;
   border-radius: 3px;
   -webkit-print-color-adjust: exact !important;
   print-color-adjust: exact !important;
@@ -413,10 +477,6 @@ body {
   min-height: 0 !important;
   -webkit-overflow-scrolling: touch;
   padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 24px)) !important;
-}
-
-.editor-tab-btn {
-  flex-shrink: 0 !important;
 }
 
 #pdf-preview-scroll,
@@ -835,7 +895,19 @@ body {
   }
 }
 
+@media screen and (min-width: 1024px) and (max-width: 1279px) {
+  body:not(.pc-editor-fullscreen) #editor-nav-tabs .editor-tab-btn {
+    padding-left: 0.375rem !important;
+    padding-right: 0.375rem !important;
+    font-size: 0.71875rem !important;
+  }
+}
+
 @media screen and (min-width: 1024px) {
+  body:not(.pc-editor-fullscreen) #editor-nav-tabs .editor-tab-btn {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
   #editor-scroll-body {
     display: contents !important;
   }

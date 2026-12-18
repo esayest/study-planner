@@ -206,7 +206,7 @@ export function buildStandalone({ inputFile = DIST_INDEX_PATH, outputFile = DIST
     throw new Error(`Expected 8 inlined @font-face payloads, found ${inlinedFontCount}.`);
   }
 
-  for (const name of ['DARK_LOGO_SRC', 'LIGHT_LOGO_SRC', 'AUTUMN_COVER_BG_SRC']) {
+  for (const name of ['DARK_LOGO_SRC', 'LIGHT_LOGO_SRC', 'AUTUMN_COVER_BG_SRC', 'WINTER_COVER_BG_SRC']) {
     const pattern = new RegExp(`(const ${name} = ")([^"]+)(";)`);
     html = html.replace(pattern, (m, before, ref, after) =>
       isRemoteOrData(ref) ? m : before + inlineLocalAsset(ref) + after

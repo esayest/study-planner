@@ -170,14 +170,15 @@
       const cleanedPlain = stripHighlightMarkup(cleaned);
       if (cleanedPlain.length > 350) {
         if (/[.!?؟؛]/.test(cleanedPlain)) {
-          // تفکیک جملات بر اساس آفست‌های متن مرئی تا هایلایت‌ها دقیقاً حفظ شوند
+          // تفکیک جملات بر اساس آفست‌های متن مرئی تا هایلایت‌ها دقیقاً حفظ شوند (بدون lookbehind برای سازگاری Safari < 16.4)
           const sentenceRanges = [];
-          const sentenceBoundaryRx = /(?<=[.!?؟؛])\s+/g;
+          const sentenceBoundaryRx = /([.!?؟؛])(\s+)/g;
           let lastIdx = 0;
           let m;
           while ((m = sentenceBoundaryRx.exec(cleanedPlain)) !== null) {
-            if (m.index > lastIdx) {
-              sentenceRanges.push([lastIdx, m.index]);
+            const splitEnd = m.index + m[1].length;
+            if (splitEnd > lastIdx) {
+              sentenceRanges.push([lastIdx, splitEnd]);
             }
             lastIdx = m.index + m[0].length;
           }

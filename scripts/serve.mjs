@@ -67,11 +67,11 @@ export function resolveSafeFilePath(urlPath, rootDir = ROOT_DIR) {
     return { errorStatus: 400, filePath: null };
   }
 
-  if (decoded.includes('\0')) {
+  if (decoded.includes('\0') || decoded.includes('\\')) {
     return { errorStatus: 400, filePath: null };
   }
 
-  const rawSegments = decoded.split(/[\\/]/).filter(Boolean);
+  const rawSegments = decoded.split('/').filter(Boolean);
   if (rawSegments.some(seg => seg === '..' || seg.startsWith('.'))) {
     return { errorStatus: 403, filePath: null };
   }
@@ -126,7 +126,11 @@ export function createStaticServer(rootDir = DIST_DIR) {
         const pathname = qIdx === -1 ? reqUrl : reqUrl.slice(0, qIdx);
         const search = qIdx === -1 ? '' : reqUrl.slice(qIdx);
         if (!pathname.endsWith('/')) {
-          const safePathname = '/' + pathname.replace(/^\/+/, '');
+          const relDir = path.relative(rootDir, targetPath);
+          const canonicalSegments = relDir
+            ? relDir.split(path.sep).filter(Boolean).map(encodeURIComponent)
+            : [];
+          const safePathname = canonicalSegments.length > 0 ? `/${canonicalSegments.join('/')}` : '';
           const location = `${safePathname}/${search}`;
           res.writeHead(301, { Location: location, 'Content-Length': 0 });
           res.end();

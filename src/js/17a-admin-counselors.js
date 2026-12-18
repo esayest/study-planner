@@ -250,6 +250,9 @@
         showToast('اتصال اینترنت برقرار نیست؛ تغییرات به‌صورت محلی ذخیره شدند و پس از اتصال ارسال می‌شوند.', 'warning');
         return;
       }
+      if (lastSyncedEditVersion >= localEditVersion) {
+        localEditVersion++;
+      }
       setCloudDirtyFlag(true);
       flushCloudSync({ silent: false }).then((res) => {
         if (res && res.ok) closeStudentsModal();

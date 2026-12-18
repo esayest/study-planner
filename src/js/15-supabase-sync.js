@@ -427,6 +427,9 @@
       deferredSyncConflictKey = '';
       closeConflictModal(false, { defer: false });
       if (activeStudentId !== studentId) return;
+      if (lastSyncedEditVersion >= localEditVersion) {
+        localEditVersion++;
+      }
       setCloudDirtyFlag(true);
       await flushCloudSync({ silent: false, forceOverwrite: true });
     });
@@ -682,7 +685,7 @@
         return { ok: true, data };
       } catch (err) {
         console.warn('[Cloud Sync]', err);
-        const alreadySupersededByNewerSync = activeStudentId === syncStudentId && lastSyncedEditVersion >= localEditVersion;
+        const alreadySupersededByNewerSync = activeStudentId === syncStudentId && lastSyncedEditVersion > syncVersion;
         if (activeStudentId === syncStudentId && !alreadySupersededByNewerSync) {
           setCloudDirtyFlag(true);
         }

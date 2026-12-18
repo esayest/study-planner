@@ -42,6 +42,7 @@
     isCreatingCloudStudent = false;
     isOpeningCloudStudent = false;
     isDeletingCloudStudent = false;
+    isResettingPlan = false;
     isImportingJson = false;
     openStudentRequestSeq++;
     cancelPendingSave();
@@ -69,6 +70,70 @@
     if (pdfWrapper) pdfWrapper.innerHTML = '';
     const editorPanel = document.getElementById('editor-content-panel');
     if (editorPanel) editorPanel.innerHTML = '';
+    const counselorFilter = document.getElementById('students-counselor-filter');
+    if (counselorFilter) {
+      counselorFilter.classList.add('hidden');
+      counselorFilter.innerHTML = '<option value="">همه مشاوران</option>';
+      counselorFilter.value = '';
+    }
+    const studentsSearchInput = document.getElementById('students-search-input');
+    if (studentsSearchInput) studentsSearchInput.value = '';
+    const clearStudentsSearchBtn = document.getElementById('btn-clear-students-search');
+    if (clearStudentsSearchBtn) clearStudentsSearchBtn.classList.add('hidden');
+    const studentsCountBadge = document.getElementById('students-count-badge');
+    if (studentsCountBadge) {
+      studentsCountBadge.classList.add('hidden');
+      studentsCountBadge.textContent = '';
+    }
+    const studentsModalList = document.getElementById('students-modal-list');
+    if (studentsModalList) studentsModalList.innerHTML = '';
+    ['btn-create-new-student', 'btn-save-current-as-student', 'btn-save-student-cloud'].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.disabled = false;
+      btn.removeAttribute('aria-busy');
+    });
+    ['btn-refresh-students', 'btn-refresh-counselors'].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.disabled = false;
+      const svg = typeof btn.querySelector === 'function' ? btn.querySelector('svg') : null;
+      if (svg && svg.classList) svg.classList.remove('animate-spin');
+    });
+    const adminSearchInput = document.getElementById('admin-counselors-search-input');
+    if (adminSearchInput) adminSearchInput.value = '';
+    const clearAdminSearchBtn = document.getElementById('btn-clear-admin-search');
+    if (clearAdminSearchBtn) clearAdminSearchBtn.classList.add('hidden');
+    const adminCountBadge = document.getElementById('admin-counselors-count-badge');
+    if (adminCountBadge) {
+      adminCountBadge.classList.add('hidden');
+      adminCountBadge.textContent = '';
+    }
+    const adminList = document.getElementById('admin-counselors-list');
+    if (adminList) adminList.innerHTML = '';
+    const adminCreateForm = document.getElementById('admin-create-counselor-form');
+    if (adminCreateForm && typeof adminCreateForm.reset === 'function') {
+      adminCreateForm.reset();
+    } else {
+      ['new-counselor-username', 'new-counselor-display', 'new-counselor-password'].forEach((id) => {
+        const inp = document.getElementById(id);
+        if (inp) inp.value = '';
+      });
+      const roleSelect = document.getElementById('new-counselor-role');
+      if (roleSelect) roleSelect.value = 'counselor';
+    }
+    const newCounselorPassInput = document.getElementById('new-counselor-password');
+    if (newCounselorPassInput) newCounselorPassInput.type = 'password';
+    const newPassToggleBtn = document.getElementById('btn-toggle-new-counselor-pass');
+    if (newPassToggleBtn && typeof newPassToggleBtn.querySelector === 'function') {
+      const eyeShow = newPassToggleBtn.querySelector('.icon-eye-show');
+      const eyeHide = newPassToggleBtn.querySelector('.icon-eye-hide');
+      if (eyeShow && eyeShow.classList) eyeShow.classList.remove('hidden');
+      if (eyeHide && eyeHide.classList) eyeHide.classList.add('hidden');
+    }
+    if (typeof setAdminCreatePanelOpen === 'function') {
+      setAdminCreatePanelOpen(false, { skipFocus: true });
+    }
     if (typeof isPushSubscribedLocal !== 'undefined') {
       if (typeof pushInitSeq !== 'undefined') pushInitSeq++;
       isPushSubscribedLocal = false;
@@ -134,9 +199,32 @@
 
             const sb = initSupabaseClient();
             if (sb && sb.auth) {
-              const { error } = await sb.auth.signOut();
-              if (error) {
-                console.warn('[Logout] signOut error, falling back to local sign-out:', error);
+              const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+              if (isOffline) {
+                try {
+                  await sb.auth.signOut({ scope: 'local' });
+                } catch (localSignOutErr) {
+                  console.warn('[Logout] offline local signOut error:', localSignOutErr);
+                }
+              } else {
+                let needsLocalSignOut = false;
+                try {
+                  const { error } = await sb.auth.signOut();
+                  if (error) {
+                    needsLocalSignOut = true;
+                    console.warn('[Logout] signOut error, falling back to local sign-out:', error);
+                  }
+                } catch (signOutErr) {
+                  needsLocalSignOut = true;
+                  console.warn('[Logout] signOut threw, falling back to local sign-out:', signOutErr);
+                }
+                if (needsLocalSignOut) {
+                  try {
+                    await sb.auth.signOut({ scope: 'local' });
+                  } catch (localSignOutErr) {
+                    console.warn('[Logout] local signOut fallback error:', localSignOutErr);
+                  }
+                }
               }
             }
           } finally {
@@ -167,6 +255,12 @@
 
   // پیش از پاک‌کردن برنامه، تغییرات ذخیره‌نشده دانش‌آموز فعال را به سرور می‌فرستیم
   async function flushActiveStudentBeforeReset() {
+    const startAuthSeq = authTransitionSeq;
+    const startUid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null;
+    const isSameSession = () => Boolean(
+      authTransitionSeq === startAuthSeq &&
+      (!startUid || (currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === startUid))
+    );
     const hadPendingLocalSave = Boolean(saveStorageTimeout);
     cancelPendingSave();
     if (hadPendingLocalSave) {
@@ -176,9 +270,11 @@
       try {
         let syncRes = await flushCloudSync({ silent: true });
         await waitForInFlightCloudSync();
+        if (!isSameSession()) return false;
         if (syncRes && syncRes.ok && activeStudentId && pendingCloudSync) {
           syncRes = await flushCloudSync({ silent: true });
           await waitForInFlightCloudSync();
+          if (!isSameSession()) return false;
         }
         const nameChangedSkip = Boolean(syncRes && syncRes.nameChanged);
         if (!nameChangedSkip && activeStudentId && (pendingCloudSync || (syncRes && !syncRes.ok && !syncRes.skipped && !syncRes.notFound))) {
@@ -190,15 +286,18 @@
           return false;
         }
       } catch (err) {
+        if (!isSameSession()) return false;
         console.warn('[Reset Flush]', err);
         showToast('خطا در ذخیره تغییرات دانش‌آموز فعلی روی سرور؛ برای جلوگیری از از دست رفتن اطلاعات، برنامه فعلی پاک نشد.', 'error');
         return false;
       }
     }
-    return true;
+    return isSameSession();
   }
 
   function handleNewPlan() {
+    const modalAuthSeq = authTransitionSeq;
+    const modalUid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null;
     const hasUnsavedRename = Boolean(activeStudentId && hasActiveStudentNameChanged());
     const renamedName = hasUnsavedRename && appState && appState.student
       ? (getStudentFullName(appState.student).trim() || 'دانش‌آموز بدون نام')
@@ -221,11 +320,18 @@
       type: 'warning',
       icon: hasUnsavedRename ? '⚠️' : '📄',
       onConfirm: async () => {
-        if (isResettingPlan || isImportingJson) return;
+        const isSameSession = () => Boolean(
+          authTransitionSeq === modalAuthSeq &&
+          (!modalUid || (currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === modalUid))
+        );
+        if (!isSameSession()) return;
+        if (isResettingPlan || isImportingJson || isCreatingCloudStudent || isOpeningCloudStudent || isDeletingCloudStudent) return;
         isResettingPlan = true;
         try {
           const canProceed = await flushActiveStudentBeforeReset();
-          if (!canProceed) return;
+          if (!canProceed || !isSameSession()) return;
+          openStudentRequestSeq++;
+          localEditVersion++;
           cancelPendingSave();
           cachedMeasuredHeights = {};
           resetPlannerBudgets();
@@ -241,7 +347,9 @@
           renderAll();
           showToast('برنامه مطالعاتی جدید ایجاد شد.', 'info');
         } finally {
-          isResettingPlan = false;
+          if (authTransitionSeq === modalAuthSeq) {
+            isResettingPlan = false;
+          }
         }
       }
     });
@@ -249,6 +357,8 @@
 
   function handleLoadSample() {
     if (!currentUserProfile || currentUserProfile.role !== 'admin') return;
+    const modalAuthSeq = authTransitionSeq;
+    const modalUid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null;
     const hasUnsavedRename = Boolean(activeStudentId && hasActiveStudentNameChanged());
     const renamedName = hasUnsavedRename && appState && appState.student
       ? (getStudentFullName(appState.student).trim() || 'دانش‌آموز بدون نام')
@@ -271,11 +381,20 @@
       type: hasUnsavedRename ? 'warning' : 'info',
       icon: hasUnsavedRename ? '⚠️' : '✨',
       onConfirm: async () => {
-        if (isResettingPlan || isImportingJson) return;
+        const isSameSession = () => Boolean(
+          authTransitionSeq === modalAuthSeq &&
+          currentUserProfile &&
+          currentUserProfile.role === 'admin' &&
+          (!modalUid || (currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === modalUid))
+        );
+        if (!isSameSession()) return;
+        if (isResettingPlan || isImportingJson || isCreatingCloudStudent || isOpeningCloudStudent || isDeletingCloudStudent) return;
         isResettingPlan = true;
         try {
           const canProceed = await flushActiveStudentBeforeReset();
-          if (!canProceed) return;
+          if (!canProceed || !isSameSession()) return;
+          openStudentRequestSeq++;
+          localEditVersion++;
           cancelPendingSave();
           cachedMeasuredHeights = {};
           resetPlannerBudgets();
@@ -288,7 +407,9 @@
           renderAll();
           showToast('برنامه نمونه آزمایشی با موفقیت بارگذاری شد.', 'success');
         } finally {
-          isResettingPlan = false;
+          if (authTransitionSeq === modalAuthSeq) {
+            isResettingPlan = false;
+          }
         }
       }
     });
@@ -389,8 +510,16 @@
       return;
     }
 
+    const importAuthSeq = authTransitionSeq;
+    const importUid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null;
+    const isSameImportSession = () => Boolean(
+      authTransitionSeq === importAuthSeq &&
+      (!importUid || (currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === importUid))
+    );
+
     const reader = new FileReader();
     reader.onload = async (event) => {
+      if (!isSameImportSession()) return;
       try {
         const text = (event.target.result || '').replace(/^\uFEFF/, '').trim();
         if (!text) {
@@ -462,6 +591,7 @@
         }
 
         const commitImport = async () => {
+          if (!isSameImportSession()) return;
           if (isCreatingCloudStudent || isOpeningCloudStudent || isDeletingCloudStudent || isResettingPlan || isImportingJson) {
             showToast('لطفاً تا پایان عملیات قبلی صبر کنید.', 'warning');
             return;
@@ -470,7 +600,9 @@
           try {
             // اگر تغییراتی روی دانش‌آموز قبلی در صف بوده ابتدا با اطلاعات همان دانش‌آموز ذخیره شود
             const canProceed = await flushActiveStudentBeforeReset();
-            if (!canProceed) return;
+            if (!canProceed || !isSameImportSession()) return;
+            openStudentRequestSeq++;
+            localEditVersion++;
             cancelPendingSave();
             setActiveStudentTracking(null);
             cachedMeasuredHeights = {};
@@ -502,9 +634,13 @@
               }
             }
           } catch (commitErr) {
-            showToast('خطا در بارگذاری فایل: ' + (commitErr && commitErr.message ? commitErr.message : commitErr), 'error');
+            if (isSameImportSession()) {
+              showToast('خطا در بارگذاری فایل: ' + (commitErr && commitErr.message ? commitErr.message : commitErr), 'error');
+            }
           } finally {
-            isImportingJson = false;
+            if (authTransitionSeq === importAuthSeq) {
+              isImportingJson = false;
+            }
           }
         };
 

@@ -156,6 +156,12 @@ body.is-printing #pdf-pages-wrapper {
     color: #3b1d0d !important;
   }
 
+  .page-cover.theme-winter,
+  .theme-winter .page-cover {
+    background: #e4ecf5 !important;
+    color: #1b3148 !important;
+  }
+
   .cover-bottom-bar {
     display: block !important;
     position: absolute !important;
@@ -184,11 +190,18 @@ body.is-printing #pdf-pages-wrapper {
     background: linear-gradient(90deg, #446282 0%, #b33b20 35%, #c98929 68%, #556b38 100%) !important;
   }
 
+  .page-cover.theme-winter .cover-bottom-bar,
+  .theme-winter .cover-bottom-bar {
+    background: #2b4c6f !important;
+    background: linear-gradient(90deg, #2b4c6f 0%, #5c6e99 34%, #d67663 68%, #e8a454 100%) !important;
+  }
+
   .cover-doodle-layer,
   .cover-quote-card,
   .cover-quote-navy,
   .cover-quote-pink,
   .cover-quote-autumn,
+  .cover-quote-winter,
   .cover-quote-top-line {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
@@ -258,6 +271,12 @@ body.is-printing #pdf-pages-wrapper {
   .theme-autumn .page-cover::after {
     background: #b33b20 !important;
     background: linear-gradient(90deg, #446282 0%, #b33b20 35%, #c98929 68%, #556b38 100%) !important;
+  }
+
+  .page-cover.theme-winter::after,
+  .theme-winter .page-cover::after {
+    background: #2b4c6f !important;
+    background: linear-gradient(90deg, #2b4c6f 0%, #5c6e99 34%, #d67663 68%, #e8a454 100%) !important;
   }
 
   * {

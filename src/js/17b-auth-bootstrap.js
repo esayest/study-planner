@@ -119,7 +119,13 @@
         if (openedTarget) return;
       } else if (pushTarget.openStudents) {
         if (!workspaceRendered) {
+          if (activeStudentId && !hadRealDraft) {
+            setActiveStudentTracking(null);
+          }
           appState = getInitialState();
+          if (currentUserProfile && currentUserProfile.role === 'counselor' && appState.student) {
+            appState.student.counselorName = currentUserProfile.display_name || '';
+          }
           renderAll();
           updateActiveStudentBarUI();
         }
@@ -160,6 +166,9 @@
         updateActiveStudentBarUI();
       } else {
         if (!appState || !appState.student || !hadRealDraft) {
+          if (activeStudentId && !hadRealDraft) {
+            setActiveStudentTracking(null);
+          }
           appState = getInitialState();
           if (currentUserProfile && currentUserProfile.role === 'counselor' && appState.student) {
             appState.student.counselorName = currentUserProfile.display_name || '';

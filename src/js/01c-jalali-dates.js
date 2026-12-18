@@ -318,15 +318,20 @@
     };
   }
 
-  function parseNumericTimeframeDates(normalized, opts) {
-    const tokenRegex = /(?<!\d)(\d{1,4})\s*[/.]\s*(\d{1,2})(?:\s*[/.]\s*(\d{1,4}))?(?!\d)/g;
+  function parseNumericTimeframeDates(normalized, opts, { allowBareEndDay = false } = {}) {
+    // بدون lookbehind برای سازگاری کامل با Safari / iOS WebKit < 16.4
+    const tokenRegex = /(\d+)\s*[/.]\s*(\d+)(?:\s*[/.]\s*(\d+))?/g;
     const rawTokens = [];
     let match;
     while ((match = tokenRegex.exec(normalized)) !== null) {
+      if (match.index > 0 && /\d/.test(normalized[match.index - 1])) continue;
+      if (match[1].length > 4 || match[2].length > 2 || (match[3] !== undefined && match[3].length > 4)) continue;
       rawTokens.push({
         a: parseInt(match[1], 10),
         b: parseInt(match[2], 10),
         c: match[3] !== undefined ? parseInt(match[3], 10) : null,
+        index: match.index,
+        endIndex: match.index + match[0].length,
       });
     }
     if (rawTokens.length === 0) return [];
@@ -415,14 +420,17 @@
       let jy = null;
       let jm = null;
       let jd = null;
+      let hasExplicitYear = false;
 
       if (t.c !== null) {
         if (t.a >= 1300 && t.a <= 1599) {
           jy = t.a;
           jm = t.b;
           jd = t.c;
+          hasExplicitYear = true;
         } else if (t.c >= 1300 && t.c <= 1599) {
           jy = t.c;
+          hasExplicitYear = true;
           if (yearLastOrder === 'MD') {
             jm = t.a;
             jd = t.b;
@@ -434,10 +442,12 @@
           jy = expandShortJalaliYear(t.c);
           jm = t.b;
           jd = t.a;
+          hasExplicitYear = true;
         } else if (t.a >= 0 && t.a <= 99 && t.b >= 1 && t.b <= 12 && t.c >= 1 && t.c <= 31) {
           jy = expandShortJalaliYear(t.a);
           jm = t.b;
           jd = t.c;
+          hasExplicitYear = true;
         }
       } else {
         if (twoPartOrder === 'DM') {
@@ -453,24 +463,52 @@
       }
 
       const built = buildParsedDateObject(jy, jm, jd);
-      if (built) parsed.push(built);
+      if (built) {
+        parsed.push({
+          ...built,
+          index: t.index,
+          endIndex: t.endIndex,
+          hasExplicitYear,
+        });
+      }
     });
+
+    // حالت «۱۴۰۵/۰۹/۱۵ تا ۲۲» (تاریخ عددی در ابتدا و فقط روز پایانی پس از جداکننده)
+    if (allowBareEndDay && parsed.length === 1) {
+      const only = parsed[0];
+      const after = normalized.slice(only.endIndex).trim();
+      const afterDayMatch = after.match(
+        /^(?:تا|الی|اای|به|until|to|-)\s*(\d{1,2})(?!\s*[/.])(?!\d)(?:\s*(?:ام|م(?![\u0600-\u06FF])))?(?:\s*(?:ماه)?\s*(?:سال\s*)?(1[345]\d{2})(?!\d))?/i
+      );
+      if (afterDayMatch) {
+        const endJd = parseInt(afterDayMatch[1], 10);
+        const endExplicitYear = afterDayMatch[2] ? parseInt(afterDayMatch[2], 10) : only.jy;
+        const builtEnd = buildParsedDateObject(endExplicitYear, only.jm, endJd);
+        if (builtEnd) parsed.push(builtEnd);
+      }
+    }
 
     return parsed;
   }
 
-  function parseNamedTimeframeDates(normalized, opts) {
+  function parseNamedTimeframeDates(normalized, opts, { excludeSpans = [], allowBareDay = true, fallbackExplicitYear = null } = {}) {
     if (hasTrailingRangeSeparator(normalized)) return [];
 
-    // مثال‌ها: «15 آبان تا 20 آبان»، «8تا14 آذر»، «۲۰آذر تا ۲۷ آذر»، «۱۵ آذر تا ۲۰ ذر»، «۱۰ اذر ۱۶ اذر»
+    // مثال‌ها: «15 آبان تا 20 آبان»، «۱۵ آذر ماه تا ۲۰»، «۱۵ آبانماه تا ۲۲ آبانماه»، «8تا14 آذر»، «۱۵ آذر تا ۲۰ ذر»
+    // بدون lookbehind برای سازگاری کامل با Safari / iOS WebKit < 16.4
     const monthTokenRegex = new RegExp(
-      `(?<!\\d)(\\d{1,2})\\s*(?:ام|م)?\\s*(${JALALI_MONTH_REGEX_ALTERNATIVES})(?![\\u0600-\\u06FF])(?:\\s*(?:ماه)?\\s*(?:سال\\s*)?(1[345]\\d{2})(?!\\d))?`,
+      `(\\d+)\\s*(?:ام|م)?\\s*(${JALALI_MONTH_REGEX_ALTERNATIVES})(?:\\s*ماه)?(?![\\u0600-\\u06FF])(?:\\s*(?:سال\\s*)?(1[345]\\d{2})(?!\\d))?`,
       'g'
     );
 
     const matches = [];
     let m;
     while ((m = monthTokenRegex.exec(normalized)) !== null) {
+      if (m.index > 0 && /\d/.test(normalized[m.index - 1])) continue;
+      if (m[1].length > 2) continue;
+      const startIdx = m.index;
+      const endIdx = m.index + m[0].length;
+      if (excludeSpans.some((sp) => startIdx < sp.endIndex && endIdx > sp.index)) continue;
       const jd = parseInt(m[1], 10);
       const monthKey = m[2].replace(/\s+/g, '');
       const jm = JALALI_MONTH_LOOKUP[monthKey] || null;
@@ -480,38 +518,54 @@
           jd,
           jm,
           explicitYear,
-          index: m.index,
-          endIndex: m.index + m[0].length,
+          index: startIdx,
+          endIndex: endIdx,
         });
       }
     }
 
+    const resolveNamedYear = (jm, jd, explicitYear) => {
+      if (explicitYear) return explicitYear;
+      if (fallbackExplicitYear && fallbackExplicitYear.jy) {
+        if (fallbackExplicitYear.jm >= 11 && jm <= 2) {
+          return fallbackExplicitYear.jy + 1;
+        }
+        if (fallbackExplicitYear.jm <= 2 && jm >= 11) {
+          return fallbackExplicitYear.jy - 1;
+        }
+        return fallbackExplicitYear.jy;
+      }
+      return resolveInferredJalaliYear(jm, jd, opts);
+    };
+
     const parsed = [];
     matches.forEach((item) => {
-      const jy = item.explicitYear || resolveInferredJalaliYear(item.jm, item.jd, opts);
+      const jy = resolveNamedYear(item.jm, item.jd, item.explicitYear);
       const built = buildParsedDateObject(jy, item.jm, item.jd);
       if (built) parsed.push(built);
     });
 
-    // حالت «۱۵ تا ۲۰ آبان» (فقط ماه در انتها آمده و قبلش یک عدد روز با جداکننده هست)
-    if (matches.length === 1) {
+    // حالت «۱۵ تا ۲۰ آبان» یا «۱۵ آذر ماه تا ۲۰» (فقط یک نام ماه در بازه آمده است)
+    if (allowBareDay && matches.length === 1) {
       const only = matches[0];
       const before = normalized.slice(0, only.index).trim();
       const after = normalized.slice(only.endIndex).trim();
 
       // حالت «۱۵ آذر تا ۲۰» (ماه فقط در ابتدا آمده و در انتها فقط روز یا سال آمده)
-      const afterDayMatch = after.match(/^(?:تا|الی|اای|به|until|to|-)\s*(\d{1,2})(?!\d)(?:\s*(?:ماه)?\s*(1[345]\d{2}))?/i);
+      const afterDayMatch = after.match(
+        /^(?:تا|الی|اای|به|until|to|-)\s*(\d{1,2})(?!\s*[/.])(?!\d)(?:\s*(?:ام|م(?![\u0600-\u06FF])))?(?:\s*(?:ماه)?\s*(?:سال\s*)?(1[345]\d{2})(?!\d))?/i
+      );
       if (afterDayMatch) {
         const endJd = parseInt(afterDayMatch[1], 10);
         const endExplicitYear = afterDayMatch[2] ? parseInt(afterDayMatch[2], 10) : only.explicitYear;
-        const endJy = endExplicitYear || resolveInferredJalaliYear(only.jm, endJd, opts);
+        const endJy = resolveNamedYear(only.jm, endJd, endExplicitYear);
         const builtEnd = buildParsedDateObject(endJy, only.jm, endJd);
         if (builtEnd) parsed.push(builtEnd);
       } else {
-        const beforeDayMatch = before.match(/(?<!\d)(\d{1,2})\s*(?:ام|م)?\s*(?:تا|الی|اای|به|until|to|-)\s*$/i);
+        const beforeDayMatch = before.match(/(?:^|[^\d/.])(\d{1,2})\s*(?:ام|م)?\s*(?:تا|الی|اای|به|until|to|-)\s*$/i);
         if (beforeDayMatch) {
           const startJd = parseInt(beforeDayMatch[1], 10);
-          const startJy = only.explicitYear || resolveInferredJalaliYear(only.jm, startJd, opts);
+          const startJy = resolveNamedYear(only.jm, startJd, only.explicitYear);
           const builtStart = buildParsedDateObject(startJy, only.jm, startJd);
           if (builtStart) parsed.unshift(builtStart);
         }
@@ -531,12 +585,24 @@
 
     const opts = { academicYear, referenceDate };
 
-    // ابتدا تاریخ‌های عددی (مثل ۱۴۰۵/۰۹/۱۹ تا ۱۴۰۵/۰۹/۲۵ یا 11/9 until 17/9)
-    let dates = parseNumericTimeframeDates(normalized, opts);
+    // استخراج همزمان تاریخ‌های عددی و با نام ماه (پشتیبانی از بازه‌های ترکیبی مثل «۱۴۰۵/۰۹/۱۵ تا ۲۲ آذر»)
+    const numericExplicit = parseNumericTimeframeDates(normalized, opts, { allowBareEndDay: false });
+    const numericFallbackYear = numericExplicit.length === 1 && numericExplicit[0].hasExplicitYear
+      ? { jy: numericExplicit[0].jy, jm: numericExplicit[0].jm }
+      : null;
+    const namedDates = parseNamedTimeframeDates(normalized, opts, {
+      excludeSpans: numericExplicit,
+      allowBareDay: numericExplicit.length === 0,
+      fallbackExplicitYear: numericFallbackYear,
+    });
 
-    // در غیر این صورت، تاریخ‌های با نام ماه فارسی (مثل ۱۵ آبان تا ۲۰ آبان)
-    if (dates.length === 0) {
-      dates = parseNamedTimeframeDates(normalized, opts);
+    let dates;
+    if (numericExplicit.length > 0 && namedDates.length > 0) {
+      dates = [...numericExplicit, ...namedDates];
+    } else if (numericExplicit.length > 0) {
+      dates = parseNumericTimeframeDates(normalized, opts, { allowBareEndDay: true });
+    } else {
+      dates = namedDates;
     }
 
     if (dates.length === 0) return null;

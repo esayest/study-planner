@@ -398,6 +398,15 @@
     if (hasActiveStudentNameChanged()) {
       return { sent: false, reason: 'nameChanged' };
     }
+    const hasDeferredConflictForActive = Boolean(
+      deferredSyncConflictKey && activeStudentId && deferredSyncConflictKey.startsWith(`${activeStudentId}|`)
+    );
+    if (isSyncConflictModalOpen || hasDeferredConflictForActive) {
+      return { sent: false, reason: 'conflict' };
+    }
+    if (cloudSyncFailed) {
+      return { sent: false, reason: 'syncFailed' };
+    }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       return { sent: false, reason: 'offline' };
     }
@@ -458,10 +467,16 @@
         if (lastKeepaliveEditVersion === syncVersion) {
           lastKeepaliveEditVersion = -1;
         }
+        const hasDeferredConflictNow = Boolean(
+          deferredSyncConflictKey && activeStudentId && deferredSyncConflictKey.startsWith(`${activeStudentId}|`)
+        );
         if (
           activeStudentId === syncStudentId &&
           pendingCloudSync &&
           !isCloudSyncInFlight &&
+          !isSyncConflictModalOpen &&
+          !hasDeferredConflictNow &&
+          !cloudSyncFailed &&
           !cloudSaveTimeout &&
           !hasActiveStudentNameChanged() &&
           typeof document !== 'undefined' &&
@@ -497,7 +512,8 @@
                     updated_at: updatedRow.updated_at || payload.updated_at,
                   };
                 }
-                if (activeStudentId === syncStudentId && (updatedRow.full_name || payload.full_name)) {
+                const isUnnamedOriginal = normalizeStudentNameKey(activeStudentOriginalName) === normalizeStudentNameKey('دانش‌آموز بدون نام');
+                if (activeStudentId === syncStudentId && !isUnnamedOriginal && (updatedRow.full_name || payload.full_name)) {
                   activeStudentOriginalName = updatedRow.full_name || payload.full_name;
                   persistActiveStudentOriginalName(activeStudentOriginalName);
                 }

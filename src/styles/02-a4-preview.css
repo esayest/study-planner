@@ -204,6 +204,14 @@
   border-color: #9f1239 !important;
 }
 
+.planner-yalda-banner.yalda-theme-winter {
+  background:
+    radial-gradient(circle at 12% 20%, rgba(56, 189, 248, 0.10) 0%, transparent 38%),
+    radial-gradient(circle at 88% 82%, rgba(214, 118, 99, 0.11) 0%, transparent 38%),
+    linear-gradient(135deg, #f6fbff 0%, #fdf2f3 54%, #eef6fc 100%) !important;
+  border-color: #a6324c !important;
+}
+
 .planner-yalda-banner .yalda-ribbon-top {
   position: absolute !important;
   top: 0 !important;

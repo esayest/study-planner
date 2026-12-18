@@ -268,14 +268,16 @@
     }
     return '';
   }
-  // مسیر آرم تیره، آرم روشن و تصویر جلد پاییزی؛ نسخه استندالون در scripts/build-standalone.mjs به base64 تبدیل می‌شود.
+  // مسیر آرم تیره، آرم روشن و تصاویر جلد فصلی؛ نسخه استندالون در scripts/build.mjs به base64 تبدیل می‌شود.
   const DARK_LOGO_SRC = "assets/academy-logo-dark-transparent.png";
   const LIGHT_LOGO_SRC = "assets/academy-logo-transparent.png";
   const AUTUMN_COVER_BG_SRC = "assets/cover-autumn-bg.jpg";
+  const WINTER_COVER_BG_SRC = "assets/cover-winter-bg.jpg";
 
   function normalizeThemeName(theme) {
     if (theme === 'pink') return 'pink';
     if (theme === 'autumn') return 'autumn';
+    if (theme === 'winter') return 'winter';
     return 'navy';
   }
 
@@ -330,7 +332,7 @@
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '1.3.34';
+  const APP_VERSION = '2.0.0';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {

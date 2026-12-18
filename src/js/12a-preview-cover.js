@@ -37,32 +37,57 @@
     const coverQuote = getActiveCoverQuote(state);
     const coverDoodleHtml = renderCoverDoodleLayerHtml(state, themeName);
 
-    if (themeName === 'autumn') {
-      const autumnMetaRows = [
+    if (themeName === 'autumn' || themeName === 'winter') {
+      const isWinterCover = themeName === 'winter';
+      const seasonal = isWinterCover
+        ? {
+            bgSrc: WINTER_COVER_BG_SRC,
+            bgImgClass: 'cover-winter-bg-img',
+            scrimClass: 'cover-winter-scrim',
+            frameBorderClass: 'border-[#f6faff]/55',
+            dividerBorderClass: 'border-[#d8e3ef]',
+            metaBorderClass: 'border-[#e1eaf3]',
+            labelTextClass: 'text-[#576d87]',
+            pipeTextClass: 'text-[#bdd0e3]',
+            studentNameClass: 'text-[#1b3148]',
+          }
+        : {
+            bgSrc: AUTUMN_COVER_BG_SRC,
+            bgImgClass: 'cover-autumn-bg-img',
+            scrimClass: 'cover-autumn-scrim',
+            frameBorderClass: 'border-[#fdf6e7]/45',
+            dividerBorderClass: 'border-[#e5dac6]',
+            metaBorderClass: 'border-[#ece2d0]',
+            labelTextClass: 'text-[#7c6650]',
+            pipeTextClass: 'text-[#cbbda5]',
+            studentNameClass: 'text-[#24160c]',
+          };
+
+      const seasonalMetaRows = [
         { label: 'رشته تحصیلی', value: toPersianDigits(student.fieldOfStudy) || '-', textClass: cfg.coverFieldText },
         { label: 'مشاور', value: student.counselorName || '-', textClass: cfg.coverCounselorText },
         { label: 'بازه زمانی', value: toPersianDigits(student.timeframe) || '-', textClass: cfg.coverTimeframeText },
         { label: 'نام مدرسه', value: student.schoolName ? toPersianDigits(student.schoolName) : '-', textClass: cfg.coverSchoolText },
       ];
-      const autumnRowPy = coverQuote ? 'py-1.5' : 'py-2';
-      const autumnLastRowPy = coverQuote ? 'pt-1.5 pb-0.5' : 'pt-2 pb-0.5';
-      const autumnMetaHtml = autumnMetaRows.map((row, idx) => {
+      const seasonalRowPy = coverQuote ? 'py-1.5' : 'py-2';
+      const seasonalLastRowPy = coverQuote ? 'pt-1.5 pb-0.5' : 'pt-2 pb-0.5';
+      const seasonalMetaHtml = seasonalMetaRows.map((row, idx) => {
         const safeValue = sanitizeHtml(row.value) || '-';
         const rowBorderClass = idx === 0
-          ? autumnRowPy
-          : (idx === autumnMetaRows.length - 1
-            ? `${autumnLastRowPy} border-t border-[#ece2d0]`
-            : `${autumnRowPy} border-t border-[#ece2d0]`);
+          ? seasonalRowPy
+          : (idx === seasonalMetaRows.length - 1
+            ? `${seasonalLastRowPy} border-t ${seasonal.metaBorderClass}`
+            : `${seasonalRowPy} border-t ${seasonal.metaBorderClass}`);
         return `
                   <div class="flex items-baseline justify-between gap-4 ${rowBorderClass}">
-                    <dt class="text-[#7c6650] font-medium shrink-0">${row.label}</dt>
+                    <dt class="${seasonal.labelTextClass} font-medium shrink-0">${row.label}</dt>
                     <dd class="${row.textClass} font-bold text-left min-w-0 truncate" title="${safeValue}">${safeValue}</dd>
                   </div>`;
       }).join('');
 
-      const autumnQuoteHtml = coverQuote ? `
+      const seasonalQuoteHtml = coverQuote ? `
                 <!-- جمله انگیزشی مشاور -->
-                <div class="mt-3 pt-3 border-t border-[#e5dac6]">
+                <div class="mt-3 pt-3 border-t ${seasonal.dividerBorderClass}">
                   <div class="${cfg.coverQuoteWrap} px-3.5 py-2.5 text-center">
                     <div class="flex items-center justify-center gap-2 mb-1">
                       <span class="h-px w-8 ${cfg.coverQuoteRule}"></span>
@@ -86,12 +111,12 @@
       ` : '';
 
       return `
-        <div class="a4-page page-cover theme-autumn flex flex-col justify-between ${cfg.coverBg} relative overflow-hidden" id="pdf-page-1">
-          <!-- تصویر زمینه نقاشی پاییزی -->
-          <img src="${AUTUMN_COVER_BG_SRC}" alt="" class="cover-autumn-bg-img" />
-          <div class="cover-autumn-scrim"></div>
+        <div class="a4-page page-cover theme-${themeName} flex flex-col justify-between ${cfg.coverBg} relative overflow-hidden" id="pdf-page-1">
+          <!-- تصویر زمینه نقاشی فصلی -->
+          <img src="${seasonal.bgSrc}" alt="" class="${seasonal.bgImgClass}" />
+          <div class="${seasonal.scrimClass}"></div>
           <!-- قاب حاشیه‌ای بسیار ظریف پیرامون صفحه -->
-          <div class="absolute inset-3 border border-[#fdf6e7]/45 rounded-xl pointer-events-none z-10"></div>
+          <div class="absolute inset-3 border ${seasonal.frameBorderClass} rounded-xl pointer-events-none z-10"></div>
 
           <!-- چیدمان یکپارچه و مینیمال اطلاعات روی جلد -->
           <div class="relative z-10 flex-1 flex items-center justify-start px-4">
@@ -99,7 +124,7 @@
               <div class="${cfg.coverCardBg} px-6 ${coverQuote ? 'py-4' : 'py-5'}">${coverDoodleHtml}
                 <div class="relative z-10">
                 <!-- لوگوی آکادمی -->
-                <div class="flex items-center justify-center ${coverQuote ? 'pb-3' : 'pb-3.5'} border-b border-[#e5dac6]">
+                <div class="flex items-center justify-center ${coverQuote ? 'pb-3' : 'pb-3.5'} border-b ${seasonal.dividerBorderClass}">
                   <img
                     src="${LIGHT_LOGO_SRC}"
                     alt="آکادمی مشاوره دکتر فروتن کیا"
@@ -117,22 +142,22 @@
                   </h1>
                   <div class="mt-2 text-[11px] font-medium ${cfg.coverPill} flex items-center justify-center gap-2">
                     <span class="${cfg.coverSubtitle} font-bold">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
-                    <span class="text-[#cbbda5]" aria-hidden="true">|</span>
+                    <span class="${seasonal.pipeTextClass}" aria-hidden="true">|</span>
                     <span>سال تحصیلی ${sanitizeHtml(toPersianDigits(state.meta.academicYear))}</span>
                   </div>
                 </div>
 
                 <!-- نام دانش‌آموز -->
                 <div class="border-t border-b ${cfg.coverNameBorder} ${coverQuote ? 'py-2' : 'py-2.5'}">
-                  <span class="text-[10px] font-medium text-[#7c6650] block mb-0.5">دانش‌آموز</span>
-                  <div class="font-peyda text-[19px] font-bold text-[#24160c] text-right truncate leading-snug" title="${sanitizeHtml(fullName) || 'نام و نام خانوادگی'}">
+                  <span class="text-[10px] font-medium ${seasonal.labelTextClass} block mb-0.5">دانش‌آموز</span>
+                  <div class="font-peyda text-[19px] font-bold ${seasonal.studentNameClass} text-right truncate leading-snug" title="${sanitizeHtml(fullName) || 'نام و نام خانوادگی'}">
                     ${sanitizeHtml(fullName) || 'نام و نام خانوادگی'}
                   </div>
                 </div>
 
                 <!-- فهرست خط‌کشی‌شده مشخصات -->
-                <dl class="text-[11px]">${autumnMetaHtml}
-                </dl>${autumnQuoteHtml}
+                <dl class="text-[11px]">${seasonalMetaHtml}
+                </dl>${seasonalQuoteHtml}
                 </div>
               </div>
             </div>

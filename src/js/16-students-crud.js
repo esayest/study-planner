@@ -127,7 +127,11 @@
     if (!filterSelect) return;
     const isAdmin = Boolean(currentUserProfile && currentUserProfile.role === 'admin');
     filterSelect.classList.toggle('hidden', !isAdmin);
-    if (!isAdmin) return;
+    if (!isAdmin) {
+      filterSelect.innerHTML = '<option value="">همه مشاوران</option>';
+      filterSelect.value = '';
+      return;
+    }
 
     const currentVal = filterSelect.value || '';
     const map = new Map();
@@ -164,7 +168,8 @@
     const counselorSelect = document.getElementById('students-counselor-filter');
     const rawQ = searchInput ? searchInput.value : '';
     const q = toLatinDigits(normalizePersianText(rawQ)).toLowerCase();
-    const filterCounselorId = (counselorSelect && !counselorSelect.classList.contains('hidden')) ? (counselorSelect.value || '') : '';
+    const isAdmin = Boolean(currentUserProfile && currentUserProfile.role === 'admin');
+    const filterCounselorId = (isAdmin && counselorSelect && !counselorSelect.classList.contains('hidden')) ? (counselorSelect.value || '') : '';
 
     if (clearSearchBtn) {
       clearSearchBtn.classList.toggle('hidden', !rawQ);
@@ -265,6 +270,7 @@
     }
     const modal = document.getElementById('students-manager-modal');
     if (!modal) return;
+    populateStudentsCounselorFilter();
     modal.classList.remove('hidden');
     renderStudentsModalList();
     fetchStudentsList();
@@ -319,7 +325,7 @@
     const sb = initSupabaseClient();
     if (!sb || !studentId) return false;
     const isExplicitOpen = !abortOnLocalEdit;
-    if (isCreatingCloudStudent || isDeletingCloudStudent || isImportingJson) {
+    if (isCreatingCloudStudent || isDeletingCloudStudent || isImportingJson || isResettingPlan) {
       if (isExplicitOpen) {
         showToast('لطفاً تا پایان عملیات فعلی صبر کنید.', 'warning');
       }
@@ -413,15 +419,21 @@
 
   async function createNewCloudStudent({ fromCurrentState = false } = {}) {
     const sb = initSupabaseClient();
-    if (!sb || !currentAuthSession || !currentAuthSession.user || isCreatingCloudStudent || isDeletingCloudStudent || isImportingJson) return null;
+    if (!sb || !currentAuthSession || !currentAuthSession.user || isCreatingCloudStudent || isDeletingCloudStudent || isImportingJson || isOpeningCloudStudent || isResettingPlan) return null;
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       showToast('اتصال اینترنت برقرار نیست؛ امکان ذخیره پرونده در سایت وجود ندارد.', 'warning');
       return null;
     }
 
+    const startAuthSeq = authTransitionSeq;
     const authUid = currentAuthSession.user.id;
-    const isSameSession = () => Boolean(currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === authUid);
+    const isSameSession = () => Boolean(
+      authTransitionSeq === startAuthSeq &&
+      currentAuthSession &&
+      currentAuthSession.user &&
+      currentAuthSession.user.id === authUid
+    );
 
     isCreatingCloudStudent = true;
     const busyButtons = [
@@ -436,6 +448,7 @@
     });
 
     try {
+      const createStartEditVersion = localEditVersion;
       const baseState = fromCurrentState ? normalizeState(appState) : getInitialState();
       if (!fromCurrentState && currentUserProfile && baseState.student) {
         if (currentUserProfile.role === 'counselor') {
@@ -445,6 +458,43 @@
           baseState.student.supervisorCounselor = 'دکتر شهروز فروتن کیا';
         }
       }
+
+      const applyCreatedOrUpdatedStudent = (data, successMsg) => {
+        openStudentRequestSeq++;
+        cloudSyncFailed = false;
+        studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
+        const userEditedDuringSave = Boolean(fromCurrentState && localEditVersion !== createStartEditVersion);
+        if (!userEditedDuringSave) {
+          cancelPendingSave();
+          appState = normalizeState(data.plan_data);
+          setActiveStudentTracking(data.id, data.counselor_id, data.full_name, data.updated_at);
+          setCloudDirtyFlag(false);
+          renderAll();
+          if (!fromCurrentState) {
+            switchTab('student');
+          }
+        } else {
+          // کاربر در حین ثبت یا به‌روزرسانی پرونده ویرایش جدیدی ثبت کرده است؛ تغییرات جدید حفظ و همگام‌سازی مجدد می‌شود
+          setActiveStudentTracking(data.id, data.counselor_id, data.full_name, data.updated_at);
+          setCloudDirtyFlag(true);
+          saveCurrentToLocalStorage(appState);
+          if (!hasActiveStudentNameChanged() && !(typeof navigator !== 'undefined' && navigator.onLine === false)) {
+            if (cloudSaveTimeout) {
+              clearTimeout(cloudSaveTimeout);
+              cloudSaveTimeout = null;
+            }
+            cloudSaveTimeout = setTimeout(() => {
+              cloudSaveTimeout = null;
+              flushCloudSync({ silent: true });
+            }, 50);
+          }
+          updateActiveStudentBarUI();
+        }
+        closeStudentsModal();
+        showToast(successMsg, 'success');
+        return data;
+      };
+
       const insertPayload = buildStudentRowPayload(baseState, authUid);
       const dupStudent = findDuplicateStudentByName(insertPayload.full_name, { counselorId: authUid });
       if (dupStudent) {
@@ -453,7 +503,7 @@
           if (!isSameSession()) return null;
 
           const updatePayload = buildStudentRowPayload(baseState);
-          updatePayload.updated_at = new Date().toISOString();
+          updatePayload.updated_at = getNextSyncTimestamp(dupStudent.updated_at);
           const { data, error } = await sb
             .from('students')
             .update(updatePayload)
@@ -463,16 +513,7 @@
           if (!isSameSession()) return null;
           if (error || !data) throw error || new Error('خطا در به‌روزرسانی دانش‌آموز');
 
-          cancelPendingSave();
-          cloudSyncFailed = false;
-          studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
-          appState = normalizeState(data.plan_data);
-          setActiveStudentTracking(data.id, data.counselor_id, data.full_name, data.updated_at);
-          setCloudDirtyFlag(false);
-          renderAll();
-          closeStudentsModal();
-          showToast(`برنامه «${data.full_name || 'دانش‌آموز'}» به‌روزرسانی و ذخیره شد.`, 'success');
-          return data;
+          return applyCreatedOrUpdatedStudent(data, `برنامه «${data.full_name || 'دانش‌آموز'}» به‌روزرسانی و ذخیره شد.`);
         }
         const msg = insertPayload.full_name === 'دانش‌آموز بدون نام'
           ? 'یک پرونده «دانش‌آموز بدون نام» از قبل در لیست شما وجود دارد؛ ابتدا نام آن را ثبت کنید.'
@@ -491,19 +532,10 @@
       if (!isSameSession()) return null;
       if (error || !data) throw error || new Error('خطا در ثبت دانش‌آموز');
 
-      cancelPendingSave();
-      cloudSyncFailed = false;
-      studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
-      appState = normalizeState(data.plan_data);
-      setActiveStudentTracking(data.id, data.counselor_id, data.full_name, data.updated_at);
-      setCloudDirtyFlag(false);
-      renderAll();
-      if (!fromCurrentState) {
-        switchTab('student');
-      }
-      closeStudentsModal();
-      showToast(fromCurrentState ? 'برنامه فعلی در لیست دانش‌آموزان شما ذخیره شد.' : 'پرونده دانش‌آموز جدید ایجاد شد.', 'success');
-      return data;
+      return applyCreatedOrUpdatedStudent(
+        data,
+        fromCurrentState ? 'برنامه فعلی در لیست دانش‌آموزان شما ذخیره شد.' : 'پرونده دانش‌آموز جدید ایجاد شد.'
+      );
     } catch (err) {
       if (isSameSession()) {
         const isDupErr = err && (err.code === '23505' || String(err.message || '').includes('duplicate key'));
@@ -511,12 +543,14 @@
       }
       return null;
     } finally {
-      isCreatingCloudStudent = false;
-      busyButtons.forEach((btn) => {
-        if (!btn) return;
-        btn.disabled = false;
-        btn.removeAttribute('aria-busy');
-      });
+      if (authTransitionSeq === startAuthSeq) {
+        isCreatingCloudStudent = false;
+        busyButtons.forEach((btn) => {
+          if (!btn) return;
+          btn.disabled = false;
+          btn.removeAttribute('aria-busy');
+        });
+      }
     }
   }
 
