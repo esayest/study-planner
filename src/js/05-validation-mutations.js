@@ -82,6 +82,20 @@
         actualLen: String(planner.yaldaSubtitle).length,
       });
     }
+    if (planner.restTitle !== undefined && planner.restTitle !== null && String(planner.restTitle).length > FIELD_MAX_LENGTHS.planner.restTitle) {
+      lengthIssues.push({
+        label: FIELD_LENGTH_LABELS.restTitle,
+        maxLen: FIELD_MAX_LENGTHS.planner.restTitle,
+        actualLen: String(planner.restTitle).length,
+      });
+    }
+    if (planner.restSubtitle !== undefined && planner.restSubtitle !== null && String(planner.restSubtitle).length > FIELD_MAX_LENGTHS.planner.restSubtitle) {
+      lengthIssues.push({
+        label: FIELD_LENGTH_LABELS.restSubtitle,
+        maxLen: FIELD_MAX_LENGTHS.planner.restSubtitle,
+        actualLen: String(planner.restSubtitle).length,
+      });
+    }
 
     if (Array.isArray(planner.blocks)) {
       planner.blocks.forEach(block => {
@@ -241,6 +255,7 @@
     });
     resetPlannerCopying();
     if (typeof lastYaldaCoord !== 'undefined') lastYaldaCoord = null;
+    if (typeof lastRestCoord !== 'undefined') lastRestCoord = null;
   }
 
   function setPlannerDayCount(state, newDayCount) {
@@ -262,6 +277,7 @@
     }
     resetPlannerCopying();
     if (typeof lastYaldaCoord !== 'undefined') lastYaldaCoord = null;
+    if (typeof lastRestCoord !== 'undefined') lastRestCoord = null;
   }
 
   function setPlannerStartDay(state, dayKey) {
@@ -279,6 +295,7 @@
     try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
     resetPlannerCopying();
     if (typeof lastYaldaCoord !== 'undefined') lastYaldaCoord = null;
+    if (typeof lastRestCoord !== 'undefined') lastRestCoord = null;
 
     // تغییر روز شروع فقط برچسب روزها را جابه‌جا می‌کند؛ داده‌های هر ردیف در همان ردیف می‌مانند و روزهای پنهان دست‌نخورده باقی می‌مانند
     if (Array.isArray(state.planner.blocks)) {
@@ -293,6 +310,7 @@
           const cell = block[day.key] || {};
           const nextCell = { topic: cell.topic || '', tests: cell.tests || '' };
           if (cell.yalda === true) nextCell.yalda = true;
+          else if (cell.rest === true) nextCell.rest = true;
           return nextCell;
         });
         newOrderedDays.forEach((day, index) => {
@@ -334,11 +352,43 @@
     const cell = state.planner.blocks[rowIdx][dayKey];
     const nextVal = Boolean(enabled);
     const prevVal = isPlannerCellYalda(cell);
-    if (prevVal === nextVal) return false;
+    const hadRest = isPlannerCellRest(cell);
+    if (prevVal === nextVal && !(nextVal && hadRest)) return false;
     if (nextVal) {
       cell.yalda = true;
+      delete cell.rest;
     } else {
       delete cell.yalda;
+    }
+    return true;
+  }
+
+  function setPlannerCellRest(state, dayKey, rowIdx, enabled) {
+    if (!state || !state.planner || !dayKey) return false;
+    const rowCount = state.planner.rowCount || 6;
+    if (!Number.isInteger(rowIdx) || rowIdx < 0 || rowIdx >= rowCount) return false;
+    if (!Array.isArray(state.planner.blocks)) {
+      state.planner.blocks = [];
+    }
+    while (state.planner.blocks.length <= rowIdx) {
+      state.planner.blocks.push(createEmptyBlock());
+    }
+    if (!state.planner.blocks[rowIdx]) {
+      state.planner.blocks[rowIdx] = createEmptyBlock();
+    }
+    if (!state.planner.blocks[rowIdx][dayKey] || typeof state.planner.blocks[rowIdx][dayKey] !== 'object') {
+      state.planner.blocks[rowIdx][dayKey] = { topic: '', tests: '' };
+    }
+    const cell = state.planner.blocks[rowIdx][dayKey];
+    const nextVal = Boolean(enabled);
+    const prevVal = isPlannerCellRest(cell);
+    const hadYalda = isPlannerCellYalda(cell);
+    if (prevVal === nextVal && !(nextVal && hadYalda)) return false;
+    if (nextVal) {
+      cell.rest = true;
+      delete cell.yalda;
+    } else {
+      delete cell.rest;
     }
     return true;
   }
@@ -357,6 +407,24 @@
         String(subtitle),
         FIELD_MAX_LENGTHS.planner.yaldaSubtitle,
         FIELD_LENGTH_LABELS.yaldaSubtitle
+      );
+    }
+  }
+
+  function setPlannerRestMessage(state, { title, subtitle } = {}) {
+    if (!state || !state.planner) return;
+    if (title !== undefined) {
+      state.planner.restTitle = truncateWithWarning(
+        String(title),
+        FIELD_MAX_LENGTHS.planner.restTitle,
+        FIELD_LENGTH_LABELS.restTitle
+      );
+    }
+    if (subtitle !== undefined) {
+      state.planner.restSubtitle = truncateWithWarning(
+        String(subtitle),
+        FIELD_MAX_LENGTHS.planner.restSubtitle,
+        FIELD_LENGTH_LABELS.restSubtitle
       );
     }
   }

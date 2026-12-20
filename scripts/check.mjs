@@ -174,6 +174,7 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
         setActiveTab: tab => { activeTab = tab; },
         setUserProfile: profile => { currentUserProfile = profile; updateHeaderAccountUI(); },
         updateMobileYaldaControls,
+        updateMobileRestControls,
         renderPlannerEditorHtml,
         setPlannerStartDay,
       };
@@ -2228,6 +2229,145 @@ const runtimeTests = [
     app.undoPlannerAction();
     assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[0].sat), true);
     assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[1].sat), true);
+    assert.equal(app.getState().planner.blocks[1].sat.topic, 'شیمی فصل ۲');
+
+    app.cancelPendingSave();
+  }],
+  ['Rest part coexists with Yalda, auto-merges contiguous spans separately from Yalda, preserves study text, and supports presets', (html) => {
+    const { app, undo, ensureElement, getPreviewHtml, getEditorHtml } = createUndoTestContext(html);
+    const bar = ensureElement('mobile-view-toggle-bar');
+    bar.firstElementChild = createFakeElement();
+    const state = app.getInitialState();
+    state.planner.rowCount = 7;
+    state.planner.hasNightRoutine = true;
+    while (state.planner.blocks.length < 7) {
+      state.planner.blocks.push(JSON.parse(JSON.stringify(state.planner.blocks[0])));
+    }
+    state.planner.blocks[2].sun = { topic: 'فارسی دهم درس ۴', tests: '۲۰ تست' };
+    state.planner.blocks[3].sun = { topic: 'ریاضی فصل ۲', tests: '۱۵ تست' };
+    app.setState(state);
+
+    // Available only on Planner tab, alongside Yalda
+    undo.setUserProfile({ id: 'u_counselor', username: 'c1', display_name: 'مشاور', role: 'counselor' });
+    app.switchTab('cover');
+    assert.equal(bar.getAttribute('data-rest-available'), 'false');
+    app.switchTab('planner');
+    assert.equal(bar.getAttribute('data-rest-available'), 'true');
+    assert.equal(bar.getAttribute('data-yalda-available'), 'true');
+    assert.ok(getEditorHtml().includes('btn-desktop-rest-mode'), 'Counselor should see desktop Rest chip');
+    assert.ok(getEditorHtml().includes('btn-desktop-yalda-mode'), 'Counselor should see desktop Yalda chip');
+
+    // Entering Rest mode exits Yalda mode cleanly
+    assert.equal(app.enterYaldaMode(), true);
+    assert.equal(app.isYaldaMode(), true);
+    assert.equal(app.enterRestMode(), true);
+    assert.equal(app.isRestMode(), true);
+    assert.equal(app.isYaldaMode(), false);
+    assert.equal(bar.getAttribute('data-rest-mode'), 'true');
+    assert.equal(bar.getAttribute('data-yalda-mode'), 'false');
+    assert.match(undo.renderPlannerClipboardBarHtml(), /btn-rest-mode-done/);
+
+    // Mark sun:2..4 as Rest via Shift+click, sun:5..6 as Yalda, and mon:1 as single Rest
+    assert.equal(app.togglePlannerCellRest('sun', 2, false), true);
+    assert.equal(app.togglePlannerCellRest('sun', 4, true), true);
+    assert.equal(app.togglePlannerCellRest('mon', 1, false), true);
+    assert.equal(app.enterYaldaMode(), true);
+    assert.equal(app.togglePlannerCellYalda('sun', 5, false), true);
+    assert.equal(app.togglePlannerCellYalda('sun', 6, false), true);
+
+    // Adjacent Rest and Yalda segments must remain separate
+    const sunSegments = app.getPlannerDaySegments('sun');
+    assert.equal(sunSegments.length, 4, '2 normal cells + 3-part Rest + 2-part Yalda');
+    assert.deepEqual({ ...sunSegments[2] }, { type: 'rest', startRow: 2, endRow: 4, span: 3 });
+    assert.deepEqual({ ...sunSegments[3] }, { type: 'yalda', startRow: 5, endRow: 6, span: 2 });
+
+    // Switching a Yalda cell to Rest replaces Yalda cleanly while keeping preserved study text
+    assert.equal(app.enterRestMode(), true);
+    assert.equal(app.togglePlannerCellRest('sun', 5, false), true);
+    assert.equal(app.isPlannerCellRest(app.getState().planner.blocks[5].sun), true);
+    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[5].sun), false);
+    const updatedSunSegments = app.getPlannerDaySegments('sun');
+    assert.deepEqual({ ...updatedSunSegments[2] }, { type: 'rest', startRow: 2, endRow: 5, span: 4 });
+    assert.deepEqual({ ...updatedSunSegments[3] }, { type: 'yalda', startRow: 6, endRow: 6, span: 1 });
+
+    // Underlying topic/tests are preserved and empty-unit warning is suppressed on Rest cell
+    assert.equal(app.getState().planner.blocks[2].sun.topic, 'فارسی دهم درس ۴');
+    assert.equal(app.getState().planner.blocks[2].sun.tests, '۲۰ تست');
+    assert.equal(app.getPlannerCellEmptyUnitWarning(app.getState().planner.blocks[2].sun), null);
+    assert.ok(getEditorHtml().includes('متن قبلی محفوظ است'));
+
+    // Preview HTML merges Rest cells with colspan="4" and default short crisp copy
+    const previewHtml = getPreviewHtml();
+    assert.match(previewHtml, /colspan="4"[^>]*data-rest-span="4"/);
+    assert.match(previewHtml, /colspan="1"[^>]*data-rest-span="1"/);
+    assert.ok(previewHtml.includes('استراحت'));
+    assert.ok(previewHtml.includes('تجدید قوا و بازیابی انرژی'));
+
+    // Customizing Rest message via presets updates preview and normalizes cleanly
+    const motivating = app.REST_MESSAGE_PRESETS.find(p => p.id === 'motivating');
+    assert.ok(motivating, 'Motivating Rest preset should exist');
+    assert.equal(app.setPlannerRestMessage({ title: motivating.title, subtitle: motivating.subtitle }), true);
+    assert.ok(getPreviewHtml().includes(motivating.title));
+    assert.ok(getPreviewHtml().includes(motivating.subtitle));
+    const roundtripped = app.normalizeState(JSON.parse(JSON.stringify(app.getState())));
+    assert.equal(roundtripped.planner.blocks[2].sun.rest, true);
+    assert.equal(roundtripped.planner.blocks[5].sun.rest, true);
+    assert.equal(roundtripped.planner.blocks[6].sun.yalda, true);
+    assert.equal(roundtripped.planner.restTitle, motivating.title);
+    assert.equal(roundtripped.planner.restSubtitle, motivating.subtitle);
+
+    // Shifting startDay keeps Rest aligned with the row data
+    undo.setPlannerStartDay(app.getState(), 'sun');
+    assert.equal(app.getState().planner.blocks[2].mon.rest, true);
+
+    app.exitRestMode();
+    assert.equal(app.isRestMode(), false);
+    assert.equal(bar.getAttribute('data-rest-mode'), 'false');
+    app.cancelPendingSave();
+  }],
+  ['Rest copy/paste, quick removal, and clear/undo restore state cleanly', (html) => {
+    const { app, undo, button, ensureElement, getPreviewHtml } = createUndoTestContext(html);
+    const bar = ensureElement('mobile-view-toggle-bar');
+    bar.firstElementChild = createFakeElement();
+    const controls = ensureElement('mobile-copy-controls');
+    const counter = ensureElement('mobile-copy-selected-count');
+    controls.querySelector = selector => selector === '#mobile-copy-selected-count' ? counter : null;
+
+    const state = app.getInitialState();
+    state.planner.blocks[0].sat = { topic: 'زیست فصل ۱', tests: '۳۰ تست' };
+    state.planner.blocks[1].sat = { topic: 'شیمی فصل ۲', tests: '۲۵ تست' };
+    app.setState(state);
+
+    undo.setUserProfile({ id: 'u_counselor', username: 'c1', display_name: 'مشاور', role: 'counselor' });
+    app.switchTab('planner');
+    assert.equal(app.enterRestMode(), true);
+    app.togglePlannerCellRest('sat', 0, false);
+    app.togglePlannerCellRest('sat', 1, false);
+    app.exitRestMode();
+
+    assert.match(getPreviewHtml(), /colspan="2"[^>]*data-rest-span="2"/);
+    app.copySinglePart('sat', 0);
+    app.pasteClipboardAt('tue', 0);
+    assert.equal(app.isPlannerCellRest(app.getState().planner.blocks[0].tue), true, 'Copy/paste preserves Rest');
+    app.undoPlannerAction();
+    assert.equal(app.isPlannerCellRest(app.getState().planner.blocks[0].tue), false, 'Undo reverses pasted Rest');
+
+    // Quick removal restores preserved topic/tests underneath, Mobile Undo restores Rest
+    assert.equal(app.removeRestSinglePart('sat', 0), true);
+    assert.equal(app.isPlannerCellRest(app.getState().planner.blocks[0].sat), false);
+    assert.equal(app.getState().planner.blocks[0].sat.topic, 'زیست فصل ۱');
+    assert.equal(app.getState().planner.blocks[0].sat.tests, '۳۰ تست');
+    assert.equal(button.disabled, false);
+    button.dispatchEvent(new Event('click'));
+    assert.equal(app.isPlannerCellRest(app.getState().planner.blocks[0].sat), true, 'Mobile Undo restores removed Rest');
+
+    // Clear Day clears Rest cells too, and Undo restores them cleanly
+    app.clearDay('sat');
+    assert.equal(app.isPlannerCellRest(app.getState().planner.blocks[0].sat), false);
+    assert.equal(app.isPlannerCellRest(app.getState().planner.blocks[1].sat), false);
+    app.undoPlannerAction();
+    assert.equal(app.isPlannerCellRest(app.getState().planner.blocks[0].sat), true);
+    assert.equal(app.isPlannerCellRest(app.getState().planner.blocks[1].sat), true);
     assert.equal(app.getState().planner.blocks[1].sat.topic, 'شیمی فصل ۲');
 
     app.cancelPendingSave();

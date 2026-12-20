@@ -356,6 +356,206 @@
   height: 17px !important;
 }
 
+/* ==========================================================================
+   پارت استراحت و تجدید قوا (طراحی آرام، مینیمال و چاپ‌پذیر با فنجان و شاخه اکالیپتوس)
+   ========================================================================== */
+.planner-rest-td {
+  height: 1px !important;
+}
+
+.planner-rest-banner {
+  position: relative !important;
+  min-height: 78px !important;
+  height: 100% !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  padding: 8px 16px 7px 16px !important;
+  background:
+    radial-gradient(circle at 12% 24%, rgba(132, 181, 168, 0.14) 0%, transparent 42%),
+    radial-gradient(circle at 88% 76%, rgba(200, 154, 75, 0.09) 0%, transparent 44%),
+    linear-gradient(135deg, #f7fbf9 0%, #eff7f4 54%, #f8f5ed 100%) !important;
+  border: 1.25px solid #88b8ab !important;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.72),
+    0 2px 6px -3px rgba(36, 92, 84, 0.14) !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.planner-rest-banner.rest-theme-pink {
+  background:
+    radial-gradient(circle at 12% 24%, rgba(132, 181, 168, 0.12) 0%, transparent 42%),
+    radial-gradient(circle at 88% 76%, rgba(232, 155, 184, 0.1) 0%, transparent 44%),
+    linear-gradient(135deg, #f8fbfa 0%, #f3f8f6 54%, #fcf6f8 100%) !important;
+  border-color: #97bab0 !important;
+}
+
+.planner-rest-banner.rest-theme-autumn {
+  background:
+    radial-gradient(circle at 12% 24%, rgba(139, 168, 134, 0.13) 0%, transparent 42%),
+    radial-gradient(circle at 88% 76%, rgba(200, 154, 75, 0.12) 0%, transparent 44%),
+    linear-gradient(135deg, #f7f9f4 0%, #f1f5ec 54%, #f8f1e4 100%) !important;
+  border-color: #94ae8e !important;
+}
+
+.planner-rest-banner.rest-theme-winter {
+  background:
+    radial-gradient(circle at 12% 24%, rgba(120, 178, 196, 0.14) 0%, transparent 42%),
+    radial-gradient(circle at 88% 76%, rgba(132, 181, 168, 0.12) 0%, transparent 44%),
+    linear-gradient(135deg, #f4fafb 0%, #eef6f7 54%, #f4f7fb 100%) !important;
+  border-color: #84b0bc !important;
+}
+
+.planner-rest-banner .rest-ribbon-top {
+  position: absolute !important;
+  top: 0 !important;
+  inset-inline: 12% !important;
+  height: 2px !important;
+  border-radius: 0 0 9999px 9999px !important;
+  background: linear-gradient(90deg, transparent 0%, #6aa596 24%, #c89a4b 50%, #6aa596 76%, transparent 100%) !important;
+  opacity: 0.78 !important;
+  pointer-events: none !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.planner-rest-banner .rest-art-side {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+}
+
+.planner-rest-banner.rest-span-wide .rest-art-svg {
+  width: 46px !important;
+  height: 46px !important;
+}
+
+.planner-rest-banner.rest-span-medium {
+  padding: 7px 10px 6px 10px !important;
+  gap: 6px !important;
+}
+
+.planner-rest-banner.rest-span-medium .rest-art-svg {
+  width: 34px !important;
+  height: 34px !important;
+}
+
+.planner-rest-banner.rest-span-single {
+  flex-direction: column !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  padding: 6px 5px 5px 5px !important;
+}
+
+.planner-rest-banner .rest-single-badge {
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 9999px !important;
+  background: rgba(253, 248, 242, 0.94) !important;
+  border: 1px solid rgba(124, 74, 45, 0.34) !important;
+  color: #6b3e26 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  box-shadow: 0 1px 2px rgba(91, 51, 29, 0.1) !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.planner-rest-banner .rest-art-mini {
+  width: 14px !important;
+  height: 14px !important;
+}
+
+.planner-rest-banner .rest-copy-wrap {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  gap: 3px !important;
+}
+
+.planner-rest-banner .rest-title-row {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  max-width: 100% !important;
+}
+
+.planner-rest-banner .rest-title-glyph {
+  width: 10px !important;
+  height: 10px !important;
+  flex-shrink: 0 !important;
+  opacity: 0.85 !important;
+}
+
+.planner-rest-banner .rest-title {
+  color: #1b4d46 !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.1px !important;
+  word-break: break-word !important;
+  overflow-wrap: break-word !important;
+}
+
+.planner-rest-banner .rest-divider {
+  width: 34px !important;
+  height: 1.25px !important;
+  border-radius: 9999px !important;
+  background: linear-gradient(90deg, transparent 0%, #7cb3a5 25%, #c89a4b 50%, #7cb3a5 75%, transparent 100%) !important;
+  opacity: 0.65 !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.planner-rest-banner .rest-subtitle {
+  color: #466d66 !important;
+  font-weight: 500 !important;
+  word-break: break-word !important;
+  overflow-wrap: break-word !important;
+  max-width: 100% !important;
+}
+
+.page-planner.planner-dense .planner-rest-banner {
+  min-height: 72px !important;
+  padding: 5px 10px 4px 10px !important;
+}
+
+.page-planner.planner-dense .planner-rest-banner.rest-span-single {
+  padding: 4px 4px 3px 4px !important;
+  gap: 2px !important;
+}
+
+.page-planner.planner-dense .planner-rest-banner .rest-single-badge {
+  width: 20px !important;
+  height: 20px !important;
+}
+
+.page-planner.planner-dense .planner-rest-banner .rest-art-mini {
+  width: 12px !important;
+  height: 12px !important;
+}
+
+.page-planner.planner-dense .planner-rest-banner.rest-span-wide .rest-art-svg {
+  width: 38px !important;
+  height: 38px !important;
+}
+
+.page-planner.planner-dense .planner-rest-banner.rest-span-medium .rest-art-svg {
+  width: 28px !important;
+  height: 28px !important;
+}
+
 .page-planner.planner-dense .planner-topic-wrapper {
   min-height: 34px !important;
   margin-bottom: 2px !important;

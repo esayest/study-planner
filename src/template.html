@@ -121,7 +121,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 sm:gap-2">
             <h1 class="text-sm sm:text-base font-bold text-white tracking-wide truncate">سامانه برنامه‌ریزی</h1>
-            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۲.۰.۰</span>
+            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۲.۱.۰</span>
           </div>
           <p class="text-[10px] sm:text-xs text-slate-400 font-medium hidden sm:block">آکادمی مشاوره دکتر فروتن کیا</p>
         </div>
@@ -357,6 +357,14 @@
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a5 5 0 015 5v2m-15-7l4-4m-4 4l4 4"/></svg>
         </button>
         <span id="mobile-yalda-divider" class="hidden w-px h-4 bg-slate-700/80 mx-0.5 shrink-0" aria-hidden="true"></span>
+        <button type="button" id="btn-mobile-rest" class="hidden h-8 w-8 rounded-full text-white flex items-center justify-center transition cursor-pointer shrink-0" title="پارت استراحت" aria-label="پارت استراحت">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M8.8 6c0-1 .8-1.5.8-2.5M12.6 6c0-1 .8-1.5.8-2.5" stroke="#e2f2ec" stroke-width="1.5" stroke-linecap="round" opacity="0.82"/>
+            <path d="M5.2 8.8h10.8v4.8a5.4 5.4 0 0 1-5.4 5.4h0a5.4 5.4 0 0 1-5.4-5.4V8.8z" fill="rgba(255,255,255,0.18)" stroke="#ffffff" stroke-width="1.65" stroke-linejoin="round"/>
+            <path d="M16 10.3h1.6a2.25 2.25 0 1 1 0 4.5H16" stroke="#ffffff" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M5.2 21h10.8" stroke="#e2f2ec" stroke-width="1.5" stroke-linecap="round" opacity="0.72"/>
+          </svg>
+        </button>
         <button type="button" id="btn-mobile-yalda" class="hidden h-8 w-8 rounded-full text-white flex items-center justify-center transition cursor-pointer shrink-0" title="پارت شب یلدا" aria-label="پارت شب یلدا">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M9.5 6.8L8.4 4.1l2.1 1.4L12 3.2l1.5 2.3 2.1-1.4-1.1 2.7" fill="#fecdd3" stroke="#fff1f2" stroke-width="0.9" stroke-linejoin="round"/>
@@ -366,6 +374,17 @@
             <circle cx="15" cy="16.3" r="0.9" fill="#fde68a"/>
           </svg>
         </button>
+        <div id="mobile-rest-controls" class="hidden items-center">
+          <span id="mobile-rest-count" role="status" aria-live="polite">حالت استراحت</span>
+          <button type="button" id="btn-mobile-rest-text" title="ویرایش متن پارت استراحت" aria-label="ویرایش متن پارت استراحت">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+            <span>متن</span>
+          </button>
+          <button type="button" id="btn-mobile-rest-done" title="اتمام حالت استراحت" aria-label="اتمام حالت استراحت">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+            <span>اتمام</span>
+          </button>
+        </div>
         <div id="mobile-yalda-controls" class="hidden items-center">
           <span id="mobile-yalda-count" role="status" aria-live="polite">حالت یلدا</span>
           <button type="button" id="btn-mobile-yalda-text" title="ویرایش متن تبریک یلدا" aria-label="ویرایش متن تبریک یلدا">
@@ -398,6 +417,28 @@
         <div class="space-y-1.5">
           <input type="text" id="mobile-yalda-title-input" maxlength="60" data-maxlength-label="عنوان پارت یلدا" placeholder="عنوان تبریک (مثلاً شب یلدا مبارک)" class="w-full h-8 px-2.5 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-rose-400 focus:outline-none text-xs text-white placeholder:text-slate-400">
           <input type="text" id="mobile-yalda-subtitle-input" maxlength="160" data-maxlength-label="متن تبریک یلدا" placeholder="متن زیرعنوان (اختیاری)" class="w-full h-8 px-2.5 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-rose-400 focus:outline-none text-xs text-white placeholder:text-slate-400">
+        </div>
+      </div>
+    </div>
+
+    <!-- پاپ‌آپ فشرده ویرایش متن پارت استراحت روی موبایل -->
+    <div id="mobile-rest-message-popover" class="hidden lg:hidden no-print" dir="rtl" role="dialog" aria-label="تنظیم متن پارت استراحت">
+      <div class="mobile-rest-popover-card rounded-2xl bg-slate-950/95 backdrop-blur-xl border border-teal-400/40 shadow-2xl p-3 text-white space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 text-xs font-bold text-teal-200">
+            <span class="w-2 h-2 rounded-full bg-teal-400 shrink-0"></span>
+            <span>متن پارت استراحت</span>
+          </div>
+          <button type="button" id="btn-mobile-rest-popover-close" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold flex items-center justify-center cursor-pointer" aria-label="بستن">✕</button>
+        </div>
+        <div id="mobile-rest-presets" class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" class="btn-rest-preset px-2.5 py-1 rounded-lg text-[11px] font-bold bg-teal-900/60 hover:bg-teal-800/80 text-teal-100 border border-teal-400/35 transition cursor-pointer" data-rest-preset="simple">ساده</button>
+          <button type="button" class="btn-rest-preset px-2.5 py-1 rounded-lg text-[11px] font-bold bg-teal-900/60 hover:bg-teal-800/80 text-teal-100 border border-teal-400/35 transition cursor-pointer" data-rest-preset="motivating">انگیزشی</button>
+          <button type="button" class="btn-rest-preset px-2.5 py-1 rounded-lg text-[11px] font-bold bg-teal-900/60 hover:bg-teal-800/80 text-teal-100 border border-teal-400/35 transition cursor-pointer" data-rest-preset="leisure">تفریحی</button>
+        </div>
+        <div class="space-y-1.5">
+          <input type="text" id="mobile-rest-title-input" maxlength="60" data-maxlength-label="عنوان پارت استراحت" placeholder="عنوان استراحت (مثلاً استراحت)" class="w-full h-8 px-2.5 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-teal-400 focus:outline-none text-xs text-white placeholder:text-slate-400">
+          <input type="text" id="mobile-rest-subtitle-input" maxlength="160" data-maxlength-label="متن پارت استراحت" placeholder="متن زیرعنوان (اختیاری)" class="w-full h-8 px-2.5 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-teal-400 focus:outline-none text-xs text-white placeholder:text-slate-400">
         </div>
       </div>
     </div>

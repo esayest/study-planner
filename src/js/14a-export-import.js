@@ -49,6 +49,9 @@
     if (typeof exitYaldaMode === 'function') {
       exitYaldaMode({ skipVisualUpdate: true });
     }
+    if (typeof exitRestMode === 'function') {
+      exitRestMode({ skipVisualUpdate: true });
+    }
     resetPlannerCopying();
     lastActivePlannerInput = null;
     lastActiveInputInfo = { row: null, day: null, field: null };

@@ -62,16 +62,20 @@
     const rowCount = rowCountOverride || (planner && planner.rowCount) || 6;
     const blocks = (planner && Array.isArray(planner.blocks)) ? planner.blocks : [];
     const segments = [];
+    const getCellSpecial = (cell) => (typeof getPlannerCellSpecialType === 'function'
+      ? getPlannerCellSpecialType(cell)
+      : (isPlannerCellYalda(cell) ? 'yalda' : null));
     let r = 0;
     while (r < rowCount) {
       const item = blocks[r] && blocks[r][dayKey];
-      if (isPlannerCellYalda(item)) {
+      const specialType = getCellSpecial(item);
+      if (specialType) {
         const startRow = r;
-        while (r < rowCount && isPlannerCellYalda(blocks[r] && blocks[r][dayKey])) {
+        while (r < rowCount && getCellSpecial(blocks[r] && blocks[r][dayKey]) === specialType) {
           r++;
         }
         segments.push({
-          type: 'yalda',
+          type: specialType,
           startRow,
           endRow: r - 1,
           span: r - startRow,

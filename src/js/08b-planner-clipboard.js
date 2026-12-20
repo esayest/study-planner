@@ -48,13 +48,15 @@
           const item = block[d.key] || { topic: '', tests: '' };
           if (dayIdx < minDayIdx) minDayIdx = dayIdx;
           if (r < minRowIdx) minRowIdx = r;
+          const specialType = getPlannerCellSpecialType(item);
           list.push({
             dayIdx,
             dayKey: d.key,
             r,
             topic: item.topic || '',
             tests: item.tests || '',
-            yalda: isPlannerCellYalda(item)
+            yalda: specialType === 'yalda',
+            rest: specialType === 'rest'
           });
         }
       }
@@ -67,7 +69,8 @@
       rowOffset: item.r - minRowIdx,
       topic: item.topic,
       tests: item.tests,
-      yalda: Boolean(item.yalda)
+      yalda: Boolean(item.yalda),
+      rest: Boolean(item.rest)
     }));
   }
 
@@ -135,7 +138,7 @@
     const touchedDays = new Set();
     let lastPastedInput = null;
     const previousCells = [];
-    let anyYaldaChanged = false;
+    let anySpecialChanged = false;
 
     payload.forEach(item => {
       const destDayIdx = targetDayIdx + item.dayOffset;
@@ -145,10 +148,13 @@
         const destDayKey = orderedDays[destDayIdx].key;
         const currentBlock = appState.planner.blocks[destRow] || {};
         const currentCell = currentBlock[destDayKey] || {};
-        const prevYalda = isPlannerCellYalda(currentCell);
+        const prevSpecial = getPlannerCellSpecialType(currentCell);
+        const prevYalda = prevSpecial === 'yalda';
+        const prevRest = prevSpecial === 'rest';
         const nextYalda = Boolean(item.yalda);
-        if (prevYalda !== nextYalda) {
-          anyYaldaChanged = true;
+        const nextRest = !nextYalda && Boolean(item.rest);
+        if (prevYalda !== nextYalda || prevRest !== nextRest) {
+          anySpecialChanged = true;
         }
         previousCells.push({
           destRow,
@@ -156,9 +162,11 @@
           prevTopic: currentCell.topic || '',
           prevTests: currentCell.tests || '',
           prevYalda,
+          prevRest,
           newTopic: item.topic || '',
           newTests: item.tests || '',
-          newYalda: nextYalda
+          newYalda: nextYalda,
+          newRest: nextRest
         });
         if (!appState.planner.blocks[destRow]) {
           appState.planner.blocks[destRow] = createEmptyBlock();
@@ -170,8 +178,13 @@
         appState.planner.blocks[destRow][destDayKey].tests = item.tests || '';
         if (nextYalda) {
           appState.planner.blocks[destRow][destDayKey].yalda = true;
+          delete appState.planner.blocks[destRow][destDayKey].rest;
+        } else if (nextRest) {
+          appState.planner.blocks[destRow][destDayKey].rest = true;
+          delete appState.planner.blocks[destRow][destDayKey].yalda;
         } else {
           delete appState.planner.blocks[destRow][destDayKey].yalda;
+          delete appState.planner.blocks[destRow][destDayKey].rest;
         }
         touchedDays.add(destDayKey);
         pastedCount++;
@@ -189,7 +202,7 @@
           autoResizePlannerInput(testsInp);
           lastPastedInput = testsInp;
         }
-        if (!anyYaldaChanged) {
+        if (!anySpecialChanged) {
           syncPlannerCardEmptyUnitWarning(destDayKey, destRow);
         }
       }
@@ -220,10 +233,12 @@
 
     // ریست کردن فرآیند کپی پس از جای‌گذاری و حفظ امکان بازگردانی محتوا
     resetPlannerCopying(true);
-    if (anyYaldaChanged) {
+    if (anySpecialChanged) {
       refreshPlannerEditorPreservingScroll();
       updateMobileYaldaControls();
       updateDesktopYaldaSetupChip();
+      updateMobileRestControls();
+      updateDesktopRestSetupChip();
     }
     resetPlannerBudgets();
     syncPlannerDayRowHeights();
@@ -371,13 +386,19 @@
     return getPlannerCellEmptyUnitWarning(item);
   }
 
-  function getPlannerCardClasses(defaultClasses, isSelected, hasWarning, isYalda = false) {
+  function getPlannerCardClasses(defaultClasses, isSelected, hasWarning, specialTypeOrYalda = false) {
     const baseDefault = (defaultClasses || '').trim();
+    const specialType = specialTypeOrYalda === true
+      ? 'yalda'
+      : ((specialTypeOrYalda === 'yalda' || specialTypeOrYalda === 'rest') ? specialTypeOrYalda : null);
     if (isSelected) {
       return 'planner-editor-card bg-indigo-50/95 border-2 border-indigo-600 ring-2 ring-indigo-500/20 shadow-md rounded-xl p-2 flex flex-col gap-1.5 transition';
     }
-    if (isYalda) {
+    if (specialType === 'yalda') {
       return 'planner-editor-card planner-card-yalda rounded-xl p-2 flex flex-col gap-1.5 transition shadow-sm';
+    }
+    if (specialType === 'rest') {
+      return 'planner-editor-card planner-card-rest rounded-xl p-2 flex flex-col gap-1.5 transition shadow-sm';
     }
     if (hasWarning) {
       return 'planner-editor-card planner-card-empty-unit-warning bg-red-100/90 border-2 border-red-500 ring-2 ring-red-500/20 shadow-sm rounded-xl p-2 flex flex-col gap-1.5 transition';
@@ -390,8 +411,8 @@
     const card = document.querySelector(`.planner-editor-card[data-day="${dayKey}"][data-row="${r}"]`);
     if (!card) return;
     const cellItem = appState?.planner?.blocks?.[r]?.[dayKey];
-    const isYalda = isPlannerCellYalda(cellItem);
-    const warning = isYalda ? null : getPlannerCellEmptyUnitWarningByCoord(dayKey, r);
+    const specialType = getPlannerCellSpecialType(cellItem);
+    const warning = specialType ? null : getPlannerCellEmptyUnitWarningByCoord(dayKey, r);
     const hasWarning = Boolean(warning);
     const nextSig = warning ? warning.signature : '';
     const prevSig = card.getAttribute('data-empty-unit-sig') || '';
@@ -403,15 +424,15 @@
 
     const isSelected = isCopyMode && selectedParts.has(makePartKey(dayKey, r));
     const defaultClasses = (card.getAttribute('data-default-classes') || '').trim();
-    card.className = getPlannerCardClasses(defaultClasses, isSelected, hasWarning, isYalda);
+    card.className = getPlannerCardClasses(defaultClasses, isSelected, hasWarning, specialType);
 
-    if (!isCopyMode && !isYaldaMode) {
+    if (!isCopyMode && !isYaldaMode && !isRestMode) {
       const slot = card.querySelector('.planner-card-header-slot');
       if (slot) {
         const rowCount = (appState && appState.planner && appState.planner.rowCount) || 6;
         const hasNight = Boolean(appState && appState.planner && appState.planner.hasNightRoutine);
         const isNight = Boolean(hasNight && r === rowCount - 1);
-        slot.innerHTML = renderPartCardHeaderHtml(dayKey, r, isNight, false, false, selectedParts.size, warning, isYalda);
+        slot.innerHTML = renderPartCardHeaderHtml(dayKey, r, isNight, false, false, selectedParts.size, warning, specialType);
       }
     }
   }
@@ -423,21 +444,22 @@
       const isSelected = isCopyMode && selectedParts.has(makePartKey(dayKey, partIdx));
       const defaultClasses = (card.getAttribute('data-default-classes') || '').trim();
       const cellItem = appState?.planner?.blocks?.[partIdx]?.[dayKey];
-      const isYalda = isPlannerCellYalda(cellItem);
-      const warning = isYalda ? null : getPlannerCellEmptyUnitWarningByCoord(dayKey, partIdx);
+      const specialType = getPlannerCellSpecialType(cellItem);
+      const warning = specialType ? null : getPlannerCellEmptyUnitWarningByCoord(dayKey, partIdx);
       const hasWarning = Boolean(warning);
 
       card.setAttribute('data-empty-unit-warning', hasWarning ? 'true' : 'false');
       card.setAttribute('data-empty-unit-sig', warning ? warning.signature : '');
-      card.setAttribute('data-yalda', isYalda ? 'true' : 'false');
-      card.className = getPlannerCardClasses(defaultClasses, isSelected, hasWarning, isYalda);
+      card.setAttribute('data-yalda', specialType === 'yalda' ? 'true' : 'false');
+      card.setAttribute('data-rest', specialType === 'rest' ? 'true' : 'false');
+      card.className = getPlannerCardClasses(defaultClasses, isSelected, hasWarning, specialType);
     });
 
     updateClipboardBar();
   }
 
   function updateCardInputLockStates() {
-    const isLocked = Boolean(isCopyMode || isMultiSelectMode || isYaldaMode);
+    const isLocked = Boolean(isCopyMode || isMultiSelectMode || isYaldaMode || isRestMode);
     const tableContainer = document.getElementById('planner-editor-table-scroll');
     if (tableContainer) {
       if (isLocked) {
@@ -446,6 +468,7 @@
         tableContainer.classList.remove('mode-interactive-locked');
       }
       tableContainer.classList.toggle('planner-yalda-mode-active', Boolean(isYaldaMode));
+      tableContainer.classList.toggle('planner-rest-mode-active', Boolean(isRestMode));
     }
 
     if (isLocked && typeof hideHighlightToolbar === 'function') {
@@ -495,13 +518,50 @@
     updateClipboardBar();
   }
 
-  function renderPartCardHeaderHtml(dayKey, r, isNight, isSelected, copyMode, count, warningInfo, isYaldaOverride) {
+  function renderPartCardHeaderHtml(dayKey, r, isNight, isSelected, copyMode, count, warningInfo, specialTypeOverride) {
     const isCopy = (typeof copyMode === 'boolean') ? copyMode : isCopyMode;
     const selCount = (typeof count === 'number') ? count : selectedParts.size;
     const isSel = (typeof isSelected === 'boolean') ? isSelected : (isCopy && selectedParts.has(makePartKey(dayKey, r)));
-    const isYalda = (typeof isYaldaOverride === 'boolean')
-      ? isYaldaOverride
-      : isPlannerCellYalda(appState?.planner?.blocks?.[r]?.[dayKey]);
+    const specialType = (typeof specialTypeOverride === 'boolean')
+      ? (specialTypeOverride ? 'yalda' : null)
+      : ((specialTypeOverride === 'yalda' || specialTypeOverride === 'rest' || specialTypeOverride === null)
+          ? specialTypeOverride
+          : getPlannerCellSpecialType(appState?.planner?.blocks?.[r]?.[dayKey]));
+    const isYalda = specialType === 'yalda';
+    const isRest = specialType === 'rest';
+
+    if (isRestMode) {
+      if (isRest) {
+        return `
+          <div class="flex items-center justify-center pb-0.5 min-h-[28px]">
+            <button
+              type="button"
+              class="btn-toggle-rest-part w-full h-7 px-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white border border-teal-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer shadow-2xs"
+              data-day="${dayKey}"
+              data-row="${r}"
+              title="لغو پارت استراحت"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+              <span>پارت استراحت</span>
+            </button>
+          </div>
+        `;
+      }
+      return `
+        <div class="flex items-center justify-center pb-0.5 min-h-[28px]">
+          <button
+            type="button"
+            class="btn-toggle-rest-part w-full h-7 px-2 rounded-lg bg-white hover:bg-teal-50 text-teal-800 border border-teal-300/90 text-[11px] font-bold inline-flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer shadow-2xs"
+            data-day="${dayKey}"
+            data-row="${r}"
+            title="انتخاب این پارت برای استراحت (Shift+کلیک برای انتخاب بازه‌ای)"
+          >
+            ${renderRestMiniIconSvg('w-3.5 h-3.5 shrink-0')}
+            <span>انتخاب استراحت</span>
+          </button>
+        </div>
+      `;
+    }
 
     if (isYaldaMode) {
       if (isYalda) {
@@ -602,6 +662,28 @@
             data-row="${r}"
             title="حذف حالت یلدا و بازگشت به پارت عادی"
             aria-label="حذف پارت یلدا"
+          >
+            <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M6 18L18 6M6 6l12 12"/></svg>
+            <span>حذف</span>
+          </button>
+        </div>
+      `;
+    }
+
+    if (isRest) {
+      return `
+        <div class="flex items-center justify-between gap-1.5 pb-0.5 min-h-[28px] w-full" dir="rtl">
+          <span class="inline-flex items-center gap-1 text-[11px] font-bold text-teal-900 min-w-0 truncate">
+            ${renderRestMiniIconSvg('w-4 h-4 shrink-0')}
+            <span class="truncate">پارت استراحت</span>
+          </span>
+          <button
+            type="button"
+            class="btn-remove-rest-part shrink-0 h-7 px-2 rounded-lg bg-white hover:bg-teal-600 hover:text-white text-teal-700 hover:border-teal-600 border border-teal-300 text-[11px] font-bold inline-flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer shadow-2xs"
+            data-day="${dayKey}"
+            data-row="${r}"
+            title="حذف حالت استراحت و بازگشت به پارت عادی"
+            aria-label="حذف پارت استراحت"
           >
             <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M6 18L18 6M6 6l12 12"/></svg>
             <span>حذف</span>
@@ -823,7 +905,7 @@
     lastPlannerUndoAction = null;
     const touchedDays = new Set();
     let lastRestoredInput = null;
-    let anyYaldaChanged = false;
+    let anySpecialChanged = false;
     const restoreInput = (input, value) => {
       if (!input) return;
       setEditableFieldValue(input, value);
@@ -837,24 +919,32 @@
     };
 
     action.cells.forEach(item => {
-      const { destRow, destDayKey, prevTopic, prevTests, prevYalda } = item;
+      const { destRow, destDayKey, prevTopic, prevTests, prevYalda, prevRest } = item;
       if (!appState.planner.blocks[destRow]) {
         appState.planner.blocks[destRow] = createEmptyBlock();
       }
       if (!appState.planner.blocks[destRow][destDayKey]) {
         appState.planner.blocks[destRow][destDayKey] = { topic: '', tests: '' };
       }
-      const hadYalda = isPlannerCellYalda(appState.planner.blocks[destRow][destDayKey]);
+      const prevSpecialNow = getPlannerCellSpecialType(appState.planner.blocks[destRow][destDayKey]);
+      const hadYalda = prevSpecialNow === 'yalda';
+      const hadRest = prevSpecialNow === 'rest';
       const nextYalda = Boolean(prevYalda);
-      if (hadYalda !== nextYalda) {
-        anyYaldaChanged = true;
+      const nextRest = !nextYalda && Boolean(prevRest);
+      if (hadYalda !== nextYalda || hadRest !== nextRest) {
+        anySpecialChanged = true;
       }
       appState.planner.blocks[destRow][destDayKey].topic = prevTopic || '';
       appState.planner.blocks[destRow][destDayKey].tests = prevTests || '';
       if (nextYalda) {
         appState.planner.blocks[destRow][destDayKey].yalda = true;
+        delete appState.planner.blocks[destRow][destDayKey].rest;
+      } else if (nextRest) {
+        appState.planner.blocks[destRow][destDayKey].rest = true;
+        delete appState.planner.blocks[destRow][destDayKey].yalda;
       } else {
         delete appState.planner.blocks[destRow][destDayKey].yalda;
+        delete appState.planner.blocks[destRow][destDayKey].rest;
       }
       touchedDays.add(destDayKey);
 
@@ -863,7 +953,7 @@
       restoreInput(topicInp, prevTopic || '');
       const testsInp = document.querySelector(`.planner-input-tests[data-row="${destRow}"][data-day="${destDayKey}"]`);
       restoreInput(testsInp, prevTests || '');
-      if (!anyYaldaChanged) {
+      if (!anySpecialChanged) {
         syncPlannerCardEmptyUnitWarning(destDayKey, destRow);
       }
     });
@@ -878,10 +968,12 @@
       }
     });
 
-    if (anyYaldaChanged) {
+    if (anySpecialChanged) {
       refreshPlannerEditorPreservingScroll();
       updateMobileYaldaControls();
       updateDesktopYaldaSetupChip();
+      updateMobileRestControls();
+      updateDesktopRestSetupChip();
     }
     updateClipboardBar();
     resetPlannerBudgets();
@@ -965,9 +1057,117 @@
         applyPlannerYaldaMessage({ subtitle: e.target.value }, { source: 'desktop' });
       });
     }
+    const btnRestDone = bar.querySelector('#btn-rest-mode-done');
+    if (btnRestDone) {
+      btnRestDone.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        exitRestMode();
+      });
+    }
+    const btnRestTextToggle = bar.querySelector('#btn-desktop-rest-text-toggle');
+    if (btnRestTextToggle) {
+      btnRestTextToggle.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setRestMessageEditorOpen(!isRestMessageEditorOpen);
+      });
+    }
+    bar.querySelectorAll('.btn-desktop-rest-preset').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const presetId = btn.getAttribute('data-rest-preset');
+        const preset = REST_MESSAGE_PRESETS.find(p => p.id === presetId);
+        if (preset) {
+          applyPlannerRestMessage({ title: preset.title, subtitle: preset.subtitle }, { source: 'preset' });
+        }
+      });
+    });
+    const desktopRestTitleInp = bar.querySelector('#desktop-rest-title-input');
+    if (desktopRestTitleInp) {
+      desktopRestTitleInp.addEventListener('input', (e) => {
+        applyPlannerRestMessage({ title: e.target.value }, { source: 'desktop' });
+      });
+    }
+    const desktopRestSubInp = bar.querySelector('#desktop-rest-subtitle-input');
+    if (desktopRestSubInp) {
+      desktopRestSubInp.addEventListener('input', (e) => {
+        applyPlannerRestMessage({ subtitle: e.target.value }, { source: 'desktop' });
+      });
+    }
   }
 
   function renderPlannerClipboardBarHtml() {
+    // ۰-الف. در حالت انتخاب پارت‌های استراحت (در دسکتاپ)
+    if (isRestMode) {
+      const restCount = countActiveRestParts(appState && appState.planner);
+      const msg = getPlannerRestMessage(appState && appState.planner);
+      const countText = restCount > 0
+        ? `${toPersianDigits(restCount)} پارت استراحت فعال`
+        : 'پارت‌های استراحت را انتخاب کنید';
+      return `
+        <div id="planner-clipboard-bar" class="w-full bg-teal-50/95 border border-teal-300/90 text-teal-950 px-3 py-2 rounded-xl shadow-2xs hidden lg:flex flex-col gap-2 animate-fade-in mb-2 select-none" dir="rtl">
+          <div class="flex items-center justify-between gap-3 w-full">
+            <div class="flex items-center gap-2 min-w-0">
+              ${renderRestMiniIconSvg('w-4 h-4 shrink-0')}
+              <span class="text-xs font-bold text-teal-950 whitespace-nowrap">${countText}</span>
+              <span class="text-[11px] text-teal-700/85 font-medium truncate">(روی هر پارت کلیک کنید؛ Shift+کلیک برای انتخاب بازه‌ای)</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                id="btn-desktop-rest-text-toggle"
+                class="h-6 px-2.5 rounded-lg ${isRestMessageEditorOpen ? 'bg-teal-700 text-white border-teal-800' : 'bg-white hover:bg-teal-100 text-teal-800 border-teal-300'} border text-[11px] font-bold inline-flex items-center gap-1 transition active:scale-95 cursor-pointer shadow-2xs"
+                title="ویرایش متن پارت استراحت"
+              >
+                <span>متن استراحت</span>
+              </button>
+              <button
+                type="button"
+                id="btn-rest-mode-done"
+                class="h-6 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 text-[11px] font-bold inline-flex items-center gap-1 transition active:scale-95 cursor-pointer shadow-2xs"
+                title="اتمام حالت استراحت (Esc)"
+              >
+                <span>✓ اتمام</span>
+              </button>
+            </div>
+          </div>
+          ${isRestMessageEditorOpen ? `
+            <div class="pt-2 border-t border-teal-200/80 flex flex-col gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[10.5px] font-bold text-teal-800 ml-1">متن آماده:</span>
+                ${REST_MESSAGE_PRESETS.map(p => {
+                  const isActive = msg.title === p.title && msg.subtitle === p.subtitle;
+                  return `<button type="button" class="btn-desktop-rest-preset px-2.5 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${isActive ? 'bg-teal-700 text-white border-teal-800 shadow-2xs' : 'bg-white hover:bg-teal-100 text-teal-800 border-teal-200'}" data-rest-preset="${p.id}">${p.label}</button>`;
+                }).join('')}
+              </div>
+              <div class="grid grid-cols-12 gap-2">
+                <input
+                  type="text"
+                  id="desktop-rest-title-input"
+                  maxlength="${FIELD_MAX_LENGTHS.planner.restTitle}"
+                  data-maxlength-label="${FIELD_LENGTH_LABELS.restTitle}"
+                  value="${sanitizeHtml(msg.title)}"
+                  placeholder="عنوان استراحت (مثلاً استراحت)"
+                  class="col-span-4 h-8 px-2.5 rounded-lg border border-teal-300 bg-white text-xs font-bold text-teal-950 focus:border-teal-500 focus:ring-1 focus:ring-teal-400 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  id="desktop-rest-subtitle-input"
+                  maxlength="${FIELD_MAX_LENGTHS.planner.restSubtitle}"
+                  data-maxlength-label="${FIELD_LENGTH_LABELS.restSubtitle}"
+                  value="${sanitizeHtml(msg.subtitle)}"
+                  placeholder="متن زیرعنوان استراحت (اختیاری)"
+                  class="col-span-8 h-8 px-2.5 rounded-lg border border-teal-300 bg-white text-xs text-slate-800 focus:border-teal-500 focus:ring-1 focus:ring-teal-400 focus:outline-none"
+                />
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
     // ۰. در حالت انتخاب پارت‌های شب یلدا (در دسکتاپ)
     if (isYaldaMode) {
       const yaldaCount = countActiveYaldaParts(appState && appState.planner);
@@ -1066,13 +1266,16 @@
     if (!isCopyMode && lastPlannerUndoAction?.cells?.length > 0) {
       const isClear = lastPlannerUndoAction.type === 'clear';
       const isYaldaRemove = lastPlannerUndoAction.type === 'yalda-remove';
+      const isRestRemove = lastPlannerUndoAction.type === 'rest-remove';
       const count = lastPlannerUndoAction.pastedCount || lastPlannerUndoAction.cells.length;
       const message = isYaldaRemove
         ? '✓ پارت یلدا حذف شد.'
-        : (isClear
-            ? `✓ ${toPersianDigits(count)} پارت پاک‌سازی شد.`
-            : `✓ ${toPersianDigits(count)} پارت با موفقیت جای‌گذاری شد.`);
-      const undoTitle = (isClear || isYaldaRemove) ? 'بازگردانی محتوای پاک‌شده (Undo / Ctrl+Z)' : 'بازگردانی محتوای کپی‌شده (Undo / Ctrl+Z)';
+        : (isRestRemove
+            ? '✓ پارت استراحت حذف شد.'
+            : (isClear
+                ? `✓ ${toPersianDigits(count)} پارت پاک‌سازی شد.`
+                : `✓ ${toPersianDigits(count)} پارت با موفقیت جای‌گذاری شد.`));
+      const undoTitle = (isClear || isYaldaRemove || isRestRemove) ? 'بازگردانی محتوای پاک‌شده (Undo / Ctrl+Z)' : 'بازگردانی محتوای کپی‌شده (Undo / Ctrl+Z)';
       return `
         <div id="planner-clipboard-bar" class="w-full bg-emerald-50/90 border border-emerald-200/90 text-emerald-950 px-2.5 sm:px-3 py-1.5 rounded-xl shadow-2xs hidden lg:flex items-center justify-between gap-1.5 sm:gap-3 animate-fade-in mb-2 select-none" dir="rtl">
           <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
@@ -1136,6 +1339,7 @@
   function updateClipboardBar() {
     updateMobileCopyControls();
     updateMobileYaldaControls();
+    updateMobileRestControls();
     updateMobileUndoButton();
     const container = document.getElementById('planner-clipboard-bar-container');
     if (!container) return;
@@ -1146,18 +1350,21 @@
   function clearPlannerCells(cells) {
     const previousCells = [];
     const touchedDays = new Set();
-    let anyYaldaCleared = false;
+    let anySpecialCleared = false;
     cells.forEach(({ dayKey, r }) => {
       const current = appState.planner.blocks?.[r]?.[dayKey];
-      const prevYalda = isPlannerCellYalda(current);
-      if (!current || (!current.topic && !current.tests && !prevYalda)) return;
-      if (prevYalda) anyYaldaCleared = true;
+      const prevSpecial = getPlannerCellSpecialType(current);
+      const prevYalda = prevSpecial === 'yalda';
+      const prevRest = prevSpecial === 'rest';
+      if (!current || (!current.topic && !current.tests && !prevYalda && !prevRest)) return;
+      if (prevYalda || prevRest) anySpecialCleared = true;
       previousCells.push({
         destRow: r,
         destDayKey: dayKey,
         prevTopic: current.topic || '',
         prevTests: current.tests || '',
-        prevYalda
+        prevYalda,
+        prevRest
       });
       appState.planner.blocks[r][dayKey] = { topic: '', tests: '' };
       touchedDays.add(dayKey);
@@ -1166,7 +1373,7 @@
       const testsInp = document.querySelector(`.planner-input-tests[data-row="${r}"][data-day="${dayKey}"]`);
       if (topicInp) { setEditableFieldValue(topicInp, '', { recordUndo: true }); autoResizePlannerInput(topicInp); }
       if (testsInp) { setEditableFieldValue(testsInp, '', { recordUndo: true }); autoResizePlannerInput(testsInp); }
-      if (!prevYalda) {
+      if (!prevYalda && !prevRest) {
         syncPlannerCardEmptyUnitWarning(dayKey, r);
       }
     });
@@ -1203,10 +1410,12 @@
     } else {
       updateClipboardBar();
     }
-    if (anyYaldaCleared) {
+    if (anySpecialCleared) {
       refreshPlannerEditorPreservingScroll();
       updateMobileYaldaControls();
       updateDesktopYaldaSetupChip();
+      updateMobileRestControls();
+      updateDesktopRestSetupChip();
     }
     syncPlannerDayRowHeights();
 
@@ -1370,9 +1579,10 @@
     if (typeof document === 'undefined') return;
     const bar = document.getElementById('mobile-view-toggle-bar');
     const isPlannerTab = Boolean(activeTab === 'planner');
+    const yaldaAvailable = Boolean(isPlannerTab && isSpecialPartEnabledInToolbar('yalda'));
     const yaldaActive = Boolean(isPlannerTab && isYaldaMode);
     if (bar) {
-      bar.setAttribute('data-yalda-available', String(isPlannerTab));
+      bar.setAttribute('data-yalda-available', String(yaldaAvailable));
       bar.setAttribute('data-yalda-mode', String(yaldaActive));
     }
     const counter = document.getElementById('mobile-yalda-count');
@@ -1386,6 +1596,9 @@
 
   function enterYaldaMode() {
     if (activeTab !== 'planner') return false;
+    if (isRestMode) {
+      exitRestMode({ skipVisualUpdate: true });
+    }
     if (isCopyMode || isMultiSelectMode) {
       resetPlannerCopying(true);
     }
@@ -1540,6 +1753,8 @@
     refreshPlannerEditorPreservingScroll();
     updateMobileYaldaControls();
     updateDesktopYaldaSetupChip();
+    updateMobileRestControls();
+    updateDesktopRestSetupChip();
     updateClipboardBar();
     patchPreviewPage('planner');
     debouncedSaveToLocalStorage(appState);
@@ -1612,6 +1827,321 @@
     });
     document.getElementById('mobile-yalda-subtitle-input')?.addEventListener('input', (e) => {
       applyPlannerYaldaMessage({ subtitle: e.target.value }, { source: 'mobile' });
+    });
+  }
+
+  // ==================== مدیریت حالت انتخاب پارت استراحت ====================
+  function updateDesktopRestSetupChip() {
+    if (typeof document === 'undefined') return;
+    const chip = document.getElementById('btn-desktop-rest-mode');
+    if (!chip) return;
+    const restCount = countActiveRestParts(appState && appState.planner);
+    const active = Boolean(isRestMode);
+    chip.setAttribute('aria-pressed', active ? 'true' : 'false');
+    chip.className = active
+      ? 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-teal-600 bg-teal-700 text-white shadow-xs transition cursor-pointer select-none shrink-0 text-[11px] font-bold leading-none active:scale-95'
+      : (restCount > 0
+          ? 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-teal-300 bg-teal-50/90 text-teal-900 hover:bg-teal-100/90 transition cursor-pointer select-none shrink-0 text-[11px] font-bold leading-none active:scale-95'
+          : 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50/70 hover:text-teal-900 transition cursor-pointer select-none shrink-0 text-[11px] font-bold leading-none active:scale-95');
+    const countBadge = chip.querySelector('.desktop-rest-count-badge');
+    if (countBadge) {
+      if (restCount > 0) {
+        countBadge.textContent = toPersianDigits(restCount);
+        countBadge.classList.remove('hidden');
+      } else {
+        countBadge.textContent = '';
+        countBadge.classList.add('hidden');
+      }
+    }
+  }
+
+  function syncMobileRestPopoverUI() {
+    if (typeof document === 'undefined') return;
+    const popover = document.getElementById('mobile-rest-message-popover');
+    const textBtn = document.getElementById('btn-mobile-rest-text');
+    const shouldShow = Boolean(
+      isRestMode &&
+      isRestMessageEditorOpen &&
+      activeTab === 'planner'
+    );
+    if (textBtn) {
+      textBtn.setAttribute('aria-expanded', shouldShow ? 'true' : 'false');
+    }
+    if (!popover) return;
+    popover.classList.toggle('hidden', !shouldShow);
+    if (!shouldShow) return;
+
+    const msg = getPlannerRestMessage(appState && appState.planner);
+    const titleInput = document.getElementById('mobile-rest-title-input');
+    const subtitleInput = document.getElementById('mobile-rest-subtitle-input');
+    if (titleInput && document.activeElement !== titleInput && titleInput.value !== msg.title) {
+      titleInput.value = msg.title;
+    }
+    if (subtitleInput && document.activeElement !== subtitleInput && subtitleInput.value !== msg.subtitle) {
+      subtitleInput.value = msg.subtitle;
+    }
+    popover.querySelectorAll('.btn-rest-preset').forEach(btn => {
+      const pid = btn.getAttribute('data-rest-preset');
+      const preset = REST_MESSAGE_PRESETS.find(p => p.id === pid);
+      const isMatch = Boolean(preset && preset.title === msg.title && preset.subtitle === msg.subtitle);
+      btn.classList.toggle('bg-teal-600', isMatch);
+      btn.classList.toggle('border-teal-300', isMatch);
+      btn.classList.toggle('bg-teal-900/60', !isMatch);
+    });
+  }
+
+  function updateMobileRestControls() {
+    if (typeof document === 'undefined') return;
+    const bar = document.getElementById('mobile-view-toggle-bar');
+    const isPlannerTab = Boolean(activeTab === 'planner');
+    const restAvailable = Boolean(isPlannerTab && isSpecialPartEnabledInToolbar('rest'));
+    const restActive = Boolean(isPlannerTab && isRestMode);
+    if (bar) {
+      bar.setAttribute('data-rest-available', String(restAvailable));
+      bar.setAttribute('data-rest-mode', String(restActive));
+    }
+    const counter = document.getElementById('mobile-rest-count');
+    if (counter) {
+      const count = countActiveRestParts(appState && appState.planner);
+      const label = count > 0 ? `${toPersianDigits(count)} پارت استراحت` : 'انتخاب استراحت';
+      if (counter.textContent !== label) counter.textContent = label;
+    }
+    syncMobileRestPopoverUI();
+  }
+
+  function enterRestMode() {
+    if (activeTab !== 'planner') return false;
+    if (isYaldaMode) {
+      exitYaldaMode({ skipVisualUpdate: true });
+    }
+    if (isCopyMode || isMultiSelectMode) {
+      resetPlannerCopying(true);
+    }
+    if (!isRestMode) {
+      isRestMode = true;
+      lastRestCoord = null;
+      lastPlannerUndoAction = null;
+      if (typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
+        if (pendingProgrammaticBacks === 0) {
+          try {
+            window.history.pushState({ plannerRestMode: true }, '');
+            hasPushedRestHistory = true;
+          } catch (e) {}
+        } else {
+          hasPushedRestHistory = false;
+        }
+      }
+    }
+    if (typeof document !== 'undefined') {
+      updatePlannerInteractionModeVisuals();
+      updateMobileRestControls();
+      updateDesktopRestSetupChip();
+    }
+    return true;
+  }
+
+  function exitRestMode({ skipVisualUpdate = false } = {}) {
+    const wasActive = Boolean(isRestMode || isRestMessageEditorOpen);
+    isRestMode = false;
+    isRestMessageEditorOpen = false;
+    lastRestCoord = null;
+    if (hasPushedRestHistory) {
+      hasPushedRestHistory = false;
+      silentHistoryBack();
+    }
+    if (typeof document !== 'undefined') {
+      if (wasActive && !skipVisualUpdate) {
+        updatePlannerInteractionModeVisuals();
+        updateDesktopRestSetupChip();
+      }
+      updateMobileRestControls();
+    }
+    return wasActive;
+  }
+
+  function setRestMessageEditorOpen(open) {
+    isRestMessageEditorOpen = Boolean(open) && isRestMode;
+    syncMobileRestPopoverUI();
+    updateClipboardBar();
+    return isRestMessageEditorOpen;
+  }
+
+  function applyPlannerRestMessage({ title, subtitle } = {}, { source = '' } = {}) {
+    if (!appState || !appState.planner) return false;
+    setPlannerRestMessage(appState, { title, subtitle });
+    const msg = getPlannerRestMessage(appState.planner);
+
+    const rowCount = appState.planner.rowCount || 6;
+    if (cachedMeasuredHeights[rowCount]) {
+      const orderedDays = getOrderedDays(appState.planner.startDay || 'sat', appState.planner.dayCount || 7);
+      orderedDays.forEach(d => {
+        for (let r = 0; r < rowCount; r++) {
+          if (getPlannerCellSpecialType(appState.planner.blocks?.[r]?.[d.key]) === 'rest') {
+            delete cachedMeasuredHeights[rowCount][d.key];
+            break;
+          }
+        }
+      });
+    }
+    resetPlannerBudgets();
+
+    if (typeof document !== 'undefined') {
+      document.querySelectorAll('.planner-rest-editor-title').forEach(el => {
+        el.textContent = toPersianDigits(msg.title);
+      });
+      if (source !== 'mobile') {
+        const mobTitle = document.getElementById('mobile-rest-title-input');
+        const mobSub = document.getElementById('mobile-rest-subtitle-input');
+        if (mobTitle && mobTitle.value !== msg.title) mobTitle.value = msg.title;
+        if (mobSub && mobSub.value !== msg.subtitle) mobSub.value = msg.subtitle;
+        syncMobileRestPopoverUI();
+      }
+      if (source !== 'desktop') {
+        const deskTitle = document.getElementById('desktop-rest-title-input');
+        const deskSub = document.getElementById('desktop-rest-subtitle-input');
+        if (deskTitle && deskTitle.value !== msg.title) deskTitle.value = msg.title;
+        if (deskSub && deskSub.value !== msg.subtitle) deskSub.value = msg.subtitle;
+      }
+      document.querySelectorAll('.btn-desktop-rest-preset').forEach(btn => {
+        const pid = btn.getAttribute('data-rest-preset');
+        const preset = REST_MESSAGE_PRESETS.find(p => p.id === pid);
+        const isActive = Boolean(preset && preset.title === msg.title && preset.subtitle === msg.subtitle);
+        btn.className = `btn-desktop-rest-preset px-2.5 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${isActive ? 'bg-teal-700 text-white border-teal-800 shadow-2xs' : 'bg-white hover:bg-teal-100 text-teal-800 border-teal-200'}`;
+      });
+      if (source === 'preset') {
+        updateClipboardBar();
+        syncMobileRestPopoverUI();
+      }
+    }
+
+    patchPreviewPage('planner');
+    debouncedSaveToLocalStorage(appState);
+    return true;
+  }
+
+  function togglePlannerCellRest(dayKey, partIdx, isShift = false) {
+    if (!appState || !appState.planner) return false;
+    const rowCount = appState.planner.rowCount || 6;
+    const orderedDays = getOrderedDays(appState.planner.startDay || 'sat', appState.planner.dayCount || 7);
+    const dayIdx = orderedDays.findIndex(d => d.key === dayKey);
+    if (dayIdx === -1 || !Number.isInteger(partIdx) || partIdx < 0 || partIdx >= rowCount) return false;
+
+    const clickedCell = appState.planner.blocks?.[partIdx]?.[dayKey];
+    const touchedDays = new Set();
+    let appliedState = getPlannerCellSpecialType(clickedCell) !== 'rest';
+    let anyChanged = false;
+
+    if (isShift && lastRestCoord) {
+      appliedState = typeof lastRestCoord.appliedState === 'boolean'
+        ? lastRestCoord.appliedState
+        : (getPlannerCellSpecialType(clickedCell) !== 'rest');
+      const minDay = Math.min(lastRestCoord.dayIndex, dayIdx);
+      const maxDay = Math.max(lastRestCoord.dayIndex, dayIdx);
+      const minRow = Math.min(lastRestCoord.rowIndex, partIdx);
+      const maxRow = Math.max(lastRestCoord.rowIndex, partIdx);
+      for (let d = minDay; d <= maxDay; d++) {
+        const dKey = orderedDays[d].key;
+        for (let r = minRow; r <= maxRow; r++) {
+          if (setPlannerCellRest(appState, dKey, r, appliedState)) {
+            anyChanged = true;
+            touchedDays.add(dKey);
+          }
+        }
+      }
+    } else {
+      if (setPlannerCellRest(appState, dayKey, partIdx, appliedState)) {
+        anyChanged = true;
+        touchedDays.add(dayKey);
+      }
+    }
+
+    lastRestCoord = { dayIndex: dayIdx, rowIndex: partIdx, appliedState };
+    if (!anyChanged) return false;
+
+    lastPlannerUndoAction = null;
+    touchedDays.forEach(dKey => {
+      if (cachedMeasuredHeights[rowCount]) {
+        delete cachedMeasuredHeights[rowCount][dKey];
+      }
+    });
+    resetPlannerBudgets();
+    refreshPlannerEditorPreservingScroll();
+    updateMobileRestControls();
+    updateDesktopRestSetupChip();
+    updateMobileYaldaControls();
+    updateDesktopYaldaSetupChip();
+    updateClipboardBar();
+    patchPreviewPage('planner');
+    debouncedSaveToLocalStorage(appState);
+    return true;
+  }
+
+  function removeRestSinglePart(dayKey, partIdx) {
+    if (!appState || !appState.planner || !dayKey) return false;
+    const cell = appState.planner.blocks?.[partIdx]?.[dayKey];
+    if (getPlannerCellSpecialType(cell) !== 'rest') return false;
+
+    lastPlannerUndoAction = {
+      type: 'rest-remove',
+      cells: [{
+        destRow: partIdx,
+        destDayKey: dayKey,
+        prevTopic: cell.topic || '',
+        prevTests: cell.tests || '',
+        prevRest: true
+      }],
+      timestamp: Date.now()
+    };
+
+    delete cell.rest;
+    const rowCount = appState.planner.rowCount || 6;
+    if (cachedMeasuredHeights[rowCount]) {
+      delete cachedMeasuredHeights[rowCount][dayKey];
+    }
+    resetPlannerBudgets();
+    refreshPlannerEditorPreservingScroll();
+    updateClipboardBar();
+    updateMobileRestControls();
+    updateDesktopRestSetupChip();
+    patchPreviewPage('planner');
+    debouncedSaveToLocalStorage(appState);
+    return true;
+  }
+
+  function bindMobileRestBarEvents() {
+    if (bindMobileRestBarEvents._bound || typeof document === 'undefined') return;
+    bindMobileRestBarEvents._bound = true;
+
+    document.getElementById('btn-mobile-rest')?.addEventListener('click', () => {
+      if (isRestMode) {
+        exitRestMode();
+      } else {
+        enterRestMode();
+      }
+    });
+    document.getElementById('btn-mobile-rest-done')?.addEventListener('click', () => {
+      exitRestMode();
+    });
+    document.getElementById('btn-mobile-rest-text')?.addEventListener('click', () => {
+      setRestMessageEditorOpen(!isRestMessageEditorOpen);
+    });
+    document.getElementById('btn-mobile-rest-popover-close')?.addEventListener('click', () => {
+      setRestMessageEditorOpen(false);
+    });
+    document.getElementById('mobile-rest-presets')?.addEventListener('click', (e) => {
+      const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.btn-rest-preset') : null;
+      if (!btn) return;
+      const presetId = btn.getAttribute('data-rest-preset');
+      const preset = REST_MESSAGE_PRESETS.find(p => p.id === presetId);
+      if (preset) {
+        applyPlannerRestMessage({ title: preset.title, subtitle: preset.subtitle }, { source: 'preset' });
+      }
+    });
+    document.getElementById('mobile-rest-title-input')?.addEventListener('input', (e) => {
+      applyPlannerRestMessage({ title: e.target.value }, { source: 'mobile' });
+    });
+    document.getElementById('mobile-rest-subtitle-input')?.addEventListener('input', (e) => {
+      applyPlannerRestMessage({ subtitle: e.target.value }, { source: 'mobile' });
     });
   }
 

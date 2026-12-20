@@ -251,6 +251,8 @@
           };
           if (val.yalda === true) {
             cellObj.yalda = true;
+          } else if (val.rest === true) {
+            cellObj.rest = true;
           }
           row[day] = cellObj;
         } else {
@@ -308,6 +310,22 @@
         p.yaldaSubtitle,
         FIELD_MAX_LENGTHS.planner.yaldaSubtitle,
         FIELD_LENGTH_LABELS.yaldaSubtitle,
+        truncations
+      );
+    }
+    if (typeof p.restTitle === 'string') {
+      plannerObj.restTitle = truncateWithWarning(
+        p.restTitle,
+        FIELD_MAX_LENGTHS.planner.restTitle,
+        FIELD_LENGTH_LABELS.restTitle,
+        truncations
+      );
+    }
+    if (typeof p.restSubtitle === 'string') {
+      plannerObj.restSubtitle = truncateWithWarning(
+        p.restSubtitle,
+        FIELD_MAX_LENGTHS.planner.restSubtitle,
+        FIELD_LENGTH_LABELS.restSubtitle,
         truncations
       );
     }

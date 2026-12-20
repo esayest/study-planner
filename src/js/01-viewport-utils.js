@@ -332,7 +332,7 @@
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '2.0.0';
+  const APP_VERSION = '2.1.0';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {
@@ -607,6 +607,8 @@
       tests: 200,
       yaldaTitle: 60,
       yaldaSubtitle: 160,
+      restTitle: 60,
+      restSubtitle: 160,
     }),
     report: Object.freeze({
       bookName: Infinity,
@@ -640,6 +642,8 @@
     tests: 'توضیحات / تست',
     yaldaTitle: 'عنوان پارت یلدا',
     yaldaSubtitle: 'متن تبریک یلدا',
+    restTitle: 'عنوان پارت استراحت',
+    restSubtitle: 'متن پارت استراحت',
     bookName: 'نام کتاب / منبع',
     bookTopicsCovered: 'مباحث خوانده‌شده',
     bookNotes: 'یادداشت کتاب',

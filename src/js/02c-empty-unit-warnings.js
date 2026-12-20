@@ -925,7 +925,9 @@
 
   function getPlannerCellEmptyUnitWarning(item) {
     if (!item || typeof item !== 'object') return null;
+    if (typeof isPlannerCellSpecial === 'function' && isPlannerCellSpecial(item)) return null;
     if (typeof isPlannerCellYalda === 'function' && isPlannerCellYalda(item)) return null;
+    if (typeof isPlannerCellRest === 'function' && isPlannerCellRest(item)) return null;
     const matches = detectEmptyPlannerUnits(item.topic || '', item.tests || '');
     if (matches.length === 0) return null;
 

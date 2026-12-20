@@ -177,6 +177,9 @@
     if (typeof updateMobileYaldaControls === 'function') {
       updateMobileYaldaControls();
     }
+    if (typeof updateMobileRestControls === 'function') {
+      updateMobileRestControls();
+    }
   }
 
   function updateActiveStudentBarUI() {

@@ -6,12 +6,16 @@
     const parts = [];
     const count = planner.rowCount || 6;
     let hasYaldaOnDay = false;
+    let hasRestOnDay = false;
     for (let r = 0; r < count; r++) {
       const item = (planner.blocks[r] && planner.blocks[r][dKey]) || {};
-      const isYalda = isPlannerCellYalda(item);
-      if (isYalda) {
+      const specialType = getPlannerCellSpecialType(item);
+      if (specialType === 'yalda') {
         hasYaldaOnDay = true;
         parts.push('Y');
+      } else if (specialType === 'rest') {
+        hasRestOnDay = true;
+        parts.push('R');
       } else {
         const topicStr = (item.topic !== undefined && item.topic !== null) ? String(item.topic) : '';
         const testsStr = (item.tests !== undefined && item.tests !== null) ? String(item.tests) : '';
@@ -19,9 +23,12 @@
       }
     }
     const yaldaMeta = hasYaldaOnDay
-      ? `|${planner.yaldaTitle ?? ''}\x00${planner.yaldaSubtitle ?? ''}`
+      ? `|Y:${planner.yaldaTitle ?? ''}\x00${planner.yaldaSubtitle ?? ''}`
       : '';
-    return `${count}|${planner.hasNightRoutine ? 1 : 0}|${parts.join('\x01')}${yaldaMeta}`;
+    const restMeta = hasRestOnDay
+      ? `|R:${planner.restTitle ?? ''}\x00${planner.restSubtitle ?? ''}`
+      : '';
+    return `${count}|${planner.hasNightRoutine ? 1 : 0}|${parts.join('\x01')}${yaldaMeta}${restMeta}`;
   }
 
   let isAdjustingPlannerDom = false;
@@ -828,13 +835,13 @@
   // به‌روزرسانی مستقیم و فوری سلول ویرایش‌شده در پیش‌نمایش برنامه هفتگی + بررسی آنی سرریز در فریم بعد
   function patchPlannerPreviewCellDirect(dayKey, rowIdx, field, rawValue) {
     if (isPreviewHiddenForUpdates() || typeof document === 'undefined') return false;
-    if (isPlannerCellYalda(appState?.planner?.blocks?.[rowIdx]?.[dayKey])) return false;
+    if (isPlannerCellSpecial(appState?.planner?.blocks?.[rowIdx]?.[dayKey])) return false;
     const container = document.getElementById('pdf-pages-wrapper');
     if (!container || typeof container.querySelector !== 'function') return false;
     const tr = container.querySelector(`.page-planner tbody tr[data-day="${dayKey}"]`);
     if (!tr) return false;
     const td = tr.querySelector(`td[data-row="${rowIdx}"]`);
-    if (!td || td.hasAttribute('data-yalda-span')) return false;
+    if (!td || td.hasAttribute('data-yalda-span') || td.hasAttribute('data-rest-span')) return false;
 
     let updated = false;
     if (field === 'topic') {

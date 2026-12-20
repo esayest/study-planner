@@ -619,7 +619,8 @@ body {
   }
   #mobile-view-toggle-bar > div,
   #mobile-view-toggle-bar[data-copy-mode="true"] > div,
-  #mobile-view-toggle-bar[data-yalda-mode="true"] > div {
+  #mobile-view-toggle-bar[data-yalda-mode="true"] > div,
+  #mobile-view-toggle-bar[data-rest-mode="true"] > div {
     box-sizing: border-box;
     max-width: 100%;
     height: calc(2.75rem + 2px);
@@ -637,8 +638,10 @@ body {
     padding-inline: 0.75rem;
   }
   #mobile-view-toggle-bar[data-yalda-available="true"] #mobile-tab-editor,
-  #mobile-view-toggle-bar[data-yalda-available="true"] #mobile-tab-preview {
-    padding-inline: 0.625rem;
+  #mobile-view-toggle-bar[data-yalda-available="true"] #mobile-tab-preview,
+  #mobile-view-toggle-bar[data-rest-available="true"] #mobile-tab-editor,
+  #mobile-view-toggle-bar[data-rest-available="true"] #mobile-tab-preview {
+    padding-inline: 0.55rem;
   }
   #btn-mobile-undo,
   #btn-mobile-cancel-copy {
@@ -707,16 +710,108 @@ body {
     line-height: 1.5;
     white-space: nowrap;
   }
-  /* دکمه و کنترل‌های حالت یلدا در نوار شناور پایین موبایل */
+  /* دکمه و کنترل‌های حالت یلدا و استراحت در نوار شناور پایین موبایل */
   #mobile-yalda-divider,
   #btn-mobile-yalda,
-  #mobile-yalda-controls {
+  #mobile-yalda-controls,
+  #btn-mobile-rest,
+  #mobile-rest-controls {
     display: none;
   }
-  #mobile-view-toggle-bar[data-yalda-available="true"]:not([data-copy-mode="true"]):not([data-yalda-mode="true"]) #mobile-yalda-divider {
+  #mobile-view-toggle-bar[data-yalda-available="true"]:not([data-copy-mode="true"]):not([data-yalda-mode="true"]):not([data-rest-mode="true"]) #mobile-yalda-divider,
+  #mobile-view-toggle-bar[data-rest-available="true"]:not([data-copy-mode="true"]):not([data-yalda-mode="true"]):not([data-rest-mode="true"]) #mobile-yalda-divider {
     display: block !important;
   }
-  #mobile-view-toggle-bar[data-yalda-available="true"]:not([data-copy-mode="true"]):not([data-yalda-mode="true"]) #btn-mobile-yalda {
+  #mobile-view-toggle-bar[data-rest-available="true"]:not([data-copy-mode="true"]):not([data-yalda-mode="true"]):not([data-rest-mode="true"]) #btn-mobile-rest {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(136, 184, 171, 0.52);
+    background: linear-gradient(145deg, #2d6f65, #1f534c);
+    box-shadow: 0 3px 10px rgba(31, 83, 76, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #btn-mobile-rest:active {
+    transform: scale(0.92);
+  }
+  #mobile-view-toggle-bar[data-rest-mode="true"] > div {
+    border-color: rgba(45, 212, 191, 0.55);
+    background: rgba(8, 34, 34, 0.92);
+  }
+  #mobile-view-toggle-bar[data-rest-mode="true"] > div > :not(#mobile-rest-controls) {
+    display: none !important;
+  }
+  #mobile-view-toggle-bar[data-rest-mode="true"] #mobile-rest-controls {
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+    padding-inline-start: 6px;
+  }
+  #mobile-rest-count {
+    color: #ccfbf1;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  #btn-mobile-rest-text,
+  #btn-mobile-rest-done {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 2rem;
+    padding-inline: 0.65rem;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    touch-action: manipulation;
+    transition: background-color 160ms ease, transform 140ms ease, border-color 160ms ease;
+  }
+  #btn-mobile-rest-text {
+    color: #99f6e4;
+    border: 1px solid rgba(45, 212, 191, 0.35);
+    background: rgba(13, 148, 136, 0.35);
+  }
+  #btn-mobile-rest-text[aria-expanded="true"] {
+    color: #f0fdfa;
+    border-color: rgba(94, 234, 212, 0.7);
+    background: rgba(13, 148, 136, 0.7);
+  }
+  #btn-mobile-rest-done {
+    color: #ecfdf5;
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    background: linear-gradient(145deg, #059669, #047857);
+  }
+  #btn-mobile-rest-text:active,
+  #btn-mobile-rest-done:active {
+    transform: scale(0.94);
+  }
+  #mobile-rest-message-popover {
+    position: fixed !important;
+    left: max(0.75rem, env(safe-area-inset-left, 0.75rem)) !important;
+    right: max(0.75rem, env(safe-area-inset-right, 0.75rem)) !important;
+    bottom: calc(4.25rem + env(safe-area-inset-bottom, 0.875rem)) !important;
+    z-index: 45 !important;
+    max-width: 24rem;
+    margin: 0 auto;
+  }
+  body.keyboard-open #mobile-rest-message-popover {
+    top: calc(var(--app-height, 100dvh) + var(--app-offset-top, 0px) - 0.75rem) !important;
+    bottom: auto !important;
+    transform: translateY(-100%) !important;
+  }
+  body.keyboard-open #mobile-view-toggle-bar[data-rest-mode="true"] {
+    display: none !important;
+  }
+  #mobile-view-toggle-bar[data-yalda-available="true"]:not([data-copy-mode="true"]):not([data-yalda-mode="true"]):not([data-rest-mode="true"]) #btn-mobile-yalda {
     display: inline-flex !important;
     align-items: center;
     justify-content: center;
@@ -806,7 +901,7 @@ body {
     display: none !important;
   }
   /* هنگام نمایش کیبورد، بازگردانی بالای گوشه چپ کیبورد باقی بماند */
-  body.keyboard-open #mobile-view-toggle-bar:not([data-copy-mode="true"]):not([data-yalda-mode="true"]) {
+  body.keyboard-open #mobile-view-toggle-bar:not([data-copy-mode="true"]):not([data-yalda-mode="true"]):not([data-rest-mode="true"]) {
     position: fixed !important;
     top: calc(var(--app-height, 100dvh) + var(--app-offset-top, 0px) - 4.25rem) !important;
     bottom: auto !important;
@@ -814,7 +909,7 @@ body {
     right: auto !important;
     padding: 0 !important;
   }
-  body.keyboard-open #mobile-view-toggle-bar:not([data-copy-mode="true"]):not([data-yalda-mode="true"]) > div {
+  body.keyboard-open #mobile-view-toggle-bar:not([data-copy-mode="true"]):not([data-yalda-mode="true"]):not([data-rest-mode="true"]) > div {
     height: auto;
     border-radius: 18px;
   }
@@ -824,7 +919,7 @@ body {
   #mobile-view-toggle-bar[data-copy-mode="true"] #mobile-copy-controls {
     display: flex !important;
   }
-  body.keyboard-open #mobile-view-toggle-bar:not([data-copy-mode="true"]):not([data-yalda-mode="true"]) > div > :not(#btn-mobile-undo) {
+  body.keyboard-open #mobile-view-toggle-bar:not([data-copy-mode="true"]):not([data-yalda-mode="true"]):not([data-rest-mode="true"]) > div > :not(#btn-mobile-undo) {
     display: none !important;
   }
   body.keyboard-open #btn-mobile-undo {
@@ -833,7 +928,8 @@ body {
     border-radius: 13px;
   }
   body.mobile-view-preview #mobile-view-toggle-bar,
-  body.mobile-view-preview #mobile-yalda-message-popover {
+  body.mobile-view-preview #mobile-yalda-message-popover,
+  body.mobile-view-preview #mobile-rest-message-popover {
     display: none !important;
   }
   #preview-toolbar {
@@ -913,6 +1009,7 @@ body {
   }
   #mobile-view-toggle-bar,
   #mobile-yalda-message-popover,
+  #mobile-rest-message-popover,
   #mobile-header-menu-wrapper,
   #btn-mobile-new-plan,
   #btn-preview-back-editor,
@@ -1011,7 +1108,8 @@ body {
     padding: 0 !important;
   }
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .planner-night-toggle-chip,
-  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #btn-desktop-yalda-mode {
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #btn-desktop-yalda-mode,
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #btn-desktop-rest-mode {
     min-height: 30px !important;
     padding-left: 0.65rem !important;
     padding-right: 0.65rem !important;
@@ -1271,5 +1369,47 @@ body {
 .planner-yalda-editor-icons svg {
   width: 22px;
   height: 22px;
+}
+
+/* کارت پارت استراحت در جدول ویرایشگر */
+.planner-editor-card.planner-card-rest {
+  background: linear-gradient(145deg, #f7fbf9 0%, #eff7f4 58%, #f8f5ed 100%);
+  border: 1.25px solid #88b8ab;
+  box-shadow: 0 2px 8px -3px rgba(36, 92, 84, 0.14);
+}
+.planner-editor-card.planner-card-rest:hover {
+  border-color: #5d9a8b;
+}
+.planner-rest-mode-active .planner-editor-card {
+  cursor: pointer;
+}
+.planner-rest-mode-active .planner-editor-card:hover {
+  border-color: #5d9a8b !important;
+  box-shadow: 0 0 0 2px rgba(93, 154, 139, 0.2);
+}
+.planner-rest-editor-preview {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 4px;
+  padding: 7px 6px;
+  border-radius: 0.6rem;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(136, 184, 171, 0.36);
+  min-height: 62px;
+}
+.planner-rest-editor-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #f8f0e6;
+  border: 1px solid rgba(124, 74, 45, 0.32);
+  color: #6b3e26;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 

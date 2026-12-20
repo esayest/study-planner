@@ -315,12 +315,18 @@
     if (tabName !== 'planner' && isYaldaMode && typeof exitYaldaMode === 'function') {
       exitYaldaMode({ skipVisualUpdate: true });
     }
+    if (tabName !== 'planner' && isRestMode && typeof exitRestMode === 'function') {
+      exitRestMode({ skipVisualUpdate: true });
+    }
     if (tabName !== 'planner' && (isCopyMode || isMultiSelectMode)) {
       resetPlannerCopying();
     }
     renderEditorPanel();
     if (typeof updateMobileYaldaControls === 'function') {
       updateMobileYaldaControls();
+    }
+    if (typeof updateMobileRestControls === 'function') {
+      updateMobileRestControls();
     }
 
     const isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
@@ -414,10 +420,16 @@
     if (typeof exitYaldaMode === 'function') {
       exitYaldaMode({ skipVisualUpdate: true });
     }
+    if (typeof exitRestMode === 'function') {
+      exitRestMode({ skipVisualUpdate: true });
+    }
     resetPlannerCopying();
     renderEditorPanel();
     if (typeof updateMobileYaldaControls === 'function') {
       updateMobileYaldaControls();
+    }
+    if (typeof updateMobileRestControls === 'function') {
+      updateMobileRestControls();
     }
     renderPreviewPages();
     saveCurrentToLocalStorage(appState);
@@ -485,6 +497,9 @@
     updateMobileUndoButton();
     if (typeof updateMobileYaldaControls === 'function') {
       updateMobileYaldaControls();
+    }
+    if (typeof updateMobileRestControls === 'function') {
+      updateMobileRestControls();
     }
 
     // بازگردانی بی‌درنگ موقعیت اسکرول‌ها پس از درج HTML جدید

@@ -15,6 +15,10 @@
   let isYaldaMessageEditorOpen = false;
   let lastYaldaCoord = null;
   let hasPushedYaldaHistory = false;
+  let isRestMode = false;
+  let isRestMessageEditorOpen = false;
+  let lastRestCoord = null;
+  let hasPushedRestHistory = false;
   let hasPushedCopyHistory = false;
   let pendingProgrammaticBacks = 0;
 
@@ -43,6 +47,9 @@
   function enterCopyMode() {
     if (isYaldaMode && typeof exitYaldaMode === 'function') {
       exitYaldaMode({ skipVisualUpdate: true });
+    }
+    if (isRestMode && typeof exitRestMode === 'function') {
+      exitRestMode({ skipVisualUpdate: true });
     }
     if (!isCopyMode) {
       isCopyMode = true;
@@ -95,12 +102,12 @@
   }
 
   function getMobileUndoAction() {
-    if (typeof document === 'undefined' || document.body?.classList.contains('auth-locked') || isCopyMode || isMultiSelectMode || isYaldaMode) return null;
+    if (typeof document === 'undefined' || document.body?.classList.contains('auth-locked') || isCopyMode || isMultiSelectMode || isYaldaMode || isRestMode) return null;
     // Restore cleared cells together; otherwise match Ctrl+Z in the focused field first.
     const focusedField = findHighlightEditableForNode(document.activeElement) || document.activeElement;
     const focusedHistory = highlightFieldHistory.get(focusedField) || textInputHistory.get(focusedField);
     if (focusedHistory?.isComposing) return null;
-    if (activeTab === 'planner' && (lastPlannerUndoAction?.type === 'clear' || lastPlannerUndoAction?.type === 'yalda-remove')) {
+    if (activeTab === 'planner' && (lastPlannerUndoAction?.type === 'clear' || lastPlannerUndoAction?.type === 'yalda-remove' || lastPlannerUndoAction?.type === 'rest-remove')) {
       return { type: 'clear' };
     }
     const focusedAction = getMobileFieldUndoAction(focusedField);
@@ -762,6 +769,9 @@
     if (typeof bindMobileYaldaBarEvents === 'function') {
       bindMobileYaldaBarEvents();
     }
+    if (typeof bindMobileRestBarEvents === 'function') {
+      bindMobileRestBarEvents();
+    }
     const mobileUndoButton = document.getElementById('btn-mobile-undo');
     const preserveKeyboardFocus = (e) => {
       if (document.body?.classList.contains('keyboard-open') || getMobileFieldUndoAction(document.activeElement)) e.preventDefault();
@@ -1096,6 +1106,9 @@
           if (typeof exitYaldaMode === 'function') {
             exitYaldaMode({ skipVisualUpdate: true });
           }
+          if (typeof exitRestMode === 'function') {
+            exitRestMode({ skipVisualUpdate: true });
+          }
           resetPlannerCopying();
           resetPlannerBudgets();
           resetStudentBudgets();
@@ -1159,7 +1172,7 @@
           const hasOpenModal = hasTopOverlayModal || isAdminModalOpen || isStudentsModalOpen;
           const activeEl = document.activeElement;
           const isInputFocused = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable);
-          if (!hasOpenModal && activeTab === 'planner' && !isInputFocused && lastPlannerUndoAction && !isCopyMode && !isMultiSelectMode && !isYaldaMode) {
+          if (!hasOpenModal && activeTab === 'planner' && !isInputFocused && lastPlannerUndoAction && !isCopyMode && !isMultiSelectMode && !isYaldaMode && !isRestMode) {
             e.preventDefault();
             undoPlannerAction();
             return;
@@ -1185,6 +1198,16 @@
           if (isStudentsModalOpen) {
             e.preventDefault();
             closeStudentsModal();
+            return;
+          }
+
+          if (isRestMode) {
+            e.preventDefault();
+            if (isRestMessageEditorOpen && typeof setRestMessageEditorOpen === 'function') {
+              setRestMessageEditorOpen(false);
+            } else if (typeof exitRestMode === 'function') {
+              exitRestMode();
+            }
             return;
           }
 
@@ -1229,6 +1252,21 @@
                 hasPushedYaldaHistory = true;
               } catch (err) {}
             }
+          } else if (isRestMode && !hasPushedRestHistory) {
+            if (typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
+              try {
+                window.history.pushState({ plannerRestMode: true }, '');
+                hasPushedRestHistory = true;
+              } catch (err) {}
+            }
+          }
+          return;
+        }
+
+        if (isRestMode) {
+          hasPushedRestHistory = false;
+          if (typeof exitRestMode === 'function') {
+            exitRestMode();
           }
           return;
         }
