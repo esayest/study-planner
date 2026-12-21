@@ -79,7 +79,7 @@
     lastMeasuredPlannerHeaderH = 0;
     verifiedOverflowSections.planner = false;
   }
-  function checkAndFixPlannerDomOverflow(pass = 0, accumulatedSplits = null, budgetOverride = null) {
+  function checkAndFixPlannerDomOverflow(pass = 0, accumulatedSplits = null, budgetOverride = null, skipZoom = false) {
     if (isAdjustingPlannerDom) return false;
     if (typeof document === 'undefined') return false;
     const container = document.getElementById('pdf-pages-wrapper');
@@ -296,6 +296,7 @@
                 container.insertBefore(newPage, firstExisting);
               });
               existingPages.forEach(el => el.remove());
+              invalidatePreviewDomCache('planner');
             }
           }
         } finally {
@@ -303,10 +304,12 @@
         }
 
         if (pass < 8) {
-          checkAndFixPlannerDomOverflow(pass + 1, splitBeforeDays, effectiveBodyBudget);
+          checkAndFixPlannerDomOverflow(pass + 1, splitBeforeDays, effectiveBodyBudget, true);
         }
         verifiedOverflowSections.planner = true;
-        setZoom(currentZoom);
+        if (pass === 0 && !skipZoom) {
+          setZoom(currentZoom);
+        }
         return true;
       }
     }
@@ -343,7 +346,7 @@
     verifiedOverflowSections.student = false;
   }
 
-  function checkAndFixStudentDomOverflow(pass = 0, shrunkPages = null) {
+  function checkAndFixStudentDomOverflow(pass = 0, shrunkPages = null, skipZoom = false) {
     if (isAdjustingStudentDom) return false;
     if (typeof document === 'undefined') return false;
     const container = document.getElementById('pdf-pages-wrapper');
@@ -357,6 +360,12 @@
       return false;
     }
     if (studentPages[0].offsetHeight === 0) return false;
+
+    // مسیر سریع: صفحه ۳ تک‌صفحه‌ای بدون سرریز نیازی به پارتیشن‌بندی مجدد یادداشت‌ها ندارد
+    if (studentPages.length === 1 && studentPages[0].scrollHeight <= 797) {
+      verifiedOverflowSections.student = true;
+      return false;
+    }
 
     const pages = partitionStudentNotes((appState.student && appState.student.extraNotes) || '', (pIdx) => getStudentPageBudget(pIdx));
     const shrunkSet = new Set(shrunkPages || []);
@@ -441,6 +450,7 @@
               container.insertBefore(newPage, firstExisting);
             });
             existingPages.forEach(el => el.remove());
+            invalidatePreviewDomCache('student');
           }
         }
       } finally {
@@ -448,10 +458,12 @@
       }
 
       if (pass < 8) {
-        checkAndFixStudentDomOverflow(pass + 1, shrunkSet);
+        checkAndFixStudentDomOverflow(pass + 1, shrunkSet, true);
       }
       verifiedOverflowSections.student = true;
-      setZoom(currentZoom);
+      if (pass === 0 && !skipZoom) {
+        setZoom(currentZoom);
+      }
       updateDossierNotesCounter();
       return true;
     }
@@ -518,7 +530,20 @@
     return partitionReportByStream(streamCfg.key, progress, humanitiesPageBudget, includeFarhangian, enabledGradeKeys);
   }
 
-  function checkAndFixReportDomOverflow(pass = 0) {
+  function seedReportKnownRowHeights(reportPages) {
+    if (!reportPages) return;
+    for (let i = 0; i < reportPages.length; i++) {
+      const page = reportPages[i];
+      if (!page || typeof page.querySelectorAll !== 'function') continue;
+      const rows = page.querySelectorAll('tbody tr');
+      for (let r = 0; r < rows.length; r++) {
+        const h = rows[r].offsetHeight || 0;
+        if (h > 0) rows[r]._knownRowH = h;
+      }
+    }
+  }
+
+  function checkAndFixReportDomOverflow(pass = 0, skipZoom = false) {
     if (isAdjustingReportDom) return false;
     if (typeof document === 'undefined') return false;
     const container = document.getElementById('pdf-pages-wrapper');
@@ -532,6 +557,20 @@
       return false;
     }
     if (reportPages[0].offsetHeight === 0) return false;
+
+    // مسیر سریع: اگر هیچ صفحه کارنامه‌ای سرریز ندارد، از محاسبه مجدد پارتیشن‌ها صرف‌نظر و ارتفاع سطرها را پیش‌ثبت کن
+    let hasAnyOverflowingPage = false;
+    for (let i = 0; i < reportPages.length; i++) {
+      if (reportPages[i].scrollHeight > 797) {
+        hasAnyOverflowingPage = true;
+        break;
+      }
+    }
+    if (!hasAnyOverflowingPage) {
+      seedReportKnownRowHeights(reportPages);
+      verifiedOverflowSections.report = true;
+      return false;
+    }
 
     const streamPages = getActiveStreamReportPages(appState);
     const isHum = Boolean(streamPages);
@@ -653,6 +692,7 @@
               container.insertBefore(newPage, firstExisting);
             });
             existingPages.forEach(el => el.remove());
+            invalidatePreviewDomCache('report');
           }
         }
       } finally {
@@ -660,22 +700,27 @@
       }
 
       if (pass < 6) {
-        checkAndFixReportDomOverflow(pass + 1);
+        checkAndFixReportDomOverflow(pass + 1, true);
+      } else {
+        seedReportKnownRowHeights(Array.from(container.querySelectorAll('.page-report')));
       }
       verifiedOverflowSections.report = true;
-      setZoom(currentZoom);
+      if (pass === 0 && !skipZoom) {
+        setZoom(currentZoom);
+      }
       return true;
     }
+    seedReportKnownRowHeights(reportPages);
     verifiedOverflowSections.report = true;
     return false;
   }
 
-  function checkAndFixAllDomOverflow() {
+  function checkAndFixAllDomOverflow(options = {}) {
     let changed = false;
-    if (checkAndFixPlannerDomOverflow()) changed = true;
-    if (checkAndFixStudentDomOverflow()) changed = true;
-    if (checkAndFixReportDomOverflow()) changed = true;
-    if (changed) {
+    if (checkAndFixPlannerDomOverflow(0, null, null, true)) changed = true;
+    if (checkAndFixStudentDomOverflow(0, null, true)) changed = true;
+    if (checkAndFixReportDomOverflow(0, true)) changed = true;
+    if (changed && !(options && options.skipZoom)) {
       setZoom(currentZoom);
     }
     return changed;
@@ -696,12 +741,126 @@
   const pendingDirectPlannerDays = new Set();
   const pendingDirectReportRows = new Set();
 
+  // کش سبک ارجاع گره‌های DOM پیش‌نمایش برای به‌روزرسانی O(1) هنگام تایپ
+  const plannerPreviewCellCache = new Map();
+  const reportPreviewCellCache = new Map();
+  const previewMetaNodesCache = new Map();
+
+  function invalidatePreviewDomCache(section = null) {
+    previewMetaNodesCache.clear();
+    if (!section || section === 'planner') {
+      plannerPreviewCellCache.clear();
+    }
+    if (!section || section === 'report') {
+      reportPreviewCellCache.clear();
+    }
+  }
+
+  // هم‌جوش‌سازی به‌روزرسانی شبکه یادداشت‌های پرونده دانش‌آموز هنگام تایپ سریع
+  let studentNotesDirectTimer = null;
+  let studentNotesDirectRafId = null;
+  let studentNotesDirectBurstDeadline = 0;
+  let pendingStudentNotesDirectPatch = false;
+  const STUDENT_NOTES_DIRECT_THROTTLE_MS = 48;
+
+  function cancelPendingStudentNotesDirectPatch() {
+    if (studentNotesDirectTimer) {
+      clearTimeout(studentNotesDirectTimer);
+      studentNotesDirectTimer = null;
+    }
+    studentNotesDirectBurstDeadline = 0;
+    if (studentNotesDirectRafId) {
+      if (typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(studentNotesDirectRafId);
+      } else {
+        clearTimeout(studentNotesDirectRafId);
+      }
+      studentNotesDirectRafId = null;
+    }
+    pendingStudentNotesDirectPatch = false;
+  }
+
+  function runPendingStudentNotesDirectPatch() {
+    studentNotesDirectRafId = null;
+    if (studentNotesDirectTimer) {
+      clearTimeout(studentNotesDirectTimer);
+      studentNotesDirectTimer = null;
+    }
+    studentNotesDirectBurstDeadline = 0;
+    if (!pendingStudentNotesDirectPatch) return;
+    pendingStudentNotesDirectPatch = false;
+    if (isPreviewHiddenForUpdates()) {
+      previewIsDirty = true;
+      if (typeof scheduleDossierNotesCounterUpdate === 'function') {
+        scheduleDossierNotesCounterUpdate(120);
+      }
+      return;
+    }
+    const patched = patchStudentNotesDirect();
+    if (!patched) {
+      resetStudentBudgets();
+      patchPreviewPage('student');
+    }
+  }
+
+  function scheduleStudentNotesDirectPatch() {
+    if (isPreviewHiddenForUpdates()) {
+      previewIsDirty = true;
+      cancelPendingStudentNotesDirectPatch();
+      if (typeof scheduleDossierNotesCounterUpdate === 'function') {
+        scheduleDossierNotesCounterUpdate(120);
+      }
+      return true;
+    }
+    pendingStudentNotesDirectPatch = true;
+    const queueRaf = () => {
+      if (studentNotesDirectRafId) return;
+      if (typeof requestAnimationFrame === 'function') {
+        studentNotesDirectRafId = requestAnimationFrame(runPendingStudentNotesDirectPatch);
+      } else {
+        studentNotesDirectRafId = setTimeout(runPendingStudentNotesDirectPatch, 16);
+      }
+    };
+    const now = Date.now();
+    if (!studentNotesDirectBurstDeadline) {
+      studentNotesDirectBurstDeadline = now + STUDENT_NOTES_DIRECT_THROTTLE_MS;
+    }
+    const remaining = Math.max(0, studentNotesDirectBurstDeadline - now);
+    if (remaining === 0) {
+      if (studentNotesDirectTimer) {
+        clearTimeout(studentNotesDirectTimer);
+        studentNotesDirectTimer = null;
+      }
+      studentNotesDirectBurstDeadline = 0;
+      queueRaf();
+      return true;
+    }
+    if (studentNotesDirectTimer) {
+      clearTimeout(studentNotesDirectTimer);
+    }
+    studentNotesDirectTimer = setTimeout(() => {
+      studentNotesDirectTimer = null;
+      studentNotesDirectBurstDeadline = 0;
+      queueRaf();
+    }, remaining);
+    return true;
+  }
+
   function isPreviewHiddenForUpdates() {
     const isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
     return (isMobile && mobileView === 'editor') || isPcEditorFullscreen();
   }
 
+  function isPreviewDomHidden() {
+    if (typeof document === 'undefined') return false;
+    if (document.body && document.body.classList.contains('is-printing')) return false;
+    if (!isPreviewHiddenForUpdates()) return false;
+    const previewWrapper = document.getElementById('preview-panel-wrapper');
+    return Boolean(previewWrapper && (previewWrapper.offsetParent === null || previewWrapper.style.display === 'none'));
+  }
+
   function cancelScheduledPagePatch() {
+    cancelPendingStudentNotesDirectPatch();
     if (patchDebounceTimer) {
       clearTimeout(patchDebounceTimer);
       patchDebounceTimer = null;
@@ -769,6 +928,7 @@
     }
 
     let plannerOverflowFixed = false;
+    let anyDirectZoomNeeded = false;
     if (plannerDays.length > 0 && appState && appState.planner) {
       const rowCount = appState.planner.rowCount || 6;
       if (!isPlainObject(cachedMeasuredHeights)) {
@@ -825,8 +985,8 @@
           }
         });
         resetPlannerBudgets();
-        if (checkAndFixPlannerDomOverflow()) {
-          setZoom(currentZoom);
+        if (checkAndFixPlannerDomOverflow(0, null, null, true)) {
+          anyDirectZoomNeeded = true;
         }
         plannerOverflowFixed = true;
       }
@@ -856,8 +1016,8 @@
       }
       if (needsHeaderFix) {
         resetPlannerBudgets();
-        if (checkAndFixPlannerDomOverflow()) {
-          setZoom(currentZoom);
+        if (checkAndFixPlannerDomOverflow(0, null, null, true)) {
+          anyDirectZoomNeeded = true;
         }
       }
     }
@@ -866,8 +1026,8 @@
       const studentPage = container.querySelector('.page-student');
       if (!studentPage || (studentPage.offsetHeight > 0 && studentPage.scrollHeight > 797)) {
         resetStudentBudgets();
-        if (checkAndFixStudentDomOverflow()) {
-          setZoom(currentZoom);
+        if (checkAndFixStudentDomOverflow(0, null, true)) {
+          anyDirectZoomNeeded = true;
         }
         updateDossierNotesCounter();
       } else if (studentPage.offsetHeight > 0) {
@@ -886,6 +1046,7 @@
           continue;
         }
         const nextH = tr.offsetHeight || 0;
+        if (nextH > 0) tr._knownRowH = nextH;
         const page = tr.closest('.page-report');
         const pageOverflowing = Boolean(page && page.scrollHeight > 797);
         const heightChanged = (typeof prevH !== 'number') || nextH <= 0 || Math.abs(nextH - prevH) >= 2;
@@ -896,9 +1057,13 @@
       if (needsReportRepatch) {
         resetReportBudgets();
         patchPreviewPage('report');
+        anyDirectZoomNeeded = false;
       } else {
         verifiedOverflowSections.report = true;
       }
+    }
+    if (anyDirectZoomNeeded) {
+      setZoom(currentZoom);
     }
   }
 
@@ -937,6 +1102,9 @@
   }
 
   function flushScheduledPagePatches() {
+    if (pendingStudentNotesDirectPatch) {
+      runPendingStudentNotesDirectPatch();
+    }
     const hadDirectChecks = pendingPlannerHeaderOverflowCheck || pendingDirectStudentOverflowCheck || pendingDirectPlannerDays.size > 0 || pendingDirectReportRows.size > 0;
     if (hadDirectChecks) {
       if (directOverflowTimer) {
@@ -985,8 +1153,21 @@
     }
     const container = document.getElementById('pdf-pages-wrapper');
     if (!container || typeof container.querySelectorAll !== 'function') return false;
-    const nodes = container.querySelectorAll(`[data-preview-field="${prop}"]`);
-    if (!nodes || nodes.length === 0) return false;
+    let cachedMeta = previewMetaNodesCache.get(prop);
+    let nodes = null;
+    if (
+      cachedMeta &&
+      cachedMeta.container === container &&
+      cachedMeta.nodes.length > 0 &&
+      cachedMeta.nodes[0].isConnected !== false
+    ) {
+      nodes = cachedMeta.nodes;
+    } else {
+      const found = container.querySelectorAll(`[data-preview-field="${prop}"]`);
+      if (!found || found.length === 0) return false;
+      nodes = Array.from(found);
+      previewMetaNodesCache.set(prop, { container, nodes });
+    }
 
     const student = appState.student || {};
     let rawForTitle = '';
@@ -1130,18 +1311,40 @@
     if (isPlannerCellSpecial(appState?.planner?.blocks?.[rowIdx]?.[dayKey])) return false;
     const container = document.getElementById('pdf-pages-wrapper');
     if (!container || typeof container.querySelector !== 'function') return false;
-    const tr = container.querySelector(`.page-planner tbody tr[data-day="${dayKey}"]`);
-    if (!tr) return false;
-    const td = tr.querySelector(`td[data-row="${rowIdx}"]`);
-    if (!td || td.hasAttribute('data-yalda-span') || td.hasAttribute('data-rest-span')) return false;
+
+    const cacheKey = `${dayKey}:${rowIdx}`;
+    let entry = plannerPreviewCellCache.get(cacheKey);
+    if (!entry || entry.container !== container || !entry.td || entry.td.isConnected === false) {
+      const tr = container.querySelector(`.page-planner tbody tr[data-day="${dayKey}"]`);
+      if (!tr) return false;
+      const td = tr.querySelector(`td[data-row="${rowIdx}"]`);
+      if (!td || td.hasAttribute('data-yalda-span') || td.hasAttribute('data-rest-span')) return false;
+      entry = {
+        container,
+        tr,
+        td,
+        topicText: td.querySelector('.planner-topic-text'),
+        topicInner: td.querySelector('.planner-topic-inner'),
+        testBar: td.querySelector('.planner-test-bar'),
+      };
+      plannerPreviewCellCache.set(cacheKey, entry);
+    }
+    const { td } = entry;
+    if (td.hasAttribute('data-yalda-span') || td.hasAttribute('data-rest-span')) {
+      plannerPreviewCellCache.delete(cacheKey);
+      return false;
+    }
 
     let updated = false;
     if (field === 'topic') {
       const hasTopic = rawValue !== undefined && rawValue !== null && stripHighlightMarkup(rawValue).trim() !== '';
-      const topicText = td.querySelector('.planner-topic-text');
-      const topicInner = td.querySelector('.planner-topic-inner');
+      const topicText = entry.topicText || td.querySelector('.planner-topic-text');
+      const topicInner = entry.topicInner || td.querySelector('.planner-topic-inner');
       if (topicText) {
-        topicText.setAttribute('title', toPersianDigits(stripHighlightMarkup(rawValue || '')));
+        const nextTitle = toPersianDigits(stripHighlightMarkup(rawValue || ''));
+        if (topicText.getAttribute('title') !== nextTitle) {
+          topicText.setAttribute('title', nextTitle);
+        }
       }
       if (topicInner) {
         if (!hasTopic) {
@@ -1154,7 +1357,7 @@
         updated = true;
       }
     } else if (field === 'tests') {
-      const testBar = td.querySelector('.planner-test-bar');
+      const testBar = entry.testBar || td.querySelector('.planner-test-bar');
       if (testBar) {
         const hasTests = rawValue !== undefined && rawValue !== null && stripHighlightMarkup(rawValue).trim() !== '';
         const existingBadge = hasTests ? testBar.querySelector('.planner-test-badge[title]') : null;
@@ -1210,12 +1413,19 @@
     if (isPreviewHiddenForUpdates() || typeof document === 'undefined') return false;
     const container = document.getElementById('pdf-pages-wrapper');
     if (!container || typeof container.querySelector !== 'function') return false;
-    const td = container.querySelector(`.page-report td[data-grade="${gradeKey}"][data-subject="${subjectId}"][data-row="${rowKey}"]`);
-    if (!td) return false;
-
-    const tr = td.closest('tr');
+    const cacheKey = `${gradeKey}:${subjectId}:${rowKey}`;
+    let cached = reportPreviewCellCache.get(cacheKey);
+    if (!cached || cached.container !== container || !cached.td || cached.td.isConnected === false) {
+      const foundTd = container.querySelector(`.page-report td[data-grade="${gradeKey}"][data-subject="${subjectId}"][data-row="${rowKey}"]`);
+      if (!foundTd) return false;
+      cached = { container, td: foundTd, tr: foundTd.closest('tr') };
+      reportPreviewCellCache.set(cacheKey, cached);
+    }
+    const { td, tr } = cached;
     if (tr && tr._prevDirectRowH === undefined) {
-      tr._prevDirectRowH = tr.offsetHeight || 0;
+      tr._prevDirectRowH = (typeof tr._knownRowH === 'number' && tr._knownRowH > 0)
+        ? tr._knownRowH
+        : (tr.offsetHeight || 0);
     }
 
     const themeName = normalizeThemeName(appState && appState.meta && appState.meta.theme);
@@ -1263,7 +1473,9 @@
     if (!td) return false;
 
     if (targetRow._prevDirectRowH === undefined) {
-      targetRow._prevDirectRowH = targetRow.offsetHeight || 0;
+      targetRow._prevDirectRowH = (typeof targetRow._knownRowH === 'number' && targetRow._knownRowH > 0)
+        ? targetRow._knownRowH
+        : (targetRow.offsetHeight || 0);
     }
 
     const valStr = (rawValue !== undefined && rawValue !== null) ? String(rawValue) : '';
@@ -1293,20 +1505,32 @@
   function patchPreviewPage(pageKey) {
     pendingPatchPages.delete(pageKey);
     invalidateOverflowVerification(pageKey);
+    invalidatePreviewDomCache(pageKey);
     if (pageKey === 'planner') {
       pendingDirectPlannerDays.clear();
       pendingPlannerHeaderOverflowCheck = false;
     } else if (pageKey === 'student') {
       pendingDirectStudentOverflowCheck = false;
+      cancelPendingStudentNotesDirectPatch();
     } else if (pageKey === 'report') {
       pendingDirectReportRows.forEach(tr => {
         if (tr) delete tr._prevDirectRowH;
       });
       pendingDirectReportRows.clear();
     }
-    if (pendingPatchPages.size === 0 && !pendingPlannerHeaderOverflowCheck && !pendingDirectStudentOverflowCheck && pendingDirectPlannerDays.size === 0 && pendingDirectReportRows.size === 0) {
+    if (pendingPatchPages.size === 0 && !pendingPlannerHeaderOverflowCheck && !pendingDirectStudentOverflowCheck && !pendingStudentNotesDirectPatch && pendingDirectPlannerDays.size === 0 && pendingDirectReportRows.size === 0) {
       cancelScheduledPagePatch();
     }
+
+    // هنگام مخفی بودن واقعی پنل پیش‌نمایش (موبایل یا تمام‌صفحه دسکتاپ)، بازسازی DOM به لحظه نمایش موکول می‌شود
+    if (isPreviewDomHidden()) {
+      previewIsDirty = true;
+      if (pageKey === 'student') {
+        updateDossierNotesCounter();
+      }
+      return;
+    }
+
     const container = document.getElementById('pdf-pages-wrapper');
     if (!container || typeof container.querySelectorAll !== 'function') return;
 
@@ -1363,20 +1587,17 @@
       existingPages.forEach(el => el.remove());
     }
 
-    // بررسی سرریز DOM بر اساس رندر واقعی در مرورگر
+    // بررسی سرریز DOM بر اساس رندر واقعی در مرورگر (تنظیم زوم به صورت واحد در انتها انجام می‌شود)
     let overflowChangedDom = false;
     if (pageKey === 'planner') {
-      overflowChangedDom = checkAndFixPlannerDomOverflow();
+      overflowChangedDom = checkAndFixPlannerDomOverflow(0, null, null, true);
     } else if (pageKey === 'student') {
-      overflowChangedDom = checkAndFixStudentDomOverflow();
+      overflowChangedDom = checkAndFixStudentDomOverflow(0, null, true);
     } else if (pageKey === 'report') {
-      overflowChangedDom = checkAndFixReportDomOverflow();
+      overflowChangedDom = checkAndFixReportDomOverflow(0, true);
     }
 
-    const previewWrapper = document.getElementById('preview-panel-wrapper');
-    const isMobileHidden = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024 && mobileView === 'editor';
-    const isPrinting = typeof document !== 'undefined' && document.body && document.body.classList.contains('is-printing');
-    if (!isPrinting && (isPcEditorFullscreen() || isMobileHidden) && previewWrapper && (previewWrapper.offsetParent === null || previewWrapper.style.display === 'none')) {
+    if (isPreviewDomHidden()) {
       previewIsDirty = true;
     }
 
@@ -1465,6 +1686,7 @@
   function renderPreviewPages() {
     cancelScheduledPagePatch();
     invalidateOverflowVerification();
+    invalidatePreviewDomCache();
     previewIsDirty = false;
     pendingPatchPages.clear();
     const container = document.getElementById('pdf-pages-wrapper');
@@ -1476,19 +1698,19 @@
     container.classList.remove('theme-navy', 'theme-pink', 'theme-autumn', 'theme-winter');
     container.classList.add(`theme-${themeName}`);
 
+    // در نمای ویرایش موبایل یا تمام‌صفحه دسکتاپ، رندر صفحات مخفی A4 به زمان نمایش پیش‌نمایش یا چاپ موکول می‌شود
+    if (isPreviewDomHidden()) {
+      previewIsDirty = true;
+      return;
+    }
+
     container.innerHTML = `
       ${renderCoverPreviewPage(appState)}
       ${renderPlannerPreviewPage(appState)}
       ${renderStudentPreviewPage(appState)}
       ${renderReportPreviewPage(appState)}
     `;
-    checkAndFixAllDomOverflow();
-    const previewWrapper = document.getElementById('preview-panel-wrapper');
-    const isMobileHidden = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024 && mobileView === 'editor';
-    const isPrinting = typeof document !== 'undefined' && document.body && document.body.classList.contains('is-printing');
-    if (!isPrinting && (isPcEditorFullscreen() || isMobileHidden) && previewWrapper && (previewWrapper.offsetParent === null || previewWrapper.style.display === 'none')) {
-      previewIsDirty = true;
-    }
+    checkAndFixAllDomOverflow({ skipZoom: true });
     setZoom(currentZoom);
   }
 

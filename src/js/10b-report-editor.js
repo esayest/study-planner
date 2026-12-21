@@ -37,11 +37,7 @@
                   <td class="sticky right-0 z-10 py-1.5 px-2 min-w-[84px] font-bold text-slate-700 bg-slate-50 text-right pr-3 text-[11px] whitespace-nowrap align-middle shadow-[-1px_0_0_0_#e2e8f0]">${row.label}:</td>
                   ${subjects.map(s => {
                     const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
-                    return `
-                      <td class="p-1 ${colMinWCls} align-middle">
-                        <div contenteditable="true" role="textbox" aria-multiline="true" data-highlightable="true" style="text-align: center !important;" class="hl-editable ${streamCfg.inputClass} w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" data-placeholder="-">${renderEditorHighlightedHtml(val)}</div>
-                      </td>
-                    `;
+                    return `<td class="p-1 ${colMinWCls} align-middle"><div contenteditable="true" role="textbox" aria-multiline="true" data-highlightable="true" class="hl-editable ${streamCfg.inputClass} w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" data-placeholder="-">${renderEditorHighlightedHtml(val)}</div></td>`;
                   }).join('')}
                 </tr>
               `).join('')}
@@ -158,23 +154,18 @@
 
   function syncAllStreamRowHeights() {}
 
-  function bindStreamReportEditorEvents(streamKey) {
+  function bindStreamReportEditorEvents(streamKey, reportRoot = null) {
     const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
     if (!streamCfg) return;
-    const handleGradeTabClick = (e) => {
-      const grade = e.currentTarget.getAttribute('data-grade');
+    const handleGradeTabAction = (tabBtn) => {
+      const grade = tabBtn && tabBtn.getAttribute('data-grade');
       if (grade) {
         streamEditorActiveGrades[streamKey] = grade;
         renderEditorPanel();
       }
     };
-    const tabBtns = document.querySelectorAll(`.${streamCfg.tabClass}`);
-    for (let i = 0; i < tabBtns.length; i++) {
-      tabBtns[i].addEventListener('click', handleGradeTabClick);
-    }
-
-    const handleProgressInput = (e) => {
-      const target = e.target;
+    const handleProgressTargetInput = (target) => {
+      if (!target) return;
       const grade = target.getAttribute('data-grade');
       const subject = target.getAttribute('data-subject');
       const row = target.getAttribute('data-row');
@@ -196,9 +187,28 @@
       }
       debouncedSaveToLocalStorage(appState);
     };
+
+    if (reportRoot && typeof reportRoot.addEventListener === 'function') {
+      const tabSelector = `.${streamCfg.tabClass}`;
+      const inputSelector = `.${streamCfg.inputClass}`;
+      reportRoot.addEventListener('click', (e) => {
+        const tabBtn = e.target && typeof e.target.closest === 'function' ? e.target.closest(tabSelector) : null;
+        if (tabBtn) handleGradeTabAction(tabBtn);
+      });
+      reportRoot.addEventListener('input', (e) => {
+        const target = e.target && typeof e.target.closest === 'function' ? e.target.closest(inputSelector) : null;
+        if (target) handleProgressTargetInput(target);
+      });
+      return;
+    }
+
+    const tabBtns = document.querySelectorAll(`.${streamCfg.tabClass}`);
+    for (let i = 0; i < tabBtns.length; i++) {
+      tabBtns[i].addEventListener('click', (e) => handleGradeTabAction(e.currentTarget));
+    }
     const inputs = document.querySelectorAll(`.${streamCfg.inputClass}`);
     for (let i = 0; i < inputs.length; i++) {
-      inputs[i].addEventListener('input', handleProgressInput);
+      inputs[i].addEventListener('input', (e) => handleProgressTargetInput(e.target));
     }
   }
 
@@ -431,7 +441,7 @@
       `;
 
     return `
-      <div class="space-y-2 sm:space-y-3">
+      <div id="report-editor-root" class="space-y-2 sm:space-y-3">
         <!-- نوار فشرده انتخاب پایه و تنظیمات کارنامه (بهینه‌شده برای موبایل و دسکتاپ) -->
         <div class="report-setup-bar bg-slate-50/90 p-1.5 sm:p-2 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col gap-1.5">
           ${items.length > 0 ? `
@@ -464,7 +474,7 @@
     const canAddBook = books.length < MAX_REPORT_BOOKS;
 
     let html = `
-      <div class="space-y-3 sm:space-y-5 editor-form-constrained">
+      <div id="report-editor-root" class="space-y-3 sm:space-y-5 editor-form-constrained">
         <div class="bg-slate-50/90 p-2 rounded-xl border border-slate-200/90 shadow-2xs flex items-center justify-between gap-2 flex-wrap">
           <button type="button" id="btn-add-book" ${!canAddBook ? 'disabled' : ''} class="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg ${canAddBook ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs cursor-pointer' : 'bg-slate-200 text-slate-400 opacity-50 cursor-not-allowed'} text-[11px] sm:text-xs font-bold transition">
             + افزودن منبع جدید
@@ -516,8 +526,8 @@
     progress: Object.freeze([FIELD_MAX_LENGTHS.report.videoClassProgress, FIELD_LENGTH_LABELS.videoClassProgress]),
   });
 
-  function handleVideoClassInput(e) {
-    const target = e.target;
+  function handleVideoClassTargetInput(target) {
+    if (!target) return;
     const videoClassId = target.getAttribute('data-video-class-id');
     const field = target.getAttribute('data-field');
     if (!appState.report || !Array.isArray(appState.report.videoClasses)) return;
@@ -540,17 +550,24 @@
     debouncedSaveToLocalStorage(appState);
   }
 
-  function handleRemoveVideoClassClick(e) {
+  function handleVideoClassInput(e) {
+    handleVideoClassTargetInput(e.target);
+  }
+
+  function handleRemoveVideoClassById(videoClassId) {
     resetReportBudgets();
-    const videoClassId = e.currentTarget.getAttribute('data-video-class-id');
     removeVideoClassFromReport(appState, videoClassId);
     renderEditorPanel();
     requestPagePatch('report', { immediate: true });
     debouncedSaveToLocalStorage(appState);
   }
 
-  function handleGeneralBookInput(e) {
-    const target = e.target;
+  function handleRemoveVideoClassClick(e) {
+    handleRemoveVideoClassById(e.currentTarget.getAttribute('data-video-class-id'));
+  }
+
+  function handleGeneralBookTargetInput(target) {
+    if (!target) return;
     const bookId = target.getAttribute('data-book-id');
     const field = target.getAttribute('data-field');
     const book = appState.report.books.find(b => b.id === bookId);
@@ -567,13 +584,20 @@
     }
   }
 
-  function handleRemoveGeneralBookClick(e) {
+  function handleGeneralBookInput(e) {
+    handleGeneralBookTargetInput(e.target);
+  }
+
+  function handleRemoveGeneralBookById(bookId) {
     resetReportBudgets();
-    const bookId = e.currentTarget.getAttribute('data-book-id');
     removeBookFromReport(appState, bookId);
     renderEditorPanel();
     patchPreviewPage('report');
     debouncedSaveToLocalStorage(appState);
+  }
+
+  function handleRemoveGeneralBookClick(e) {
+    handleRemoveGeneralBookById(e.currentTarget.getAttribute('data-book-id'));
   }
 
   function bindReportEditorEvents() {
@@ -642,19 +666,38 @@
       debouncedSaveToLocalStorage(appState);
     });
 
-    document.querySelectorAll('.btn-remove-video-class').forEach(btn => {
-      btn.addEventListener('click', handleRemoveVideoClassClick);
-    });
-
-    document.querySelectorAll('.video-class-input').forEach(input => {
-      input.addEventListener('input', handleVideoClassInput);
-    });
+    const reportRoot = document.getElementById('report-editor-root');
+    if (reportRoot && typeof reportRoot.addEventListener === 'function') {
+      reportRoot.addEventListener('click', (e) => {
+        const removeVideoBtn = e.target && typeof e.target.closest === 'function'
+          ? e.target.closest('.btn-remove-video-class')
+          : null;
+        if (removeVideoBtn) {
+          handleRemoveVideoClassById(removeVideoBtn.getAttribute('data-video-class-id'));
+        }
+      });
+      reportRoot.addEventListener('input', (e) => {
+        const videoInput = e.target && typeof e.target.closest === 'function'
+          ? e.target.closest('.video-class-input')
+          : null;
+        if (videoInput) {
+          handleVideoClassTargetInput(videoInput);
+        }
+      });
+    } else {
+      document.querySelectorAll('.btn-remove-video-class').forEach(btn => {
+        btn.addEventListener('click', handleRemoveVideoClassClick);
+      });
+      document.querySelectorAll('.video-class-input').forEach(input => {
+        input.addEventListener('input', handleVideoClassInput);
+      });
+    }
 
     const streamKey = getActiveStreamKey(appState);
     if (streamKey) {
-      bindStreamReportEditorEvents(streamKey);
+      bindStreamReportEditorEvents(streamKey, reportRoot);
     } else {
-      bindGeneralReportEditorEvents();
+      bindGeneralReportEditorEvents(reportRoot);
     }
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(updateHorizontalScrollHints);
@@ -663,7 +706,7 @@
     }
   }
 
-  function bindGeneralReportEditorEvents() {
+  function bindGeneralReportEditorEvents(reportRoot = null) {
     document.getElementById('btn-add-book')?.addEventListener('click', () => {
       resetReportBudgets();
       addBookToReport(appState);
@@ -671,6 +714,26 @@
       patchPreviewPage('report');
       debouncedSaveToLocalStorage(appState);
     });
+
+    if (reportRoot && typeof reportRoot.addEventListener === 'function') {
+      reportRoot.addEventListener('click', (e) => {
+        const removeBookBtn = e.target && typeof e.target.closest === 'function'
+          ? e.target.closest('.btn-remove-book')
+          : null;
+        if (removeBookBtn) {
+          handleRemoveGeneralBookById(removeBookBtn.getAttribute('data-book-id'));
+        }
+      });
+      reportRoot.addEventListener('input', (e) => {
+        const bookInput = e.target && typeof e.target.closest === 'function'
+          ? e.target.closest('.report-input-field')
+          : null;
+        if (bookInput) {
+          handleGeneralBookTargetInput(bookInput);
+        }
+      });
+      return;
+    }
 
     document.querySelectorAll('.btn-remove-book').forEach(btn => {
       btn.addEventListener('click', handleRemoveGeneralBookClick);

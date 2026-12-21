@@ -5,9 +5,12 @@
   const hasProgressData = (entry) =>
     isPlainObject(entry) && ['status', 'r1', 'r2', 'r3'].some(k => String(entry[k] ?? '').trim() !== '');
 
-  // نرمال‌سازی حروف فارسی و عربی (تبدیل ي/ى و ك و حذف فواصل نامرئی)
+  // نرمال‌سازی حروف فارسی و عربی (تبدیل ي/ى و ك و حذف فواصل نامرئی) با مسیر سریع برای رشته‌های از قبل استاندارد
+  const PERSIAN_NORM_NEEDED_RE = /[\u064A\u0649\u0643\u200C\u200B\uFEFF\t\r\n]|\s{2,}|^\s|\s$/;
+
   function normalizePersianText(str) {
     if (typeof str !== 'string') return '';
+    if (!str || !PERSIAN_NORM_NEEDED_RE.test(str)) return str;
     return str
       .replace(/[\u064A\u0649]/g, '\u06CC') // ي / ى -> ی
       .replace(/\u0643/g, '\u06A9') // ك -> ک
@@ -754,7 +757,12 @@
     return current;
   }
 
-  function getInitialState({ includeBlocks = true, includeProgressMatrices = true } = {}) {
+  function getInitialState({
+    includeBlocks = true,
+    includeProgressMatrices = true,
+    includeDefaultBooks = true,
+    includeDefaultDates = true,
+  } = {}) {
     const rowCount = 6;
     const blocks = [];
     if (includeBlocks) {
@@ -768,7 +776,7 @@
         id: `plan_${Date.now()}`,
         schemaVersion: CURRENT_SCHEMA_VERSION,
         updatedAt: new Date().toISOString(),
-        academicYear: getDefaultAcademicYear(),
+        academicYear: includeDefaultDates ? getDefaultAcademicYear() : '۱۴۰۵ - ۱۴۰۶',
         theme: 'navy',
         showCoverDoodles: true,
         showCoverQuote: false,
@@ -786,7 +794,7 @@
         counselorName: 'دکتر فروتن کیا',
         fieldOfStudy: 'علوم تجربی',
         weeksPassed: '۱',
-        timeframe: getDefaultJalaliRange(),
+        timeframe: includeDefaultDates ? getDefaultJalaliRange() : '',
         extraNotes: '۱. مطالعه دقیق کتاب درسی و درسنامه پیش از شروع تست‌زنی الزامی است.\n۲. تحلیل آزمون‌ها در روزهای جمعه بلافاصله پس از دریافت کارنامه انجام شود.\n۳. تست‌های نشان‌دار هفته‌های گذشته در روز پنج‌شنبه مرور گردند.',
         counselorPrivateNotes: '',
       },
@@ -810,7 +818,7 @@
         tajrobiProgress: includeProgressMatrices ? getInitialTajrobiProgress() : null,
         riyaziProgress: includeProgressMatrices ? getInitialRiyaziProgress() : null,
         tizhooshanProgress: includeProgressMatrices ? getInitialTizhooshanProgress() : null,
-        books: [
+        books: includeDefaultBooks ? [
           {
             id: 'b1',
             name: 'زیست‌شناسی جامع (خیلی سبز)',
@@ -835,7 +843,7 @@
             topicsCovered: 'تابع و معادلات مثلثاتی',
             notes: 'فرمول‌های مثلثاتی مرور شوند',
           },
-        ],
+        ] : [],
       },
     };
   }

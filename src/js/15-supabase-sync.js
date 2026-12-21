@@ -238,12 +238,44 @@
   }
 
   function normalizeStudentNameKey(name) {
-    return normalizePersianText(String(name || ''))
-      .replace(/ي/g, 'ی')
-      .replace(/ك/g, 'ک')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .toLowerCase();
+    if (!name) return '';
+    return normalizePersianText(String(name)).toLowerCase();
+  }
+
+  const studentNameKeyCache = new WeakMap();
+
+  function getCachedStudentNameKey(item) {
+    if (!item || typeof item !== 'object') return '';
+    const rawName = item.full_name || '';
+    const cached = studentNameKeyCache.get(item);
+    if (cached && cached.rawName === rawName) {
+      return cached.nameKey;
+    }
+    const nameKey = normalizeStudentNameKey(rawName);
+    studentNameKeyCache.set(item, {
+      rawName,
+      nameKey,
+      rawCounselor: cached ? cached.rawCounselor : null,
+      counselorKey: cached ? cached.counselorKey : '',
+    });
+    return nameKey;
+  }
+
+  function getCachedCounselorNameKey(item) {
+    if (!item || !item.counselor || typeof item !== 'object') return '';
+    const rawCounselor = item.counselor.display_name || '';
+    const cached = studentNameKeyCache.get(item);
+    if (cached && cached.rawCounselor === rawCounselor) {
+      return cached.counselorKey;
+    }
+    const counselorKey = normalizeStudentNameKey(rawCounselor);
+    studentNameKeyCache.set(item, {
+      rawName: cached ? cached.rawName : (item.full_name || ''),
+      nameKey: cached ? cached.nameKey : normalizeStudentNameKey(item.full_name || ''),
+      rawCounselor,
+      counselorKey,
+    });
+    return counselorKey;
   }
 
   function findDuplicateStudentByName(fullName, { excludeStudentId = null, counselorId, preferredCounselorName = '', preferredCounselorId = null } = {}) {
@@ -254,16 +286,21 @@
     const ownerId = counselorId === undefined
       ? (activeStudentCounselorId || (currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null))
       : counselorId;
-    const matches = studentsListCache.filter(item => {
-      if (excludeStudentId && item.id === excludeStudentId) return false;
-      if (ownerId && item.counselor_id && item.counselor_id !== ownerId) return false;
-      return normalizeStudentNameKey(item.full_name) === targetKey;
-    });
+    const matches = [];
+    for (let i = 0; i < studentsListCache.length; i++) {
+      const item = studentsListCache[i];
+      if (!item) continue;
+      if (excludeStudentId && item.id === excludeStudentId) continue;
+      if (ownerId && item.counselor_id && item.counselor_id !== ownerId) continue;
+      if (getCachedStudentNameKey(item) === targetKey) {
+        matches.push(item);
+      }
+    }
     if (matches.length <= 1) return matches[0] || null;
     // چند مشاور دانش‌آموزی با همین نام دارند؛ ابتدا با نام مشاور و سپس با شناسه او تفکیک می‌کنیم.
     const prefNameKey = normalizeStudentNameKey(preferredCounselorName);
     if (prefNameKey) {
-      const byName = matches.find(item => item.counselor && normalizeStudentNameKey(item.counselor.display_name) === prefNameKey);
+      const byName = matches.find(item => item.counselor && getCachedCounselorNameKey(item) === prefNameKey);
       if (byName) return byName;
     }
     if (preferredCounselorId) {

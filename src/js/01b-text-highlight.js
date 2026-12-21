@@ -895,6 +895,7 @@
   // نوار ابزار شناور ماژیک (Floating Marker Toolbar)
   // ==========================================
   let highlightToolbarEl = null;
+  let isHighlightToolbarVisible = false;
   let highlightToolbarContext = null;
   let highlightSelectionTimer = null;
   let highlightSystemInitialized = false;
@@ -1347,11 +1348,18 @@
   }
 
   function hideHighlightToolbar() {
+    const hadContext = highlightToolbarContext !== null;
     highlightToolbarContext = null;
     if (highlightSelectionTimer) {
       clearTimeout(highlightSelectionTimer);
       highlightSelectionTimer = null;
     }
+    if (!isHighlightToolbarVisible && !hadContext) {
+      if (!highlightToolbarEl || highlightToolbarEl.classList.contains('hidden')) {
+        return;
+      }
+    }
+    isHighlightToolbarVisible = false;
     const toolbar = highlightToolbarEl || (typeof document !== 'undefined' ? document.getElementById('highlight-floating-toolbar') : null);
     if (toolbar) {
       toolbar.classList.add('hidden');
@@ -1473,6 +1481,7 @@
     toolbar.style.top = Math.round(top) + 'px';
     toolbar.setAttribute('data-placement', placement);
     toolbar.classList.add('hl-toolbar-visible');
+    isHighlightToolbarVisible = true;
   }
 
   function updateHighlightToolbarFromSelection() {
@@ -1779,10 +1788,13 @@
     let highlightScrollRaf = null;
     let highlightScrollSettleTimer = null;
     const syncToolbarOnScrollOrResize = () => {
+      if (!isHighlightToolbarVisible && !highlightToolbarContext && !highlightSelectionTimer) {
+        const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+        if (!activeEl || !findHighlightEditableForNode(activeEl)) return;
+      }
       const sel = window.getSelection ? window.getSelection() : null;
       const hasSel = Boolean(sel && sel.rangeCount > 0 && !sel.isCollapsed);
-      const isToolbarVisible = Boolean(highlightToolbarEl && !highlightToolbarEl.classList.contains('hidden'));
-      if (!hasSel && !isToolbarVisible) return;
+      if (!hasSel && !isHighlightToolbarVisible) return;
 
       if (highlightScrollRaf === null && typeof window.requestAnimationFrame === 'function') {
         highlightScrollRaf = window.requestAnimationFrame(() => {
@@ -1860,7 +1872,17 @@
       }
       const state = ensureHighlightFieldHistory(editable);
       if (state && !state.isApplyingHistory) {
-        state.preEditSelection = getEditableSelectionOffsets(editable);
+        const isCoalescedTyping =
+          e.inputType === 'insertText' &&
+          typeof e.data === 'string' &&
+          e.data.length === 1 &&
+          !/\s/.test(e.data) &&
+          state.undoStack.length > 0 &&
+          state.lastInputKind === 'typing' &&
+          (Date.now() - state.lastInputAt) < (FIELD_UNDO_COALESCE_MS - 50);
+        if (!isCoalescedTyping) {
+          state.preEditSelection = getEditableSelectionOffsets(editable);
+        }
       }
     }, true);
 

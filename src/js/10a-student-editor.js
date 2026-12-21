@@ -358,8 +358,8 @@
           resetReportBudgets();
         }
         let patchedDirectly = false;
-        if (!useChangeOnly && prop === 'extraNotes' && typeof patchStudentNotesDirect === 'function') {
-          patchedDirectly = patchStudentNotesDirect();
+        if (!useChangeOnly && prop === 'extraNotes' && typeof scheduleStudentNotesDirectPatch === 'function') {
+          patchedDirectly = scheduleStudentNotesDirectPatch();
         } else if (!useChangeOnly && typeof patchPreviewMetadataFieldDirect === 'function' && Boolean(PREVIEW_META_FIELD_PAGES[prop])) {
           patchedDirectly = patchPreviewMetadataFieldDirect(prop);
         }

@@ -34,66 +34,13 @@
       specialType
     );
 
-    return `
-      <div class="planner-card-header-slot">
-        ${headerHtml}
-      </div>
-      ${isYalda ? `
-        <div class="planner-yalda-editor-preview select-none">
-          <div class="planner-yalda-editor-icons" aria-hidden="true">
-            ${renderYaldaPomegranateSvg('w-5 h-5')}
-            ${renderYaldaWatermelonSvg('w-5 h-5')}
-          </div>
-          <div class="planner-yalda-editor-title font-peyda text-[11px] font-bold text-rose-950 leading-snug px-1 truncate max-w-full">${sanitizeHtml(toPersianDigits(yaldaMsg.title))}</div>
-          ${hasPreservedContent ? '<span class="text-[9.5px] font-medium text-emerald-800 bg-emerald-50/90 border border-emerald-200/80 px-1.5 py-0.5 rounded-full leading-none">متن قبلی محفوظ است</span>' : ''}
-        </div>
-      ` : (isRest ? `
-        <div class="planner-rest-editor-preview select-none">
-          <div class="planner-rest-editor-badge" aria-hidden="true">
-            ${renderRestMiniIconSvg('w-4 h-4')}
-          </div>
-          <div class="planner-rest-editor-title font-peyda text-[11px] font-bold text-[#1b4d46] leading-snug px-1 truncate max-w-full">${sanitizeHtml(toPersianDigits(restMsg.title))}</div>
-          ${hasPreservedContent ? '<span class="text-[9.5px] font-medium text-amber-800 bg-amber-50/90 border border-amber-200/80 px-1.5 py-0.5 rounded-full leading-none">متن قبلی محفوظ است</span>' : ''}
-        </div>
-      ` : `
-        <div>
-          <div
-            role="textbox"
-            aria-multiline="true"
-            data-highlightable="true"
-            data-row="${rowIndex}"
-            data-day="${dayKey}"
-            data-field="topic"
-            data-maxlength="${FIELD_MAX_LENGTHS.planner.topic}"
-            data-maxlength-label="${FIELD_LENGTH_LABELS.topic}"
-            enterkeyhint="enter"
-            ${lockAttrs}
-            aria-label="${dayLabel} - ${partLabelText} - مبحث"
-            data-placeholder="${topicPlaceholder}"
-            style="text-align: center !important;"
-            class="hl-editable planner-input-topic ${lockClass} w-full text-xs text-center px-2.5 py-1.5 rounded-lg border border-slate-300 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-400 focus:outline-none transition bg-white font-medium shadow-2xs block leading-normal"
-          >${renderEditorHighlightedHtml((item && item.topic) || '')}</div>
-        </div>
-        <div>
-          <div
-            role="textbox"
-            aria-multiline="true"
-            data-highlightable="true"
-            data-row="${rowIndex}"
-            data-day="${dayKey}"
-            data-field="tests"
-            data-maxlength="${FIELD_MAX_LENGTHS.planner.tests}"
-            data-maxlength-label="${FIELD_LENGTH_LABELS.tests}"
-            enterkeyhint="enter"
-            ${lockAttrs}
-            aria-label="${dayLabel} - ${partLabelText} - تست"
-            data-placeholder="توضیحات..."
-            style="text-align: center !important;"
-            class="hl-editable planner-input-tests ${lockClass} w-full text-xs text-center py-1 px-2 rounded-lg border border-slate-300 focus:border-amber-500 focus:ring-1 focus:ring-amber-400 focus:outline-none transition font-bold bg-amber-50 text-amber-950 shadow-2xs block leading-normal"
-          >${renderEditorHighlightedHtml((item && item.tests) || '')}</div>
-        </div>
-      `)}
-    `;
+    const bodyHtml = isYalda
+      ? `<div class="planner-yalda-editor-preview select-none"><div class="planner-yalda-editor-icons" aria-hidden="true">${renderYaldaPomegranateSvg('w-5 h-5')}${renderYaldaWatermelonSvg('w-5 h-5')}</div><div class="planner-yalda-editor-title font-peyda text-[11px] font-bold text-rose-950 leading-snug px-1 truncate max-w-full">${sanitizeHtml(toPersianDigits(yaldaMsg.title))}</div>${hasPreservedContent ? '<span class="text-[9.5px] font-medium text-emerald-800 bg-emerald-50/90 border border-emerald-200/80 px-1.5 py-0.5 rounded-full leading-none">متن قبلی محفوظ است</span>' : ''}</div>`
+      : (isRest
+          ? `<div class="planner-rest-editor-preview select-none"><div class="planner-rest-editor-badge" aria-hidden="true">${renderRestMiniIconSvg('w-4 h-4')}</div><div class="planner-rest-editor-title font-peyda text-[11px] font-bold text-[#1b4d46] leading-snug px-1 truncate max-w-full">${sanitizeHtml(toPersianDigits(restMsg.title))}</div>${hasPreservedContent ? '<span class="text-[9.5px] font-medium text-amber-800 bg-amber-50/90 border border-amber-200/80 px-1.5 py-0.5 rounded-full leading-none">متن قبلی محفوظ است</span>' : ''}</div>`
+          : `<div><div role="textbox" aria-multiline="true" data-highlightable="true" data-row="${rowIndex}" data-day="${dayKey}" data-field="topic" data-maxlength="${FIELD_MAX_LENGTHS.planner.topic}" data-maxlength-label="${FIELD_LENGTH_LABELS.topic}" enterkeyhint="enter" ${lockAttrs} aria-label="${dayLabel} - ${partLabelText} - مبحث" data-placeholder="${topicPlaceholder}" class="hl-editable planner-input-topic ${lockClass} w-full text-xs text-center px-2.5 py-1.5 rounded-lg border border-slate-300 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-400 focus:outline-none transition bg-white font-medium shadow-2xs block leading-normal">${renderEditorHighlightedHtml((item && item.topic) || '')}</div></div><div><div role="textbox" aria-multiline="true" data-highlightable="true" data-row="${rowIndex}" data-day="${dayKey}" data-field="tests" data-maxlength="${FIELD_MAX_LENGTHS.planner.tests}" data-maxlength-label="${FIELD_LENGTH_LABELS.tests}" enterkeyhint="enter" ${lockAttrs} aria-label="${dayLabel} - ${partLabelText} - تست" data-placeholder="توضیحات..." class="hl-editable planner-input-tests ${lockClass} w-full text-xs text-center py-1 px-2 rounded-lg border border-slate-300 focus:border-amber-500 focus:ring-1 focus:ring-amber-400 focus:outline-none transition font-bold bg-amber-50 text-amber-950 shadow-2xs block leading-normal">${renderEditorHighlightedHtml((item && item.tests) || '')}</div></div>`);
+
+    return `<div class="planner-card-header-slot">${headerHtml}</div>${bodyHtml}`;
   }
 
   // ==================== فرم صفحه ۲: برنامه هفتگی (چیدمان جابجاشده: پارت‌ها در ستون و روزها در سطر) ====================
@@ -317,34 +264,7 @@
             const cardClasses = getPlannerCardClasses(defaultCardClasses, isSelected, hasEmptyUnitWarning, specialType);
             const isLocked = Boolean(isCopyMode || isMultiSelectMode || yaldaModeActive || restModeActive);
 
-            return `
-              <td class="p-1.5 align-middle h-full" style="width: ${partColWidth}px; min-width: ${partColWidth}px; max-width: ${partColWidth}px;">
-                <div
-                  class="${cardClasses}"
-                  data-day="${d.key}"
-                  data-row="${r}"
-                  data-default-classes="${defaultCardClasses}"
-                  data-yalda="${isYalda ? 'true' : 'false'}"
-                  data-rest="${isRest ? 'true' : 'false'}"
-                  data-empty-unit-warning="${hasEmptyUnitWarning ? 'true' : 'false'}"
-                  data-empty-unit-sig="${emptyUnitWarning ? sanitizeHtml(emptyUnitWarning.signature) : ''}"
-                >
-                  ${renderPlannerEditorCardInnerHtml({
-                    dayKey: d.key,
-                    dayLabel: d.label,
-                    rowIndex: r,
-                    item,
-                    isNight,
-                    isSelected,
-                    specialType,
-                    emptyUnitWarning,
-                    yaldaMsg,
-                    restMsg,
-                    isLocked
-                  })}
-                </div>
-              </td>
-            `;
+            return `<td class="p-1.5 align-middle h-full" style="width:${partColWidth}px;min-width:${partColWidth}px;max-width:${partColWidth}px;"><div class="${cardClasses}" data-day="${d.key}" data-row="${r}" data-default-classes="${defaultCardClasses}" data-yalda="${isYalda ? 'true' : 'false'}" data-rest="${isRest ? 'true' : 'false'}" data-empty-unit-warning="${hasEmptyUnitWarning ? 'true' : 'false'}" data-empty-unit-sig="${emptyUnitWarning ? sanitizeHtml(emptyUnitWarning.signature) : ''}">${renderPlannerEditorCardInnerHtml({ dayKey: d.key, dayLabel: d.label, rowIndex: r, item, isNight, isSelected, specialType, emptyUnitWarning, yaldaMsg, restMsg, isLocked })}</div></td>`;
           }).join('')}
         </tr>
       `;
@@ -392,36 +312,43 @@
   function syncPlannerDayRowHeights() {}
 
   function handlePlannerInputActivate(e) {
-    registerActiveInput(e.target);
+    const target = e.target && typeof e.target.closest === 'function'
+      ? (e.target.closest('.planner-input-topic, .planner-input-tests') || e.target)
+      : e.target;
+    registerActiveInput(target);
+  }
+
+  function handlePlannerFieldInput(target, field) {
+    if (!target) return;
+    clearPlannerUndoAction();
+    registerActiveInput(target);
+    autoResizePlannerInput(target);
+    const row = parseInt(target.getAttribute('data-row'), 10);
+    const day = target.getAttribute('data-day');
+    if (!appState.planner.blocks[row]) {
+      appState.planner.blocks[row] = createEmptyBlock();
+    }
+    if (!appState.planner.blocks[row][day]) {
+      appState.planner.blocks[row][day] = { topic: '', tests: '' };
+    }
+    const nextVal = getEditableFieldValue(target);
+    appState.planner.blocks[row][day][field] = nextVal;
+    const cardEl = typeof target.closest === 'function' ? target.closest('.planner-editor-card') : null;
+    syncPlannerCardEmptyUnitWarning(day, row, cardEl);
+    const patchedDirectly = patchPlannerPreviewCellDirect(day, row, field, nextVal);
+    if (!patchedDirectly) {
+      if (cachedMeasuredHeights[appState.planner.rowCount]) {
+        delete cachedMeasuredHeights[appState.planner.rowCount][day];
+      }
+      resetPlannerBudgets();
+      requestPagePatch('planner');
+    }
+    debouncedSaveToLocalStorage(appState);
   }
 
   function makePlannerFieldInputHandler(field) {
     return (e) => {
-      clearPlannerUndoAction();
-      const target = e.target;
-      registerActiveInput(target);
-      autoResizePlannerInput(target);
-      const row = parseInt(target.getAttribute('data-row'), 10);
-      const day = target.getAttribute('data-day');
-      if (!appState.planner.blocks[row]) {
-        appState.planner.blocks[row] = createEmptyBlock();
-      }
-      if (!appState.planner.blocks[row][day]) {
-        appState.planner.blocks[row][day] = { topic: '', tests: '' };
-      }
-      const nextVal = getEditableFieldValue(target);
-      appState.planner.blocks[row][day][field] = nextVal;
-      const cardEl = typeof target.closest === 'function' ? target.closest('.planner-editor-card') : null;
-      syncPlannerCardEmptyUnitWarning(day, row, cardEl);
-      const patchedDirectly = patchPlannerPreviewCellDirect(day, row, field, nextVal);
-      if (!patchedDirectly) {
-        if (cachedMeasuredHeights[appState.planner.rowCount]) {
-          delete cachedMeasuredHeights[appState.planner.rowCount][day];
-        }
-        resetPlannerBudgets();
-        requestPagePatch('planner');
-      }
-      debouncedSaveToLocalStorage(appState);
+      handlePlannerFieldInput(e.target, field);
     };
   }
 
@@ -635,6 +562,32 @@
             return;
           }
         }
+
+        const activeCardInput = e.target && typeof e.target.closest === 'function'
+          ? e.target.closest('.planner-input-topic, .planner-input-tests')
+          : null;
+        if (activeCardInput) {
+          registerActiveInput(activeCardInput);
+        }
+      });
+
+      // تفویض متمرکز رویدادهای ورودی کارت‌ها روی کانتینر جدول (حذف صدها listener تکراری به ازای هر سلول)
+      tableContainer._hasDelegatedCardInputs = true;
+      const handleDelegatedActivate = (e) => {
+        const input = e.target && typeof e.target.closest === 'function'
+          ? e.target.closest('.planner-input-topic, .planner-input-tests')
+          : null;
+        if (input) registerActiveInput(input);
+      };
+      tableContainer.addEventListener('focusin', handleDelegatedActivate);
+      tableContainer.addEventListener('pointerdown', handleDelegatedActivate);
+      tableContainer.addEventListener('input', (e) => {
+        const input = e.target && typeof e.target.closest === 'function'
+          ? e.target.closest('.planner-input-topic, .planner-input-tests')
+          : null;
+        if (!input) return;
+        const field = input.classList.contains('planner-input-tests') ? 'tests' : 'topic';
+        handlePlannerFieldInput(input, field);
       });
 
       // جلوگیری از انتخاب ناخواسته متن با Shift+Click هنگام انتخاب بازه‌ای پارت‌ها در حالت کپی، یلدا یا استراحت
@@ -980,8 +933,10 @@
       });
     }
 
-    // رهگیری و همگام‌سازی بخش‌های مبحث و تست
-    bindPlannerCardInputs(document);
+    // در مرورگر واقعی رویدادها روی tableContainer تفویض شده‌اند؛ تنها در محیط‌های بدون درخت DOM متصل به روش مستقیم متصل می‌شود
+    if (!tableContainer || typeof tableContainer.querySelector !== 'function' || !tableContainer.querySelector('.planner-input-topic, .planner-input-tests')) {
+      bindPlannerCardInputs(document);
+    }
 
     bindClipboardBarEvents();
   }

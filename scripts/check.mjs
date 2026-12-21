@@ -212,6 +212,13 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
         initApp,
         showSyncConflictModal,
         closeSyncConflictModal,
+        findDuplicateStudentByName,
+        patchPlannerPreviewCellDirect,
+        patchReportPreviewCellDirect,
+        scheduleStudentNotesDirectPatch,
+        flushScheduledPagePatches,
+        setMobileView,
+        getPreviewIsDirty: () => previewIsDirty,
         getStatus: () => ({
           activeStudentId,
           activeStudentOriginalName,
@@ -2847,6 +2854,124 @@ const runtimeTests = [
     assert.ok(coreMatch && optMatch, 'sw.js must define CORE_ASSETS and OPTIONAL_ASSETS');
     assert.ok(!coreMatch[1].includes('cover-autumn-bg.jpg') && !coreMatch[1].includes('icon-512.png'), 'Heavy seasonal covers & 512px icons must not block SW install in CORE_ASSETS');
     assert.ok(optMatch[1].includes('cover-autumn-bg.jpg') && optMatch[1].includes('icon-512.png'), 'Heavy optional assets must still be pre-cached via OPTIONAL_ASSETS');
+    app.cancelPendingSave();
+  }],
+  ['responsiveness optimizations: SVG sprite reuse, hidden-preview deferral, direct-patch cache invalidation, and name-key cache', (html) => {
+    // 1. Template includes shared SVG symbol sprite and planner editor uses <use href="#sp-ico-...">
+    assert.ok(html.includes('id="sp-ico-copy"') && html.includes('id="sp-ico-trash"'), 'HTML must include shared planner SVG symbol sprite');
+    const ctx = createAppTestContext({ html, innerWidth: 1280, innerHeight: 800, exposeCloudSyncForTest: true });
+    const { app, sandbox, ensureElement } = ctx;
+    const sync = sandbox.cloudSyncTest;
+    const sample = app.getSampleState();
+    app.setState(sample);
+    app.switchTab('planner');
+    const plannerHtml = ctx.getEditorHtml();
+    assert.ok(plannerHtml.includes('href="#sp-ico-copy"'), 'Planner cards must reference #sp-ico-copy symbol');
+    assert.ok(plannerHtml.includes('href="#sp-ico-trash"'), 'Planner cards must reference #sp-ico-trash symbol');
+
+    // 2. Hidden-preview deferral skips building A4 HTML when mobile preview panel is display:none and flushes when shown
+    const mobCtx = createAppTestContext({ html, innerWidth: 390, innerHeight: 844, exposeCloudSyncForTest: true });
+    const mobSync = mobCtx.sandbox.cloudSyncTest;
+    const mobEditor = mobCtx.ensureElement('editor-panel-wrapper');
+    const mobPreview = mobCtx.ensureElement('preview-panel-wrapper');
+    mobCtx.app.setState(mobCtx.app.getInitialState());
+    mobSync.setMobileView('editor');
+    assert.equal(mobPreview.style.display, 'none');
+    const prevHtmlBeforeHiddenEdit = mobCtx.getPreviewHtml();
+    const updatedState = structuredClone(mobCtx.app.getState());
+    updatedState.student.fullName = 'دانش‌آموز مخفی موبایل';
+    mobCtx.app.setState(updatedState);
+    assert.equal(mobSync.getPreviewIsDirty(), true, 'renderPreviewPages must defer & mark previewIsDirty when preview panel is hidden');
+    assert.equal(mobCtx.getPreviewHtml(), prevHtmlBeforeHiddenEdit, 'Hidden preview DOM must not be rebuilt while hidden on mobile editor');
+    assert.equal(mobEditor.style.display, 'flex');
+    mobSync.setMobileView('preview');
+    assert.equal(mobSync.getPreviewIsDirty(), false, 'Switching to mobile preview must flush deferred preview render');
+    assert.ok(mobCtx.getPreviewHtml().includes('دانش‌آموز مخفی موبایل'), 'Flushed mobile preview must contain latest student name');
+    mobCtx.app.cancelPendingSave();
+
+    // 3. Direct planner preview cell cache hits on repeated typing and invalidates on patchPreviewPage
+    const wrapper = ensureElement('pdf-pages-wrapper');
+    let queryCount = 0;
+    const makeMockPlannerDom = (versionTag) => {
+      const topicText = createFakeElement();
+      const topicInner = createFakeElement();
+      const testBar = createFakeElement();
+      const td = createFakeElement();
+      td.isConnected = true;
+      td._v = versionTag;
+      td.hasAttribute = () => false;
+      td.querySelector = (sel) => {
+        if (sel === '.planner-topic-text') return topicText;
+        if (sel === '.planner-topic-inner') return topicInner;
+        if (sel === '.planner-test-bar') return testBar;
+        return null;
+      };
+      const tr = createFakeElement();
+      tr.querySelector = (sel) => (sel === 'td[data-row="0"]' ? td : null);
+      return { tr, td, topicInner };
+    };
+    let currentMock = makeMockPlannerDom('v1');
+    const origWrapperQs = wrapper.querySelector;
+    wrapper.querySelector = (sel) => {
+      if (sel === '.page-planner tbody tr[data-day="sat"]') {
+        queryCount += 1;
+        return currentMock.tr;
+      }
+      return origWrapperQs ? origWrapperQs.call(wrapper, sel) : null;
+    };
+    sandbox.requestAnimationFrame = noop;
+    assert.equal(sync.patchPlannerPreviewCellDirect('sat', 0, 'topic', 'ریاضی ۱'), true);
+    assert.equal(queryCount, 1);
+    assert.equal(currentMock.topicInner.textContent, 'ریاضی ۱');
+    assert.equal(sync.patchPlannerPreviewCellDirect('sat', 0, 'topic', 'ریاضی ۲'), true);
+    assert.equal(queryCount, 1, 'Second direct cell patch should reuse cached preview cell nodes');
+    assert.equal(currentMock.topicInner.textContent, 'ریاضی ۲');
+    // Simulate stale node after rebuild (isConnected = false) -> must re-query and patch new node
+    currentMock.td.isConnected = false;
+    currentMock = makeMockPlannerDom('v2');
+    assert.equal(sync.patchPlannerPreviewCellDirect('sat', 0, 'topic', 'فیزیک ۳'), true);
+    assert.equal(queryCount, 2, 'Disconnected cached node must trigger fresh DOM lookup');
+    assert.equal(currentMock.topicInner.textContent, 'فیزیک ۳');
+    wrapper.querySelector = origWrapperQs;
+
+    // 4. Report direct cell patch uses pre-seeded _knownRowH without reading offsetHeight synchronously
+    let offsetHeightReads = 0;
+    const mockReportTr = createFakeElement();
+    mockReportTr._knownRowH = 28;
+    Object.defineProperty(mockReportTr, 'offsetHeight', {
+      get() { offsetHeightReads += 1; return 28; },
+      configurable: true,
+    });
+    const mockReportTd = createFakeElement();
+    mockReportTd.isConnected = true;
+    mockReportTd.closest = (sel) => (sel === 'tr' ? mockReportTr : null);
+    wrapper.querySelector = (sel) => (
+      sel === '.page-report td[data-grade="grade10"][data-subject="zist10"][data-row="status"]'
+        ? mockReportTd
+        : null
+    );
+    assert.equal(sync.patchReportPreviewCellDirect('tajrobi', 'grade10', 'zist10', 'status', 'فصل ۱'), true);
+    assert.equal(offsetHeightReads, 0, 'patchReportPreviewCellDirect must reuse _knownRowH without forcing synchronous layout');
+    assert.equal(mockReportTr._prevDirectRowH, 28);
+    wrapper.querySelector = origWrapperQs;
+
+    // 5. findDuplicateStudentByName WeakMap cache stays accurate after in-place full_name mutation
+    const cachedStu = { id: 'stu-cache-1', counselor_id: 'c-1', full_name: 'علي رضايي' };
+    sync.setStudentsListCache([cachedStu]);
+    assert.equal(sync.findDuplicateStudentByName('علی رضایی', { counselorId: 'c-1' })?.id, 'stu-cache-1');
+    cachedStu.full_name = 'سارا کریمی';
+    assert.equal(sync.findDuplicateStudentByName('علی رضایی', { counselorId: 'c-1' }), null, 'Renamed student must invalidate cached name key');
+    assert.equal(sync.findDuplicateStudentByName('سارا كريمي', { counselorId: 'c-1' })?.id, 'stu-cache-1');
+
+    // 6. Coalesced student notes direct patch flushes synchronously via flushScheduledPagePatches
+    const stNotes = app.getSampleState();
+    stNotes.student.extraNotes = 'نکته اولیه';
+    app.setState(stNotes);
+    app.getState().student.extraNotes = 'نکته تازه پس از فلاش';
+    assert.equal(sync.scheduleStudentNotesDirectPatch(), true);
+    assert.equal(ctx.getPreviewHtml().includes('نکته تازه پس از فلاش'), false, 'Coalesced notes patch should wait for rAF/flush rather than rebuilding synchronously on keystroke');
+    sync.flushScheduledPagePatches();
+    assert.ok(ctx.getPreviewHtml().includes('نکته تازه پس از فلاش'), 'flushScheduledPagePatches must flush coalesced extraNotes patch to preview');
     app.cancelPendingSave();
   }],
 ];

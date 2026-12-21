@@ -18,6 +18,8 @@
     return 4;
   }
 
+  let zoomTransitionRestoreRaf = null;
+
   function zoomAtPoint(focalClientX, focalClientY, newZoom) {
     const previewScroll = document.getElementById('pdf-preview-scroll');
     const previewContainer = document.getElementById('pdf-preview-container');
@@ -73,8 +75,13 @@
     }
 
     // بازگردانی ترنزیشن در فریم بعدی جهت جلوگیری از غیرفعال ماندن دائمی انیمیشن
+    if (zoomTransitionRestoreRaf !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(zoomTransitionRestoreRaf);
+      zoomTransitionRestoreRaf = null;
+    }
     if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => {
+      zoomTransitionRestoreRaf = requestAnimationFrame(() => {
+        zoomTransitionRestoreRaf = null;
         pagesWrapper.style.transition = '';
         previewScroll.style.scrollBehavior = '';
       });
@@ -302,20 +309,84 @@
       });
     }
 
-    // پشتیبانی تکمیلی از زوم با ژست‌های حرکتی ترک‌پد (Touchpad gestures / Ctrl + Wheel) متمرکز بر مکان کرسر با هماهنگی فریم
+    // پشتیبانی تکمیلی از زوم با ژست‌های حرکتی ترک‌پد (Touchpad gestures / Ctrl + Wheel) متمرکز بر مکان کرسر با کش هندسی (بدون reflow در هر فریم)
     let wheelZoomTimer = null;
     let wheelZoomRafId = null;
     let wheelDeltaAccum = 0;
     let wheelClientX = 0;
     let wheelClientY = 0;
+    let wheelMetrics = null;
+    let wheelUnscaledX = 0;
+    let wheelUnscaledY = 0;
+    let wheelLastFocalX = 0;
+    let wheelLastFocalY = 0;
+
+    const captureWheelMetrics = (clientX, clientY) => {
+      const scRect = previewScroll.getBoundingClientRect();
+      const pcRect = previewContainer.getBoundingClientRect();
+      const cs = window.getComputedStyle(previewScroll);
+      const padL = parseFloat(cs.paddingLeft) || 0;
+      const padR = parseFloat(cs.paddingRight) || 0;
+      const padT = parseFloat(cs.paddingTop) || 0;
+      const padB = parseFloat(cs.paddingBottom) || 0;
+      const isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
+      wheelMetrics = {
+        padL,
+        padT,
+        availableW: Math.max(0, previewScroll.clientWidth - padL - padR),
+        availableH: Math.max(0, previewScroll.clientHeight - padT - padB),
+        scLeft: scRect.left,
+        scTop: scRect.top,
+        pageCount: getPreviewPageCount(pagesWrapper),
+        pageGap: isMobile ? 20 : 40,
+      };
+      wheelUnscaledX = currentZoom > 0 ? (clientX - pcRect.left) / currentZoom : 0;
+      wheelUnscaledY = currentZoom > 0 ? (clientY - pcRect.top) / currentZoom : 0;
+      wheelLastFocalX = clientX;
+      wheelLastFocalY = clientY;
+      if (pagesWrapper) {
+        pagesWrapper.style.transition = 'none';
+        pagesWrapper.style.willChange = 'transform';
+      }
+      previewScroll.style.scrollBehavior = 'auto';
+    };
+
     const applyWheelZoomFrame = () => {
       wheelZoomRafId = null;
       if (wheelDeltaAccum === 0) return;
       const rawTarget = currentZoom + wheelDeltaAccum;
       const nextZoom = Math.min(1.4, Math.max(0.20, Math.round(rawTarget * 10000) / 10000));
       wheelDeltaAccum = 0;
-      if (Math.abs(nextZoom - currentZoom) >= 0.0001) {
-        zoomAtPoint(wheelClientX, wheelClientY, nextZoom);
+      if (Math.abs(nextZoom - currentZoom) < 0.0001) return;
+
+      if (!wheelMetrics) {
+        captureWheelMetrics(wheelClientX, wheelClientY);
+      } else if (Math.abs(wheelClientX - wheelLastFocalX) > 2 || Math.abs(wheelClientY - wheelLastFocalY) > 2) {
+        const pcRect = previewContainer.getBoundingClientRect();
+        wheelUnscaledX = currentZoom > 0 ? (wheelClientX - pcRect.left) / currentZoom : 0;
+        wheelUnscaledY = currentZoom > 0 ? (wheelClientY - pcRect.top) / currentZoom : 0;
+        wheelLastFocalX = wheelClientX;
+        wheelLastFocalY = wheelClientY;
+      }
+
+      const m = wheelMetrics;
+      setZoom(nextZoom, m.pageCount);
+
+      const focalViewportX = wheelClientX - m.scLeft;
+      const focalViewportY = wheelClientY - m.scTop;
+      const totalWidth = Math.round(1122.5 * currentZoom);
+      const totalHeight = Math.round((m.pageCount * 794 + (m.pageCount - 1) * m.pageGap) * currentZoom);
+
+      if (totalWidth > m.availableW) {
+        previewScroll.scrollLeft = m.padL + (wheelUnscaledX * currentZoom) - focalViewportX;
+      } else {
+        previewScroll.scrollLeft = 0;
+      }
+
+      if (totalHeight > m.availableH) {
+        previewScroll.scrollTop = m.padT + (wheelUnscaledY * currentZoom) - focalViewportY;
+      } else {
+        previewScroll.scrollTop = 0;
       }
     };
     previewScroll.addEventListener('wheel', (e) => {
@@ -338,7 +409,11 @@
         if (wheelZoomTimer) clearTimeout(wheelZoomTimer);
         wheelZoomTimer = setTimeout(() => {
           wheelDeltaAccum = 0;
-          if (pagesWrapper) pagesWrapper.style.transition = '';
+          wheelMetrics = null;
+          if (pagesWrapper) {
+            pagesWrapper.style.transition = '';
+            pagesWrapper.style.willChange = '';
+          }
           previewScroll.style.scrollBehavior = '';
         }, 150);
       }
@@ -356,33 +431,32 @@
     }, { passive: false });
   }
 
+  const EDITOR_TAB_THEME_CLASSES = Object.freeze({
+    cover: Object.freeze(['bg-blue-600', 'text-white', 'shadow-xs', 'font-bold']),
+    planner: Object.freeze(['bg-purple-600', 'text-white', 'shadow-xs', 'font-bold']),
+    student: Object.freeze(['bg-emerald-600', 'text-white', 'shadow-xs', 'font-bold']),
+    report: Object.freeze(['bg-amber-500', 'text-slate-950', 'font-bold', 'shadow-xs']),
+  });
+  const EDITOR_TAB_ACTIVE_CLASSES = Object.freeze([
+    'bg-blue-600', 'bg-purple-600', 'bg-emerald-600', 'bg-amber-500',
+    'text-white', 'text-slate-950', 'shadow-xs', 'font-bold',
+  ]);
+
   function updateEditorTabButtons(tabName) {
-    const tabThemeClasses = {
-      cover: ['bg-blue-600', 'text-white', 'shadow-xs', 'font-bold'],
-      planner: ['bg-purple-600', 'text-white', 'shadow-xs', 'font-bold'],
-      student: ['bg-emerald-600', 'text-white', 'shadow-xs', 'font-bold'],
-      report: ['bg-amber-500', 'text-slate-950', 'font-bold', 'shadow-xs'],
-    };
-
-    const allActiveClasses = [
-      'bg-blue-600', 'bg-purple-600', 'bg-emerald-600', 'bg-amber-500',
-      'bg-indigo-700', 'bg-gradient-to-r', 'from-blue-600', 'to-indigo-600',
-      'from-purple-600', 'to-violet-600', 'from-emerald-600', 'to-teal-600',
-      'from-amber-500', 'to-orange-500', 'text-white', 'text-slate-950', 'shadow-sm', 'shadow-xs', 'font-bold'
-    ];
-
-    document.querySelectorAll('.editor-tab-btn').forEach(btn => {
+    const btns = document.querySelectorAll('.editor-tab-btn');
+    for (let i = 0; i < btns.length; i++) {
+      const btn = btns[i];
       const btnTab = btn.getAttribute('data-tab');
       const isCurrent = btnTab === tabName;
-      btn.classList.remove(...allActiveClasses);
+      btn.classList.remove(...EDITOR_TAB_ACTIVE_CLASSES);
       if (isCurrent) {
-        const theme = tabThemeClasses[btnTab] || tabThemeClasses.cover;
+        const theme = EDITOR_TAB_THEME_CLASSES[btnTab] || EDITOR_TAB_THEME_CLASSES.cover;
         btn.classList.add(...theme);
         btn.classList.remove('text-slate-600', 'hover:bg-slate-200');
       } else {
         btn.classList.add('text-slate-600', 'hover:bg-slate-200');
       }
-    });
+    }
   }
 
   function switchTab(tabName) {
@@ -400,12 +474,6 @@
       resetPlannerCopying();
     }
     renderEditorPanel();
-    if (typeof updateMobileYaldaControls === 'function') {
-      updateMobileYaldaControls();
-    }
-    if (typeof updateMobileRestControls === 'function') {
-      updateMobileRestControls();
-    }
 
     const isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
     if ((isMobile && mobileView === 'editor') || isPcEditorFullscreen()) {
@@ -419,18 +487,18 @@
       renderPreviewPages();
       previewIsDirty = false;
       pendingPatchPages.clear();
-    } else if (pendingPatchPages.size > 0 || pendingDirectPlannerDays.size > 0 || pendingDirectReportRows.size > 0 || pendingDirectStudentOverflowCheck) {
+    } else if (pendingPatchPages.size > 0 || pendingDirectPlannerDays.size > 0 || pendingDirectReportRows.size > 0 || pendingDirectStudentOverflowCheck || pendingStudentNotesDirectPatch) {
       flushScheduledPagePatches();
     } else {
       const previewContainer = document.getElementById('pdf-pages-wrapper');
       if (previewContainer && !previewContainer.querySelector('.a4-page')) {
         renderPreviewPages();
       } else if (tabName === 'planner' && !verifiedOverflowSections.planner) {
-        if (checkAndFixPlannerDomOverflow()) setZoom(currentZoom);
+        if (checkAndFixPlannerDomOverflow(0, null, null, true)) setZoom(currentZoom);
       } else if (tabName === 'student' && !verifiedOverflowSections.student) {
-        if (checkAndFixStudentDomOverflow()) setZoom(currentZoom);
+        if (checkAndFixStudentDomOverflow(0, null, true)) setZoom(currentZoom);
       } else if (tabName === 'report' && !verifiedOverflowSections.report) {
-        if (checkAndFixReportDomOverflow()) setZoom(currentZoom);
+        if (checkAndFixReportDomOverflow(0, true)) setZoom(currentZoom);
       }
     }
 
@@ -503,12 +571,6 @@
     }
     resetPlannerCopying();
     renderEditorPanel();
-    if (typeof updateMobileYaldaControls === 'function') {
-      updateMobileYaldaControls();
-    }
-    if (typeof updateMobileRestControls === 'function') {
-      updateMobileRestControls();
-    }
     renderPreviewPages();
     if (!options || !options.skipLocalSave) {
       saveCurrentToLocalStorage(appState);
@@ -572,7 +634,12 @@
         panel.innerHTML = renderCoverEditorHtml();
     }
 
-    panel.querySelectorAll('input[type="text"], input[type="tel"], textarea').forEach(attachTextInputUndoHistory);
+    const mayHaveNativeTextInputs =
+      activeTab !== 'report' &&
+      (activeTab !== 'planner' || isYaldaMessageEditorOpen || isRestMessageEditorOpen);
+    if (mayHaveNativeTextInputs) {
+      panel.querySelectorAll('input[type="text"], input[type="tel"], textarea').forEach(attachTextInputUndoHistory);
+    }
     mobileUndoFields.clear();
     updateMobileUndoButton();
     if (typeof updateMobileYaldaControls === 'function') {

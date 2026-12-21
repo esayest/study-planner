@@ -218,6 +218,8 @@
   }
 
   function renderStudentsModalList() {
+    const modal = document.getElementById('students-manager-modal');
+    if (modal && modal.classList && modal.classList.contains('hidden')) return;
     const listEl = document.getElementById('students-modal-list');
     if (!listEl) return;
 

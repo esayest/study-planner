@@ -133,6 +133,7 @@
         mobileUndoFields.add(field);
       }
     }
+    if (!isMobileLayout()) return;
     const button = document.getElementById('btn-mobile-undo');
     if (button) button.disabled = !getMobileUndoAction();
   }
@@ -167,22 +168,35 @@
 
   function updateHorizontalScrollHints() {
     if (typeof document === 'undefined') return;
-    const plannerScroll = document.getElementById('planner-editor-table-scroll');
-    document.querySelectorAll('.planner-scroll-hint').forEach(h => {
-      if (!plannerScroll || plannerScroll.clientWidth <= 0) return;
-      const needsScroll = plannerScroll.scrollWidth > plannerScroll.clientWidth + 2;
-      h.classList.toggle('hidden', !needsScroll);
-      if (h.style) h.style.removeProperty('display');
-    });
+    if (
+      typeof document.getElementsByClassName === 'function' &&
+      document.getElementsByClassName('planner-scroll-hint').length === 0 &&
+      document.getElementsByClassName('report-scroll-hint').length === 0
+    ) {
+      return;
+    }
+    const plannerHints = document.querySelectorAll('.planner-scroll-hint');
+    if (plannerHints.length > 0) {
+      const plannerScroll = document.getElementById('planner-editor-table-scroll');
+      plannerHints.forEach(h => {
+        if (!plannerScroll || plannerScroll.clientWidth <= 0) return;
+        const needsScroll = plannerScroll.scrollWidth > plannerScroll.clientWidth + 2;
+        h.classList.toggle('hidden', !needsScroll);
+        if (h.style) h.style.removeProperty('display');
+      });
+    }
 
-    const reportTable = document.querySelector(REPORT_EDITOR_TABLE_SELECTOR);
-    const reportScroll = reportTable ? reportTable.parentElement : null;
-    document.querySelectorAll('.report-scroll-hint').forEach(h => {
-      if (!reportScroll || reportScroll.clientWidth <= 0) return;
-      const needsScroll = reportScroll.scrollWidth > reportScroll.clientWidth + 2;
-      h.classList.toggle('hidden', !needsScroll);
-      if (h.style) h.style.removeProperty('display');
-    });
+    const reportHints = document.querySelectorAll('.report-scroll-hint');
+    if (reportHints.length > 0) {
+      const reportTable = document.querySelector(REPORT_EDITOR_TABLE_SELECTOR);
+      const reportScroll = reportTable ? reportTable.parentElement : null;
+      reportHints.forEach(h => {
+        if (!reportScroll || reportScroll.clientWidth <= 0) return;
+        const needsScroll = reportScroll.scrollWidth > reportScroll.clientWidth + 2;
+        h.classList.toggle('hidden', !needsScroll);
+        if (h.style) h.style.removeProperty('display');
+      });
+    }
   }
 
   function syncVisibleEditorRowHeights() {
@@ -247,7 +261,7 @@
         renderPreviewPages();
         previewIsDirty = false;
         pendingPatchPages.clear();
-      } else if (checkAndFixAllDomOverflow()) {
+      } else if (checkAndFixAllDomOverflow({ skipZoom: true })) {
         setZoom(currentZoom);
       }
 
@@ -259,7 +273,7 @@
 
       if (typeof requestAnimationFrame === 'function') {
         requestAnimationFrame(() => {
-          if (!isPcEditorFullscreen() && isPcLayout() && checkAndFixAllDomOverflow()) {
+          if (!isPcEditorFullscreen() && isPcLayout() && checkAndFixAllDomOverflow({ skipZoom: true })) {
             setZoom(currentZoom);
           }
         });
@@ -326,6 +340,7 @@
           tabEditor.className = 'h-8 px-3 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap';
           tabPreview.className = 'h-8 px-3 rounded-full text-slate-300 hover:text-white hover:bg-slate-800/80 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap';
         }
+        updateMobileUndoButton();
 
         if (typeof requestAnimationFrame === 'function') {
           requestAnimationFrame(syncVisibleEditorRowHeights);
@@ -355,7 +370,7 @@
         // اندازه‌گیری دقیق و رفع سرریز بدون تایمرهای تکراری و لغو خودکار هنگام بازگشت به ویرایشگر
         const runMobilePreviewOverflowCheck = () => {
           if (mobileView !== 'preview') return;
-          if (checkAndFixAllDomOverflow()) {
+          if (checkAndFixAllDomOverflow({ skipZoom: true })) {
             setZoom(currentZoom);
           }
         };
@@ -435,9 +450,18 @@
     const hasExistingBlocks = Boolean(
       isPlainObject(migrated.planner) && Array.isArray(migrated.planner.blocks) && migrated.planner.blocks.length > 0
     );
+    const hasExistingBooks = Boolean(
+      isPlainObject(migrated.report) && Array.isArray(migrated.report.books) && migrated.report.books.length > 0
+    );
+    const hasExistingDates = Boolean(
+      isPlainObject(migrated.meta) && migrated.meta.academicYear &&
+      isPlainObject(migrated.student) && migrated.student.timeframe !== undefined && migrated.student.timeframe !== null
+    );
     const defaults = getInitialState({
       includeBlocks: !hasExistingBlocks,
       includeProgressMatrices: false,
+      includeDefaultBooks: !hasExistingBooks,
+      includeDefaultDates: !hasExistingDates,
     });
 
     // ۱. مشخصات دانش‌آموز (با نگاشت جامع و استخراج نام‌ها و مترادف‌های قدیمی)
@@ -746,7 +770,7 @@
       if (typeof document !== 'undefined' && document.fonts && document.fonts.ready && document.fonts.status !== 'loaded') {
         document.fonts.ready.then(() => {
           invalidateOverflowVerification();
-          if (!isPreviewHiddenForUpdates() && checkAndFixAllDomOverflow()) {
+          if (!isPreviewHiddenForUpdates() && checkAndFixAllDomOverflow({ skipZoom: true })) {
             setZoom(currentZoom);
           }
         });
@@ -756,7 +780,7 @@
           if (isPreviewHiddenForUpdates()) return;
           const previewEl = typeof document !== 'undefined' ? document.getElementById('pdf-pages-wrapper') : null;
           if (!previewEl || typeof previewEl.querySelector !== 'function' || !previewEl.querySelector('.a4-page')) return;
-          if (checkAndFixAllDomOverflow()) {
+          if (checkAndFixAllDomOverflow({ skipZoom: true })) {
             setZoom(currentZoom);
           }
         }, 150);
@@ -1356,9 +1380,16 @@
     }
 
     // تب‌ها
+    const tabToPreviewPage = { cover: 'pdf-page-1', planner: 'pdf-page-2', student: 'pdf-page-3', report: 'pdf-page-4' };
     document.querySelectorAll('.editor-tab-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const tab = e.currentTarget.getAttribute('data-tab');
+        if (tab && tab === activeTab && renderedTab === tab) {
+          if (tabToPreviewPage[tab] && isPcLayout() && !isPcEditorFullscreen()) {
+            jumpToPreviewPage(tabToPreviewPage[tab]);
+          }
+          return;
+        }
         switchTab(tab);
       });
     });

@@ -4,6 +4,61 @@
   const EMPTY_PLANNER_BLOCK = Object.freeze({});
   const EMPTY_PLANNER_CELL = Object.freeze({ topic: '', tests: '' });
 
+  function isPlannerWhitespaceCode(code) {
+    return code <= 32 || code === 160 || code === 0xFEFF || code === 0x1680 ||
+      (code >= 0x2000 && code <= 0x200A) || code === 0x202F || code === 0x205F || code === 0x3000;
+  }
+
+  function estimateWrappedLineCount(text, charsPerLine) {
+    if (!text) return 0;
+    const len = text.length;
+    let totalLines = 0;
+    let i = 0;
+    while (i <= len) {
+      let lineEnd = i;
+      while (lineEnd < len) {
+        const c = text.charCodeAt(lineEnd);
+        if (c === 10 || (c === 13 && lineEnd + 1 < len && text.charCodeAt(lineEnd + 1) === 10)) break;
+        lineEnd++;
+      }
+      let p = i;
+      let currentLineLen = 0;
+      let linesForThisPara = 0;
+      while (p < lineEnd) {
+        while (p < lineEnd && isPlannerWhitespaceCode(text.charCodeAt(p))) p++;
+        if (p >= lineEnd) break;
+        const wordStart = p;
+        while (p < lineEnd && !isPlannerWhitespaceCode(text.charCodeAt(p))) p++;
+        const wLen = p - wordStart;
+        if (linesForThisPara === 0) linesForThisPara = 1;
+        if (currentLineLen === 0) {
+          if (wLen <= charsPerLine) {
+            currentLineLen = wLen;
+          } else {
+            linesForThisPara += Math.floor((wLen - 1) / charsPerLine);
+            currentLineLen = ((wLen - 1) % charsPerLine) + 1;
+          }
+        } else if (currentLineLen + 1 + wLen <= charsPerLine) {
+          currentLineLen += 1 + wLen;
+        } else {
+          linesForThisPara++;
+          if (wLen <= charsPerLine) {
+            currentLineLen = wLen;
+          } else {
+            linesForThisPara += Math.floor((wLen - 1) / charsPerLine);
+            currentLineLen = ((wLen - 1) % charsPerLine) + 1;
+          }
+        }
+      }
+      totalLines += linesForThisPara > 0 ? linesForThisPara : 1;
+      if (lineEnd >= len) break;
+      i = (text.charCodeAt(lineEnd) === 13 && lineEnd + 1 < len && text.charCodeAt(lineEnd + 1) === 10)
+        ? lineEnd + 2
+        : lineEnd + 1;
+    }
+    return totalLines;
+  }
+
   function estimateDayRowHeight(dKey, planner, rowCount) {
     const sig = getDayContentSignature(dKey, planner);
     const rowBucket = isPlainObject(cachedMeasuredHeights) && isPlainObject(cachedMeasuredHeights[rowCount])
@@ -84,79 +139,8 @@
       const topic = (item.topic !== undefined && item.topic !== null) ? stripHighlightMarkup(item.topic).trim() : '';
       const tests = (item.tests !== undefined && item.tests !== null) ? stripHighlightMarkup(item.tests).trim() : '';
 
-      let topicLines = 0;
-      if (topic) {
-        const explicitLines = topic.split(/\r?\n/);
-        for (const line of explicitLines) {
-          const trimmed = line.trim();
-          if (!trimmed) {
-            topicLines += 1;
-          } else {
-            const words = trimmed.split(/\s+/);
-            let currentLineLen = 0;
-            let linesForThisPara = 1;
-            for (const word of words) {
-              const wLen = word.length;
-              if (currentLineLen === 0) {
-                if (wLen <= topicCharsPerLine) {
-                  currentLineLen = wLen;
-                } else {
-                  linesForThisPara += Math.floor((wLen - 1) / topicCharsPerLine);
-                  currentLineLen = ((wLen - 1) % topicCharsPerLine) + 1;
-                }
-              } else if (currentLineLen + 1 + wLen <= topicCharsPerLine) {
-                currentLineLen += 1 + wLen;
-              } else {
-                linesForThisPara++;
-                if (wLen <= topicCharsPerLine) {
-                  currentLineLen = wLen;
-                } else {
-                  linesForThisPara += Math.floor((wLen - 1) / topicCharsPerLine);
-                  currentLineLen = ((wLen - 1) % topicCharsPerLine) + 1;
-                }
-              }
-            }
-            topicLines += linesForThisPara;
-          }
-        }
-      }
-
-      let testsLines = 0;
-      if (tests) {
-        const explicitLines = tests.split(/\r?\n/);
-        for (const line of explicitLines) {
-          const trimmed = line.trim();
-          if (!trimmed) {
-            testsLines += 1;
-          } else {
-            const words = trimmed.split(/\s+/);
-            let currentLineLen = 0;
-            let linesForThisPara = 1;
-            for (const word of words) {
-              const wLen = word.length;
-              if (currentLineLen === 0) {
-                if (wLen <= testCharsPerLine) {
-                  currentLineLen = wLen;
-                } else {
-                  linesForThisPara += Math.floor((wLen - 1) / testCharsPerLine);
-                  currentLineLen = ((wLen - 1) % testCharsPerLine) + 1;
-                }
-              } else if (currentLineLen + 1 + wLen <= testCharsPerLine) {
-                currentLineLen += 1 + wLen;
-              } else {
-                linesForThisPara++;
-                if (wLen <= testCharsPerLine) {
-                  currentLineLen = wLen;
-                } else {
-                  linesForThisPara += Math.floor((wLen - 1) / testCharsPerLine);
-                  currentLineLen = ((wLen - 1) % testCharsPerLine) + 1;
-                }
-              }
-            }
-            testsLines += linesForThisPara;
-          }
-        }
-      }
+      const topicLines = estimateWrappedLineCount(topic, topicCharsPerLine);
+      const testsLines = estimateWrappedLineCount(tests, testCharsPerLine);
 
       // ارتفاع مفید مبحث و تست بر اساس چگالی ستون‌ها
       const topicH = topicLines <= 2 ? baseTopicH : (baseTopicH + (topicLines - 2) * topicLineHeight);
@@ -355,22 +339,7 @@
                         ? cfg.plannerNightTestBadge
                         : (hasTests ? `border ${theme.testBadge} font-bold` : '');
 
-                      return `
-                        <td class="${tdPaddingClass} align-middle" data-row="${r}">
-                          <div class="planner-card ${cardNightClass} rounded-lg ${cardPaddingClass}">
-                            <!-- سطر ۱ درون سلول: عنوان مبحث یا نام کتاب -->
-                            <div class="planner-topic-wrapper" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;width:100%;min-height:${topicWrapperMinH}px;">
-                              <div class="planner-topic-text ${topicFontSizeClass}" style="text-align:center;-webkit-box-align:center;-webkit-box-pack:center;margin:0 auto;width:100%;" title="${sanitizeHtml(toPersianDigits(stripHighlightMarkup(item.topic)))}">
-                                <div class="planner-topic-inner" style="text-align:center;margin:0 auto;width:100%;">${hasTopic ? renderPreviewHighlightedHtml(item.topic) : '<span class="text-slate-300 font-normal text-[10px]">-</span>'}</div>
-                              </div>
-                            </div>
-                            <!-- سطر ۲ درون سلول: نمایش فشرده و استاندارد بخش تست بدون اشغال فضای اضافی -->
-                            <div class="planner-test-bar">
-                              ${hasTests ? `<span class="planner-test-badge ${testBadgeClass} px-1.5 py-0.5 rounded w-full ${testFontSizeClass} shadow-2xs" title="${sanitizeHtml(toPersianDigits(stripHighlightMarkup(item.tests)))}"><span class="w-full text-center">${renderPreviewHighlightedHtml(item.tests)}</span></span>` : `<span class="planner-test-badge text-slate-300 font-bold w-full ${testFontSizeClass}">-</span>`}
-                            </div>
-                          </div>
-                        </td>
-                      `;
+                      return `<td class="${tdPaddingClass} align-middle" data-row="${r}"><div class="planner-card ${cardNightClass} rounded-lg ${cardPaddingClass}"><div class="planner-topic-wrapper" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;width:100%;min-height:${topicWrapperMinH}px;"><div class="planner-topic-text ${topicFontSizeClass}" style="text-align:center;-webkit-box-align:center;-webkit-box-pack:center;margin:0 auto;width:100%;" title="${sanitizeHtml(toPersianDigits(stripHighlightMarkup(item.topic)))}"><div class="planner-topic-inner" style="text-align:center;margin:0 auto;width:100%;">${hasTopic ? renderPreviewHighlightedHtml(item.topic) : '<span class="text-slate-300 font-normal text-[10px]">-</span>'}</div></div></div><div class="planner-test-bar">${hasTests ? `<span class="planner-test-badge ${testBadgeClass} px-1.5 py-0.5 rounded w-full ${testFontSizeClass} shadow-2xs" title="${sanitizeHtml(toPersianDigits(stripHighlightMarkup(item.tests)))}"><span class="w-full text-center">${renderPreviewHighlightedHtml(item.tests)}</span></span>` : `<span class="planner-test-badge text-slate-300 font-bold w-full ${testFontSizeClass}">-</span>`}</div></div></td>`;
                     }).join('')}
                   </tr>
                 `;
