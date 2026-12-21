@@ -97,14 +97,35 @@
     return cachedRow && cachedRow.full_name ? cachedRow.full_name : '';
   }
 
+  let cachedUnnamedStudentNameKey = null;
+  let cachedOriginalNameRaw = null;
+  let cachedOriginalNameKey = '';
+  let cachedLiveNameRaw = null;
+  let cachedLiveNameKey = '';
+
+  function getUnnamedStudentNameKey() {
+    if (cachedUnnamedStudentNameKey === null) {
+      cachedUnnamedStudentNameKey = normalizeStudentNameKey('دانش‌آموز بدون نام');
+    }
+    return cachedUnnamedStudentNameKey;
+  }
+
   function hasActiveStudentNameChanged() {
     if (!activeStudentId) return false;
-    const originalKey = normalizeStudentNameKey(getActiveStudentOriginalName());
-    const UNNAMED_KEY = normalizeStudentNameKey('دانش‌آموز بدون نام');
-    if (!originalKey || originalKey === UNNAMED_KEY) return false;
+    const rawOriginal = getActiveStudentOriginalName();
+    if (rawOriginal !== cachedOriginalNameRaw) {
+      cachedOriginalNameRaw = rawOriginal;
+      cachedOriginalNameKey = normalizeStudentNameKey(rawOriginal);
+    }
+    const originalKey = cachedOriginalNameKey;
+    if (!originalKey || originalKey === getUnnamedStudentNameKey()) return false;
     const liveName = appState && appState.student ? getStudentFullName(appState.student) : '';
     const effectiveName = liveName || 'دانش‌آموز بدون نام';
-    return normalizeStudentNameKey(effectiveName) !== originalKey;
+    if (effectiveName !== cachedLiveNameRaw) {
+      cachedLiveNameRaw = effectiveName;
+      cachedLiveNameKey = normalizeStudentNameKey(effectiveName);
+    }
+    return cachedLiveNameKey !== originalKey;
   }
 
   function getDirtyCloudStorageKey() {
@@ -201,22 +222,30 @@
     return new Date(nowMs).toISOString();
   }
 
+  let cachedConflictTimestampFormatter = undefined;
+
   function formatConflictTimestamp(isoStr) {
     if (!isoStr) return 'نامشخص';
     const d = new Date(isoStr);
     if (Number.isNaN(d.getTime())) return 'نامشخص';
     try {
-      return new Intl.DateTimeFormat('fa-IR', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      }).format(d);
+      if (cachedConflictTimestampFormatter === undefined) {
+        cachedConflictTimestampFormatter = new Intl.DateTimeFormat('fa-IR', {
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        });
+      }
+      if (cachedConflictTimestampFormatter) {
+        return cachedConflictTimestampFormatter.format(d);
+      }
     } catch (e) {
-      return toPersianDigits(d.toLocaleString());
+      cachedConflictTimestampFormatter = null;
     }
+    return toPersianDigits(d.toLocaleString());
   }
 
   function setActiveStudentTracking(studentId, counselorId = null, originalName = null, updatedAt = null) {
@@ -512,7 +541,7 @@
                     updated_at: updatedRow.updated_at || payload.updated_at,
                   };
                 }
-                const isUnnamedOriginal = normalizeStudentNameKey(activeStudentOriginalName) === normalizeStudentNameKey('دانش‌آموز بدون نام');
+                const isUnnamedOriginal = normalizeStudentNameKey(activeStudentOriginalName) === getUnnamedStudentNameKey();
                 if (activeStudentId === syncStudentId && !isUnnamedOriginal && (updatedRow.full_name || payload.full_name)) {
                   activeStudentOriginalName = updatedRow.full_name || payload.full_name;
                   persistActiveStudentOriginalName(activeStudentOriginalName);

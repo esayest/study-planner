@@ -336,8 +336,8 @@
               </div>
             </div>
             <div class="flex items-center gap-2 text-xs">
-              <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
-              <span class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
+              <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong data-preview-field="fullName" class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
+              <span data-preview-field="weeksPassed" class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
             </div>
           </div>
 
@@ -508,8 +508,8 @@
                 </div>
               </div>
               <div class="flex items-center gap-2 text-xs">
-                <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
-                <span class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
+                <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong data-preview-field="fullName" class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
+                <span data-preview-field="weeksPassed" class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
               </div>
             </div>
 
@@ -561,8 +561,8 @@
                 </div>
               </div>
               <div class="flex items-center gap-2 text-xs">
-                <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
-                <span class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
+                <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong data-preview-field="fullName" class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName)}</strong></span>
+                <span data-preview-field="weeksPassed" class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
               </div>
             </div>
 

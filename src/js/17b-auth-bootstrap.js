@@ -65,8 +65,9 @@
     const startupEditVersion = localEditVersion;
 
     if (hadRealDraft && savedDraft) {
+      const draftSchemaVersion = savedDraft.meta && savedDraft.meta.schemaVersion;
       appState = normalizeState(savedDraft);
-      renderAll();
+      renderAll({ skipLocalSave: draftSchemaVersion === CURRENT_SCHEMA_VERSION });
       workspaceRendered = true;
     } else if (!hadRealDraft && pendingCloudSync) {
       setCloudDirtyFlag(false);
@@ -137,10 +138,18 @@
       }
     }
 
-    if (activeStudentId && list.some(s => s.id === activeStudentId)) {
+    const activeRow = activeStudentId ? list.find(s => s.id === activeStudentId) : null;
+    if (activeRow) {
       const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
       const userEditedDuringStartup = localEditVersion !== startupEditVersion;
-      if (!userEditedDuringStartup && (!hadRealDraft || (isOnline && !pendingCloudSync))) {
+      const localDraftMatchesServerVersion = Boolean(
+        hadRealDraft &&
+        workspaceRendered &&
+        activeStudentUpdatedAt &&
+        activeRow.updated_at &&
+        !hasRemoteTimestampChanged(activeRow.updated_at, activeStudentUpdatedAt)
+      );
+      if (!userEditedDuringStartup && !localDraftMatchesServerVersion && (!hadRealDraft || (isOnline && !pendingCloudSync))) {
         const opened = await openStudentById(activeStudentId, {
           abortOnLocalEdit: true,
           skipRenderIfUnchanged: workspaceRendered,
@@ -211,7 +220,7 @@
     }
   }
 
-  async function applyAuthenticatedUI(session, expectedSeq = null) {
+  async function applyAuthenticatedUI(session, expectedSeq = null, { prefetchedProfilePromise = null } = {}) {
     const mySeq = expectedSeq === null ? ++authTransitionSeq : expectedSeq;
     const nextSession = session || currentAuthSession;
     const targetUid = nextSession && nextSession.user ? nextSession.user.id : null;
@@ -219,7 +228,7 @@
 
     currentAuthSession = nextSession;
     const preexistingLocalDraft = loadCurrentFromLocalStorage() || false;
-    await loadCurrentUserProfile(currentAuthSession.user);
+    await loadCurrentUserProfile(currentAuthSession.user, prefetchedProfilePromise);
 
     // بررسی مجدد پس از await تا در صورت خروج یا ورود جدید در میانه کار، رابط کاربری باز نشود
     if (
@@ -522,7 +531,10 @@
           applyLockedUI();
           return false;
         }
+        let prefetchedProfilePromise = null;
         if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+          // دریافت موازی پروفایل کاربر هم‌زمان با راستی‌آزمایی نشست جهت حذف یک رفت‌وبرگشت شبکه‌ای متوالی در شروع
+          prefetchedProfilePromise = prefetchCurrentUserProfile(session.user);
           let userCheck = null;
           let userErr = null;
           try {
@@ -575,7 +587,7 @@
             return false;
           }
         }
-        return await applyAuthenticatedUI(session, startupSeq);
+        return await applyAuthenticatedUI(session, startupSeq, { prefetchedProfilePromise });
       } catch (e) {
         if (startupSeq !== authTransitionSeq) return false;
         console.warn('[Auth] Unexpected error during authentication startup:', e);

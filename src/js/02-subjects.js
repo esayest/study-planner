@@ -500,11 +500,16 @@
     return allKeys.filter((gradeKey) => isReportGradeEnabled(state, gradeKey));
   }
 
+  const ORDERED_DAYS_CACHE = new Map();
+
   function getOrderedDays(startDayKey = 'sat', dayCount = 7) {
     const key = startDayKey || 'sat';
     const count = Math.max(2, Math.min(14, parseInt(dayCount, 10) || 7));
     const startIndex = DAYS_OF_WEEK.findIndex(d => d.key === key);
     const validStartIndex = startIndex >= 0 ? startIndex : 0;
+    const cacheKey = `${validStartIndex}:${count}`;
+    const cached = ORDERED_DAYS_CACHE.get(cacheKey);
+    if (cached) return cached;
 
     const result = [];
     for (let i = 0; i < count; i++) {
@@ -514,7 +519,7 @@
       const dayKey = cycle === 1 ? baseDay.key : (baseDay.key + '_2');
       const dayLabel = cycle === 1 ? baseDay.label : `${baseDay.label} (هفته ${toPersianDigits(cycle)})`;
 
-      result.push({
+      result.push(Object.freeze({
         key: dayKey,
         dayOfWeekKey: baseDay.key,
         label: dayLabel,
@@ -522,7 +527,9 @@
         dayIndex: i,
         dayNumber: i + 1,
         cycle: cycle,
-      });
+      }));
     }
-    return result;
+    const frozen = Object.freeze(result);
+    ORDERED_DAYS_CACHE.set(cacheKey, frozen);
+    return frozen;
   }

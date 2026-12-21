@@ -190,6 +190,11 @@
     const str = String(raw);
     if (!str) return '';
 
+    if (str.indexOf(HL_OPEN) === -1 && str.indexOf(HL_CLOSE) === -1) {
+      const escaped = sanitizeHtml(toPersianDigits(str, preserveUrls));
+      return convertNewlines ? escaped.replace(/\r?\n/g, '<br>') : escaped;
+    }
+
     const segments = parseHighlightSegments(str);
     let html = '';
 
@@ -216,11 +221,19 @@
   function renderEditorHighlightedHtml(raw, options = {}) {
     const singleLine = Boolean(options && options.singleLine);
     if (raw === null || raw === undefined) return '';
-    let str = String(raw).replace(/\r\n?/g, '\n');
-    if (singleLine) {
+    let str = String(raw);
+    if (str.indexOf('\r') !== -1) {
+      str = str.replace(/\r\n?/g, '\n');
+    }
+    if (singleLine && str.indexOf('\n') !== -1) {
       str = str.replace(/\n+/g, ' ');
     }
     if (!str) return '';
+
+    if (str.indexOf(HL_OPEN) === -1 && str.indexOf(HL_CLOSE) === -1) {
+      const html = sanitizeHtml(str);
+      return (!singleLine && str.endsWith('\n')) ? (html + '<br data-hl-trailing="1">') : html;
+    }
 
     const segments = parseHighlightSegments(str);
     let html = '';
@@ -245,14 +258,40 @@
     return html;
   }
 
+  const HIGHLIGHT_BLOCK_TAGS = new Set(['DIV', 'P', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE']);
+  let activeInputSerializedEl = null;
+  let activeInputSerializedRaw = null;
+  let activeInputSerializedToken = 0;
+
+  function clearActiveInputSerializedCache(el = null) {
+    if (!el || activeInputSerializedEl === el) {
+      activeInputSerializedEl = null;
+      activeInputSerializedRaw = null;
+    }
+  }
+
   function serializeHighlightEditorElement(el) {
     if (!el) return '';
     const singleLine = el.getAttribute('data-single-line') === 'true';
+    const rootChildren = el.childNodes;
+    if (!rootChildren || rootChildren.length === 0) return '';
+
+    // مسیر سریع برای حالت بسیار رایج یک گره متنی ساده بدون تگ‌های هایلایت یا سطر جدید
+    if (rootChildren.length === 1 && rootChildren[0].nodeType === 3) {
+      let txt = rootChildren[0].nodeValue || '';
+      if (txt.indexOf('\r') !== -1) txt = txt.replace(/\r\n?/g, '\n');
+      if (txt.indexOf('\u200B') !== -1) txt = txt.replace(/\u200B/g, '');
+      if (singleLine && txt.indexOf('\n') !== -1) txt = txt.replace(/\n+/g, ' ');
+      return txt;
+    }
+
     const segments = [];
 
     const pushText = (text, highlighted) => {
       if (!text) return;
-      const clean = text.replace(/\r\n?/g, '\n').replace(/\u200B/g, '');
+      let clean = text;
+      if (clean.indexOf('\r') !== -1) clean = clean.replace(/\r\n?/g, '\n');
+      if (clean.indexOf('\u200B') !== -1) clean = clean.replace(/\u200B/g, '');
       if (!clean) return;
       const last = segments.length > 0 ? segments[segments.length - 1] : null;
       if (last && last.highlighted === highlighted) {
@@ -261,8 +300,6 @@
         segments.push({ text: clean, highlighted });
       }
     };
-
-    const BLOCK_TAGS = new Set(['DIV', 'P', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE']);
 
     const walk = (node, inHighlight) => {
       if (!node) return;
@@ -284,7 +321,7 @@
       }
 
       const nextHl = inHighlight || tag === 'MARK' || (node.classList && node.classList.contains('marker-hl'));
-      const isBlock = BLOCK_TAGS.has(tag) && node !== el;
+      const isBlock = HIGHLIGHT_BLOCK_TAGS.has(tag) && node !== el;
 
       if (isBlock && !singleLine && segments.length > 0) {
         const lastText = segments[segments.length - 1].text;
@@ -313,7 +350,6 @@
       }
     };
 
-    const rootChildren = el.childNodes;
     for (let i = 0; i < rootChildren.length; i++) {
       const child = rootChildren[i];
       if (child.nodeType === 1 && child.tagName.toUpperCase() === 'BR' && child.getAttribute('data-hl-trailing') === '1') {
@@ -337,7 +373,7 @@
     }
 
     let serialized = serializeHighlightSegments(segments);
-    if (singleLine) {
+    if (singleLine && serialized.indexOf('\n') !== -1) {
       serialized = serialized.replace(/\n+/g, ' ');
     }
     return serialized;
@@ -350,6 +386,9 @@
   function getEditableFieldValue(el) {
     if (!el) return '';
     if (isHighlightEditableElement(el)) {
+      if (activeInputSerializedEl === el && activeInputSerializedRaw !== null) {
+        return activeInputSerializedRaw;
+      }
       return serializeHighlightEditorElement(el);
     }
     return typeof el.value === 'string' ? el.value : '';
@@ -358,6 +397,7 @@
   function setEditableFieldValue(el, rawValue, options = {}) {
     if (!el) return;
     if (isHighlightEditableElement(el)) {
+      clearActiveInputSerializedCache(el);
       const singleLine = el.getAttribute('data-single-line') === 'true';
       const nextRaw = rawValue !== undefined && rawValue !== null ? String(rawValue) : '';
       const nextHtml = renderEditorHighlightedHtml(nextRaw, { singleLine });
@@ -376,18 +416,20 @@
     el.value = rawValue !== undefined && rawValue !== null ? String(rawValue) : '';
   }
 
-  function cleanEmptyHighlightEditor(el) {
-    if (!isHighlightEditableElement(el)) return;
-    const raw = serializeHighlightEditorElement(el);
+  function cleanEmptyHighlightEditor(el, preSerializedRaw) {
+    if (!isHighlightEditableElement(el)) return '';
+    const raw = preSerializedRaw !== undefined ? preSerializedRaw : serializeHighlightEditorElement(el);
     if (!raw) {
       if (el.innerHTML !== '') {
+        clearActiveInputSerializedCache(el);
         el.innerHTML = '';
       }
     }
+    return raw;
   }
 
-  // محاسبه دقیق آفست کاراکترهای متنی درون contenteditable برای ناوبری کیبورد و هایلایت
-  function getEditableSelectionOffsets(el) {
+  // محاسبه دقیق آفست کاراکترهای متنی درون contenteditable برای ناوبری کیبورد و هایلایت (پیمایش مستقیم بدون cloneContents)
+  function getEditableSelectionOffsets(el, preSerializedRaw) {
     if (!el) return { start: 0, end: 0, length: 0, collapsed: true };
     if (!isHighlightEditableElement(el)) {
       const val = String(el.value || '');
@@ -396,25 +438,222 @@
       return { start: Math.min(s, e), end: Math.max(s, e), length: val.length, collapsed: s === e };
     }
 
-    const plainText = stripHighlightMarkup(serializeHighlightEditorElement(el));
+    const singleLine = el.getAttribute('data-single-line') === 'true';
+    const rootChildren = el.childNodes;
     const sel = typeof window !== 'undefined' && window.getSelection ? window.getSelection() : null;
+
+    // مسیر فوق‌سریع O(1) برای فیلدهای متنی ساده (یک گره متنی بدون کاراکترهای کنترلی)
+    if (rootChildren && rootChildren.length === 1 && rootChildren[0].nodeType === 3) {
+      const textNode = rootChildren[0];
+      const rawVal = textNode.nodeValue || '';
+      if (
+        rawVal.indexOf('\r') === -1 &&
+        rawVal.indexOf('\u200B') === -1 &&
+        rawVal.indexOf(HL_OPEN) === -1 &&
+        rawVal.indexOf(HL_CLOSE) === -1 &&
+        (!singleLine || rawVal.indexOf('\n') === -1)
+      ) {
+        const len = rawVal.length;
+        if (!sel || sel.rangeCount === 0) {
+          return { start: 0, end: 0, length: len, collapsed: true };
+        }
+        const range = sel.getRangeAt(0);
+        if (!el.contains(range.startContainer) || !el.contains(range.endContainer)) {
+          return { start: 0, end: 0, length: len, collapsed: true };
+        }
+        const resolveSimple = (node, off) => {
+          if (node === textNode) return Math.max(0, Math.min(len, off));
+          if (node === el) return off <= 0 ? 0 : len;
+          return -1;
+        };
+        const s = resolveSimple(range.startContainer, range.startOffset);
+        const e = range.collapsed ? s : resolveSimple(range.endContainer, range.endOffset);
+        if (s !== -1 && e !== -1) {
+          const lo = Math.min(s, e);
+          const hi = Math.max(s, e);
+          return { start: lo, end: hi, length: len, collapsed: lo === hi };
+        }
+      }
+    }
+
+    const plainLen = preSerializedRaw !== undefined
+      ? stripHighlightMarkup(preSerializedRaw).length
+      : stripHighlightMarkup(serializeHighlightEditorElement(el)).length;
+
     if (!sel || sel.rangeCount === 0) {
-      return { start: 0, end: 0, length: plainText.length, collapsed: true };
+      return { start: 0, end: 0, length: plainLen, collapsed: true };
     }
 
     const range = sel.getRangeAt(0);
     if (!el.contains(range.startContainer) || !el.contains(range.endContainer)) {
-      return { start: 0, end: 0, length: plainText.length, collapsed: true };
+      return { start: 0, end: 0, length: plainLen, collapsed: true };
     }
 
-    const measureOffset = (targetNode, targetOffset) => {
+    // پیمایش مستقیم درخت DOM برای یافتن هم‌زمان آفست شروع و پایان بدون ایجاد Range و cloneContents
+    let count = 0;
+    let lastCharWasNewline = false;
+    let startFound = -1;
+    let endFound = -1;
+    const targetStartNode = range.startContainer;
+    const targetStartOffset = range.startOffset;
+    const targetEndNode = range.endContainer;
+    const targetEndOffset = range.endOffset;
+    const rangeCollapsed = Boolean(range.collapsed);
+
+    const recordBoundary = (container, childIndex) => {
+      if (startFound === -1 && container === targetStartNode && childIndex === targetStartOffset) {
+        startFound = count;
+        if (rangeCollapsed) endFound = count;
+      }
+      if (!rangeCollapsed && endFound === -1 && container === targetEndNode && childIndex === targetEndOffset) {
+        endFound = count;
+      }
+    };
+
+    const countCleanText = (str) => {
+      if (!str) return 0;
+      let clean = str;
+      if (clean.indexOf('\r') !== -1) clean = clean.replace(/\r\n?/g, '\n');
+      if (clean.indexOf('\u200B') !== -1) clean = clean.replace(/\u200B/g, '');
+      if (!clean) return 0;
+      if (singleLine && clean.indexOf('\n') !== -1) {
+        // در حالت تک‌خطی هر دنباله \n+ به یک فاصله تبدیل می‌شود (حتی بین دو گره مجاور)
+        let added = 0;
+        let prevNl = lastCharWasNewline;
+        for (let k = 0; k < clean.length; k++) {
+          if (clean.charCodeAt(k) === 10) {
+            if (!prevNl) {
+              added++;
+              prevNl = true;
+            }
+          } else {
+            added++;
+            prevNl = false;
+          }
+        }
+        lastCharWasNewline = prevNl;
+        return added;
+      }
+      lastCharWasNewline = clean.charCodeAt(clean.length - 1) === 10;
+      return clean.length;
+    };
+
+    const walkMeasure = (node) => {
+      if (!node || (startFound !== -1 && endFound !== -1)) return;
+      if (node.nodeType === 3) {
+        const val = node.nodeValue || '';
+        const isStartNode = startFound === -1 && node === targetStartNode;
+        const isEndNode = !rangeCollapsed && endFound === -1 && node === targetEndNode;
+        if (isStartNode || isEndNode) {
+          const sOff = isStartNode ? Math.max(0, Math.min(val.length, targetStartOffset)) : -1;
+          const eOff = isEndNode ? Math.max(0, Math.min(val.length, targetEndOffset)) : -1;
+          const savedCount = count;
+          const savedPrevNl = lastCharWasNewline;
+          if (isStartNode) {
+            lastCharWasNewline = savedPrevNl;
+            startFound = savedCount + countCleanText(val.slice(0, sOff));
+            if (rangeCollapsed) endFound = startFound;
+          }
+          if (isEndNode) {
+            lastCharWasNewline = savedPrevNl;
+            endFound = savedCount + countCleanText(val.slice(0, eOff));
+          }
+          if (startFound !== -1 && endFound !== -1) return;
+          lastCharWasNewline = savedPrevNl;
+        }
+        count += countCleanText(val);
+        return;
+      }
+      if (node.nodeType !== 1) return;
+
+      const tag = node.tagName.toUpperCase();
+      if (tag === 'BR') {
+        if (node.getAttribute('data-hl-trailing') === '1') return;
+        if (!singleLine) {
+          count += 1;
+          lastCharWasNewline = true;
+        }
+        return;
+      }
+
+      const isBlock = HIGHLIGHT_BLOCK_TAGS.has(tag) && node !== el;
+      if (isBlock && !singleLine && count > 0 && !lastCharWasNewline) {
+        count += 1;
+        lastCharWasNewline = true;
+      }
+
+      const children = node.childNodes;
+      const len = children ? children.length : 0;
+      for (let i = 0; i < len; i++) {
+        recordBoundary(node, i);
+        if (startFound !== -1 && endFound !== -1) return;
+        const child = children[i];
+        if (child.nodeType === 1 && child.tagName.toUpperCase() === 'BR' && child.getAttribute('data-hl-trailing') === '1') {
+          continue;
+        }
+        if (
+          isBlock &&
+          child.nodeType === 1 &&
+          child.tagName.toUpperCase() === 'BR' &&
+          i === len - 1 &&
+          len === 1
+        ) {
+          continue;
+        }
+        walkMeasure(child);
+        if (startFound !== -1 && endFound !== -1) return;
+      }
+      recordBoundary(node, len);
+    };
+
+    const rootLen = rootChildren ? rootChildren.length : 0;
+    for (let i = 0; i < rootLen; i++) {
+      recordBoundary(el, i);
+      if (startFound !== -1 && endFound !== -1) break;
+      const child = rootChildren[i];
+      if (child.nodeType === 1 && child.tagName.toUpperCase() === 'BR' && child.getAttribute('data-hl-trailing') === '1') {
+        continue;
+      }
+      if (
+        child.nodeType === 1 &&
+        child.tagName.toUpperCase() === 'BR' &&
+        i === rootLen - 1
+      ) {
+        const prev = i > 0 ? rootChildren[i - 1] : null;
+        if (!prev || (prev.nodeType === 3 && (prev.nodeValue || '').endsWith('\n')) || (prev.nodeType === 1 && prev.tagName.toUpperCase() === 'BR')) {
+          continue;
+        }
+        if (rootLen === 1) {
+          continue;
+        }
+      }
+      walkMeasure(child);
+      if (startFound !== -1 && endFound !== -1) break;
+    }
+    if (startFound === -1 || endFound === -1) {
+      recordBoundary(el, rootLen);
+    }
+
+    if (startFound !== -1 && endFound !== -1) {
+      const lo = Math.min(startFound, endFound);
+      const hi = Math.max(startFound, endFound);
+      return {
+        start: lo,
+        end: hi,
+        length: plainLen,
+        collapsed: lo === hi,
+      };
+    }
+
+    // مسیر پشتیبان در صورت قرارگیری نشانگر در گره غیرمعمول
+    const measureOffsetFallback = (targetNode, targetOffset) => {
       try {
         const preRange = document.createRange();
         preRange.selectNodeContents(el);
         preRange.setEnd(targetNode, targetOffset);
         const frag = preRange.cloneContents();
         const temp = document.createElement('div');
-        if (el.getAttribute('data-single-line') === 'true') {
+        if (singleLine) {
           temp.setAttribute('data-single-line', 'true');
         }
         temp.appendChild(frag);
@@ -424,14 +663,14 @@
       }
     };
 
-    const start = measureOffset(range.startContainer, range.startOffset);
-    const end = range.collapsed ? start : measureOffset(range.endContainer, range.endOffset);
+    const start = startFound !== -1 ? startFound : measureOffsetFallback(range.startContainer, range.startOffset);
+    const end = rangeCollapsed ? start : (endFound !== -1 ? endFound : measureOffsetFallback(range.endContainer, range.endOffset));
     const lo = Math.min(start, end);
     const hi = Math.max(start, end);
     return {
       start: lo,
       end: hi,
-      length: plainText.length,
+      length: plainLen,
       collapsed: lo === hi,
     };
   }
@@ -734,13 +973,13 @@
     state.preEditSelection = null;
   }
 
-  function recordHighlightHistoryAfterInput(el, inputEvent) {
+  function recordHighlightHistoryAfterInput(el, inputEvent, preSerializedRaw) {
     const state = ensureHighlightFieldHistory(el);
     if (!state || state.isApplyingHistory) return;
     if (state.isComposing || (inputEvent && inputEvent.isComposing)) return;
 
-    const nextRaw = serializeHighlightEditorElement(el);
-    const nextOffsets = getEditableSelectionOffsets(el);
+    const nextRaw = preSerializedRaw !== undefined ? preSerializedRaw : serializeHighlightEditorElement(el);
+    const nextOffsets = getEditableSelectionOffsets(el, nextRaw);
     const prevRaw = state.current ? state.current.raw : '';
 
     if (nextRaw === prevRaw) {
@@ -796,6 +1035,7 @@
 
   function applyHighlightHistorySnapshot(el, state, snapshot, { focus = true } = {}) {
     if (!el || !state || !snapshot) return false;
+    clearActiveInputSerializedCache(el);
     const singleLine = el.getAttribute('data-single-line') === 'true';
     state.isApplyingHistory = true;
     try {
@@ -1361,6 +1601,7 @@
     });
 
     const singleLine = el.getAttribute('data-single-line') === 'true';
+    clearActiveInputSerializedCache(el);
     if (historyState) historyState.isApplyingHistory = true;
     try {
       el.innerHTML = renderEditorHighlightedHtml(result.nextText, { singleLine });
@@ -1432,6 +1673,7 @@
     }
 
     const nextCaretPos = offsets.start + insertVisibleLen;
+    clearActiveInputSerializedCache(el);
     if (historyState) historyState.isApplyingHistory = true;
     try {
       el.innerHTML = renderEditorHighlightedHtml(combinedRaw, { singleLine });
@@ -1445,22 +1687,25 @@
     }
   }
 
-  function enforceHighlightEditableMaxLength(el) {
-    if (!isHighlightEditableElement(el)) return;
+  function enforceHighlightEditableMaxLength(el, preSerializedRaw) {
+    if (!isHighlightEditableElement(el)) return preSerializedRaw !== undefined ? preSerializedRaw : '';
+    const raw = preSerializedRaw !== undefined ? preSerializedRaw : serializeHighlightEditorElement(el);
     const info = getInputMaxLengthInfo(el);
-    if (!info || !Number.isFinite(info.maxLen)) return;
+    if (!info || !Number.isFinite(info.maxLen)) return raw;
+    if (raw.length <= info.maxLen) return raw;
 
-    const raw = serializeHighlightEditorElement(el);
     const visibleLen = getVisibleTextLength(raw);
-    if (visibleLen <= info.maxLen) return;
+    if (visibleLen <= info.maxLen) return raw;
 
-    const offsets = getEditableSelectionOffsets(el);
+    const offsets = getEditableSelectionOffsets(el, raw);
     const truncated = truncateHighlightedText(raw, info.maxLen);
     const singleLine = el.getAttribute('data-single-line') === 'true';
+    clearActiveInputSerializedCache(el);
     el.innerHTML = renderEditorHighlightedHtml(truncated, { singleLine });
     const nextPos = Math.min(info.maxLen, offsets.start);
     setEditableSelectionOffsets(el, nextPos, nextPos);
     showFieldLengthToast(info.label, info.maxLen, false, el);
+    return truncated;
   }
 
   function initHighlightSystem() {
@@ -1469,13 +1714,29 @@
 
     ensureHighlightToolbarElement();
 
-    // رصد انتخاب متن برای نمایش/مخفی‌سازی نوار ابزار شناور ماژیک
+    // رصد انتخاب متن برای نمایش/مخفی‌سازی نوار ابزار شناور ماژیک (خروج سریع هنگام تایپ بدون انتخاب)
     document.addEventListener('selectionchange', () => {
+      const sel = typeof window !== 'undefined' && window.getSelection ? window.getSelection() : null;
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+        const isToolbarVisible = Boolean(highlightToolbarEl && !highlightToolbarEl.classList.contains('hidden'));
+        if (isToolbarVisible || highlightToolbarContext || highlightSelectionTimer) {
+          hideHighlightToolbar();
+        }
+        return;
+      }
       scheduleHighlightToolbarUpdate(isMobileLayout() ? 140 : 25);
     });
 
     document.addEventListener('mouseup', (e) => {
       if (highlightToolbarEl && highlightToolbarEl.contains(e.target)) return;
+      const sel = typeof window !== 'undefined' && window.getSelection ? window.getSelection() : null;
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+        const isToolbarVisible = Boolean(highlightToolbarEl && !highlightToolbarEl.classList.contains('hidden'));
+        if (isToolbarVisible || highlightToolbarContext || highlightSelectionTimer) {
+          hideHighlightToolbar();
+        }
+        return;
+      }
       scheduleHighlightToolbarUpdate(15);
     });
 
@@ -1483,6 +1744,14 @@
       const editable = findHighlightEditableForNode(document.activeElement);
       if (!editable) return;
       if (e.key === 'Shift' || e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || (e.ctrlKey && (e.key === 'a' || e.key === 'A'))) {
+        const sel = typeof window !== 'undefined' && window.getSelection ? window.getSelection() : null;
+        if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+          const isToolbarVisible = Boolean(highlightToolbarEl && !highlightToolbarEl.classList.contains('hidden'));
+          if (isToolbarVisible || highlightToolbarContext || highlightSelectionTimer) {
+            hideHighlightToolbar();
+          }
+          return;
+        }
         scheduleHighlightToolbarUpdate(15);
       }
     });
@@ -1564,6 +1833,7 @@
     document.addEventListener('beforeinput', (e) => {
       const editable = findHighlightEditableForNode(e.target);
       if (!editable) return;
+      clearActiveInputSerializedCache(editable);
       if (e.inputType === 'historyUndo') {
         e.preventDefault();
         undoHighlightEditable(editable);
@@ -1722,16 +1992,35 @@
       }
     }, true);
 
-    // پاک‌سازی حالت خالی، کنترل حداکثر طول و ثبت تاریخچه Undo پس از تایپ عادی
+    // پاک‌سازی حالت خالی، کنترل حداکثر طول و ثبت تاریخچه Undo پس از تایپ عادی (یک بار سریال‌سازی در هر چرخه input)
     document.addEventListener('input', (e) => {
       const editable = findHighlightEditableForNode(e.target);
       if (!editable) return;
       const historyState = highlightFieldHistory.get(editable);
       if (historyState && historyState.isApplyingHistory) return;
-      cleanEmptyHighlightEditor(editable);
-      enforceHighlightEditableMaxLength(editable);
-      recordHighlightHistoryAfterInput(editable, e);
+      let raw = serializeHighlightEditorElement(editable);
+      raw = cleanEmptyHighlightEditor(editable, raw);
+      raw = enforceHighlightEditableMaxLength(editable, raw);
+      recordHighlightHistoryAfterInput(editable, e, raw);
+      const token = ++activeInputSerializedToken;
+      activeInputSerializedEl = editable;
+      activeInputSerializedRaw = raw;
+      if (typeof queueMicrotask === 'function') {
+        queueMicrotask(() => {
+          if (activeInputSerializedToken === token) clearActiveInputSerializedCache();
+        });
+      } else if (typeof Promise === 'function') {
+        Promise.resolve().then(() => {
+          if (activeInputSerializedToken === token) clearActiveInputSerializedCache();
+        });
+      }
     }, true);
+
+    document.addEventListener('input', (e) => {
+      if (activeInputSerializedEl !== null) {
+        clearActiveInputSerializedCache();
+      }
+    }, false);
 
     // پاک‌سازی نهایی هنگام خروج از فیلد
     document.addEventListener('focusout', (e) => {

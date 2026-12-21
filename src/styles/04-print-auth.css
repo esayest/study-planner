@@ -62,6 +62,10 @@ body.is-printing #pdf-pages-wrapper {
   position: static !important;
 }
 
+body.is-printing .a4-page {
+  contain: none !important;
+}
+
 @media print {
   html, body {
     width: 297mm !important;
@@ -116,6 +120,7 @@ body.is-printing #pdf-pages-wrapper {
   }
 
   .a4-page {
+    contain: none !important;
     width: 297mm !important;
     height: 210mm !important;
     min-height: 210mm !important;

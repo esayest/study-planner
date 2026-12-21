@@ -13,7 +13,7 @@
   box-sizing: border-box;
   overflow: hidden;
   position: relative;
-  transition: transform 0.2s ease;
+  contain: layout style;
   background-color: #ffffff;
 }
 

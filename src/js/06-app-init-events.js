@@ -281,7 +281,22 @@
     }
   }
 
+  let mobilePreviewOverflowRaf = null;
+  let mobilePreviewOverflowTimer = null;
+
+  function cancelPendingMobilePreviewChecks() {
+    if (mobilePreviewOverflowRaf !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(mobilePreviewOverflowRaf);
+      mobilePreviewOverflowRaf = null;
+    }
+    if (mobilePreviewOverflowTimer !== null) {
+      clearTimeout(mobilePreviewOverflowTimer);
+      mobilePreviewOverflowTimer = null;
+    }
+  }
+
   function setMobileView(view) {
+    cancelPendingMobilePreviewChecks();
     mobileView = view;
     if (typeof sessionStorage !== 'undefined') {
       try {
@@ -337,29 +352,23 @@
           setZoom(getAutoFitZoom());
         }
 
-        // تضمین اندازه‌گیری دقیق و رفع سرریز بر روی انواع گوشی‌ها با رندر گام‌به‌گام
+        // اندازه‌گیری دقیق و رفع سرریز بدون تایمرهای تکراری و لغو خودکار هنگام بازگشت به ویرایشگر
+        const runMobilePreviewOverflowCheck = () => {
+          if (mobileView !== 'preview') return;
+          if (checkAndFixAllDomOverflow()) {
+            setZoom(currentZoom);
+          }
+        };
         if (typeof requestAnimationFrame === 'function') {
-          requestAnimationFrame(() => {
-            if (checkAndFixAllDomOverflow()) {
-              setZoom(currentZoom);
-            }
+          mobilePreviewOverflowRaf = requestAnimationFrame(() => {
+            mobilePreviewOverflowRaf = null;
+            runMobilePreviewOverflowCheck();
           });
         }
-        setTimeout(() => {
-          if (checkAndFixAllDomOverflow()) {
-            setZoom(currentZoom);
-          }
-        }, 60);
-        setTimeout(() => {
-          if (checkAndFixAllDomOverflow()) {
-            setZoom(currentZoom);
-          }
-        }, 200);
-        setTimeout(() => {
-          if (checkAndFixAllDomOverflow()) {
-            setZoom(currentZoom);
-          }
-        }, 500);
+        mobilePreviewOverflowTimer = setTimeout(() => {
+          mobilePreviewOverflowTimer = null;
+          runMobilePreviewOverflowCheck();
+        }, 180);
       }
     } else {
       editor.style.display = '';
@@ -372,45 +381,64 @@
     }
   }
 
-  function normalizeProgressMatrix(rawMatrix, defaultMatrix, subjectsMap, truncations = null) {
+  function normalizeProgressMatrix(rawMatrix, subjectsMap, truncations = null) {
     if (!isPlainObject(rawMatrix)) {
-      return defaultMatrix;
+      return createInitialProgressMatrix(subjectsMap);
     }
+    const maxLen = FIELD_MAX_LENGTHS.report.progressCell;
+    const hasFiniteLimit = Number.isFinite(maxLen) && maxLen > 0;
+    const cellLabel = FIELD_LENGTH_LABELS.progressCell;
     const clonedMatrix = {};
-    Object.keys(subjectsMap).forEach(gradeKey => {
+    const gradeKeys = Object.keys(subjectsMap);
+    for (let g = 0; g < gradeKeys.length; g++) {
+      const gradeKey = gradeKeys[g];
       const gradeObj = rawMatrix[gradeKey];
+      const hasGradeObj = isPlainObject(gradeObj);
       const subjects = subjectsMap[gradeKey] || [];
       const clonedGrade = {};
-      subjects.forEach(subj => {
-        const entry = isPlainObject(gradeObj) ? gradeObj[subj.id] : (defaultMatrix[gradeKey] && defaultMatrix[gradeKey][subj.id]);
+      for (let s = 0; s < subjects.length; s++) {
+        const subjId = subjects[s].id;
+        const entry = hasGradeObj ? gradeObj[subjId] : null;
         if (!isPlainObject(entry)) {
-          clonedGrade[subj.id] = { status: '', r1: '', r2: '', r3: '' };
+          clonedGrade[subjId] = { status: '', r1: '', r2: '', r3: '' };
+        } else if (!hasFiniteLimit) {
+          clonedGrade[subjId] = {
+            status: (entry.status === undefined || entry.status === null) ? '' : String(entry.status),
+            r1: (entry.r1 === undefined || entry.r1 === null) ? '' : String(entry.r1),
+            r2: (entry.r2 === undefined || entry.r2 === null) ? '' : String(entry.r2),
+            r3: (entry.r3 === undefined || entry.r3 === null) ? '' : String(entry.r3),
+          };
         } else {
-          const clonedEntry = {};
-          PROGRESS_ROW_FIELDS.forEach(field => {
-            clonedEntry[field] = truncateWithWarning(
-              entry[field],
-              FIELD_MAX_LENGTHS.report.progressCell,
-              FIELD_LENGTH_LABELS.progressCell,
-              truncations
-            );
-          });
-          clonedGrade[subj.id] = clonedEntry;
+          clonedGrade[subjId] = {
+            status: truncateWithWarning(entry.status, maxLen, cellLabel, truncations),
+            r1: truncateWithWarning(entry.r1, maxLen, cellLabel, truncations),
+            r2: truncateWithWarning(entry.r2, maxLen, cellLabel, truncations),
+            r3: truncateWithWarning(entry.r3, maxLen, cellLabel, truncations),
+          };
         }
-      });
+      }
       clonedMatrix[gradeKey] = clonedGrade;
-    });
+    }
     return clonedMatrix;
   }
 
   function normalizeState(raw, truncations = null) {
-    const defaults = getInitialState();
     if (!raw || typeof raw !== 'object') {
-      return defaults;
+      return getInitialState();
     }
 
     const payload = extractImportPayload(raw);
-    const migrated = migrateState(payload);
+    const rawVersion = Number(payload.meta && payload.meta.schemaVersion);
+    // اگر داده از قبل با نسخه فعلی اسکیما باشد، normalizeState تمام زیرساختارها را تازه می‌سازد و نیازی به کلون اضافه نیست
+    const migrated = (rawVersion === CURRENT_SCHEMA_VERSION) ? payload : migrateState(payload);
+
+    const hasExistingBlocks = Boolean(
+      isPlainObject(migrated.planner) && Array.isArray(migrated.planner.blocks) && migrated.planner.blocks.length > 0
+    );
+    const defaults = getInitialState({
+      includeBlocks: !hasExistingBlocks,
+      includeProgressMatrices: false,
+    });
 
     // ۱. مشخصات دانش‌آموز (با نگاشت جامع و استخراج نام‌ها و مترادف‌های قدیمی)
     const rawStudent = isPlainObject(migrated.student)
@@ -493,37 +521,44 @@
 
     report.humanitiesProgress = normalizeProgressMatrix(
       report.humanitiesProgress,
-      getInitialHumanitiesProgress(),
       HUMANITIES_SUBJECTS,
       truncations
     );
     report.maarefProgress = normalizeProgressMatrix(
       report.maarefProgress,
-      getInitialMaarefProgress(),
       MAAREF_SUBJECTS,
       truncations
     );
     report.tajrobiProgress = normalizeProgressMatrix(
       report.tajrobiProgress,
-      getInitialTajrobiProgress(),
       TAJROBI_SUBJECTS,
       truncations
     );
     report.riyaziProgress = normalizeProgressMatrix(
       report.riyaziProgress,
-      getInitialRiyaziProgress(),
       RIYAZI_SUBJECTS,
       truncations
     );
     report.tizhooshanProgress = normalizeProgressMatrix(
       report.tizhooshanProgress,
-      getInitialTizhooshanProgress(),
       TIZHOOSHAN_SUBJECTS,
       truncations
     );
 
     // ۴. متادیتا
-    const rawMeta = isPlainObject(migrated.meta) ? migrated.meta : (isPlainObject(payload.meta) ? payload.meta : {});
+    const rawMetaSrc = isPlainObject(migrated.meta) ? migrated.meta : (isPlainObject(payload.meta) ? payload.meta : {});
+    let rawMeta = rawMetaSrc;
+    // اگر در مسیر سریع کلون انجام نشده و در متادیتا فیلد شیء تودرتو وجود داشته باشد، آن را ایمن کلون می‌کنیم
+    if (migrated === payload && rawMetaSrc) {
+      const metaKeys = Object.keys(rawMetaSrc);
+      for (let i = 0; i < metaKeys.length; i++) {
+        const val = rawMetaSrc[metaKeys[i]];
+        if (val && typeof val === 'object') {
+          rawMeta = clonePlainData(rawMetaSrc);
+          break;
+        }
+      }
+    }
     const academicYear = rawMeta.academicYear || payload.academicYear || payload['سال_تحصیلی'] || defaults.meta.academicYear;
     const theme = normalizeThemeName(rawMeta.theme || payload.theme);
     const rawCoverQuote = rawMeta.coverQuote !== undefined
@@ -652,6 +687,7 @@
         }
         saved = loadCurrentFromLocalStorage();
       }
+      let savedSchemaVersion = null;
       const hadCorruptData = Boolean(corruptStorageBackupInfo);
       if (deferInitialRender) {
         if (!appState || !appState.student) {
@@ -660,6 +696,7 @@
       } else if (hadCorruptData) {
         appState = getInitialState();
       } else if (saved) {
+        savedSchemaVersion = saved.meta && saved.meta.schemaVersion;
         appState = normalizeState(saved);
       } else {
         appState = getInitialState();
@@ -676,7 +713,7 @@
       if (!deferInitialRender) {
         renderEditorPanel();
         renderPreviewPages();
-        if (saved && !hadCorruptData) {
+        if (saved && !hadCorruptData && savedSchemaVersion !== CURRENT_SCHEMA_VERSION) {
           saveCurrentToLocalStorage(appState);
         }
       }

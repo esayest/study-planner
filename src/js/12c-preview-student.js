@@ -151,31 +151,54 @@
     return total;
   }
 
+  const NOTE_BULLET_RX = /^(?:[۰-۹0-9]+(?:[.)](?![۰-۹0-9])|-(?![۰-۹0-9]))\s*|[•—–]\s*|[-*]\s+)/;
+  const NOTE_SENTENCE_PUNCT_RX = /[.!?؟؛]/;
+  const NOTE_SENTENCE_BOUNDARY_RX = /([.!?؟؛])(\s+)/g;
+
   function partitionStudentNotes(notesText, maxFirstPageH = null, maxContinuationPageH = 580) {
-    if (!notesText || !stripHighlightMarkup(notesText).trim()) {
+    if (!notesText) {
+      return [[]];
+    }
+    const textHasHighlight = hasHighlightMarkup(notesText);
+    if (!textHasHighlight && !String(notesText).trim()) {
+      return [[]];
+    }
+    if (textHasHighlight && !stripHighlightMarkup(notesText).trim()) {
       return [[]];
     }
 
-    const rawLines = splitHighlightedByLines(notesText)
-      .map(l => trimHighlightedText(l))
-      .filter(l => stripHighlightMarkup(l).length > 0);
+    let rawLines;
+    if (!textHasHighlight) {
+      const splitLines = String(notesText).split(/\r?\n/);
+      rawLines = [];
+      for (let i = 0; i < splitLines.length; i++) {
+        const trimmed = splitLines[i].trim();
+        if (trimmed) rawLines.push(trimmed);
+      }
+    } else {
+      rawLines = splitHighlightedByLines(notesText)
+        .map(l => trimHighlightedText(l))
+        .filter(l => stripHighlightMarkup(l).length > 0);
+    }
     if (rawLines.length === 0) {
       return [[]];
     }
 
     const notes = [];
-    const rxBullet = /^(?:[۰-۹0-9]+(?:[.)](?![۰-۹0-9])|-(?![۰-۹0-9]))\s*|[•—–]\s*|[-*]\s+)/;
-    for (const raw of rawLines) {
-      const cleaned = stripBulletPreservingHighlight(raw, rxBullet);
-      const cleanedPlain = stripHighlightMarkup(cleaned);
+    for (let li = 0; li < rawLines.length; li++) {
+      const raw = rawLines[li];
+      const cleaned = textHasHighlight
+        ? stripBulletPreservingHighlight(raw, NOTE_BULLET_RX)
+        : (raw.replace(NOTE_BULLET_RX, '').trim() || raw);
+      const cleanedPlain = textHasHighlight ? stripHighlightMarkup(cleaned) : cleaned;
       if (cleanedPlain.length > 350) {
-        if (/[.!?؟؛]/.test(cleanedPlain)) {
+        if (NOTE_SENTENCE_PUNCT_RX.test(cleanedPlain)) {
           // تفکیک جملات بر اساس آفست‌های متن مرئی تا هایلایت‌ها دقیقاً حفظ شوند (بدون lookbehind برای سازگاری Safari < 16.4)
           const sentenceRanges = [];
-          const sentenceBoundaryRx = /([.!?؟؛])(\s+)/g;
+          NOTE_SENTENCE_BOUNDARY_RX.lastIndex = 0;
           let lastIdx = 0;
           let m;
-          while ((m = sentenceBoundaryRx.exec(cleanedPlain)) !== null) {
+          while ((m = NOTE_SENTENCE_BOUNDARY_RX.exec(cleanedPlain)) !== null) {
             const splitEnd = m.index + m[1].length;
             if (splitEnd > lastIdx) {
               sentenceRanges.push([lastIdx, splitEnd]);
@@ -185,27 +208,39 @@
           if (lastIdx < cleanedPlain.length) {
             sentenceRanges.push([lastIdx, cleanedPlain.length]);
           }
-          const sentences = sentenceRanges
-            .map(([a, b]) => trimHighlightedText(sliceHighlightedByVisibleRange(cleaned, a, b)))
-            .filter(s => stripHighlightMarkup(s).length > 0);
+          const sentences = [];
+          for (let si = 0; si < sentenceRanges.length; si++) {
+            const [a, b] = sentenceRanges[si];
+            const piece = textHasHighlight
+              ? trimHighlightedText(sliceHighlightedByVisibleRange(cleaned, a, b))
+              : cleanedPlain.slice(a, b).trim();
+            if (piece && (!textHasHighlight || stripHighlightMarkup(piece).length > 0)) {
+              sentences.push(piece);
+            }
+          }
 
           let sentenceChunk = '';
-          for (const s of sentences) {
-            const sLen = getVisibleTextLength(s);
-            const chunkLen = getVisibleTextLength(sentenceChunk);
+          let chunkLen = 0;
+          for (let si = 0; si < sentences.length; si++) {
+            const s = sentences[si];
+            const sLen = textHasHighlight ? getVisibleTextLength(s) : s.length;
             if (sLen > 350) {
               if (sentenceChunk) {
                 notes.push(sentenceChunk);
                 sentenceChunk = '';
+                chunkLen = 0;
               }
               notes.push(...splitTextAtWordBoundaries(s, 350));
             } else if (!sentenceChunk) {
               sentenceChunk = s;
+              chunkLen = sLen;
             } else if (chunkLen + 1 + sLen <= 350) {
               sentenceChunk += ' ' + s;
+              chunkLen += 1 + sLen;
             } else {
               notes.push(sentenceChunk);
               sentenceChunk = s;
+              chunkLen = sLen;
             }
           }
           if (sentenceChunk) {
@@ -221,6 +256,12 @@
 
     if (notes.length === 0) {
       return [[]];
+    }
+
+    // پیش‌محاسبه ارتفاع تک‌تک نکات و پیمایش خطی O(N) به‌جای بازمحاسبه O(N^2) در هر تکرار
+    const noteHeights = new Array(notes.length);
+    for (let i = 0; i < notes.length; i++) {
+      noteHeights[i] = estimateNoteItemHeight(notes[i], false, true);
     }
 
     const pages = [];
@@ -239,25 +280,43 @@
 
       // اگر اولین یادداشت باقیمانده به تنهایی از بودجه صفحه بیشتر باشد، شکستن آن در لایه نمایشی انجام می‌شود
       let splitGuard = 0;
-      while (splitGuard++ < 10 && estimatePageNotesHeight([notes[startIndex]]) > limit && getVisibleTextLength(notes[startIndex]) > 40) {
+      while (splitGuard++ < 10 && (noteHeights[startIndex] + 10) > limit && getVisibleTextLength(notes[startIndex]) > 40) {
         const splitResult = splitNoteToFitBudget(notes[startIndex], limit);
         if (!stripHighlightMarkup(splitResult.part1) || !stripHighlightMarkup(splitResult.part2)) break;
         notes.splice(startIndex, 1, splitResult.part1, splitResult.part2);
+        noteHeights.splice(
+          startIndex,
+          1,
+          estimateNoteItemHeight(splitResult.part1, false, true),
+          estimateNoteItemHeight(splitResult.part2, false, true)
+        );
       }
 
-      const remaining = notes.slice(startIndex);
-
-      if (estimatePageNotesHeight(remaining) <= limit) {
-        pages.push(remaining);
-        break;
-      }
-
+      // جمع خطی ارتفاع ردیف‌های دوستونه: هر زوج (2k, 2k+1) ارتفاع max(h1, h2) + 10 دارد
       let count = 1;
-      while (count < remaining.length && estimatePageNotesHeight(remaining.slice(0, count + 1)) <= limit) {
+      let accHeight = noteHeights[startIndex] + 10;
+      let pairFirstH = noteHeights[startIndex];
+      const maxCount = notes.length - startIndex;
+
+      while (count < maxCount) {
+        const nextH = noteHeights[startIndex + count];
+        let nextTotalH;
+        if ((count & 1) === 1) {
+          // تکمیل جفت فعلی (ستون دوم ردیف جاری)
+          nextTotalH = accHeight + (nextH > pairFirstH ? (nextH - pairFirstH) : 0);
+        } else {
+          // شروع ردیف جدید (ستون اول ردیف بعدی)
+          nextTotalH = accHeight + nextH + 10;
+        }
+        if (nextTotalH > limit) break;
+        accHeight = nextTotalH;
+        if ((count & 1) === 0) {
+          pairFirstH = nextH;
+        }
         count++;
       }
 
-      pages.push(remaining.slice(0, count));
+      pages.push(notes.slice(startIndex, startIndex + count));
       startIndex += count;
       pageIndex++;
     }
@@ -297,6 +356,8 @@
     `;
   }
 
+  let lastStudentNotesPartitionStats = null;
+
   function renderStudentPreviewPage(state) {
     const s = (state && state.student) || {};
     const student = s;
@@ -304,8 +365,19 @@
     const themeName = normalizeThemeName(state.meta && state.meta.theme);
     const cfg = getThemeConfig(themeName);
     const dc = cfg.dossierCards;
-    const pages = partitionStudentNotes(s.extraNotes || '', (pageIdx) => getStudentPageBudget(pageIdx));
+    const notesText = s.extraNotes || '';
+    const pages = partitionStudentNotes(notesText, (pageIdx) => getStudentPageBudget(pageIdx));
     const totalStudentPages = pages.length;
+    let totalRenderedCards = 0;
+    for (let i = 0; i < pages.length; i++) {
+      if (Array.isArray(pages[i])) totalRenderedCards += pages[i].length;
+    }
+    lastStudentNotesPartitionStats = {
+      text: notesText,
+      budgetVersion: studentBudgetVersion,
+      pageCount: totalStudentPages,
+      totalRenderedCards,
+    };
     let noteOffset = 0;
 
     return pages.map((pageNotes, pageIndex) => {
@@ -338,7 +410,7 @@
                   <span class="w-1.5 h-1.5 rounded-xs ${dc.fullName.dot} shrink-0"></span>
                   نام و نام خانوادگی:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold ${dc.fullName.value} truncate" title="${sanitizeHtml(fullName)}">${sanitizeHtml(fullName) || '-'}</div>
+                <div data-preview-field="fullName" data-preview-title="raw" class="dossier-card-value text-[13px] font-bold ${dc.fullName.value} truncate" title="${sanitizeHtml(fullName)}">${sanitizeHtml(fullName) || '-'}</div>
               </div>
 
               <!-- ۲. رشته تحصیلی (۲ ستون) -->
@@ -347,7 +419,7 @@
                   <span class="w-1.5 h-1.5 rounded-xs ${dc.fieldOfStudy.dot} shrink-0"></span>
                   رشته تحصیلی:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold ${dc.fieldOfStudy.value} truncate">${sanitizeHtml(toPersianDigits(s.fieldOfStudy)) || '-'}</div>
+                <div data-preview-field="fieldOfStudy" class="dossier-card-value text-[13px] font-bold ${dc.fieldOfStudy.value} truncate">${sanitizeHtml(toPersianDigits(s.fieldOfStudy)) || '-'}</div>
               </div>
 
               <!-- ۳. نام مدرسه (۳ ستون) -->
@@ -356,7 +428,7 @@
                   <span class="w-1.5 h-1.5 rounded-xs ${dc.schoolName.dot} shrink-0"></span>
                   نام مدرسه:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold ${dc.schoolName.value} truncate" title="${s.schoolName ? sanitizeHtml(toPersianDigits(s.schoolName)) : '-'}">${s.schoolName ? sanitizeHtml(toPersianDigits(s.schoolName)) : '-'}</div>
+                <div data-preview-field="schoolName" data-preview-title="display" class="dossier-card-value text-[13px] font-bold ${dc.schoolName.value} truncate" title="${s.schoolName ? sanitizeHtml(toPersianDigits(s.schoolName)) : '-'}">${s.schoolName ? sanitizeHtml(toPersianDigits(s.schoolName)) : '-'}</div>
               </div>
 
               <!-- ۴. هفته (۲ ستون) -->
@@ -365,7 +437,7 @@
                   <span class="w-1.5 h-1.5 rounded-xs ${dc.weeksPassed.dot} shrink-0"></span>
                   هفته:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold ${dc.weeksPassed.value}">${sanitizeHtml(formatWeekDisplay(s.weeksPassed))}</div>
+                <div data-preview-field="weeksPassed" class="dossier-card-value text-[13px] font-bold ${dc.weeksPassed.value}">${sanitizeHtml(formatWeekDisplay(s.weeksPassed))}</div>
               </div>
 
               <!-- ۵. شماره تماس (۲ ستون) -->
@@ -374,7 +446,7 @@
                   <span class="w-1.5 h-1.5 rounded-xs ${dc.phone.dot} shrink-0"></span>
                   شماره تماس:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold ${dc.phone.value}">${s.phone ? sanitizeHtml(toPersianDigits(s.phone)) : '-'}</div>
+                <div data-preview-field="phone" class="dossier-card-value text-[13px] font-bold ${dc.phone.value}">${s.phone ? sanitizeHtml(toPersianDigits(s.phone)) : '-'}</div>
               </div>
 
               <!-- ۶. مشاور ناظر (۳ ستون) -->
@@ -383,7 +455,7 @@
                   <span class="w-1.5 h-1.5 rounded-xs ${dc.supervisorCounselor.dot} shrink-0"></span>
                   مشاور ناظر:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold ${dc.supervisorCounselor.value} truncate" title="${sanitizeHtml(s.supervisorCounselor || '')}">${sanitizeHtml(s.supervisorCounselor) || '-'}</div>
+                <div data-preview-field="supervisorCounselor" data-preview-title="raw" class="dossier-card-value text-[13px] font-bold ${dc.supervisorCounselor.value} truncate" title="${sanitizeHtml(s.supervisorCounselor || '')}">${sanitizeHtml(s.supervisorCounselor) || '-'}</div>
               </div>
 
               <!-- ۷. مشاور (۳ ستون) -->
@@ -392,7 +464,7 @@
                   <span class="w-1.5 h-1.5 rounded-xs ${dc.counselorName.dot} shrink-0"></span>
                   مشاور:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold ${dc.counselorName.value} truncate" title="${sanitizeHtml(s.counselorName || '')}">${sanitizeHtml(s.counselorName) || '-'}</div>
+                <div data-preview-field="counselorName" data-preview-title="raw" class="dossier-card-value text-[13px] font-bold ${dc.counselorName.value} truncate" title="${sanitizeHtml(s.counselorName || '')}">${sanitizeHtml(s.counselorName) || '-'}</div>
               </div>
 
               <!-- ۸. آزمون‌های آزمایشی (۳ ستون) -->
@@ -401,7 +473,7 @@
                   <span class="w-1.5 h-1.5 rounded-xs ${dc.exams.dot} shrink-0"></span>
                   آزمون‌های آزمایشی:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold ${dc.exams.value} truncate" title="${s.exams ? sanitizeHtml(toPersianDigits(s.exams)) : '-'}">${s.exams ? sanitizeHtml(toPersianDigits(s.exams)) : '-'}</div>
+                <div data-preview-field="exams" data-preview-title="display" class="dossier-card-value text-[13px] font-bold ${dc.exams.value} truncate" title="${s.exams ? sanitizeHtml(toPersianDigits(s.exams)) : '-'}">${s.exams ? sanitizeHtml(toPersianDigits(s.exams)) : '-'}</div>
               </div>
 
               <!-- ۹. بازه زمانی (۳ ستون) -->
@@ -410,7 +482,7 @@
                   <span class="w-1.5 h-1.5 rounded-xs ${dc.timeframe.dot} shrink-0"></span>
                   بازه زمانی:
                 </div>
-                <div class="dossier-card-value text-[13px] font-bold ${dc.timeframe.value} truncate" title="${sanitizeHtml(toPersianDigits(s.timeframe)) || '-'}">${sanitizeHtml(toPersianDigits(s.timeframe)) || '-'}</div>
+                <div data-preview-field="timeframe" data-preview-title="display" class="dossier-card-value text-[13px] font-bold ${dc.timeframe.value} truncate" title="${sanitizeHtml(toPersianDigits(s.timeframe)) || '-'}">${sanitizeHtml(toPersianDigits(s.timeframe)) || '-'}</div>
               </div>
             </div>
 
@@ -438,9 +510,9 @@
                 </div>
               </div>
               <div class="flex items-center gap-2 text-xs">
-                <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName) || '-'}</strong></span>
-                <span class="page-header-meta-pill text-[10px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">مشاور: <strong class="${cfg.pagePillText}">${sanitizeHtml(s.counselorName) || '-'}</strong></span>
-                <span class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(s.weeksPassed))}</span>
+                <span class="page-header-meta-pill text-[10.5px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">دانش‌آموز: <strong data-preview-field="fullName" class="${cfg.pagePillText} font-bold">${sanitizeHtml(fullName) || '-'}</strong></span>
+                <span class="page-header-meta-pill text-[10px] font-bold border ${cfg.pageHeaderMetaPill} px-2.5 py-1 rounded-md">مشاور: <strong data-preview-field="counselorName" class="${cfg.pagePillText}">${sanitizeHtml(s.counselorName) || '-'}</strong></span>
+                <span data-preview-field="weeksPassed" class="page-header-meta-pill text-[9.5px] font-bold border ${cfg.pageHeaderWeekPill} px-2 py-1 rounded-md">${sanitizeHtml(formatWeekDisplay(s.weeksPassed))}</span>
               </div>
             </div>
 

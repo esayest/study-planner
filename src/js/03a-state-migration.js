@@ -26,22 +26,71 @@
     return undefined;
   }
 
+  const LEGACY_STUDENT_FULLNAME_KEYS = Object.freeze([
+    'fullName', 'full_name', 'name', 'studentName', 'student_name',
+    'نام_کامل', 'نام کامل', 'نام_و_نام_خانوادگی', 'نام و نام خانوادگی',
+    'نام_دانش_آموز', 'نام دانش آموز', 'دانش‌آموز', 'دانش آموز'
+  ]);
+  const LEGACY_STUDENT_FIRSTNAME_KEYS = Object.freeze(['firstName', 'first_name', 'fname', 'نام_کوچک', 'نام کوچک', 'نام']);
+  const LEGACY_STUDENT_LASTNAME_KEYS = Object.freeze(['lastName', 'last_name', 'family', 'familyName', 'family_name', 'lname', 'نام_خانوادگی', 'نام خانوادگی', 'فامیلی']);
+  const LEGACY_STUDENT_SCHOOL_KEYS = Object.freeze([
+    'schoolName', 'school_name', 'school', 'schoolTitle', 'school_title',
+    'مدرسه', 'نام_مدرسه', 'نام مدرسه', 'دبیرستان'
+  ]);
+  const LEGACY_STUDENT_FIELD_KEYS = Object.freeze([
+    'fieldOfStudy', 'field_of_study', 'field', 'major', 'studyField', 'study_field', 'branch', 'reshteh',
+    'رشته', 'رشته_تحصیلی', 'رشته تحصیلی'
+  ]);
+  const LEGACY_STUDENT_COUNSELOR_KEYS = Object.freeze([
+    'counselorName', 'counselor_name', 'counselor', 'advisor', 'consultant', 'moshaver',
+    'مشاور', 'نام_مشاور', 'نام مشاور', 'مشاور_تحصیلی'
+  ]);
+  const LEGACY_STUDENT_SUPERVISOR_KEYS = Object.freeze([
+    'supervisorCounselor', 'supervisor_counselor', 'supervisor', 'mentor', 'nazer',
+    'مشاور_ناظر', 'مشاور ناظر', 'ناظر', 'سرپرست'
+  ]);
+  const LEGACY_STUDENT_PHONE_KEYS = Object.freeze([
+    'phone', 'phone_number', 'phoneNumber', 'mobile', 'mobileNumber', 'mobile_number',
+    'tel', 'cell', 'contact', 'تلفن', 'شماره_تماس', 'شماره تماس', 'موبایل',
+    'شماره_موبایل', 'شماره همراه'
+  ]);
+  const LEGACY_STUDENT_EXAMS_KEYS = Object.freeze([
+    'exams', 'exam', 'targetExam', 'target_exam', 'tests', 'azmoon',
+    'آزمون', 'نام_آزمون', 'آزمون_هدف', 'آزمون آزمایشی'
+  ]);
+  const LEGACY_STUDENT_WEEKS_KEYS = Object.freeze([
+    'weeksPassed', 'weeks_passed', 'week', 'weekNumber', 'week_number', 'currentWeek', 'current_week',
+    'هفته', 'هفته_مطالعاتی', 'هفته مطالعاتی', 'شماره_هفته'
+  ]);
+  const LEGACY_STUDENT_TIMEFRAME_KEYS = Object.freeze([
+    'timeframe', 'time_frame', 'dateRange', 'date_range', 'period', 'dates', 'date', 'baze',
+    'بازه', 'بازه_زمانی', 'بازه زمانی', 'تاریخ', 'تاریخ_برنامه'
+  ]);
+  const LEGACY_STUDENT_EXTRANOTES_KEYS = Object.freeze([
+    'extraNotes', 'extra_notes', 'notes', 'description', 'strategy', 'advice',
+    'counselorNotes', 'counselor_notes', 'comments', 'توضیحات', 'یادداشت',
+    'استراتژی', 'نکات_مشاور', 'نکات مهم'
+  ]);
+  const LEGACY_STUDENT_PRIVATENOTES_KEYS_BASE = Object.freeze([
+    'counselorPrivateNotes', 'counselor_private_notes',
+    'privateNotes', 'private_notes',
+    'internalNotes', 'internal_notes',
+    'یادداشت_مشاور', 'یادداشت مشاور', 'یادداشت‌های_مشاور', 'یادداشت‌های مشاور'
+  ]);
+  const LEGACY_STUDENT_PRIVATENOTES_KEYS_WITH_ALIAS = Object.freeze([
+    ...LEGACY_STUDENT_PRIVATENOTES_KEYS_BASE,
+    'counselorNotes', 'counselor_notes'
+  ]);
+
   // استخراج خودکار و جامع فیلدهای مشخصات دانش‌آموز از نسخه‌های قدیمی و مترادف‌های فارسی و انگلیسی
   function normalizeLegacyStudent(src) {
     if (!src || typeof src !== 'object') return {};
-    const s = { ...src };
-    const getFirst = (keys) => getFirstDefinedProp(s, keys);
     const out = {};
 
     // ۱. نام و نام خانوادگی
-    const rawFullName = getFirst([
-      'fullName', 'full_name', 'name', 'studentName', 'student_name',
-      'نام_کامل', 'نام کامل', 'نام_و_نام_خانوادگی', 'نام و نام خانوادگی',
-      'نام_دانش_آموز', 'نام دانش آموز', 'دانش‌آموز', 'دانش آموز'
-    ]);
-
-    const rawFirstName = getFirst(['firstName', 'first_name', 'fname', 'نام_کوچک', 'نام کوچک', 'نام']);
-    const rawLastName = getFirst(['lastName', 'last_name', 'family', 'familyName', 'family_name', 'lname', 'نام_خانوادگی', 'نام خانوادگی', 'فامیلی']);
+    const rawFullName = getFirstDefinedProp(src, LEGACY_STUDENT_FULLNAME_KEYS);
+    const rawFirstName = getFirstDefinedProp(src, LEGACY_STUDENT_FIRSTNAME_KEYS);
+    const rawLastName = getFirstDefinedProp(src, LEGACY_STUDENT_LASTNAME_KEYS);
 
     if (rawFullName !== undefined || rawFirstName !== undefined || rawLastName !== undefined) {
       let fullName = String(rawFullName ?? '').trim();
@@ -62,19 +111,13 @@
     }
 
     // ۲. نام مدرسه
-    const rawSchoolName = getFirst([
-      'schoolName', 'school_name', 'school', 'schoolTitle', 'school_title',
-      'مدرسه', 'نام_مدرسه', 'نام مدرسه', 'دبیرستان'
-    ]);
+    const rawSchoolName = getFirstDefinedProp(src, LEGACY_STUDENT_SCHOOL_KEYS);
     if (rawSchoolName !== undefined) {
       out.schoolName = String(rawSchoolName).trim();
     }
 
     // ۳. رشته تحصیلی (با نرمال‌سازی حروف عربی و نیم‌فاصله)
-    const rawField = getFirst([
-      'fieldOfStudy', 'field_of_study', 'field', 'major', 'studyField', 'study_field', 'branch', 'reshteh',
-      'رشته', 'رشته_تحصیلی', 'رشته تحصیلی'
-    ]);
+    const rawField = getFirstDefinedProp(src, LEGACY_STUDENT_FIELD_KEYS);
     if (rawField !== undefined) {
       let fieldOfStudy = normalizePersianText(String(rawField));
       if (fieldOfStudy) {
@@ -91,80 +134,54 @@
     }
 
     // ۴. مشاور و مشاور ناظر (مقادیر پیش‌فرض سازمانی در صورت نبود کلید از defaults.student خوانده می‌شوند)
-    const rawCounselor = getFirst([
-      'counselorName', 'counselor_name', 'counselor', 'advisor', 'consultant', 'moshaver',
-      'مشاور', 'نام_مشاور', 'نام مشاور', 'مشاور_تحصیلی'
-    ]);
+    const rawCounselor = getFirstDefinedProp(src, LEGACY_STUDENT_COUNSELOR_KEYS);
     if (rawCounselor !== undefined) {
       out.counselorName = String(rawCounselor).trim();
     }
 
-    const rawSupervisor = getFirst([
-      'supervisorCounselor', 'supervisor_counselor', 'supervisor', 'mentor', 'nazer',
-      'مشاور_ناظر', 'مشاور ناظر', 'ناظر', 'سرپرست'
-    ]);
+    const rawSupervisor = getFirstDefinedProp(src, LEGACY_STUDENT_SUPERVISOR_KEYS);
     if (rawSupervisor !== undefined) {
       out.supervisorCounselor = String(rawSupervisor).trim();
     }
 
     // ۵. تلفن همراه
-    const rawPhone = getFirst([
-      'phone', 'phone_number', 'phoneNumber', 'mobile', 'mobileNumber', 'mobile_number',
-      'tel', 'cell', 'contact', 'تلفن', 'شماره_تماس', 'شماره تماس', 'موبایل',
-      'شماره_موبایل', 'شماره همراه'
-    ]);
+    const rawPhone = getFirstDefinedProp(src, LEGACY_STUDENT_PHONE_KEYS);
     if (rawPhone !== undefined) {
       out.phone = String(rawPhone).trim();
     }
 
     // ۶. آزمون آزمایشی
-    const rawExams = getFirst([
-      'exams', 'exam', 'targetExam', 'target_exam', 'tests', 'azmoon',
-      'آزمون', 'نام_آزمون', 'آزمون_هدف', 'آزمون آزمایشی'
-    ]);
+    const rawExams = getFirstDefinedProp(src, LEGACY_STUDENT_EXAMS_KEYS);
     if (rawExams !== undefined) {
       out.exams = String(rawExams).trim();
     }
 
     // ۷. هفته مطالعاتی
-    const rawWeeks = getFirst([
-      'weeksPassed', 'weeks_passed', 'week', 'weekNumber', 'week_number', 'currentWeek', 'current_week',
-      'هفته', 'هفته_مطالعاتی', 'هفته مطالعاتی', 'شماره_هفته'
-    ]);
+    const rawWeeks = getFirstDefinedProp(src, LEGACY_STUDENT_WEEKS_KEYS);
     if (rawWeeks !== undefined) {
       out.weeksPassed = String(rawWeeks).trim();
     }
 
     // ۸. بازه زمانی برنامه
-    const rawTimeframe = getFirst([
-      'timeframe', 'time_frame', 'dateRange', 'date_range', 'period', 'dates', 'date', 'baze',
-      'بازه', 'بازه_زمانی', 'بازه زمانی', 'تاریخ', 'تاریخ_برنامه'
-    ]);
+    const rawTimeframe = getFirstDefinedProp(src, LEGACY_STUDENT_TIMEFRAME_KEYS);
     if (rawTimeframe !== undefined) {
       out.timeframe = String(rawTimeframe).trim();
     }
 
     // ۹. توضیحات تکمیلی و نکات مهم (قابل نمایش در PDF)
-    const rawExtraNotes = getFirst([
-      'extraNotes', 'extra_notes', 'notes', 'description', 'strategy', 'advice',
-      'counselorNotes', 'counselor_notes', 'comments', 'توضیحات', 'یادداشت',
-      'استراتژی', 'نکات_مشاور', 'نکات مهم'
-    ]);
+    const rawExtraNotes = getFirstDefinedProp(src, LEGACY_STUDENT_EXTRANOTES_KEYS);
     if (rawExtraNotes !== undefined) {
       out.extraNotes = String(rawExtraNotes).trim();
     }
 
     // ۱۰. یادداشت‌های اختصاصی مشاور (فقط در ویرایشگر و خارج از خروجی PDF)
     const hasExplicitExtraNotes =
-      (s.extraNotes !== undefined && s.extraNotes !== null) ||
-      (s.extra_notes !== undefined && s.extra_notes !== null);
-    const rawCounselorPrivateNotes = getFirst([
-      'counselorPrivateNotes', 'counselor_private_notes',
-      'privateNotes', 'private_notes',
-      'internalNotes', 'internal_notes',
-      'یادداشت_مشاور', 'یادداشت مشاور', 'یادداشت‌های_مشاور', 'یادداشت‌های مشاور',
-      ...(hasExplicitExtraNotes ? ['counselorNotes', 'counselor_notes'] : []),
-    ]);
+      (src.extraNotes !== undefined && src.extraNotes !== null) ||
+      (src.extra_notes !== undefined && src.extra_notes !== null);
+    const rawCounselorPrivateNotes = getFirstDefinedProp(
+      src,
+      hasExplicitExtraNotes ? LEGACY_STUDENT_PRIVATENOTES_KEYS_WITH_ALIAS : LEGACY_STUDENT_PRIVATENOTES_KEYS_BASE
+    );
     if (rawCounselorPrivateNotes !== undefined) {
       out.counselorPrivateNotes = String(rawCounselorPrivateNotes).trim();
     }
@@ -172,12 +189,24 @@
     return out;
   }
 
+  const LEGACY_START_DAY_MAP = Object.freeze({
+    'شنبه': 'sat', 'saturday': 'sat', '0': 'sat',
+    'یکشنبه': 'sun', 'sunday': 'sun', '1': 'sun',
+    'دوشنبه': 'mon', 'monday': 'mon', '2': 'mon',
+    'سه‌شنبه': 'tue', 'سه شنبه': 'tue', 'tuesday': 'tue', '3': 'tue',
+    'چهارشنبه': 'wed', 'wednesday': 'wed', '4': 'wed',
+    'پنج‌شنبه': 'thu', 'پنج شنبه': 'thu', 'thursday': 'thu', '5': 'thu',
+    'جمعه': 'fri', 'friday': 'fri', '6': 'fri',
+  });
+  const VALID_START_DAY_SET = new Set(DAYS_OF_WEEK.map(d => d.key));
+  const ALL_PLANNER_DAY_KEYS_SET = new Set(ALL_PLANNER_DAY_KEYS);
+
   // سازگاری کامل جدول برنامه‌ریزی هفتگی با فرمت‌های قدیمی
   function normalizeLegacyPlanner(rawPlanner, defaults, truncations = null) {
     if (!rawPlanner || typeof rawPlanner !== 'object') {
       return defaults.planner;
     }
-    const p = { ...rawPlanner };
+    const p = rawPlanner;
 
     let rawBlocks = p.blocks || p.schedule || p.rows || p.table || p.plan || [];
 
@@ -189,9 +218,10 @@
         const transposed = [];
         for (let r = 0; r < maxLen; r++) {
           const row = {};
-          dayKeys.forEach(k => {
+          for (let d = 0; d < dayKeys.length; d++) {
+            const k = dayKeys[d];
             row[k] = (Array.isArray(rawBlocks[k]) && rawBlocks[k][r]) ? rawBlocks[k][r] : { topic: '', tests: '' };
-          });
+          }
           transposed.push(row);
         }
         rawBlocks = transposed;
@@ -205,18 +235,32 @@
         const transposed = [];
         for (let r = 0; r < maxLen; r++) {
           const row = {};
-          dayKeys.forEach(k => {
+          for (let d = 0; d < dayKeys.length; d++) {
+            const k = dayKeys[d];
             row[k] = (Array.isArray(p.days[k]) && p.days[k][r]) ? p.days[k][r] : { topic: '', tests: '' };
-          });
+          }
           transposed.push(row);
         }
         rawBlocks = transposed;
       }
     }
 
-    const cleanBlocks = (Array.isArray(rawBlocks) && rawBlocks.length > 0 ? rawBlocks : defaults.planner.blocks).map(b => {
+    const sourceBlocks = (Array.isArray(rawBlocks) && rawBlocks.length > 0)
+      ? rawBlocks
+      : (Array.isArray(defaults.planner.blocks) && defaults.planner.blocks.length > 0
+          ? defaults.planner.blocks
+          : Array.from({ length: 6 }, () => createEmptyBlock()));
+
+    const topicMax = FIELD_MAX_LENGTHS.planner.topic;
+    const testsMax = FIELD_MAX_LENGTHS.planner.tests;
+    const topicLabel = FIELD_LENGTH_LABELS.topic;
+    const testsLabel = FIELD_LENGTH_LABELS.tests;
+    const cleanBlocks = new Array(sourceBlocks.length);
+    for (let r = 0; r < sourceBlocks.length; r++) {
+      const b = sourceBlocks[r];
       const row = {};
-      ALL_PLANNER_DAY_KEYS.forEach(day => {
+      for (let d = 0; d < ALL_PLANNER_DAY_KEYS.length; d++) {
+        const day = ALL_PLANNER_DAY_KEYS[d];
         const val = b ? b[day] : null;
         if (typeof val === 'string') {
           const str = val.trim();
@@ -233,12 +277,12 @@
             const after = rawAfter.replace(/^[\s\-–—,،]+/, '').trim();
             const topic = [before, after].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
             row[day] = {
-              topic: truncateWithWarning(topic, FIELD_MAX_LENGTHS.planner.topic, FIELD_LENGTH_LABELS.topic, truncations),
-              tests: truncateWithWarning(testMatch[0].trim(), FIELD_MAX_LENGTHS.planner.tests, FIELD_LENGTH_LABELS.tests, truncations),
+              topic: truncateWithWarning(topic, topicMax, topicLabel, truncations),
+              tests: truncateWithWarning(testMatch[0].trim(), testsMax, testsLabel, truncations),
             };
           } else {
             row[day] = {
-              topic: truncateWithWarning(str, FIELD_MAX_LENGTHS.planner.topic, FIELD_LENGTH_LABELS.topic, truncations),
+              topic: truncateWithWarning(str, topicMax, topicLabel, truncations),
               tests: '',
             };
           }
@@ -246,8 +290,8 @@
           const topic = val.topic ?? val.lesson ?? val.subject ?? val.title ?? val.name ?? val.dars ?? val.mabhas ?? '';
           const tests = val.tests ?? val.count ?? val.test ?? val.testCount ?? val.test_count ?? val.tedad ?? '';
           const cellObj = {
-            topic: truncateWithWarning(topic ?? '', FIELD_MAX_LENGTHS.planner.topic, FIELD_LENGTH_LABELS.topic, truncations),
-            tests: truncateWithWarning(tests ?? '', FIELD_MAX_LENGTHS.planner.tests, FIELD_LENGTH_LABELS.tests, truncations),
+            topic: truncateWithWarning(topic ?? '', topicMax, topicLabel, truncations),
+            tests: truncateWithWarning(tests ?? '', testsMax, testsLabel, truncations),
           };
           if (val.yalda === true) {
             cellObj.yalda = true;
@@ -258,28 +302,19 @@
         } else {
           row[day] = { topic: '', tests: '' };
         }
-      });
-      return row;
-    });
+      }
+      cleanBlocks[r] = row;
+    }
 
     let startDay = String(p.startDay || p.start_day || p.firstDay || 'sat').toLowerCase().trim();
-    const dayMap = {
-      'شنبه': 'sat', 'saturday': 'sat', '0': 'sat',
-      'یکشنبه': 'sun', 'sunday': 'sun', '1': 'sun',
-      'دوشنبه': 'mon', 'monday': 'mon', '2': 'mon',
-      'سه‌شنبه': 'tue', 'سه شنبه': 'tue', 'tuesday': 'tue', '3': 'tue',
-      'چهارشنبه': 'wed', 'wednesday': 'wed', '4': 'wed',
-      'پنج‌شنبه': 'thu', 'پنج شنبه': 'thu', 'thursday': 'thu', '5': 'thu',
-      'جمعه': 'fri', 'friday': 'fri', '6': 'fri',
-    };
-    if (dayMap[startDay]) startDay = dayMap[startDay];
-    if (!DAYS_OF_WEEK.some(d => d.key === startDay)) startDay = 'sat';
+    if (LEGACY_START_DAY_MAP[startDay]) startDay = LEGACY_START_DAY_MAP[startDay];
+    if (!VALID_START_DAY_SET.has(startDay)) startDay = 'sat';
 
     const dayCount = Math.max(2, Math.min(14, parseInt(p.dayCount || p.day_count || p.daysCount || p.totalDays, 10) || 7));
     const rowCount = Math.max(3, Math.min(11, parseInt(p.rowCount || p.row_count || p.partCount || cleanBlocks.length, 10) || 6));
     const hasNightRoutine = Boolean(p.hasNightRoutine ?? p.nightRoutine ?? p.routine ?? false);
     const hiddenDays = Array.isArray(p.hiddenDays)
-      ? p.hiddenDays.filter(k => typeof k === 'string' && ALL_PLANNER_DAY_KEYS.includes(k))
+      ? p.hiddenDays.filter(k => typeof k === 'string' && ALL_PLANNER_DAY_KEYS_SET.has(k))
       : [];
 
     while (cleanBlocks.length < rowCount) {
@@ -344,7 +379,7 @@
 
   // سازگاری کامل بخش منابع و کتب گزارش
   function normalizeLegacyReport(rawReport, defaults) {
-    const r = (rawReport && typeof rawReport === 'object') ? { ...rawReport } : {};
+    const r = (rawReport && typeof rawReport === 'object') ? rawReport : {};
     let books = r.books || r.resources || r.sources || r.readingList || defaults.report.books;
 
     if (Array.isArray(books)) {
@@ -370,10 +405,6 @@
     } else {
       books = defaults.report.books;
     }
-
-    delete r.bannerText;
-    delete r.counselorOverallAnalysis;
-    delete r.prioritiesForNextCycle;
 
     const showFarhangian = r.showFarhangian !== undefined
       ? Boolean(r.showFarhangian)
@@ -414,6 +445,17 @@
       data = data.find(item => isPlainObject(item)) || {};
     }
     if (!isPlainObject(data)) return {};
+
+    // مسیر سریع برای داده استاندارد که همه بخش‌های اصلی را دارد
+    if (
+      isPlainObject(data.student) &&
+      isPlainObject(data.planner) &&
+      Array.isArray(data.planner.blocks) &&
+      isPlainObject(data.report) &&
+      Array.isArray(data.report.books)
+    ) {
+      return data;
+    }
 
     // اگر ورودی درون پوشه { data: { meta, student, planner, report } } کپسوله شده باشد، ابتدا آن را باز می‌کنیم
     const isStateEnvelope = (obj) => isPlainObject(obj) && Boolean(
@@ -712,11 +754,13 @@
     return current;
   }
 
-  function getInitialState() {
+  function getInitialState({ includeBlocks = true, includeProgressMatrices = true } = {}) {
     const rowCount = 6;
     const blocks = [];
-    for (let i = 0; i < rowCount; i++) {
-      blocks.push(createEmptyBlock());
+    if (includeBlocks) {
+      for (let i = 0; i < rowCount; i++) {
+        blocks.push(createEmptyBlock());
+      }
     }
 
     return {
@@ -761,11 +805,11 @@
         showGrade11: true,
         showGrade12: true,
         videoClasses: [],
-        humanitiesProgress: getInitialHumanitiesProgress(),
-        maarefProgress: getInitialMaarefProgress(),
-        tajrobiProgress: getInitialTajrobiProgress(),
-        riyaziProgress: getInitialRiyaziProgress(),
-        tizhooshanProgress: getInitialTizhooshanProgress(),
+        humanitiesProgress: includeProgressMatrices ? getInitialHumanitiesProgress() : null,
+        maarefProgress: includeProgressMatrices ? getInitialMaarefProgress() : null,
+        tajrobiProgress: includeProgressMatrices ? getInitialTajrobiProgress() : null,
+        riyaziProgress: includeProgressMatrices ? getInitialRiyaziProgress() : null,
+        tizhooshanProgress: includeProgressMatrices ? getInitialTizhooshanProgress() : null,
         books: [
           {
             id: 'b1',

@@ -2,6 +2,9 @@
   // اندازه‌گیری بلادرنگ ارتفاع بصری ویوپورت جهت جلوگیری از برش صفحه توسط نوار آدرس پایینی مرورگرهای موبایل
   let lastAppViewportHeight = 0;
   let lastAppOffsetTop = 0;
+  let lastWrittenAppHeight = -1;
+  let lastWrittenAppOffsetTop = -1;
+  let viewportScrollRafId = null;
   let lastMobileViewportWidth = 0;
   let maxMobileViewportHeight = 0;
   let mobileKeyboardOpen = false;
@@ -173,10 +176,14 @@
       ? Math.max(0, Math.round(vv.offsetTop))
       : 0;
     if (typeof document !== 'undefined' && document.documentElement) {
-      if (vh > 0) {
+      if (vh > 0 && vh !== lastWrittenAppHeight) {
+        lastWrittenAppHeight = vh;
         document.documentElement.style.setProperty('--app-height', `${vh}px`);
       }
-      document.documentElement.style.setProperty('--app-offset-top', `${offsetTop}px`);
+      if (offsetTop !== lastWrittenAppOffsetTop) {
+        lastWrittenAppOffsetTop = offsetTop;
+        document.documentElement.style.setProperty('--app-offset-top', `${offsetTop}px`);
+      }
       if (
         isMobileLayout() &&
         !(document.body && document.body.classList.contains('is-printing')) &&
@@ -236,8 +243,19 @@
       setTimeout(updateAppViewportHeight, 300);
     }, { passive: true });
     if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+      const scheduleViewportScrollUpdate = () => {
+        if (typeof requestAnimationFrame === 'function') {
+          if (viewportScrollRafId !== null) return;
+          viewportScrollRafId = requestAnimationFrame(() => {
+            viewportScrollRafId = null;
+            updateAppViewportHeight();
+          });
+        } else {
+          updateAppViewportHeight();
+        }
+      };
       window.visualViewport.addEventListener('resize', updateAppViewportHeight, { passive: true });
-      window.visualViewport.addEventListener('scroll', updateAppViewportHeight, { passive: true });
+      window.visualViewport.addEventListener('scroll', scheduleViewportScrollUpdate, { passive: true });
     }
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
       document.addEventListener('focusin', handleEditableFocusIn, true);
@@ -283,6 +301,16 @@
 
   const PERSIAN_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
   const ARABIC_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  const LATIN_DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
+  const HAS_CONVERTIBLE_TO_PERSIAN_RE = /[0-9\u0660-\u0669]/;
+  const BARE_TO_PERSIAN_RE = /[0-9\u0660-\u0669]/g;
+  const PERSIAN_SIMPLE_ENTITY_RE = /&#[0-9]+;|&#x[0-9a-fA-F]+;|&[a-zA-Z]+;|[0-9\u0660-\u0669]/g;
+  const MAY_HAVE_ENTITY_OR_URL_RE = /[&@:/]|www\.|t\.me\//i;
+  const PERSIAN_URL_ENTITY_RE = /(?:https?:\/\/|ftp:\/\/|www\.|t\.me\/)[^\s<>"'\u0060]+|\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b|&#[0-9]+;|&#x[0-9a-fA-F]+;|&[a-zA-Z]+;|[0-9\u0660-\u0669]/gi;
+  const URL_TRAILING_PUNCT_RE = /^((?:https?:\/\/|ftp:\/\/|www\.|t\.me\/)[^\s<>"'\u0060]+?)([.,،؛!?)\]]+)$/i;
+  const HAS_NON_LATIN_DIGITS_RE = /[\u06F0-\u06F9\u0660-\u0669]/;
+  const NON_LATIN_DIGITS_RE = /[\u06F0-\u06F9\u0660-\u0669]/g;
 
   function digitCharToPersian(ch) {
     const code = ch.charCodeAt(0);
@@ -295,19 +323,33 @@
     return ch;
   }
 
+  function nonLatinDigitToLatin(ch) {
+    const code = ch.charCodeAt(0);
+    return LATIN_DIGITS[code >= 0x06F0 ? (code - 0x06F0) : (code - 0x0660)];
+  }
+
   function toPersianDigits(input, preserveUrls = true) {
     if (input === null || input === undefined) return '';
+    const str = String(input);
+    if (!str || !HAS_CONVERTIBLE_TO_PERSIAN_RE.test(str)) return str;
+
     if (!preserveUrls) {
-      return String(input).replace(/&#[0-9]+;|&#x[0-9a-fA-F]+;|&[a-zA-Z]+;|[0-9\u0660-\u0669]/g, (match) => {
-        if (match.startsWith('&')) return match;
+      if (str.indexOf('&') === -1) {
+        return str.replace(BARE_TO_PERSIAN_RE, digitCharToPersian);
+      }
+      return str.replace(PERSIAN_SIMPLE_ENTITY_RE, (match) => {
+        if (match.charCodeAt(0) === 38) return match;
         return digitCharToPersian(match);
       });
     }
 
-    const pattern = /(?:https?:\/\/|ftp:\/\/|www\.|t\.me\/)[^\s<>"'\u0060]+|\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b|&#[0-9]+;|&#x[0-9a-fA-F]+;|&[a-zA-Z]+;|[0-9\u0660-\u0669]/gi;
-    return String(input).replace(pattern, (match) => {
-      if (match.length > 1 || match.startsWith('&')) {
-        const urlTrailingMatch = match.match(/^((?:https?:\/\/|ftp:\/\/|www\.|t\.me\/)[^\s<>"'\u0060]+?)([.,،؛!?)\]]+)$/i);
+    if (!MAY_HAVE_ENTITY_OR_URL_RE.test(str)) {
+      return str.replace(BARE_TO_PERSIAN_RE, digitCharToPersian);
+    }
+
+    return str.replace(PERSIAN_URL_ENTITY_RE, (match) => {
+      if (match.length > 1 || match.charCodeAt(0) === 38) {
+        const urlTrailingMatch = URL_TRAILING_PUNCT_RE.exec(match);
         if (urlTrailingMatch) {
           const urlPart = urlTrailingMatch[1];
           const trailingPunct = urlTrailingMatch[2];
@@ -321,18 +363,15 @@
 
   function toLatinDigits(input) {
     if (input === null || input === undefined) return '';
-    let str = String(input);
-    for (let i = 0; i < 10; i++) {
-      str = str.replace(new RegExp(PERSIAN_DIGITS[i], 'g'), i.toString());
-      str = str.replace(new RegExp(ARABIC_DIGITS[i], 'g'), i.toString());
-    }
-    return str;
+    const str = String(input);
+    if (!str || !HAS_NON_LATIN_DIGITS_RE.test(str)) return str;
+    return str.replace(NON_LATIN_DIGITS_RE, nonLatinDigitToLatin);
   }
 
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '2.1.0';
+  const APP_VERSION = '2.1.1';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {
@@ -429,49 +468,94 @@
     return 'هفته ' + toPersianDigits(cleanStr);
   }
 
+  let cachedJalaliDateFormatter = undefined;
+  let cachedAcademicYearFormatter = undefined;
+  let cachedDefaultJalaliRangeDay = -1;
+  let cachedDefaultJalaliRangeVal = '';
+  let cachedDefaultAcademicYearDay = -1;
+  let cachedDefaultAcademicYearVal = '';
+
   function formatJalaliDate(date = new Date()) {
     try {
-      const formatter = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      });
-      return formatter.format(date);
+      if (cachedJalaliDateFormatter === undefined) {
+        cachedJalaliDateFormatter = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        });
+      }
+      if (cachedJalaliDateFormatter) {
+        return cachedJalaliDateFormatter.format(date);
+      }
     } catch (e) {
-      return toPersianDigits('۱۴۰۳/۰۸/۱۷');
+      cachedJalaliDateFormatter = null;
     }
+    return toPersianDigits('۱۴۰۳/۰۸/۱۷');
   }
 
   function getDefaultJalaliRange() {
     const start = new Date();
-    const end = new Date();
+    const dayStamp = start.getFullYear() * 10000 + (start.getMonth() + 1) * 100 + start.getDate();
+    if (dayStamp === cachedDefaultJalaliRangeDay && cachedDefaultJalaliRangeVal) {
+      return cachedDefaultJalaliRangeVal;
+    }
+    const end = new Date(start.getTime());
     end.setDate(start.getDate() + 6);
-    return `${formatJalaliDate(start)} تا ${formatJalaliDate(end)}`;
+    cachedDefaultJalaliRangeVal = `${formatJalaliDate(start)} تا ${formatJalaliDate(end)}`;
+    cachedDefaultJalaliRangeDay = dayStamp;
+    return cachedDefaultJalaliRangeVal;
   }
 
-  function getDefaultAcademicYear(date = new Date()) {
+  function getDefaultAcademicYear(date) {
+    const useTodayCache = (date === undefined);
+    const targetDate = useTodayCache ? new Date() : date;
+    const dayStamp = useTodayCache
+      ? (targetDate.getFullYear() * 10000 + (targetDate.getMonth() + 1) * 100 + targetDate.getDate())
+      : -1;
+    if (useTodayCache && dayStamp === cachedDefaultAcademicYearDay && cachedDefaultAcademicYearVal) {
+      return cachedDefaultAcademicYearVal;
+    }
     try {
-      const parts = new Intl.DateTimeFormat('en-US-u-ca-persian', { year: 'numeric', month: 'numeric' }).formatToParts(date);
-      const yearPart = parts.find(p => p.type === 'year');
-      const monthPart = parts.find(p => p.type === 'month');
-      if (yearPart && monthPart) {
-        const jYear = parseInt(yearPart.value, 10);
-        const jMonth = parseInt(monthPart.value, 10);
-        const startYear = jMonth >= 7 ? jYear : (jYear - 1);
-        return `${toPersianDigits(startYear)} - ${toPersianDigits(startYear + 1)}`;
+      if (cachedAcademicYearFormatter === undefined) {
+        cachedAcademicYearFormatter = new Intl.DateTimeFormat('en-US-u-ca-persian', { year: 'numeric', month: 'numeric' });
       }
-    } catch (e) {}
+      if (cachedAcademicYearFormatter) {
+        const parts = cachedAcademicYearFormatter.formatToParts(targetDate);
+        const yearPart = parts.find(p => p.type === 'year');
+        const monthPart = parts.find(p => p.type === 'month');
+        if (yearPart && monthPart) {
+          const jYear = parseInt(yearPart.value, 10);
+          const jMonth = parseInt(monthPart.value, 10);
+          const startYear = jMonth >= 7 ? jYear : (jYear - 1);
+          const result = `${toPersianDigits(startYear)} - ${toPersianDigits(startYear + 1)}`;
+          if (useTodayCache) {
+            cachedDefaultAcademicYearDay = dayStamp;
+            cachedDefaultAcademicYearVal = result;
+          }
+          return result;
+        }
+      }
+    } catch (e) {
+      cachedAcademicYearFormatter = null;
+    }
     return '۱۴۰۵ - ۱۴۰۶';
   }
 
+  const HTML_ESCAPE_TEST_RE = /[&<>"']/;
+  const HTML_ESCAPE_RE = /[&<>"']/g;
+  const HTML_ESCAPE_MAP = Object.freeze({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#039;',
+  });
+
   function sanitizeHtml(str) {
     if (str === null || str === undefined) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
+    const s = String(str);
+    if (!s || !HTML_ESCAPE_TEST_RE.test(s)) return s;
+    return s.replace(HTML_ESCAPE_RE, (ch) => HTML_ESCAPE_MAP[ch]);
   }
 
   function showToast(message, type = 'info', duration) {
@@ -675,8 +759,9 @@
   function truncateWithWarning(value, maxLen, fieldLabel, truncations = null) {
     if (value === undefined || value === null) return '';
     const str = String(value);
+    if (!Number.isFinite(maxLen) || maxLen <= 0 || str.length <= maxLen) return str;
     const visibleLen = typeof getVisibleTextLength === 'function' ? getVisibleTextLength(str) : str.length;
-    if (Number.isFinite(maxLen) && maxLen > 0 && visibleLen > maxLen) {
+    if (visibleLen > maxLen) {
       if (Array.isArray(truncations)) {
         truncations.push({
           label: fieldLabel || 'این فیلد',

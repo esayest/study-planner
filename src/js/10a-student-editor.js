@@ -156,32 +156,78 @@
     const counter = document.getElementById('dossier-notes-counter');
     if (!counter || !appState || !appState.student) return;
     const text = appState.student.extraNotes || '';
-    const pages = partitionStudentNotes(text, (pIdx) => getStudentPageBudget(pIdx));
-    const pageCount = pages.length;
-    const totalRenderedCards = pages.reduce((sum, pageNotes) => sum + (Array.isArray(pageNotes) ? pageNotes.length : 0), 0);
+    let pageCount;
+    let totalRenderedCards;
+    if (
+      lastStudentNotesPartitionStats &&
+      lastStudentNotesPartitionStats.text === text &&
+      lastStudentNotesPartitionStats.budgetVersion === studentBudgetVersion
+    ) {
+      pageCount = lastStudentNotesPartitionStats.pageCount;
+      totalRenderedCards = lastStudentNotesPartitionStats.totalRenderedCards;
+    } else {
+      const pages = partitionStudentNotes(text, (pIdx) => getStudentPageBudget(pIdx));
+      pageCount = pages.length;
+      totalRenderedCards = 0;
+      for (let i = 0; i < pages.length; i++) {
+        if (Array.isArray(pages[i])) totalRenderedCards += pages[i].length;
+      }
+      lastStudentNotesPartitionStats = {
+        text,
+        budgetVersion: studentBudgetVersion,
+        pageCount,
+        totalRenderedCards,
+      };
+    }
     const notesTextarea = document.getElementById('dossier-extra-notes-textarea');
     if (notesTextarea && document.activeElement !== notesTextarea && getEditableFieldValue(notesTextarea) !== text) {
       setEditableFieldValue(notesTextarea, text);
     }
     if (totalRenderedCards === 0) {
-      counter.textContent = 'بدون نکته';
-      counter.className = 'text-[10px] sm:text-[11px] font-bold text-slate-400 bg-white/80 px-1.5 sm:px-2 py-0.5 rounded-md border border-slate-200 shrink-0 whitespace-nowrap';
+      const nextClass = 'text-[10px] sm:text-[11px] font-bold text-slate-400 bg-white/80 px-1.5 sm:px-2 py-0.5 rounded-md border border-slate-200 shrink-0 whitespace-nowrap';
+      if (counter.textContent !== 'بدون نکته') counter.textContent = 'بدون نکته';
+      if (counter.className !== nextClass) counter.className = nextClass;
     } else {
       const pageInfo = pageCount > 1 ? ` • ${toPersianDigits(pageCount)} صفحه` : '';
-      counter.textContent = `${toPersianDigits(totalRenderedCards)} نکته${pageInfo}`;
-      counter.className = 'text-[10px] sm:text-[11px] font-bold text-indigo-700 bg-white px-1.5 sm:px-2 py-0.5 rounded-md border border-indigo-200 shrink-0 whitespace-nowrap';
+      const nextText = `${toPersianDigits(totalRenderedCards)} نکته${pageInfo}`;
+      const nextClass = 'text-[10px] sm:text-[11px] font-bold text-indigo-700 bg-white px-1.5 sm:px-2 py-0.5 rounded-md border border-indigo-200 shrink-0 whitespace-nowrap';
+      if (counter.textContent !== nextText) counter.textContent = nextText;
+      if (counter.className !== nextClass) counter.className = nextClass;
     }
   }
 
   function countCounselorPrivateNoteLines(text) {
     if (!text) return 0;
     const plain = stripHighlightMarkup(text);
-    if (!plain.trim()) return 0;
-    return plain
-      .split(/\r?\n/)
-      .map(line => line.trim())
-      .filter(Boolean)
-      .length;
+    const len = plain.length;
+    if (len === 0) return 0;
+    let count = 0;
+    let hasNonSpace = false;
+    for (let i = 0; i < len; i++) {
+      const code = plain.charCodeAt(i);
+      if (code === 10 || code === 13) {
+        if (hasNonSpace) {
+          count++;
+          hasNonSpace = false;
+        }
+      } else if (
+        !hasNonSpace &&
+        code > 32 &&
+        code !== 160 &&
+        code !== 0xFEFF &&
+        code !== 0x1680 &&
+        !(code >= 0x2000 && code <= 0x200A) &&
+        code !== 0x2028 &&
+        code !== 0x2029 &&
+        code !== 0x202F &&
+        code !== 0x205F &&
+        code !== 0x3000
+      ) {
+        hasNonSpace = true;
+      }
+    }
+    if (hasNonSpace) count++;
+    return count;
   }
 
   function updateCounselorPrivateNotesCounter() {
@@ -194,11 +240,14 @@
     }
     const lineCount = countCounselorPrivateNoteLines(text);
     if (lineCount === 0) {
-      counter.textContent = 'بدون یادداشت';
-      counter.className = 'text-[10px] sm:text-[11px] font-bold text-slate-400 bg-white/80 px-1.5 sm:px-2 py-0.5 rounded-md border border-slate-200 shrink-0 whitespace-nowrap';
+      const nextClass = 'text-[10px] sm:text-[11px] font-bold text-slate-400 bg-white/80 px-1.5 sm:px-2 py-0.5 rounded-md border border-slate-200 shrink-0 whitespace-nowrap';
+      if (counter.textContent !== 'بدون یادداشت') counter.textContent = 'بدون یادداشت';
+      if (counter.className !== nextClass) counter.className = nextClass;
     } else {
-      counter.textContent = `${toPersianDigits(lineCount)} یادداشت`;
-      counter.className = 'text-[10px] sm:text-[11px] font-bold text-amber-800 bg-white px-1.5 sm:px-2 py-0.5 rounded-md border border-amber-200 shrink-0 whitespace-nowrap';
+      const nextText = `${toPersianDigits(lineCount)} یادداشت`;
+      const nextClass = 'text-[10px] sm:text-[11px] font-bold text-amber-800 bg-white px-1.5 sm:px-2 py-0.5 rounded-md border border-amber-200 shrink-0 whitespace-nowrap';
+      if (counter.textContent !== nextText) counter.textContent = nextText;
+      if (counter.className !== nextClass) counter.className = nextClass;
     }
   }
 
@@ -207,8 +256,12 @@
     if (!hintEl || !appState || !appState.student) return;
     const rawTimeframe = String(appState.student.timeframe || '').trim();
     if (!rawTimeframe) {
-      hintEl.textContent = '';
-      hintEl.className = 'hidden mt-1 text-[10.5px] font-semibold flex items-center gap-1.5 leading-snug';
+      const emptyClass = 'hidden mt-1 text-[10.5px] font-semibold flex items-center gap-1.5 leading-snug';
+      if (hintEl._lastHintKey !== '__empty__') {
+        hintEl.textContent = '';
+        hintEl.className = emptyClass;
+        hintEl._lastHintKey = '__empty__';
+      }
       return;
     }
     const parsed = typeof parseTimeframeEndDate === 'function'
@@ -218,12 +271,17 @@
       : null;
     if (parsed && parsed.label) {
       const showEnableLink = typeof canOfferPushInlineEnable === 'function' && canOfferPushInlineEnable();
+      const hintKey = `ok:${parsed.label}:${showEnableLink ? '1' : '0'}`;
+      if (hintEl._lastHintKey === hintKey) return;
+      hintEl._lastHintKey = hintKey;
       const enableLinkHtml = showEnableLink
         ? '<span class="text-emerald-400/90" aria-hidden="true">•</span><button type="button" data-action="enable-push-reminder" class="text-indigo-700 hover:text-indigo-900 underline decoration-indigo-300 hover:decoration-indigo-700 underline-offset-2 font-bold transition cursor-pointer">فعالسازی اعلان</button>'
         : '';
       hintEl.className = 'mt-1 text-[10.5px] font-semibold text-emerald-700 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug';
       hintEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true"></span><span>یادآور روز پایانی: ${sanitizeHtml(parsed.label)}</span>${enableLinkHtml}`;
     } else {
+      if (hintEl._lastHintKey === '__invalid__') return;
+      hintEl._lastHintKey = '__invalid__';
       hintEl.className = 'mt-1 text-[10.5px] font-semibold text-amber-700 flex items-center gap-1.5 leading-snug';
       hintEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true"></span><span>تاریخ پایان برای یادآور تشخیص داده نشد (مثال: ۱۵ آبان تا ۲۰ آبان)</span>';
     }
@@ -305,12 +363,16 @@
         if (effect.resetReport) {
           resetReportBudgets();
         }
-        if (effect.resetPlanner) {
-          resetPlannerBudgets();
-        }
-        const patchOpts = useChangeOnly ? { immediate: true } : undefined;
-        for (const pageKey of effect.pages) {
-          requestPagePatch(pageKey, patchOpts);
+        const canDirectPatch = !useChangeOnly && typeof patchPreviewMetadataFieldDirect === 'function' && Boolean(PREVIEW_META_FIELD_PAGES[prop]);
+        const patchedDirectly = canDirectPatch ? patchPreviewMetadataFieldDirect(prop) : false;
+        if (!patchedDirectly) {
+          if (effect.resetPlanner) {
+            resetPlannerBudgets();
+          }
+          const patchOpts = useChangeOnly ? { immediate: true } : undefined;
+          for (const pageKey of effect.pages) {
+            requestPagePatch(pageKey, patchOpts);
+          }
         }
         debouncedSaveToLocalStorage(appState);
         if (prop === 'fullName') {

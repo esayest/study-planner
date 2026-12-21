@@ -136,24 +136,16 @@ th,
   letter-spacing: -0.012em;
 }
 
-/* ارث‌بری فونت در تمامی عناصر درونی تیترها، عناوین و نشان‌ها */
-h1 *, h2 *, h3 *, h4 *, h5 *, h6 *,
-thead th *, th *,
-.font-peyda *,
-.font-heading *,
-.brand-title *,
-.page-title *,
-.cover-title *,
-.modal-title *,
-.section-title *,
-.table-header-title *,
-.night-routine-header *,
-.kpi-title *,
-.badge-heading *,
-.day-badge-pill *,
-.page-badge-num *,
-.counselor-note-num *,
-.editor-tab-btn * {
+/* ارث‌بری فونت برای کنترل‌های فرم و پاراگراف درون تیترها و نشان‌ها (سازگار با همه مرورگرها، با حفظ دقیق specificity و بدون سلکتور *) */
+thead th p, thead th button, thead th input, thead th textarea, thead th select,
+.font-peyda p, .font-peyda button, .font-peyda input, .font-peyda textarea, .font-peyda select,
+.font-heading p, .font-heading button,
+.brand-title p, .page-title p, .cover-title p,
+.modal-title p, .modal-title button,
+.section-title p, .section-title button,
+.table-header-title p, .night-routine-header p, .kpi-title p, .badge-heading p,
+.day-badge-pill p, .page-badge-num p, .counselor-note-num p,
+.editor-tab-btn p {
   font-family: inherit;
 }
 

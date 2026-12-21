@@ -2,10 +2,10 @@
  * Service Worker for Study Planner PWA
  * آکادمی دکتر شهروز فروتن کیا
  * طراح و توسعه‌دهنده: محمد شکیبا (Mohammad Shakiba)
- * نسخه: 2.1.0
+ * نسخه: 2.1.1
  */
 
-const CACHE_NAME = 'study-planner-pwa-v2.1.0';
+const CACHE_NAME = 'study-planner-pwa-v2.1.1';
 
 // فایل‌های حیاتی مورد نیاز برنامه در حالت آفلاین
 const CORE_ASSETS = [
@@ -153,17 +153,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // برای فایل‌های استاتیک دیگر (فونت‌ها، تصاویر، آیکون‌ها): Cache-First با Fallback به شبکه
+  // فایل‌های استاتیک نسخه‌بندی‌شده با CACHE_NAME (فونت‌ها، تصاویر، آیکون‌ها، کتابخانه Supabase): Cache-First خالص بدون ترافیک پس‌زمینه تکراری در هر بارگذاری
+  const isImmutableCoreAsset =
+    url.pathname.includes('/assets/fonts/') ||
+    url.pathname.includes('/assets/icons/') ||
+    url.pathname.endsWith('/js/supabase.min.js') ||
+    url.pathname.includes('/assets/academy-logo') ||
+    url.pathname.includes('/assets/cover-');
+
   let staticBackgroundWork = Promise.resolve();
   const staticResponsePromise = caches.open(CACHE_NAME).then((cache) =>
     cache.match(event.request).then((cachedResponse) => {
       if (cachedResponse) {
-        // بازگردانی از کش و به‌روزرسانی نامحسوس در پس‌زمینه (Stale-While-Revalidate)
-        staticBackgroundWork = fetch(event.request).then(async (networkResponse) => {
-          if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-            await cache.put(event.request, await cleanRedirectedResponse(networkResponse));
-          }
-        }).catch(() => {/* وضعیت آفلاین */});
+        if (!isImmutableCoreAsset) {
+          // برای سایر فایل‌های استاتیک مثل manifest.json، به‌روزرسانی نامحسوس در پس‌زمینه (Stale-While-Revalidate)
+          staticBackgroundWork = fetch(event.request).then(async (networkResponse) => {
+            if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+              await cache.put(event.request, await cleanRedirectedResponse(networkResponse));
+            }
+          }).catch(() => {/* وضعیت آفلاین */});
+        }
 
         return cachedResponse;
       }

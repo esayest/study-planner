@@ -136,12 +136,29 @@
     return s;
   }
 
+  const EMPTY_UNIT_FAST_SUBJECT_RE = /(?:ف[\u0627\u0623\u0625\u0671]رس|[\u0627\u0623\u0625\u0671]دب[\u064A\u0649\u06CC\u06D0\u06CD][\u0627\u0623\u0625\u0671]ت|ج[\u0627\u0623\u0625\u0671]مع)/;
+  const EMPTY_UNIT_COMPLEX_MARKERS_RE = /\[\[\/?hl\]\]|[\u064B-\u065F\u0670\u0640\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/;
+  const EMPTY_UNIT_TOKEN_RE = /(\n)|(\d{4}\/\d{1,2}\/\d{1,2}|\d{1,2}\/\d{1,2}\/\d{2,4})|(\d{1,2}:\d{2}(?::\d{2})?)|(\d+\.\d+)|(\d+)|([آ-یa-zA-Z]+)|([+\-–—\/,:،؛;()\[\]%٪|.])/g;
+
+  function mayContainEmptyUnitSubject(topicStr, testsStr) {
+    if (
+      (topicStr && EMPTY_UNIT_COMPLEX_MARKERS_RE.test(topicStr)) ||
+      (testsStr && EMPTY_UNIT_COMPLEX_MARKERS_RE.test(testsStr))
+    ) {
+      return true;
+    }
+    return Boolean(
+      (topicStr && EMPTY_UNIT_FAST_SUBJECT_RE.test(topicStr)) ||
+      (testsStr && EMPTY_UNIT_FAST_SUBJECT_RE.test(testsStr))
+    );
+  }
+
   function tokenizeEmptyUnitText(normalized) {
     const tokens = [];
     if (!normalized) return tokens;
-    const rx = /(\n)|(\d{4}\/\d{1,2}\/\d{1,2}|\d{1,2}\/\d{1,2}\/\d{2,4})|(\d{1,2}:\d{2}(?::\d{2})?)|(\d+\.\d+)|(\d+)|([آ-یa-zA-Z]+)|([+\-–—\/,:،؛;()\[\]%٪|.])/g;
+    EMPTY_UNIT_TOKEN_RE.lastIndex = 0;
     let m;
-    while ((m = rx.exec(normalized)) !== null) {
+    while ((m = EMPTY_UNIT_TOKEN_RE.exec(normalized)) !== null) {
       if (m[1]) {
         tokens.push({ type: 'sep', text: '\n' });
       } else if (m[2]) {
@@ -529,6 +546,11 @@
   }
 
   function detectEmptyPlannerUnits(topicRaw, testsRaw) {
+    const topicStr = (topicRaw === null || topicRaw === undefined) ? '' : String(topicRaw);
+    const testsStr = (testsRaw === null || testsRaw === undefined) ? '' : String(testsRaw);
+    if (!topicStr && !testsStr) return [];
+    if (!mayContainEmptyUnitSubject(topicStr, testsStr)) return [];
+
     const matchesByKey = new Map();
 
     const recordUnitMatches = (subject, grades, unitNum) => {

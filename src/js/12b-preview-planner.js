@@ -1,6 +1,9 @@
   // -------------------------------------------------------------
   // صفحه ۲ پیش‌نمایش: جدول هفتگی مطالعه (چیدمان ترنسپوز با قابلیت گسترش خودکار ارتفاع سلول‌ها و چندصفحه‌ای)
   // -------------------------------------------------------------
+  const EMPTY_PLANNER_BLOCK = Object.freeze({});
+  const EMPTY_PLANNER_CELL = Object.freeze({ topic: '', tests: '' });
+
   function estimateDayRowHeight(dKey, planner, rowCount) {
     const sig = getDayContentSignature(dKey, planner);
     const rowBucket = isPlainObject(cachedMeasuredHeights) && isPlainObject(cachedMeasuredHeights[rowCount])
@@ -76,8 +79,8 @@
       }
 
       const r = seg.row;
-      const block = (planner.blocks && planner.blocks[r]) || createEmptyBlock();
-      const item = block[dKey] || { topic: '', tests: '' };
+      const block = (planner.blocks && planner.blocks[r]) || EMPTY_PLANNER_BLOCK;
+      const item = block[dKey] || EMPTY_PLANNER_CELL;
       const topic = (item.topic !== undefined && item.topic !== null) ? stripHighlightMarkup(item.topic).trim() : '';
       const tests = (item.tests !== undefined && item.tests !== null) ? stripHighlightMarkup(item.tests).trim() : '';
 
@@ -252,19 +255,19 @@
           <div class="flex items-center gap-1.5 text-xs">
             <div class="page-header-pill px-2.5 py-1 rounded-lg border ${cfg.plannerHeaderPills.student.wrap} flex items-center gap-1.5 shadow-2xs">
               <span class="font-bold ${cfg.plannerHeaderPills.student.label} text-[10px]">دانش‌آموز:</span>
-              <span class="font-bold text-xs">${sanitizeHtml(fullName)}</span>
+              <span data-preview-field="fullName" class="font-bold text-xs">${sanitizeHtml(fullName)}</span>
             </div>
             <div class="page-header-pill px-2.5 py-1 rounded-lg border ${cfg.plannerHeaderPills.field.wrap} flex items-center gap-1.5 shadow-2xs">
               <span class="font-bold ${cfg.plannerHeaderPills.field.label} text-[10px]">رشته:</span>
-              <span class="font-bold text-xs">${sanitizeHtml(toPersianDigits(student.fieldOfStudy)) || '-'}</span>
+              <span data-preview-field="fieldOfStudy" class="font-bold text-xs">${sanitizeHtml(toPersianDigits(student.fieldOfStudy)) || '-'}</span>
             </div>
             <div class="page-header-pill px-2.5 py-1 rounded-lg border ${cfg.plannerHeaderPills.timeframe.wrap} flex items-center gap-1.5 shadow-2xs">
               <span class="font-bold ${cfg.plannerHeaderPills.timeframe.label} text-[10px]">بازه زمانی:</span>
-              <span class="font-bold text-xs">${sanitizeHtml(toPersianDigits(student.timeframe)) || '-'}</span>
+              <span data-preview-field="timeframe" class="font-bold text-xs">${sanitizeHtml(toPersianDigits(student.timeframe)) || '-'}</span>
             </div>
             <div class="page-header-pill px-2.5 py-1 rounded-lg border ${cfg.plannerHeaderPills.counselor.wrap} flex items-center gap-1.5 shadow-2xs">
               <span class="font-bold ${cfg.plannerHeaderPills.counselor.label} text-[10px]">مشاور:</span>
-              <span class="font-bold text-xs">${sanitizeHtml(student.counselorName || '-')}</span>
+              <span data-preview-field="counselorName" class="font-bold text-xs">${sanitizeHtml(student.counselorName || '-')}</span>
             </div>
           </div>
         </div>
@@ -341,8 +344,8 @@
                       const r = seg.row;
                       const isLast = r === rowCount - 1;
                       const isNight = Boolean(hasNightRoutine && isLast);
-                      const block = state.planner.blocks[r] || createEmptyBlock();
-                      const item = block[d.key] || { topic: '', tests: '' };
+                      const block = (state.planner.blocks && state.planner.blocks[r]) || EMPTY_PLANNER_BLOCK;
+                      const item = block[d.key] || EMPTY_PLANNER_CELL;
                       const hasTests = item.tests !== undefined && item.tests !== null && stripHighlightMarkup(item.tests).trim() !== '';
                       const hasTopic = item.topic !== undefined && item.topic !== null && stripHighlightMarkup(item.topic).trim() !== '';
                       const cardNightClass = isNight

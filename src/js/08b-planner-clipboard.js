@@ -31,6 +31,94 @@
     }
   }
 
+  // به‌روزرسانی جراحی فقط کارت‌های تغییریافته جدول برنامه بدون بازسازی کل جدول
+  function patchPlannerEditorCardsInPlace(coords) {
+    if (
+      activeTab !== 'planner' ||
+      typeof document === 'undefined' ||
+      !Array.isArray(coords) ||
+      coords.length === 0 ||
+      !appState ||
+      !appState.planner ||
+      typeof renderPlannerEditorCardInnerHtml !== 'function'
+    ) {
+      return false;
+    }
+    const tableContainer = document.getElementById('planner-editor-table-scroll');
+    if (!tableContainer || typeof tableContainer.querySelector !== 'function') {
+      return false;
+    }
+
+    const targets = [];
+    const seen = new Set();
+    for (let i = 0; i < coords.length; i++) {
+      const c = coords[i];
+      if (!c || !c.dayKey) continue;
+      const r = Number.isInteger(c.r) ? c.r : parseInt(c.r, 10);
+      if (!Number.isInteger(r) || r < 0) continue;
+      const key = makePartKey(c.dayKey, r);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const card = tableContainer.querySelector(`.planner-editor-card[data-day="${c.dayKey}"][data-row="${r}"]`);
+      if (!card) return false;
+      targets.push({ card, dayKey: c.dayKey, r });
+    }
+    if (targets.length === 0) return false;
+
+    const rowCount = appState.planner.rowCount || 6;
+    const hasNightRoutine = Boolean(appState.planner.hasNightRoutine);
+    const yaldaMsg = getPlannerYaldaMessage(appState.planner);
+    const restMsg = getPlannerRestMessage(appState.planner);
+    const isLocked = Boolean(isCopyMode || isMultiSelectMode || isYaldaMode || isRestMode);
+
+    for (let i = 0; i < targets.length; i++) {
+      const { card, dayKey, r } = targets[i];
+      if (typeof card.querySelectorAll === 'function' && typeof mobileUndoFields !== 'undefined') {
+        const oldInputs = card.querySelectorAll('.planner-input-topic, .planner-input-tests');
+        for (let j = 0; j < oldInputs.length; j++) {
+          mobileUndoFields.delete(oldInputs[j]);
+        }
+      }
+      const block = appState.planner.blocks[r] || createEmptyBlock();
+      if (!appState.planner.blocks[r]) appState.planner.blocks[r] = block;
+      if (!block[dayKey]) block[dayKey] = { topic: '', tests: '' };
+      const item = block[dayKey];
+      const specialType = getPlannerCellSpecialType(item);
+      const isYalda = specialType === 'yalda';
+      const isRest = specialType === 'rest';
+      const emptyUnitWarning = specialType ? null : getPlannerCellEmptyUnitWarning(item);
+      const hasEmptyUnitWarning = Boolean(emptyUnitWarning);
+      const isNight = Boolean(hasNightRoutine && r === rowCount - 1);
+      const isSelected = isCopyMode && selectedParts.has(makePartKey(dayKey, r));
+      const defaultCardClasses = (card.getAttribute('data-default-classes') || '').trim();
+
+      card.setAttribute('data-yalda', isYalda ? 'true' : 'false');
+      card.setAttribute('data-rest', isRest ? 'true' : 'false');
+      card.setAttribute('data-empty-unit-warning', hasEmptyUnitWarning ? 'true' : 'false');
+      card.setAttribute('data-empty-unit-sig', emptyUnitWarning ? emptyUnitWarning.signature : '');
+      card.className = getPlannerCardClasses(defaultCardClasses, isSelected, hasEmptyUnitWarning, specialType);
+
+      card.innerHTML = renderPlannerEditorCardInnerHtml({
+        dayKey,
+        dayLabel: getDayLabel(dayKey),
+        rowIndex: r,
+        item,
+        isNight,
+        isSelected,
+        specialType,
+        emptyUnitWarning,
+        yaldaMsg,
+        restMsg,
+        isLocked
+      });
+
+      if (!isYalda && !isRest && typeof bindPlannerCardInputs === 'function') {
+        bindPlannerCardInputs(card);
+      }
+    }
+    return true;
+  }
+
   function getSelectedPartsPayload() {
     if (selectedParts.size === 0) return [];
     const orderedDays = getOrderedDays(appState.planner.startDay, appState.planner.dayCount);
@@ -138,6 +226,7 @@
     const touchedDays = new Set();
     let lastPastedInput = null;
     const previousCells = [];
+    const specialChangedCoords = [];
     let anySpecialChanged = false;
 
     payload.forEach(item => {
@@ -153,8 +242,11 @@
         const prevRest = prevSpecial === 'rest';
         const nextYalda = Boolean(item.yalda);
         const nextRest = !nextYalda && Boolean(item.rest);
-        if (prevYalda !== nextYalda || prevRest !== nextRest) {
+        const cellSpecialChanged = prevYalda !== nextYalda || prevRest !== nextRest;
+        const cellSpecialCardNeedsPatch = cellSpecialChanged || nextYalda || nextRest;
+        if (cellSpecialCardNeedsPatch) {
           anySpecialChanged = true;
+          specialChangedCoords.push({ dayKey: destDayKey, r: destRow });
         }
         previousCells.push({
           destRow,
@@ -190,19 +282,19 @@
         pastedCount++;
 
         // به‌روزرسانی جراحی و مستقیم مقادیر اینپوت‌ها بدون بازسازی DOM
-        const topicInp = document.querySelector(`.planner-input-topic[data-row="${destRow}"][data-day="${destDayKey}"]`);
-        if (topicInp) {
-          setEditableFieldValue(topicInp, item.topic || '', { recordUndo: true });
-          autoResizePlannerInput(topicInp);
-          lastPastedInput = topicInp;
-        }
-        const testsInp = document.querySelector(`.planner-input-tests[data-row="${destRow}"][data-day="${destDayKey}"]`);
-        if (testsInp) {
-          setEditableFieldValue(testsInp, item.tests || '', { recordUndo: true });
-          autoResizePlannerInput(testsInp);
-          lastPastedInput = testsInp;
-        }
-        if (!anySpecialChanged) {
+        if (!cellSpecialChanged) {
+          const topicInp = document.querySelector(`.planner-input-topic[data-row="${destRow}"][data-day="${destDayKey}"]`);
+          if (topicInp) {
+            setEditableFieldValue(topicInp, item.topic || '', { recordUndo: true });
+            autoResizePlannerInput(topicInp);
+            lastPastedInput = topicInp;
+          }
+          const testsInp = document.querySelector(`.planner-input-tests[data-row="${destRow}"][data-day="${destDayKey}"]`);
+          if (testsInp) {
+            setEditableFieldValue(testsInp, item.tests || '', { recordUndo: true });
+            autoResizePlannerInput(testsInp);
+            lastPastedInput = testsInp;
+          }
           syncPlannerCardEmptyUnitWarning(destDayKey, destRow);
         }
       }
@@ -234,7 +326,9 @@
     // ریست کردن فرآیند کپی پس از جای‌گذاری و حفظ امکان بازگردانی محتوا
     resetPlannerCopying(true);
     if (anySpecialChanged) {
-      refreshPlannerEditorPreservingScroll();
+      if (!patchPlannerEditorCardsInPlace(specialChangedCoords)) {
+        refreshPlannerEditorPreservingScroll();
+      }
       updateMobileYaldaControls();
       updateDesktopYaldaSetupChip();
       updateMobileRestControls();
@@ -437,8 +531,10 @@
     }
   }
 
-  function updatePlannerSelectionVisuals() {
-    document.querySelectorAll('.planner-editor-card').forEach(card => {
+  function updatePlannerSelectionVisuals({ skipClipboardBar = false, cards = null } = {}) {
+    const cardList = cards || document.querySelectorAll('.planner-editor-card');
+    for (let i = 0; i < cardList.length; i++) {
+      const card = cardList[i];
       const dayKey = card.getAttribute('data-day');
       const partIdx = parseInt(card.getAttribute('data-row'), 10);
       const isSelected = isCopyMode && selectedParts.has(makePartKey(dayKey, partIdx));
@@ -447,26 +543,42 @@
       const specialType = getPlannerCellSpecialType(cellItem);
       const warning = specialType ? null : getPlannerCellEmptyUnitWarningByCoord(dayKey, partIdx);
       const hasWarning = Boolean(warning);
+      const warnStr = hasWarning ? 'true' : 'false';
+      const sigStr = warning ? warning.signature : '';
+      const yaldaStr = specialType === 'yalda' ? 'true' : 'false';
+      const restStr = specialType === 'rest' ? 'true' : 'false';
+      const nextClassName = getPlannerCardClasses(defaultClasses, isSelected, hasWarning, specialType);
 
-      card.setAttribute('data-empty-unit-warning', hasWarning ? 'true' : 'false');
-      card.setAttribute('data-empty-unit-sig', warning ? warning.signature : '');
-      card.setAttribute('data-yalda', specialType === 'yalda' ? 'true' : 'false');
-      card.setAttribute('data-rest', specialType === 'rest' ? 'true' : 'false');
-      card.className = getPlannerCardClasses(defaultClasses, isSelected, hasWarning, specialType);
-    });
+      if (card.getAttribute('data-empty-unit-warning') !== warnStr) {
+        card.setAttribute('data-empty-unit-warning', warnStr);
+      }
+      if (card.getAttribute('data-empty-unit-sig') !== sigStr) {
+        card.setAttribute('data-empty-unit-sig', sigStr);
+      }
+      if (card.getAttribute('data-yalda') !== yaldaStr) {
+        card.setAttribute('data-yalda', yaldaStr);
+      }
+      if (card.getAttribute('data-rest') !== restStr) {
+        card.setAttribute('data-rest', restStr);
+      }
+      if (card.className !== nextClassName) {
+        card.className = nextClassName;
+      }
+    }
 
-    updateClipboardBar();
+    if (!skipClipboardBar) {
+      updateClipboardBar();
+    }
   }
+
+  let lastInputLockTableEl = null;
+  let lastInputLockState = null;
 
   function updateCardInputLockStates() {
     const isLocked = Boolean(isCopyMode || isMultiSelectMode || isYaldaMode || isRestMode);
     const tableContainer = document.getElementById('planner-editor-table-scroll');
     if (tableContainer) {
-      if (isLocked) {
-        tableContainer.classList.add('mode-interactive-locked');
-      } else {
-        tableContainer.classList.remove('mode-interactive-locked');
-      }
+      tableContainer.classList.toggle('mode-interactive-locked', isLocked);
       tableContainer.classList.toggle('planner-yalda-mode-active', Boolean(isYaldaMode));
       tableContainer.classList.toggle('planner-rest-mode-active', Boolean(isRestMode));
     }
@@ -485,34 +597,44 @@
       }
     }
 
-    document.querySelectorAll('.planner-editor-card').forEach(card => {
-      const inputs = card.querySelectorAll('.planner-input-topic, .planner-input-tests');
-      inputs.forEach(inp => {
-        if (isLocked) {
-          inp.classList.add('pointer-events-none');
-          inp.setAttribute('tabindex', '-1');
-          if (isHighlightEditableElement(inp)) {
-            inp.setAttribute('contenteditable', 'false');
-          } else {
-            inp.setAttribute('readonly', 'true');
-          }
+    // اگر جدول تغییر نکرده و وضعیت قفل دقیقاً یکسان مانده، نیازی به بازنویسی صفات صدها فیلد نیست
+    if (tableContainer && tableContainer === lastInputLockTableEl && lastInputLockState === isLocked) {
+      return;
+    }
+    lastInputLockTableEl = tableContainer || null;
+    lastInputLockState = isLocked;
+
+    const queryRoot = (tableContainer && typeof tableContainer.querySelectorAll === 'function')
+      ? tableContainer
+      : document;
+    const inputs = queryRoot.querySelectorAll('.planner-input-topic, .planner-input-tests');
+    for (let i = 0; i < inputs.length; i++) {
+      const inp = inputs[i];
+      if (isLocked) {
+        inp.classList.add('pointer-events-none');
+        inp.setAttribute('tabindex', '-1');
+        if (isHighlightEditableElement(inp)) {
+          inp.setAttribute('contenteditable', 'false');
         } else {
-          inp.classList.remove('pointer-events-none');
-          inp.removeAttribute('tabindex');
-          if (isHighlightEditableElement(inp)) {
-            inp.setAttribute('contenteditable', 'true');
-          } else {
-            inp.removeAttribute('readonly');
-          }
+          inp.setAttribute('readonly', 'true');
         }
-      });
-    });
+      } else {
+        inp.classList.remove('pointer-events-none');
+        inp.removeAttribute('tabindex');
+        if (isHighlightEditableElement(inp)) {
+          inp.setAttribute('contenteditable', 'true');
+        } else {
+          inp.removeAttribute('readonly');
+        }
+      }
+    }
   }
 
   function updatePlannerInteractionModeVisuals() {
     updateCardInputLockStates();
-    updateAllCardHeaders();
-    updatePlannerSelectionVisuals();
+    const cards = document.querySelectorAll('.planner-editor-card');
+    updateAllCardHeaders(cards);
+    updatePlannerSelectionVisuals({ skipClipboardBar: true, cards });
     updateAllDayActionSlots();
     updateAllColumnActionSlots();
     updateClipboardBar();
@@ -833,28 +955,36 @@
     `;
   }
 
-  function updateAllCardHeaders() {
+  function updateAllCardHeaders(cards = null) {
     if (!appState || !appState.planner) return;
     const rowCount = appState.planner.rowCount;
     const hasNight = Boolean(appState.planner && appState.planner.hasNightRoutine);
     const selectedCount = selectedParts.size;
+    const cardList = cards || document.querySelectorAll('.planner-editor-card');
 
-    document.querySelectorAll('.planner-editor-card').forEach(card => {
+    for (let i = 0; i < cardList.length; i++) {
+      const card = cardList[i];
       const dayKey = card.getAttribute('data-day');
       const r = parseInt(card.getAttribute('data-row'), 10);
       const isNight = Boolean(hasNight && r === rowCount - 1);
       const isSelected = isCopyMode && selectedParts.has(makePartKey(dayKey, r));
       const slot = card.querySelector('.planner-card-header-slot');
       if (slot) {
-        slot.innerHTML = renderPartCardHeaderHtml(dayKey, r, isNight, isSelected, isCopyMode, selectedCount);
+        const nextHtml = renderPartCardHeaderHtml(dayKey, r, isNight, isSelected, isCopyMode, selectedCount);
+        if (slot._lastRenderedHtml !== nextHtml) {
+          slot.innerHTML = nextHtml;
+          slot._lastRenderedHtml = nextHtml;
+        }
       }
-    });
+    }
   }
 
   function updateAllDayActionSlots() {
     if (!appState || !appState.planner) return;
     const rowCount = appState.planner.rowCount;
-    document.querySelectorAll('.planner-day-actions-slot').forEach(slot => {
+    const slots = document.querySelectorAll('.planner-day-actions-slot');
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i];
       const dayKey = slot.getAttribute('data-day');
       const dayLabel = slot.getAttribute('data-day-label') || getDayLabel(dayKey) || dayKey;
       let count = 0;
@@ -864,25 +994,35 @@
         }
       }
       const allSelected = isCopyMode && count === rowCount;
-      slot.innerHTML = renderDayActionsSlotHtml(dayKey, dayLabel, allSelected);
-    });
+      const nextHtml = renderDayActionsSlotHtml(dayKey, dayLabel, allSelected);
+      if (slot._lastRenderedHtml !== nextHtml) {
+        slot.innerHTML = nextHtml;
+        slot._lastRenderedHtml = nextHtml;
+      }
+    }
   }
 
   function updateAllColumnActionSlots() {
     if (!appState || !appState.planner) return;
     const orderedDays = getOrderedDays(appState.planner.startDay, appState.planner.dayCount);
-    document.querySelectorAll('.planner-col-actions-slot').forEach(slot => {
+    const slots = document.querySelectorAll('.planner-col-actions-slot');
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i];
       const r = parseInt(slot.getAttribute('data-row'), 10);
       const title = slot.getAttribute('data-part-title') || ('پارت ' + toPersianDigits(r + 1));
       let count = 0;
       if (isCopyMode) {
-        for (const d of orderedDays) {
-          if (selectedParts.has(makePartKey(d.key, r))) count++;
+        for (let d = 0; d < orderedDays.length; d++) {
+          if (selectedParts.has(makePartKey(orderedDays[d].key, r))) count++;
         }
       }
       const allSelected = isCopyMode && count === orderedDays.length;
-      slot.innerHTML = renderColActionsSlotHtml(r, title, allSelected);
-    });
+      const nextHtml = renderColActionsSlotHtml(r, title, allSelected);
+      if (slot._lastRenderedHtml !== nextHtml) {
+        slot.innerHTML = nextHtml;
+        slot._lastRenderedHtml = nextHtml;
+      }
+    }
   }
 
   let lastPlannerUndoAction = null;
@@ -906,6 +1046,7 @@
     const touchedDays = new Set();
     let lastRestoredInput = null;
     let anySpecialChanged = false;
+    const specialChangedCoords = [];
     const restoreInput = (input, value) => {
       if (!input) return;
       setEditableFieldValue(input, value);
@@ -931,8 +1072,11 @@
       const hadRest = prevSpecialNow === 'rest';
       const nextYalda = Boolean(prevYalda);
       const nextRest = !nextYalda && Boolean(prevRest);
-      if (hadYalda !== nextYalda || hadRest !== nextRest) {
+      const cellSpecialChanged = hadYalda !== nextYalda || hadRest !== nextRest;
+      const cellSpecialCardNeedsPatch = cellSpecialChanged || nextYalda || nextRest;
+      if (cellSpecialCardNeedsPatch) {
         anySpecialChanged = true;
+        specialChangedCoords.push({ dayKey: destDayKey, r: destRow });
       }
       appState.planner.blocks[destRow][destDayKey].topic = prevTopic || '';
       appState.planner.blocks[destRow][destDayKey].tests = prevTests || '';
@@ -949,11 +1093,11 @@
       touchedDays.add(destDayKey);
 
       // به‌روزرسانی جراحی و مستقیم مقادیر اینپوت‌ها بدون بازسازی DOM
-      const topicInp = document.querySelector(`.planner-input-topic[data-row="${destRow}"][data-day="${destDayKey}"]`);
-      restoreInput(topicInp, prevTopic || '');
-      const testsInp = document.querySelector(`.planner-input-tests[data-row="${destRow}"][data-day="${destDayKey}"]`);
-      restoreInput(testsInp, prevTests || '');
-      if (!anySpecialChanged) {
+      if (!cellSpecialChanged) {
+        const topicInp = document.querySelector(`.planner-input-topic[data-row="${destRow}"][data-day="${destDayKey}"]`);
+        restoreInput(topicInp, prevTopic || '');
+        const testsInp = document.querySelector(`.planner-input-tests[data-row="${destRow}"][data-day="${destDayKey}"]`);
+        restoreInput(testsInp, prevTests || '');
         syncPlannerCardEmptyUnitWarning(destDayKey, destRow);
       }
     });
@@ -969,10 +1113,10 @@
     });
 
     if (anySpecialChanged) {
-      refreshPlannerEditorPreservingScroll();
-      updateMobileYaldaControls();
+      if (!patchPlannerEditorCardsInPlace(specialChangedCoords)) {
+        refreshPlannerEditorPreservingScroll();
+      }
       updateDesktopYaldaSetupChip();
-      updateMobileRestControls();
       updateDesktopRestSetupChip();
     }
     updateClipboardBar();
@@ -1343,12 +1487,16 @@
     updateMobileUndoButton();
     const container = document.getElementById('planner-clipboard-bar-container');
     if (!container) return;
-    container.innerHTML = renderPlannerClipboardBarHtml();
+    const nextHtml = renderPlannerClipboardBarHtml();
+    if (container._lastRenderedHtml === nextHtml) return;
+    container.innerHTML = nextHtml;
+    container._lastRenderedHtml = nextHtml;
     bindClipboardBarEvents();
   }
 
   function clearPlannerCells(cells) {
     const previousCells = [];
+    const specialClearedCoords = [];
     const touchedDays = new Set();
     let anySpecialCleared = false;
     cells.forEach(({ dayKey, r }) => {
@@ -1357,7 +1505,10 @@
       const prevYalda = prevSpecial === 'yalda';
       const prevRest = prevSpecial === 'rest';
       if (!current || (!current.topic && !current.tests && !prevYalda && !prevRest)) return;
-      if (prevYalda || prevRest) anySpecialCleared = true;
+      if (prevYalda || prevRest) {
+        anySpecialCleared = true;
+        specialClearedCoords.push({ dayKey, r });
+      }
       previousCells.push({
         destRow: r,
         destDayKey: dayKey,
@@ -1369,11 +1520,11 @@
       appState.planner.blocks[r][dayKey] = { topic: '', tests: '' };
       touchedDays.add(dayKey);
 
-      const topicInp = document.querySelector(`.planner-input-topic[data-row="${r}"][data-day="${dayKey}"]`);
-      const testsInp = document.querySelector(`.planner-input-tests[data-row="${r}"][data-day="${dayKey}"]`);
-      if (topicInp) { setEditableFieldValue(topicInp, '', { recordUndo: true }); autoResizePlannerInput(topicInp); }
-      if (testsInp) { setEditableFieldValue(testsInp, '', { recordUndo: true }); autoResizePlannerInput(testsInp); }
       if (!prevYalda && !prevRest) {
+        const topicInp = document.querySelector(`.planner-input-topic[data-row="${r}"][data-day="${dayKey}"]`);
+        const testsInp = document.querySelector(`.planner-input-tests[data-row="${r}"][data-day="${dayKey}"]`);
+        if (topicInp) { setEditableFieldValue(topicInp, '', { recordUndo: true }); autoResizePlannerInput(topicInp); }
+        if (testsInp) { setEditableFieldValue(testsInp, '', { recordUndo: true }); autoResizePlannerInput(testsInp); }
         syncPlannerCardEmptyUnitWarning(dayKey, r);
       }
     });
@@ -1411,11 +1562,12 @@
       updateClipboardBar();
     }
     if (anySpecialCleared) {
-      refreshPlannerEditorPreservingScroll();
-      updateMobileYaldaControls();
+      if (!patchPlannerEditorCardsInPlace(specialClearedCoords)) {
+        refreshPlannerEditorPreservingScroll();
+      }
       updateDesktopYaldaSetupChip();
-      updateMobileRestControls();
       updateDesktopRestSetupChip();
+      updateClipboardBar();
     }
     syncPlannerDayRowHeights();
 
@@ -1713,6 +1865,7 @@
 
     const clickedCell = appState.planner.blocks?.[partIdx]?.[dayKey];
     const touchedDays = new Set();
+    const changedCoords = [];
     let appliedState = !isPlannerCellYalda(clickedCell);
     let anyChanged = false;
 
@@ -1730,6 +1883,7 @@
           if (setPlannerCellYalda(appState, dKey, r, appliedState)) {
             anyChanged = true;
             touchedDays.add(dKey);
+            changedCoords.push({ dayKey: dKey, r });
           }
         }
       }
@@ -1737,6 +1891,7 @@
       if (setPlannerCellYalda(appState, dayKey, partIdx, appliedState)) {
         anyChanged = true;
         touchedDays.add(dayKey);
+        changedCoords.push({ dayKey, r: partIdx });
       }
     }
 
@@ -1750,10 +1905,10 @@
       }
     });
     resetPlannerBudgets();
-    refreshPlannerEditorPreservingScroll();
-    updateMobileYaldaControls();
+    if (!patchPlannerEditorCardsInPlace(changedCoords)) {
+      refreshPlannerEditorPreservingScroll();
+    }
     updateDesktopYaldaSetupChip();
-    updateMobileRestControls();
     updateDesktopRestSetupChip();
     updateClipboardBar();
     patchPreviewPage('planner');
@@ -1784,10 +1939,11 @@
       delete cachedMeasuredHeights[rowCount][dayKey];
     }
     resetPlannerBudgets();
-    refreshPlannerEditorPreservingScroll();
-    updateClipboardBar();
-    updateMobileYaldaControls();
+    if (!patchPlannerEditorCardsInPlace([{ dayKey, r: partIdx }])) {
+      refreshPlannerEditorPreservingScroll();
+    }
     updateDesktopYaldaSetupChip();
+    updateClipboardBar();
     patchPreviewPage('planner');
     debouncedSaveToLocalStorage(appState);
     return true;
@@ -2028,6 +2184,7 @@
 
     const clickedCell = appState.planner.blocks?.[partIdx]?.[dayKey];
     const touchedDays = new Set();
+    const changedCoords = [];
     let appliedState = getPlannerCellSpecialType(clickedCell) !== 'rest';
     let anyChanged = false;
 
@@ -2045,6 +2202,7 @@
           if (setPlannerCellRest(appState, dKey, r, appliedState)) {
             anyChanged = true;
             touchedDays.add(dKey);
+            changedCoords.push({ dayKey: dKey, r });
           }
         }
       }
@@ -2052,6 +2210,7 @@
       if (setPlannerCellRest(appState, dayKey, partIdx, appliedState)) {
         anyChanged = true;
         touchedDays.add(dayKey);
+        changedCoords.push({ dayKey, r: partIdx });
       }
     }
 
@@ -2065,10 +2224,10 @@
       }
     });
     resetPlannerBudgets();
-    refreshPlannerEditorPreservingScroll();
-    updateMobileRestControls();
+    if (!patchPlannerEditorCardsInPlace(changedCoords)) {
+      refreshPlannerEditorPreservingScroll();
+    }
     updateDesktopRestSetupChip();
-    updateMobileYaldaControls();
     updateDesktopYaldaSetupChip();
     updateClipboardBar();
     patchPreviewPage('planner');
@@ -2099,10 +2258,11 @@
       delete cachedMeasuredHeights[rowCount][dayKey];
     }
     resetPlannerBudgets();
-    refreshPlannerEditorPreservingScroll();
-    updateClipboardBar();
-    updateMobileRestControls();
+    if (!patchPlannerEditorCardsInPlace([{ dayKey, r: partIdx }])) {
+      refreshPlannerEditorPreservingScroll();
+    }
     updateDesktopRestSetupChip();
+    updateClipboardBar();
     patchPreviewPage('planner');
     debouncedSaveToLocalStorage(appState);
     return true;

@@ -102,14 +102,18 @@
     const splitBeforeDays = new Set(accumulatedSplits || []);
     const overflowingPagesInfo = [];
 
+    const pageRowsByPage = new Array(plannerPages.length);
+
     // ۱. اندازه‌گیری دقیق ارتفاع تمام سطرها مستقیماً بر اساس رندر واقعی مرورگر و ثبت در کش (بدون حدس و دستکاری با perRowInc)
     plannerPages.forEach((page, pageIndex) => {
-      const rows = page.querySelectorAll('tbody tr[data-day]');
-      rows.forEach(tr => {
+      const pageRows = Array.from(page.querySelectorAll('tbody tr[data-day]'));
+      pageRowsByPage[pageIndex] = pageRows;
+      for (let i = 0; i < pageRows.length; i++) {
+        const tr = pageRows[i];
         const dKey = tr.getAttribute('data-day');
         const rawOffsetH = tr.offsetHeight || 0;
         // اگر سطر هنوز رندر نشده باشد (ارتفاع ۰)، از ثبت مقدار نامعتبر خودداری می‌شود
-        if (rawOffsetH <= 0) return;
+        if (rawOffsetH <= 0) continue;
 
         const minRowFloor = rowCount >= 10 ? 80 : 88;
         const domH = Math.max(minRowFloor, Math.ceil(rawOffsetH));
@@ -125,10 +129,9 @@
             anyMeasurementChanged = true;
           }
         }
-      });
+      }
 
       // بررسی سرریز صفحه چندسطری: در صورتی که صفحه بیش از ۱ سطر داشته باشد و سرریز رخ دهد، سطر آخر به صفحه بعد منتقل می‌شود
-      const pageRows = Array.from(page.querySelectorAll('tbody tr[data-day]'));
       if (pageRows.length > 1) {
         const tbody = page.querySelector('tbody');
         const tbodyH = tbody ? Math.max(tbody.offsetHeight || 0, tbody.scrollHeight || 0) : 0;
@@ -175,8 +178,8 @@
     if (!anyOverflowDetected && plannerPages.length > 1 && pullBackBudget > 0) {
       for (let i = 0; i < plannerPages.length - 1; i++) {
         const pCurrent = plannerPages[i];
-        const pNext = plannerPages[i + 1];
-        const nextFirstRow = pNext.querySelector('tbody tr[data-day]');
+        const nextRows = pageRowsByPage[i + 1];
+        const nextFirstRow = nextRows && nextRows.length > 0 ? nextRows[0] : null;
         if (!nextFirstRow) continue;
         const nextDayKey = nextFirstRow.getAttribute('data-day');
         if (nextDayKey && splitBeforeDays.has(nextDayKey)) continue;
@@ -187,7 +190,7 @@
         const currentTbodyH = currentTbody ? currentTbody.offsetHeight : 0;
         if (currentTbodyH <= 0) continue;
 
-        const currentRows = pCurrent.querySelectorAll('tbody tr[data-day]');
+        const currentRows = pageRowsByPage[i] || [];
         // سقف ارتفاع مفید سطرهای جدول بر اساس ظرفیت واقعی صفحه و حداکثر ۷ روز در هر صفحه
         if (currentRows.length < 7 && currentTbodyH + nextRowH <= pullBackBudget) {
           canPullBackAnyDay = true;
@@ -252,8 +255,8 @@
         }
       }
 
-      const currentDayDistribution = plannerPages.map(p => 
-        Array.from(p.querySelectorAll('tbody tr[data-day]')).map(tr => tr.getAttribute('data-day')).join(',')
+      const currentDayDistribution = pageRowsByPage.map(rows =>
+        rows.map(tr => tr.getAttribute('data-day')).join(',')
       ).join('|');
       const newDayDistribution = partitions.map(p => p.map(d => d.key).join(',')).join('|');
 
@@ -297,6 +300,7 @@
   let defaultStudentFirstPageBudget = 430;
   let defaultStudentContinuationBudget = 580;
   let studentPageBudgets = {};
+  let studentBudgetVersion = 0;
 
   function getStudentPageBudget(pageIndex) {
     if (studentPageBudgets[pageIndex] !== undefined) {
@@ -307,12 +311,14 @@
 
   function setStudentPageBudget(pageIndex, value) {
     studentPageBudgets[pageIndex] = value;
+    studentBudgetVersion++;
   }
 
   function resetStudentBudgets() {
     defaultStudentFirstPageBudget = 430;
     defaultStudentContinuationBudget = 580;
     studentPageBudgets = {};
+    studentBudgetVersion++;
   }
 
   function checkAndFixStudentDomOverflow(pass = 0, shrunkPages = null) {
@@ -655,6 +661,10 @@
   const pendingPatchPages = new Set();
   let previewIsDirty = false;
   let directOverflowRafId = null;
+  let directOverflowTimer = null;
+  let directOverflowBurstDeadline = 0;
+  const DIRECT_OVERFLOW_THROTTLE_MS = 120;
+  let pendingPlannerHeaderOverflowCheck = false;
   const pendingDirectPlannerDays = new Set();
   const pendingDirectReportRows = new Set();
 
@@ -677,6 +687,11 @@
       }
       patchRafId = null;
     }
+    if (directOverflowTimer) {
+      clearTimeout(directOverflowTimer);
+      directOverflowTimer = null;
+    }
+    directOverflowBurstDeadline = 0;
     if (directOverflowRafId) {
       if (typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(directOverflowRafId);
@@ -685,6 +700,7 @@
       }
       directOverflowRafId = null;
     }
+    pendingPlannerHeaderOverflowCheck = false;
     pendingDirectPlannerDays.clear();
     pendingDirectReportRows.forEach(tr => {
       if (tr) delete tr._prevDirectRowH;
@@ -694,6 +710,13 @@
 
   function runPendingDirectOverflowChecks() {
     directOverflowRafId = null;
+    if (directOverflowTimer) {
+      clearTimeout(directOverflowTimer);
+      directOverflowTimer = null;
+    }
+    directOverflowBurstDeadline = 0;
+    const checkPlannerHeader = pendingPlannerHeaderOverflowCheck;
+    pendingPlannerHeaderOverflowCheck = false;
     const plannerDays = Array.from(pendingDirectPlannerDays);
     pendingDirectPlannerDays.clear();
     const reportRows = Array.from(pendingDirectReportRows);
@@ -714,6 +737,7 @@
       return;
     }
 
+    let plannerOverflowFixed = false;
     if (plannerDays.length > 0 && appState && appState.planner) {
       const rowCount = appState.planner.rowCount || 6;
       if (!isPlainObject(cachedMeasuredHeights)) {
@@ -773,6 +797,37 @@
         if (checkAndFixPlannerDomOverflow()) {
           setZoom(currentZoom);
         }
+        plannerOverflowFixed = true;
+      }
+    }
+
+    if (checkPlannerHeader && !plannerOverflowFixed && appState && appState.planner) {
+      const plannerPages = container.querySelectorAll('.page-planner');
+      let needsHeaderFix = false;
+      for (let i = 0; i < plannerPages.length; i++) {
+        const page = plannerPages[i];
+        if (!page || page.offsetHeight === 0) continue;
+        const tableWrapper = page.querySelector('.planner-table-wrapper');
+        const tbody = page.querySelector('tbody');
+        const tbodyH = tbody ? Math.max(tbody.offsetHeight || 0, tbody.scrollHeight || 0) : 0;
+        const tableWrapperH = tableWrapper ? Math.max(tableWrapper.offsetHeight || 0, tableWrapper.scrollHeight || 0) : 0;
+        if (page.scrollHeight > 797 || tbodyH > 684 || tableWrapperH > 720) {
+          needsHeaderFix = true;
+          break;
+        }
+        if (i === 0 && lastMeasuredPlannerHeaderH > 0 && tableWrapper && tableWrapper.previousElementSibling) {
+          const headerH = tableWrapper.previousElementSibling.offsetHeight || 0;
+          if (headerH > 0 && headerH < lastMeasuredPlannerHeaderH - 4) {
+            needsHeaderFix = true;
+            break;
+          }
+        }
+      }
+      if (needsHeaderFix) {
+        resetPlannerBudgets();
+        if (checkAndFixPlannerDomOverflow()) {
+          setZoom(currentZoom);
+        }
       }
     }
 
@@ -802,17 +857,47 @@
   }
 
   function scheduleDirectOverflowCheck() {
-    if (directOverflowRafId) return;
-    if (typeof requestAnimationFrame === 'function') {
-      directOverflowRafId = requestAnimationFrame(runPendingDirectOverflowChecks);
-    } else {
-      directOverflowRafId = setTimeout(runPendingDirectOverflowChecks, 16);
+    const queueRaf = () => {
+      if (directOverflowRafId) return;
+      if (typeof requestAnimationFrame === 'function') {
+        directOverflowRafId = requestAnimationFrame(runPendingDirectOverflowChecks);
+      } else {
+        directOverflowRafId = setTimeout(runPendingDirectOverflowChecks, 16);
+      }
+    };
+
+    const now = Date.now();
+    if (!directOverflowBurstDeadline) {
+      directOverflowBurstDeadline = now + DIRECT_OVERFLOW_THROTTLE_MS;
     }
+    const remaining = Math.max(0, directOverflowBurstDeadline - now);
+    if (remaining === 0) {
+      if (directOverflowTimer) {
+        clearTimeout(directOverflowTimer);
+        directOverflowTimer = null;
+      }
+      directOverflowBurstDeadline = 0;
+      queueRaf();
+      return;
+    }
+    if (directOverflowTimer) {
+      clearTimeout(directOverflowTimer);
+    }
+    directOverflowTimer = setTimeout(() => {
+      directOverflowTimer = null;
+      directOverflowBurstDeadline = 0;
+      queueRaf();
+    }, remaining);
   }
 
   function flushScheduledPagePatches() {
-    const hadDirectChecks = pendingDirectPlannerDays.size > 0 || pendingDirectReportRows.size > 0;
+    const hadDirectChecks = pendingPlannerHeaderOverflowCheck || pendingDirectPlannerDays.size > 0 || pendingDirectReportRows.size > 0;
     if (hadDirectChecks) {
+      if (directOverflowTimer) {
+        clearTimeout(directOverflowTimer);
+        directOverflowTimer = null;
+      }
+      directOverflowBurstDeadline = 0;
       if (directOverflowRafId) {
         if (typeof cancelAnimationFrame === 'function') {
           cancelAnimationFrame(directOverflowRafId);
@@ -830,6 +915,132 @@
     for (const key of pagesToPatch) {
       patchPreviewPage(key);
     }
+  }
+
+  const PREVIEW_META_FIELD_PAGES = Object.freeze({
+    academicYear: Object.freeze(['cover']),
+    fullName: Object.freeze(['student', 'cover', 'planner', 'report']),
+    schoolName: Object.freeze(['student', 'cover']),
+    weeksPassed: Object.freeze(['student', 'cover', 'report']),
+    phone: Object.freeze(['student']),
+    supervisorCounselor: Object.freeze(['student']),
+    counselorName: Object.freeze(['student', 'cover', 'planner']),
+    exams: Object.freeze(['student']),
+    timeframe: Object.freeze(['student', 'cover', 'planner']),
+  });
+
+  // به‌روزرسانی مستقیم و فوری فیلدهای متنی جلد و مشخصات دانش‌آموز در پیش‌نمایش بدون بازسازی کل صفحات A4
+  function patchPreviewMetadataFieldDirect(prop) {
+    if (isPreviewHiddenForUpdates() || typeof document === 'undefined' || !appState) return false;
+    const affectedPages = PREVIEW_META_FIELD_PAGES[prop];
+    if (!affectedPages) return false;
+    for (let i = 0; i < affectedPages.length; i++) {
+      if (pendingPatchPages.has(affectedPages[i])) return false;
+    }
+    const container = document.getElementById('pdf-pages-wrapper');
+    if (!container || typeof container.querySelectorAll !== 'function') return false;
+    const nodes = container.querySelectorAll(`[data-preview-field="${prop}"]`);
+    if (!nodes || nodes.length === 0) return false;
+
+    const student = appState.student || {};
+    let rawForTitle = '';
+    let formattedValue = '';
+
+    switch (prop) {
+      case 'academicYear':
+        formattedValue = toPersianDigits((appState.meta && appState.meta.academicYear) || '');
+        rawForTitle = formattedValue;
+        break;
+      case 'fullName':
+        rawForTitle = getStudentFullName(student);
+        formattedValue = rawForTitle;
+        break;
+      case 'schoolName':
+        formattedValue = student.schoolName ? toPersianDigits(student.schoolName) : '';
+        rawForTitle = formattedValue;
+        break;
+      case 'weeksPassed':
+        formattedValue = formatWeekDisplay(student.weeksPassed);
+        rawForTitle = formattedValue;
+        break;
+      case 'phone':
+        formattedValue = student.phone ? toPersianDigits(student.phone) : '';
+        rawForTitle = formattedValue;
+        break;
+      case 'supervisorCounselor':
+        rawForTitle = student.supervisorCounselor || '';
+        formattedValue = rawForTitle;
+        break;
+      case 'counselorName':
+        rawForTitle = student.counselorName || '';
+        formattedValue = rawForTitle;
+        break;
+      case 'exams':
+        formattedValue = student.exams ? toPersianDigits(student.exams) : '';
+        rawForTitle = formattedValue;
+        break;
+      case 'timeframe':
+        formattedValue = toPersianDigits(student.timeframe || '');
+        rawForTitle = formattedValue;
+        break;
+      default:
+        return false;
+    }
+
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      const fallback = prop === 'academicYear'
+        ? ''
+        : (el.hasAttribute('data-preview-fallback') ? (el.getAttribute('data-preview-fallback') || '') : '-');
+      const displayText = formattedValue || fallback;
+      if (el.textContent !== displayText) {
+        el.textContent = displayText;
+      }
+      const titleMode = el.getAttribute('data-preview-title');
+      if (titleMode === 'raw') {
+        if (el.getAttribute('title') !== rawForTitle) el.setAttribute('title', rawForTitle);
+      } else if (titleMode === 'display') {
+        if (el.getAttribute('title') !== displayText) el.setAttribute('title', displayText);
+      }
+    }
+
+    if (prop === 'fullName' || prop === 'counselorName' || prop === 'timeframe') {
+      pendingPlannerHeaderOverflowCheck = true;
+      scheduleDirectOverflowCheck();
+    }
+    return true;
+  }
+
+  // به‌روزرسانی مستقیم جمله انگیزشی و گوینده روی جلد زمانی که ساختار کادر تغییر نمی‌کند
+  function patchCoverQuoteDirect(field) {
+    if (isPreviewHiddenForUpdates() || typeof document === 'undefined' || !appState) return false;
+    if (pendingPatchPages.has('cover')) return false;
+    const container = document.getElementById('pdf-pages-wrapper');
+    if (!container || typeof container.querySelector !== 'function') return false;
+    const activeQuote = typeof getActiveCoverQuote === 'function' ? getActiveCoverQuote(appState) : null;
+    if (!activeQuote) return false;
+
+    if (field === 'coverQuote') {
+      const blockquoteEl = container.querySelector('.page-cover [data-preview-field="coverQuote"]');
+      if (!blockquoteEl) return false;
+      const wasShort = blockquoteEl.getAttribute('data-quote-short') === '1';
+      if (wasShort !== activeQuote.isShort) return false;
+      blockquoteEl.innerHTML = renderCoverQuoteLinesHtml(activeQuote.lines);
+      return true;
+    }
+
+    if (field === 'coverQuoteAuthor') {
+      if (!activeQuote.author) return false;
+      const authorEl = container.querySelector('.page-cover [data-preview-field="coverQuoteAuthor"]');
+      if (!authorEl) return false;
+      const nextAuthor = toPersianDigits(activeQuote.author);
+      if (authorEl.textContent !== nextAuthor) {
+        authorEl.textContent = nextAuthor;
+      }
+      return true;
+    }
+
+    return false;
   }
 
   // به‌روزرسانی مستقیم و فوری سلول ویرایش‌شده در پیش‌نمایش برنامه هفتگی + بررسی آنی سرریز در فریم بعد
@@ -852,9 +1063,13 @@
         topicText.setAttribute('title', toPersianDigits(stripHighlightMarkup(rawValue || '')));
       }
       if (topicInner) {
-        topicInner.innerHTML = hasTopic
-          ? renderPreviewHighlightedHtml(rawValue)
-          : '<span class="text-slate-300 font-normal text-[10px]">-</span>';
+        if (!hasTopic) {
+          topicInner.innerHTML = '<span class="text-slate-300 font-normal text-[10px]">-</span>';
+        } else if (!hasHighlightMarkup(rawValue) && rawValue.indexOf('\n') === -1 && rawValue.indexOf('\r') === -1) {
+          topicInner.textContent = toPersianDigits(rawValue);
+        } else {
+          topicInner.innerHTML = renderPreviewHighlightedHtml(rawValue);
+        }
         updated = true;
       }
     } else if (field === 'tests') {
@@ -936,13 +1151,14 @@
     pendingPatchPages.delete(pageKey);
     if (pageKey === 'planner') {
       pendingDirectPlannerDays.clear();
+      pendingPlannerHeaderOverflowCheck = false;
     } else if (pageKey === 'report') {
       pendingDirectReportRows.forEach(tr => {
         if (tr) delete tr._prevDirectRowH;
       });
       pendingDirectReportRows.clear();
     }
-    if (pendingPatchPages.size === 0 && pendingDirectPlannerDays.size === 0 && pendingDirectReportRows.size === 0) {
+    if (pendingPatchPages.size === 0 && !pendingPlannerHeaderOverflowCheck && pendingDirectPlannerDays.size === 0 && pendingDirectReportRows.size === 0) {
       cancelScheduledPagePatch();
     }
     const container = document.getElementById('pdf-pages-wrapper');

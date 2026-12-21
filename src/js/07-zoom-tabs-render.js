@@ -1,4 +1,23 @@
 
+  function getPreviewPageCount(container) {
+    if (!container) return 4;
+    if (container.children && container.children.length > 0) {
+      let count = 0;
+      const kids = container.children;
+      for (let i = 0; i < kids.length; i++) {
+        const kid = kids[i];
+        if (kid && kid.classList && kid.classList.contains('a4-page')) {
+          count++;
+        }
+      }
+      if (count > 0) return count;
+    }
+    if (typeof container.querySelectorAll === 'function') {
+      return container.querySelectorAll('.a4-page').length || 4;
+    }
+    return 4;
+  }
+
   function zoomAtPoint(focalClientX, focalClientY, newZoom) {
     const previewScroll = document.getElementById('pdf-preview-scroll');
     const previewContainer = document.getElementById('pdf-preview-container');
@@ -11,24 +30,9 @@
     const clampedZoom = Math.min(1.4, Math.max(0.20, Math.round(newZoom * 10000) / 10000));
     if (Math.abs(clampedZoom - currentZoom) < 0.0001) return;
 
-    // موقعیت نقطه کانونی نسبت به کانتینر اسکرول و برگه
+    // خواندن تمام ابعاد هندسی پیش از تغییر استایل (جلوگیری از Forced Synchronous Layout)
     const scRect = previewScroll.getBoundingClientRect();
     const pcRect = previewContainer.getBoundingClientRect();
-    const focalViewportX = focalClientX - scRect.left;
-    const focalViewportY = focalClientY - scRect.top;
-
-    // مختصات نقطه روی سند مقیاس‌بندی‌نشده در لحظه قبل از تغییر مقیاس
-    const unscaledX = currentZoom > 0 ? (focalClientX - pcRect.left) / currentZoom : 0;
-    const unscaledY = currentZoom > 0 ? (focalClientY - pcRect.top) / currentZoom : 0;
-
-    // غیرفعال‌سازی موقت انیمیشن و ترنزیشن
-    pagesWrapper.style.transition = 'none';
-    previewScroll.style.scrollBehavior = 'auto';
-
-    // اعمال مقیاس جدید
-    setZoom(clampedZoom);
-
-    // محاسبه دقیق موقعیت اسکرول با احتساب پدینگ محفظه اسکرول
     const cs = window.getComputedStyle(previewScroll);
     const padL = parseFloat(cs.paddingLeft) || 0;
     const padR = parseFloat(cs.paddingRight) || 0;
@@ -36,11 +40,24 @@
     const padB = parseFloat(cs.paddingBottom) || 0;
     const availableW = Math.max(0, previewScroll.clientWidth - padL - padR);
     const availableH = Math.max(0, previewScroll.clientHeight - padT - padB);
-
-    const totalWidth = Math.round(1122.5 * currentZoom);
-    const pageCount = (pagesWrapper && pagesWrapper.querySelectorAll && pagesWrapper.querySelectorAll('.a4-page').length) || 4;
+    const pageCount = getPreviewPageCount(pagesWrapper);
     const isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
     const pageGap = isMobile ? 20 : 40;
+
+    const focalViewportX = focalClientX - scRect.left;
+    const focalViewportY = focalClientY - scRect.top;
+
+    // مختصات نقطه روی سند مقیاس‌بندی‌نشده در لحظه قبل از تغییر مقیاس
+    const unscaledX = currentZoom > 0 ? (focalClientX - pcRect.left) / currentZoom : 0;
+    const unscaledY = currentZoom > 0 ? (focalClientY - pcRect.top) / currentZoom : 0;
+
+    // اعمال یکجای تغییرات استایل و اسکرول
+    pagesWrapper.style.transition = 'none';
+    previewScroll.style.scrollBehavior = 'auto';
+
+    setZoom(clampedZoom, pageCount);
+
+    const totalWidth = Math.round(1122.5 * currentZoom);
     const totalHeight = Math.round((pageCount * 794 + (pageCount - 1) * pageGap) * currentZoom);
 
     if (totalWidth > availableW) {
@@ -83,7 +100,9 @@
     zoomCenter(delta, false);
   }
 
-  function setZoom(val) {
+  let lastZoomLabelPercent = -1;
+
+  function setZoom(val, knownPageCount = null) {
     if (typeof document !== 'undefined' && document.body && document.body.classList.contains('is-printing')) {
       return;
     }
@@ -91,29 +110,41 @@
     const container = document.getElementById('pdf-pages-wrapper');
     const parent = document.getElementById('pdf-preview-container');
     const isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
-    const pageCount = (container && typeof container.querySelectorAll === 'function' && container.querySelectorAll('.a4-page').length) || 4;
+    const pageCount = (typeof knownPageCount === 'number' && knownPageCount > 0)
+      ? knownPageCount
+      : getPreviewPageCount(container);
     const pageGap = isMobile ? 20 : 40;
     const unscaledHeight = pageCount * 794 + (pageCount - 1) * pageGap;
 
     if (container) {
-      container.style.width = '1122.5px';
-      container.style.position = 'absolute';
-      container.style.top = '0';
-      container.style.left = '0';
-      container.style.transform = `scale(${currentZoom})`;
-      container.style.transformOrigin = 'top left';
+      if (container.style.width !== '1122.5px') container.style.width = '1122.5px';
+      if (container.style.position !== 'absolute') container.style.position = 'absolute';
+      if (container.style.top !== '0px' && container.style.top !== '0') container.style.top = '0';
+      if (container.style.left !== '0px' && container.style.left !== '0') container.style.left = '0';
+      const nextTransform = `scale(${currentZoom})`;
+      if (container.style.transform !== nextTransform) container.style.transform = nextTransform;
+      if (container.style.transformOrigin !== 'top left' && container.style.transformOrigin !== '0px 0px') {
+        container.style.transformOrigin = 'top left';
+      }
 
       if (parent) {
-        parent.style.width = `${Math.round(1122.5 * currentZoom)}px`;
-        parent.style.height = `${Math.round(unscaledHeight * currentZoom)}px`;
-        parent.style.position = 'relative';
-        parent.style.margin = isMobile ? '0 auto calc(7rem + env(safe-area-inset-bottom, 24px)) auto' : '0 auto 3rem auto';
-        parent.style.flexShrink = '0';
+        const nextParentW = `${Math.round(1122.5 * currentZoom)}px`;
+        const nextParentH = `${Math.round(unscaledHeight * currentZoom)}px`;
+        const nextMargin = isMobile ? '0 auto calc(7rem + env(safe-area-inset-bottom, 24px)) auto' : '0 auto 3rem auto';
+        if (parent.style.width !== nextParentW) parent.style.width = nextParentW;
+        if (parent.style.height !== nextParentH) parent.style.height = nextParentH;
+        if (parent.style.position !== 'relative') parent.style.position = 'relative';
+        if (parent.style.margin !== nextMargin) parent.style.margin = nextMargin;
+        if (parent.style.flexShrink !== '0') parent.style.flexShrink = '0';
       }
     }
-    const zoomText = document.getElementById('zoom-percentage');
-    if (zoomText) {
-      zoomText.textContent = `${toPersianDigits(Math.round(currentZoom * 100))}٪`;
+    const pct = Math.round(currentZoom * 100);
+    if (pct !== lastZoomLabelPercent) {
+      const zoomText = document.getElementById('zoom-percentage');
+      if (zoomText) {
+        zoomText.textContent = `${toPersianDigits(pct)}٪`;
+        lastZoomLabelPercent = pct;
+      }
     }
   }
 
@@ -128,6 +159,11 @@
     let pinchStartZoom = currentZoom;
     let pinchUnscaledX = 0;
     let pinchUnscaledY = 0;
+    let pinchMetrics = null;
+    let pinchRafId = null;
+    let pendingPinchTargetZoom = 0;
+    let pendingPinchMidX = 0;
+    let pendingPinchMidY = 0;
 
     function getDistance(touches) {
       const dx = touches[0].clientX - touches[1].clientX;
@@ -142,18 +178,64 @@
       };
     }
 
+    function applyPendingPinchFrame() {
+      pinchRafId = null;
+      if (!isPinching || !pinchMetrics) return;
+      const m = pinchMetrics;
+
+      setZoom(pendingPinchTargetZoom, m.pageCount);
+
+      const focalViewportX = pendingPinchMidX - m.scLeft;
+      const focalViewportY = pendingPinchMidY - m.scTop;
+      const totalWidth = Math.round(1122.5 * currentZoom);
+      const totalHeight = Math.round((m.pageCount * 794 + (m.pageCount - 1) * m.pageGap) * currentZoom);
+
+      if (totalWidth > m.availableW) {
+        previewScroll.scrollLeft = m.padL + (pinchUnscaledX * currentZoom) - focalViewportX;
+      } else {
+        previewScroll.scrollLeft = 0;
+      }
+
+      if (totalHeight > m.availableH) {
+        previewScroll.scrollTop = m.padT + (pinchUnscaledY * currentZoom) - focalViewportY;
+      } else {
+        previewScroll.scrollTop = 0;
+      }
+    }
+
     function startPinch(e) {
       if (!e.touches || e.touches.length !== 2) return;
       isPinching = true;
       pinchStartDist = getDistance(e.touches);
       pinchStartZoom = currentZoom;
 
+      // کش کردن یک‌باره ابعاد کانتینر در شروع ژست تا در هر فریم touchmove بازچیدمان اجباری رخ ندهد
       const mid = getMidpoint(e.touches);
       const pcRect = previewContainer.getBoundingClientRect();
+      const scRect = previewScroll.getBoundingClientRect();
+      const cs = window.getComputedStyle(previewScroll);
+      const padL = parseFloat(cs.paddingLeft) || 0;
+      const padR = parseFloat(cs.paddingRight) || 0;
+      const padT = parseFloat(cs.paddingTop) || 0;
+      const padB = parseFloat(cs.paddingBottom) || 0;
+      const isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
+      pinchMetrics = {
+        padL,
+        padT,
+        availableW: Math.max(0, previewScroll.clientWidth - padL - padR),
+        availableH: Math.max(0, previewScroll.clientHeight - padT - padB),
+        scLeft: scRect.left,
+        scTop: scRect.top,
+        pageCount: getPreviewPageCount(pagesWrapper),
+        pageGap: isMobile ? 20 : 40,
+      };
       pinchUnscaledX = currentZoom > 0 ? (mid.x - pcRect.left) / currentZoom : 0;
       pinchUnscaledY = currentZoom > 0 ? (mid.y - pcRect.top) / currentZoom : 0;
 
-      if (pagesWrapper) pagesWrapper.style.transition = 'none';
+      if (pagesWrapper) {
+        pagesWrapper.style.transition = 'none';
+        pagesWrapper.style.willChange = 'transform';
+      }
       previewScroll.style.scrollBehavior = 'auto';
       if (e.cancelable) e.preventDefault();
     }
@@ -171,42 +253,17 @@
         if (pinchStartDist > 10) {
           isZoomManuallyLocked = true;
           const scale = curDist / pinchStartDist;
-          const targetZoom = Math.min(1.4, Math.max(0.20, Math.round(pinchStartZoom * scale * 10000) / 10000));
+          pendingPinchTargetZoom = Math.min(1.4, Math.max(0.20, Math.round(pinchStartZoom * scale * 10000) / 10000));
           const mid = getMidpoint(e.touches);
+          pendingPinchMidX = mid.x;
+          pendingPinchMidY = mid.y;
 
-          // اعمال مقیاس جدید و حفظ دقیق نقطه اولیه زیر مکان انگشتان (Zoom + Pan همزمان بدون لغزش)
-          if (pagesWrapper) pagesWrapper.style.transition = 'none';
-          previewScroll.style.scrollBehavior = 'auto';
-          setZoom(targetZoom);
-
-          const cs = window.getComputedStyle(previewScroll);
-          const padL = parseFloat(cs.paddingLeft) || 0;
-          const padR = parseFloat(cs.paddingRight) || 0;
-          const padT = parseFloat(cs.paddingTop) || 0;
-          const padB = parseFloat(cs.paddingBottom) || 0;
-          const availableW = Math.max(0, previewScroll.clientWidth - padL - padR);
-          const availableH = Math.max(0, previewScroll.clientHeight - padT - padB);
-
-          const scRect = previewScroll.getBoundingClientRect();
-          const focalViewportX = mid.x - scRect.left;
-          const focalViewportY = mid.y - scRect.top;
-
-          const totalWidth = Math.round(1122.5 * currentZoom);
-          const pageCount = (pagesWrapper && pagesWrapper.querySelectorAll && pagesWrapper.querySelectorAll('.a4-page').length) || 4;
-          const isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 1024;
-          const pageGap = isMobile ? 20 : 40;
-          const totalHeight = Math.round((pageCount * 794 + (pageCount - 1) * pageGap) * currentZoom);
-
-          if (totalWidth > availableW) {
-            previewScroll.scrollLeft = padL + (pinchUnscaledX * currentZoom) - focalViewportX;
+          if (typeof requestAnimationFrame === 'function') {
+            if (pinchRafId === null) {
+              pinchRafId = requestAnimationFrame(applyPendingPinchFrame);
+            }
           } else {
-            previewScroll.scrollLeft = 0;
-          }
-
-          if (totalHeight > availableH) {
-            previewScroll.scrollTop = padT + (pinchUnscaledY * currentZoom) - focalViewportY;
-          } else {
-            previewScroll.scrollTop = 0;
+            applyPendingPinchFrame();
           }
         }
       } else if (isPinching && e.touches.length !== 2) {
@@ -216,9 +273,17 @@
 
     function endPinch() {
       if (isPinching) {
+        if (pinchRafId !== null && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(pinchRafId);
+          pinchRafId = null;
+        }
         isPinching = false;
         pinchStartDist = 0;
-        if (pagesWrapper) pagesWrapper.style.transition = '';
+        pinchMetrics = null;
+        if (pagesWrapper) {
+          pagesWrapper.style.transition = '';
+          pagesWrapper.style.willChange = '';
+        }
         previewScroll.style.scrollBehavior = '';
       }
     }
@@ -413,7 +478,7 @@
     }
   }
 
-  function renderAll() {
+  function renderAll(options = {}) {
     resetPlannerBudgets();
     resetStudentBudgets();
     resetReportBudgets();
@@ -432,7 +497,9 @@
       updateMobileRestControls();
     }
     renderPreviewPages();
-    saveCurrentToLocalStorage(appState);
+    if (!options || !options.skipLocalSave) {
+      saveCurrentToLocalStorage(appState);
+    }
     updateActiveStudentBarUI();
   }
 

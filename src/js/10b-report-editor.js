@@ -161,41 +161,45 @@
   function bindStreamReportEditorEvents(streamKey) {
     const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
     if (!streamCfg) return;
-    document.querySelectorAll(`.${streamCfg.tabClass}`).forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const grade = e.currentTarget.getAttribute('data-grade');
-        if (grade) {
-          streamEditorActiveGrades[streamKey] = grade;
-          renderEditorPanel();
-        }
-      });
-    });
+    const handleGradeTabClick = (e) => {
+      const grade = e.currentTarget.getAttribute('data-grade');
+      if (grade) {
+        streamEditorActiveGrades[streamKey] = grade;
+        renderEditorPanel();
+      }
+    };
+    const tabBtns = document.querySelectorAll(`.${streamCfg.tabClass}`);
+    for (let i = 0; i < tabBtns.length; i++) {
+      tabBtns[i].addEventListener('click', handleGradeTabClick);
+    }
 
-    const inputSelector = `.${streamCfg.inputClass}`;
-    document.querySelectorAll(inputSelector).forEach(input => {
-      input.addEventListener('input', (e) => {
-        const grade = e.target.getAttribute('data-grade');
-        const subject = e.target.getAttribute('data-subject');
-        const row = e.target.getAttribute('data-row');
-        if (!appState.report[streamCfg.progressKey]) {
-          appState.report[streamCfg.progressKey] = streamCfg.getInitialProgress();
-        }
-        if (!appState.report[streamCfg.progressKey][grade]) {
-          appState.report[streamCfg.progressKey][grade] = {};
-        }
-        if (!appState.report[streamCfg.progressKey][grade][subject]) {
-          appState.report[streamCfg.progressKey][grade][subject] = { status: '', r1: '', r2: '', r3: '' };
-        }
-        const nextVal = getEditableFieldValue(e.target);
-        appState.report[streamCfg.progressKey][grade][subject][row] = nextVal;
-        const patchedDirectly = patchReportPreviewCellDirect(streamKey, grade, subject, row, nextVal);
-        if (!patchedDirectly) {
-          resetReportBudgets();
-          requestPagePatch('report');
-        }
-        debouncedSaveToLocalStorage(appState);
-      });
-    });
+    const handleProgressInput = (e) => {
+      const target = e.target;
+      const grade = target.getAttribute('data-grade');
+      const subject = target.getAttribute('data-subject');
+      const row = target.getAttribute('data-row');
+      if (!appState.report[streamCfg.progressKey]) {
+        appState.report[streamCfg.progressKey] = streamCfg.getInitialProgress();
+      }
+      if (!appState.report[streamCfg.progressKey][grade]) {
+        appState.report[streamCfg.progressKey][grade] = {};
+      }
+      if (!appState.report[streamCfg.progressKey][grade][subject]) {
+        appState.report[streamCfg.progressKey][grade][subject] = { status: '', r1: '', r2: '', r3: '' };
+      }
+      const nextVal = getEditableFieldValue(target);
+      appState.report[streamCfg.progressKey][grade][subject][row] = nextVal;
+      const patchedDirectly = patchReportPreviewCellDirect(streamKey, grade, subject, row, nextVal);
+      if (!patchedDirectly) {
+        resetReportBudgets();
+        requestPagePatch('report');
+      }
+      debouncedSaveToLocalStorage(appState);
+    };
+    const inputs = document.querySelectorAll(`.${streamCfg.inputClass}`);
+    for (let i = 0; i < inputs.length; i++) {
+      inputs[i].addEventListener('input', handleProgressInput);
+    }
   }
 
   function isFarhangianEnabled(state) {
@@ -506,6 +510,62 @@
     return html;
   }
 
+  const VIDEO_CLASS_FIELD_LIMITS = Object.freeze({
+    subject: Object.freeze([FIELD_MAX_LENGTHS.report.videoClassSubject, FIELD_LENGTH_LABELS.videoClassSubject]),
+    source: Object.freeze([FIELD_MAX_LENGTHS.report.videoClassSource, FIELD_LENGTH_LABELS.videoClassSource]),
+    progress: Object.freeze([FIELD_MAX_LENGTHS.report.videoClassProgress, FIELD_LENGTH_LABELS.videoClassProgress]),
+  });
+
+  function handleVideoClassInput(e) {
+    resetReportBudgets();
+    const target = e.target;
+    const videoClassId = target.getAttribute('data-video-class-id');
+    const field = target.getAttribute('data-field');
+    if (!appState.report || !Array.isArray(appState.report.videoClasses)) return;
+    const row = appState.report.videoClasses.find(item => item.id === videoClassId);
+    if (!row) return;
+    const limit = VIDEO_CLASS_FIELD_LIMITS[field];
+    if (!limit) return;
+    const rawVal = getEditableFieldValue(target);
+    row[field] = truncateWithWarning(rawVal, limit[0], limit[1]);
+    if (rawVal !== row[field]) {
+      setEditableFieldValue(target, row[field]);
+    }
+    requestPagePatch('report');
+    debouncedSaveToLocalStorage(appState);
+  }
+
+  function handleRemoveVideoClassClick(e) {
+    resetReportBudgets();
+    const videoClassId = e.currentTarget.getAttribute('data-video-class-id');
+    removeVideoClassFromReport(appState, videoClassId);
+    renderEditorPanel();
+    requestPagePatch('report', { immediate: true });
+    debouncedSaveToLocalStorage(appState);
+  }
+
+  function handleGeneralBookInput(e) {
+    resetReportBudgets();
+    const target = e.target;
+    const bookId = target.getAttribute('data-book-id');
+    const field = target.getAttribute('data-field');
+    const book = appState.report.books.find(b => b.id === bookId);
+    if (book) {
+      book[field] = getEditableFieldValue(target);
+      requestPagePatch('report');
+      debouncedSaveToLocalStorage(appState);
+    }
+  }
+
+  function handleRemoveGeneralBookClick(e) {
+    resetReportBudgets();
+    const bookId = e.currentTarget.getAttribute('data-book-id');
+    removeBookFromReport(appState, bookId);
+    renderEditorPanel();
+    patchPreviewPage('report');
+    debouncedSaveToLocalStorage(appState);
+  }
+
   function bindReportEditorEvents() {
     const farhangianToggle = document.getElementById('report-farhangian-toggle');
     if (farhangianToggle) {
@@ -573,40 +633,11 @@
     });
 
     document.querySelectorAll('.btn-remove-video-class').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        resetReportBudgets();
-        const videoClassId = e.currentTarget.getAttribute('data-video-class-id');
-        removeVideoClassFromReport(appState, videoClassId);
-        renderEditorPanel();
-        requestPagePatch('report', { immediate: true });
-        debouncedSaveToLocalStorage(appState);
-      });
+      btn.addEventListener('click', handleRemoveVideoClassClick);
     });
 
     document.querySelectorAll('.video-class-input').forEach(input => {
-      input.addEventListener('input', (e) => {
-        resetReportBudgets();
-        const target = e.target;
-        const videoClassId = target.getAttribute('data-video-class-id');
-        const field = target.getAttribute('data-field');
-        if (!appState.report || !Array.isArray(appState.report.videoClasses)) return;
-        const row = appState.report.videoClasses.find(item => item.id === videoClassId);
-        if (!row) return;
-        const fieldLimits = {
-          subject: [FIELD_MAX_LENGTHS.report.videoClassSubject, FIELD_LENGTH_LABELS.videoClassSubject],
-          source: [FIELD_MAX_LENGTHS.report.videoClassSource, FIELD_LENGTH_LABELS.videoClassSource],
-          progress: [FIELD_MAX_LENGTHS.report.videoClassProgress, FIELD_LENGTH_LABELS.videoClassProgress],
-        };
-        const limit = fieldLimits[field];
-        if (!limit) return;
-        const rawVal = getEditableFieldValue(target);
-        row[field] = truncateWithWarning(rawVal, limit[0], limit[1]);
-        if (rawVal !== row[field]) {
-          setEditableFieldValue(target, row[field]);
-        }
-        requestPagePatch('report');
-        debouncedSaveToLocalStorage(appState);
-      });
+      input.addEventListener('input', handleVideoClassInput);
     });
 
     const streamKey = getActiveStreamKey(appState);
@@ -632,28 +663,11 @@
     });
 
     document.querySelectorAll('.btn-remove-book').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        resetReportBudgets();
-        const bookId = e.currentTarget.getAttribute('data-book-id');
-        removeBookFromReport(appState, bookId);
-        renderEditorPanel();
-        patchPreviewPage('report');
-        debouncedSaveToLocalStorage(appState);
-      });
+      btn.addEventListener('click', handleRemoveGeneralBookClick);
     });
 
     document.querySelectorAll('.report-input-field').forEach(input => {
-      input.addEventListener('input', (e) => {
-        resetReportBudgets();
-        const bookId = e.target.getAttribute('data-book-id');
-        const field = e.target.getAttribute('data-field');
-        const book = appState.report.books.find(b => b.id === bookId);
-        if (book) {
-          book[field] = getEditableFieldValue(e.target);
-          requestPagePatch('report');
-          debouncedSaveToLocalStorage(appState);
-        }
-      });
+      input.addEventListener('input', handleGeneralBookInput);
     });
   }
 

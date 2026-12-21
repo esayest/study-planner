@@ -1,4 +1,21 @@
-  async function loadCurrentUserProfile(user) {
+  function prefetchCurrentUserProfile(user) {
+    if (!user || !user.id) return null;
+    const sb = initSupabaseClient();
+    if (!sb || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null;
+    try {
+      return Promise.resolve(
+        sb
+          .from('profiles')
+          .select('id, username, display_name, role')
+          .eq('id', user.id)
+          .maybeSingle()
+      ).catch(() => null);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function loadCurrentUserProfile(user, prefetchedResultPromise = null) {
     if (!user || !user.id) return null;
     const targetUid = user.id;
     const isStillCurrentUser = () => Boolean(currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === targetUid);
@@ -6,16 +23,18 @@
     const sb = initSupabaseClient();
     if (sb && !(typeof navigator !== 'undefined' && navigator.onLine === false)) {
       try {
-        const { data, error } = await sb
-          .from('profiles')
-          .select('id, username, display_name, role')
-          .eq('id', targetUid)
-          .maybeSingle();
+        const res = prefetchedResultPromise
+          ? await prefetchedResultPromise
+          : await sb
+              .from('profiles')
+              .select('id, username, display_name, role')
+              .eq('id', targetUid)
+              .maybeSingle();
         if (!isStillCurrentUser()) return null;
-        if (!error && data) {
-          currentUserProfile = data;
-          try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch (e) {}
-          return data;
+        if (res && !res.error && res.data) {
+          currentUserProfile = res.data;
+          try { localStorage.setItem(cacheKey, JSON.stringify(res.data)); } catch (e) {}
+          return res.data;
         }
       } catch (e) {
         if (!isStillCurrentUser()) return null;
@@ -147,15 +166,55 @@
       )).join('');
   }
 
+  let cachedRelativeUpdateFormatter = undefined;
+
   function formatRelativeUpdateTime(isoStr) {
     if (!isoStr) return '';
     try {
       const dt = new Date(isoStr);
       if (Number.isNaN(dt.getTime())) return '';
+      if (cachedRelativeUpdateFormatter === undefined) {
+        cachedRelativeUpdateFormatter = new Intl.DateTimeFormat('fa-IR', {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+      }
+      if (cachedRelativeUpdateFormatter) {
+        return cachedRelativeUpdateFormatter.format(dt);
+      }
       return dt.toLocaleDateString('fa-IR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     } catch (e) {
+      cachedRelativeUpdateFormatter = null;
       return '';
     }
+  }
+
+  const studentSearchMetaCache = new WeakMap();
+
+  function getStudentSearchMeta(item) {
+    const rawWeeks = (item.weeks_passed && String(item.weeks_passed).trim()) ? String(item.weeks_passed) : '';
+    const sig = `${item.full_name || ''}\0${rawWeeks}\0${item.field_of_study || ''}\0${item.school_name || ''}`;
+    const cached = studentSearchMetaCache.get(item);
+    if (cached && cached.sig === sig) {
+      return cached;
+    }
+    const formattedWeek = rawWeeks ? formatWeekDisplay(rawWeeks) : '';
+    const haystack = toLatinDigits(normalizePersianText([
+      item.full_name,
+      rawWeeks,
+      formattedWeek,
+      item.field_of_study,
+      item.school_name,
+    ].filter(Boolean).join(' '))).toLowerCase();
+    const meta = {
+      sig,
+      weekText: formattedWeek || 'بدون هفته',
+      haystack,
+    };
+    studentSearchMetaCache.set(item, meta);
+    return meta;
   }
 
   function renderStudentsModalList() {
@@ -192,17 +251,7 @@
     const filtered = studentsListCache.filter(item => {
       if (filterCounselorId && item.counselor_id !== filterCounselorId) return false;
       if (!q) return true;
-      const formattedWeek = (item.weeks_passed && String(item.weeks_passed).trim())
-        ? formatWeekDisplay(item.weeks_passed)
-        : '';
-      const haystack = toLatinDigits(normalizePersianText([
-        item.full_name,
-        item.weeks_passed,
-        formattedWeek,
-        item.field_of_study,
-        item.school_name,
-      ].filter(Boolean).join(' '))).toLowerCase();
-      return haystack.includes(q);
+      return getStudentSearchMeta(item).haystack.includes(q);
     });
 
     if (countBadge) {
@@ -244,9 +293,7 @@
       const cardBorder = isCurrent
         ? 'border-indigo-500 bg-indigo-50/40 ring-1 ring-indigo-500/20'
         : 'border-slate-200/90 bg-white hover:border-indigo-300';
-      const weekText = (item.weeks_passed && String(item.weeks_passed).trim())
-        ? formatWeekDisplay(item.weeks_passed)
-        : 'بدون هفته';
+      const weekText = getStudentSearchMeta(item).weekText;
 
       return `
         <div class="rounded-xl border ${cardBorder} px-2.5 py-2 transition flex items-center justify-between gap-2">

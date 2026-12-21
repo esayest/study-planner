@@ -212,7 +212,9 @@
           }
         }
         appState.meta.academicYear = persian;
-        requestPagePatch('cover');
+        if (!patchPreviewMetadataFieldDirect('academicYear')) {
+          requestPagePatch('cover');
+        }
         debouncedSaveToLocalStorage(appState);
       });
       attachTextInputUndoHistory(yearInput);
@@ -267,7 +269,9 @@
       quoteInput.addEventListener('input', (e) => {
         appState.meta.coverQuote = e.target.value;
         updateCoverQuoteEditorControlsUi();
-        requestPagePatch('cover');
+        if (!patchCoverQuoteDirect('coverQuote')) {
+          requestPagePatch('cover');
+        }
         debouncedSaveToLocalStorage(appState);
       });
       attachTextInputUndoHistory(quoteInput);
@@ -278,7 +282,9 @@
       quoteAuthorInput.addEventListener('input', (e) => {
         appState.meta.coverQuoteAuthor = e.target.value;
         updateCoverQuoteEditorControlsUi();
-        requestPagePatch('cover');
+        if (!patchCoverQuoteDirect('coverQuoteAuthor')) {
+          requestPagePatch('cover');
+        }
         debouncedSaveToLocalStorage(appState);
       });
       attachTextInputUndoHistory(quoteAuthorInput);

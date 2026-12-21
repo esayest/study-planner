@@ -47,6 +47,20 @@
     }
   }
 
+  const counselorSearchMetaCache = new WeakMap();
+
+  function getCounselorSearchHaystack(c) {
+    const sig = `${c.username || ''}\0${c.role || ''}`;
+    const cached = counselorSearchMetaCache.get(c);
+    if (cached && cached.sig === sig) {
+      return cached.haystack;
+    }
+    const roleText = c.role === 'admin' ? 'مدیر' : 'مشاور';
+    const haystack = normalizePersianText([c.username, roleText].filter(Boolean).join(' ')).toLowerCase();
+    counselorSearchMetaCache.set(c, { sig, haystack });
+    return haystack;
+  }
+
   function renderAdminCounselorsList() {
     const listEl = document.getElementById('admin-counselors-list');
     if (!listEl) return;
@@ -87,9 +101,7 @@
 
     const filtered = adminCounselorsCache.filter(c => {
       if (!q) return true;
-      const roleText = c.role === 'admin' ? 'مدیر' : 'مشاور';
-      const haystack = normalizePersianText([c.username, roleText].filter(Boolean).join(' ')).toLowerCase();
-      return haystack.includes(q);
+      return getCounselorSearchHaystack(c).includes(q);
     });
 
     if (countBadge) {

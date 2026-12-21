@@ -40,6 +40,76 @@ const isRemoteOrData = (href) => /^(?:https?:|\/\/|data:|blob:)/i.test(href.trim
 const escapeInlineScript = (code) => code.replace(/<\/(script)\b/gi, '<\\/$1');
 const escapeInlineStyle = (css) => css.replace(/<\/(style)\b/gi, '<\\/$1');
 
+/** Safe CSS minifier preserving strings, url(...), calc(...), media queries, and descendant selectors. */
+export function minifyCss(css) {
+  let out = '';
+  let quote = '';
+  let pendingSpace = false;
+  const len = css.length;
+
+  for (let i = 0; i < len; i++) {
+    const ch = css[i];
+    const next = i + 1 < len ? css[i + 1] : '';
+
+    if (quote) {
+      out += ch;
+      if (ch === '\\' && next) {
+        out += next;
+        i++;
+      } else if (ch === quote) {
+        quote = '';
+      }
+      continue;
+    }
+
+    if (ch === '"' || ch === "'") {
+      if (pendingSpace) {
+        const last = out.length > 0 ? out[out.length - 1] : '';
+        if (last && last !== '{' && last !== '}' && last !== ';' && last !== ',') {
+          out += ' ';
+        }
+        pendingSpace = false;
+      }
+      quote = ch;
+      out += ch;
+      continue;
+    }
+
+    if (ch === '/' && next === '*') {
+      const endIdx = css.indexOf('*/', i + 2);
+      if (endIdx === -1) break;
+      i = endIdx + 1;
+      pendingSpace = true;
+      continue;
+    }
+
+    if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' || ch === '\f') {
+      pendingSpace = true;
+      continue;
+    }
+
+    if (ch === '{' || ch === '}' || ch === ';' || ch === ',') {
+      if (ch === '}' && out.endsWith(';')) {
+        out = out.slice(0, -1);
+      }
+      pendingSpace = false;
+      out += ch;
+      continue;
+    }
+
+    if (pendingSpace) {
+      const last = out.length > 0 ? out[out.length - 1] : '';
+      if (last && last !== '{' && last !== '}' && last !== ';' && last !== ',') {
+        out += ' ';
+      }
+      pendingSpace = false;
+    }
+    out += ch;
+  }
+
+  return out.trim();
+}
+
 export function compileTailwindCss() {
   if (!fs.existsSync(TAILWIND_CLI_PATH)) {
     throw new Error('Tailwind CSS CLI not found in node_modules. Run "npm ci" (or "npm install") first.');
@@ -107,9 +177,10 @@ export function buildIndexHtmlString() {
   }
 
   const tailwindCss = compileTailwindCss();
-  const customCssBundle = styleFiles
+  const customCssRaw = styleFiles
     .map((file) => fs.readFileSync(path.join(STYLES_DIR, file), 'utf8').replace(/\r\n/g, '\n').replace(/\n$/, ''))
     .join('\n');
+  const customCssBundle = minifyCss(customCssRaw);
   const cssBundle = escapeInlineStyle(`${tailwindCss}\n${customCssBundle}`);
 
   const jsBundle = jsFiles
@@ -180,9 +251,9 @@ export function buildStandalone({ inputFile = DIST_INDEX_PATH, outputFile = DIST
     return `data:${mime};base64,${fs.readFileSync(assetPath).toString('base64')}`;
   };
 
-  // 1. Remove external manifest.json link and inline local icon <link> tags
+  // 1. Remove external manifest.json / preload links and inline local icon <link> tags
   html = html.replace(/^[ \t]*<link\b([^>]*?)>[ \t]*\n?/gim, (fullMatch, attrs) => {
-    if (/\brel=(["'])manifest\1/i.test(attrs)) return '';
+    if (/\brel=(["'])(?:manifest|preload)\1/i.test(attrs)) return '';
     const hrefMatch = attrs.match(/\bhref=(["'])([^"']+)\1/i);
     if (!hrefMatch || isRemoteOrData(hrefMatch[2])) return fullMatch;
     const assetPath = path.resolve(inputDir, hrefMatch[2].replace(/[?#].*$/, ''));
@@ -228,7 +299,7 @@ export function buildStandalone({ inputFile = DIST_INDEX_PATH, outputFile = DIST
         return fullMatch;
       }
       const code = escapeInlineScript(fs.readFileSync(assetPath, 'utf8'));
-      const extraAttrs = `${before} ${after}`.replace(/\s+/g, ' ').trim();
+      const extraAttrs = `${before} ${after}`.replace(/\b(?:defer|async)\b/gi, '').replace(/\s+/g, ' ').trim();
       return `<script${extraAttrs ? ` ${extraAttrs}` : ''} data-inlined-src="${src}">\n${code}\n</script>`;
     }
   );

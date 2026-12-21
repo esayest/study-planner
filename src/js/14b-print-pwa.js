@@ -125,9 +125,15 @@
           return;
         }
         tasks.push(new Promise((resolve) => {
-          const done = () => resolve();
-          img.addEventListener('load', done, { once: true });
-          img.addEventListener('error', done, { once: true });
+          const onLoad = () => {
+            if (typeof img.decode === 'function') {
+              img.decode().catch(() => {}).then(() => resolve());
+            } else {
+              resolve();
+            }
+          };
+          img.addEventListener('load', onLoad, { once: true });
+          img.addEventListener('error', () => resolve(), { once: true });
         }));
       });
     }

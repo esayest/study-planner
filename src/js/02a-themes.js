@@ -231,12 +231,11 @@
       ? AUTUMN_DAY_THEMES
       : (normalized === 'winter' ? WINTER_DAY_THEMES : DAY_THEMES);
     if (!keyOrDay) return palette.sat;
-    if (typeof keyOrDay === 'object') {
-      const k = keyOrDay.dayOfWeekKey || keyOrDay.key || 'sat';
-      const baseKey = String(k).replace(/_2$/, '');
-      return palette[baseKey] || palette.sat;
-    }
-    const baseKey = String(keyOrDay).replace(/_2$/, '');
+    const rawKey = typeof keyOrDay === 'object'
+      ? (keyOrDay.dayOfWeekKey || keyOrDay.key || 'sat')
+      : keyOrDay;
+    if (palette[rawKey]) return palette[rawKey];
+    const baseKey = String(rawKey).replace(/_2$/, '');
     return palette[baseKey] || palette.sat;
   }
 
@@ -252,8 +251,11 @@
     'text-yellow-300',
   ];
 
+  const THEME_CONFIG_CACHE = Object.create(null);
+
   function getThemeConfig(theme) {
     const t = normalizeThemeName(theme);
+    if (THEME_CONFIG_CACHE[t]) return THEME_CONFIG_CACHE[t];
     const isPink = t === 'pink';
     const isAutumn = t === 'autumn';
     const isWinter = t === 'winter';
@@ -261,7 +263,7 @@
       isPink ? pink : (isAutumn ? autumn : (isWinter ? winter : navy))
     );
 
-    return {
+    const config = {
       name: t,
       isPink: isPink,
       isAutumn: isAutumn,
@@ -642,6 +644,8 @@
         'text-[#163a35] bg-[#dfefec]/80'
       ),
     };
+    THEME_CONFIG_CACHE[t] = config;
+    return config;
   }
 
   function createEmptyBlock() {

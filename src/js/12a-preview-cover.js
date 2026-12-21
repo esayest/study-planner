@@ -64,10 +64,10 @@
           };
 
       const seasonalMetaRows = [
-        { label: 'رشته تحصیلی', value: toPersianDigits(student.fieldOfStudy) || '-', textClass: cfg.coverFieldText },
-        { label: 'مشاور', value: student.counselorName || '-', textClass: cfg.coverCounselorText },
-        { label: 'بازه زمانی', value: toPersianDigits(student.timeframe) || '-', textClass: cfg.coverTimeframeText },
-        { label: 'نام مدرسه', value: student.schoolName ? toPersianDigits(student.schoolName) : '-', textClass: cfg.coverSchoolText },
+        { prop: 'fieldOfStudy', label: 'رشته تحصیلی', value: toPersianDigits(student.fieldOfStudy) || '-', textClass: cfg.coverFieldText },
+        { prop: 'counselorName', label: 'مشاور', value: student.counselorName || '-', textClass: cfg.coverCounselorText },
+        { prop: 'timeframe', label: 'بازه زمانی', value: toPersianDigits(student.timeframe) || '-', textClass: cfg.coverTimeframeText },
+        { prop: 'schoolName', label: 'نام مدرسه', value: student.schoolName ? toPersianDigits(student.schoolName) : '-', textClass: cfg.coverSchoolText },
       ];
       const seasonalRowPy = coverQuote ? 'py-1.5' : 'py-2';
       const seasonalLastRowPy = coverQuote ? 'pt-1.5 pb-0.5' : 'pt-2 pb-0.5';
@@ -81,7 +81,7 @@
         return `
                   <div class="flex items-baseline justify-between gap-4 ${rowBorderClass}">
                     <dt class="${seasonal.labelTextClass} font-medium shrink-0">${row.label}</dt>
-                    <dd class="${row.textClass} font-bold text-left min-w-0 truncate" title="${safeValue}">${safeValue}</dd>
+                    <dd data-preview-field="${row.prop}" data-preview-title="display" class="${row.textClass} font-bold text-left min-w-0 truncate" title="${safeValue}">${safeValue}</dd>
                   </div>`;
       }).join('');
 
@@ -96,13 +96,13 @@
                       </svg>
                       <span class="h-px w-8 ${cfg.coverQuoteRule}"></span>
                     </div>
-                    <blockquote class="cover-quote-text font-peyda ${coverQuote.isShort ? 'text-[12px]' : 'text-[11px]'} font-semibold ${cfg.coverQuoteText} leading-[1.75] text-center">
+                    <blockquote data-preview-field="coverQuote" data-quote-short="${coverQuote.isShort ? '1' : '0'}" class="cover-quote-text font-peyda ${coverQuote.isShort ? 'text-[12px]' : 'text-[11px]'} font-semibold ${cfg.coverQuoteText} leading-[1.75] text-center">
                       ${renderCoverQuoteLinesHtml(coverQuote.lines)}
                     </blockquote>
                     ${coverQuote.author ? `
                       <div class="cover-quote-author mt-1 inline-flex items-center justify-center gap-1.5 text-[10px] font-medium ${cfg.coverQuoteAuthor}">
                         <span class="w-2.5 h-px ${cfg.coverQuoteRule} inline-block"></span>
-                        <span>${sanitizeHtml(toPersianDigits(coverQuote.author))}</span>
+                        <span data-preview-field="coverQuoteAuthor">${sanitizeHtml(toPersianDigits(coverQuote.author))}</span>
                         <span class="w-2.5 h-px ${cfg.coverQuoteRule} inline-block"></span>
                       </div>
                     ` : ''}
@@ -113,7 +113,7 @@
       return `
         <div class="a4-page page-cover theme-${themeName} flex flex-col justify-between ${cfg.coverBg} relative overflow-hidden" id="pdf-page-1">
           <!-- تصویر زمینه نقاشی فصلی -->
-          <img src="${seasonal.bgSrc}" alt="" class="${seasonal.bgImgClass}" />
+          <img src="${seasonal.bgSrc}" alt="" decoding="async" class="${seasonal.bgImgClass}" />
           <div class="${seasonal.scrimClass}"></div>
           <!-- قاب حاشیه‌ای بسیار ظریف پیرامون صفحه -->
           <div class="absolute inset-3 border ${seasonal.frameBorderClass} rounded-xl pointer-events-none z-10"></div>
@@ -128,6 +128,7 @@
                   <img
                     src="${LIGHT_LOGO_SRC}"
                     alt="آکادمی مشاوره دکتر فروتن کیا"
+                    decoding="async"
                     class="${coverQuote ? 'h-11' : 'h-12'} w-auto object-contain"
                   />
                 </div>
@@ -141,16 +142,16 @@
                     برنامه مطالعاتی
                   </h1>
                   <div class="mt-2 text-[11px] font-medium ${cfg.coverPill} flex items-center justify-center gap-2">
-                    <span class="${cfg.coverSubtitle} font-bold">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
+                    <span data-preview-field="weeksPassed" class="${cfg.coverSubtitle} font-bold">${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}</span>
                     <span class="${seasonal.pipeTextClass}" aria-hidden="true">|</span>
-                    <span>سال تحصیلی ${sanitizeHtml(toPersianDigits(state.meta.academicYear))}</span>
+                    <span>سال تحصیلی <span data-preview-field="academicYear">${sanitizeHtml(toPersianDigits(state.meta.academicYear))}</span></span>
                   </div>
                 </div>
 
                 <!-- نام دانش‌آموز -->
                 <div class="border-t border-b ${cfg.coverNameBorder} ${coverQuote ? 'py-2' : 'py-2.5'}">
                   <span class="text-[10px] font-medium ${seasonal.labelTextClass} block mb-0.5">دانش‌آموز</span>
-                  <div class="font-peyda text-[19px] font-bold ${seasonal.studentNameClass} text-right truncate leading-snug" title="${sanitizeHtml(fullName) || 'نام و نام خانوادگی'}">
+                  <div data-preview-field="fullName" data-preview-fallback="نام و نام خانوادگی" data-preview-title="display" class="font-peyda text-[19px] font-bold ${seasonal.studentNameClass} text-right truncate leading-snug" title="${sanitizeHtml(fullName) || 'نام و نام خانوادگی'}">
                     ${sanitizeHtml(fullName) || 'نام و نام خانوادگی'}
                   </div>
                 </div>
@@ -181,13 +182,13 @@
               </svg>
               <span class="h-px w-12 ${cfg.coverQuoteRule} rounded-full"></span>
             </div>
-            <blockquote class="cover-quote-text font-peyda ${coverQuote.isShort ? 'text-[14.5px]' : 'text-[13px]'} font-medium ${cfg.coverQuoteText} leading-[1.85] text-center">
+            <blockquote data-preview-field="coverQuote" data-quote-short="${coverQuote.isShort ? '1' : '0'}" class="cover-quote-text font-peyda ${coverQuote.isShort ? 'text-[14.5px]' : 'text-[13px]'} font-medium ${cfg.coverQuoteText} leading-[1.85] text-center">
               ${renderCoverQuoteLinesHtml(coverQuote.lines)}
             </blockquote>
             ${coverQuote.author ? `
               <div class="cover-quote-author mt-1.5 inline-flex items-center justify-center gap-2 text-[11px] font-semibold ${cfg.coverQuoteAuthor}">
                 <span class="w-3.5 h-px ${cfg.coverQuoteRule} inline-block"></span>
-                <span>${sanitizeHtml(toPersianDigits(coverQuote.author))}</span>
+                <span data-preview-field="coverQuoteAuthor">${sanitizeHtml(toPersianDigits(coverQuote.author))}</span>
                 <span class="w-3.5 h-px ${cfg.coverQuoteRule} inline-block"></span>
               </div>
             ` : ''}
@@ -207,6 +208,7 @@
               <img 
                 src="${DARK_LOGO_SRC}" 
                 alt="آکادمی مشاوره دکتر فروتن کیا" 
+                decoding="async"
                 class="max-h-32 w-auto object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]" 
               />
             </div>
@@ -215,7 +217,7 @@
               برنامه مطالعاتی
             </h1>
 
-            <h2 class="text-2xl font-bold ${cfg.coverSubtitle} tracking-wide mb-4">
+            <h2 data-preview-field="weeksPassed" class="text-2xl font-bold ${cfg.coverSubtitle} tracking-wide mb-4">
               ${sanitizeHtml(formatWeekDisplay(student.weeksPassed))}
             </h2>
 
@@ -223,7 +225,7 @@
 
             <div class="cover-academic-pill inline-flex items-center gap-2.5 px-4 py-1.5 rounded-lg border ${cfg.coverPill} text-xs font-bold tracking-wide">
               <span class="text-slate-300 font-normal">سال تحصیلی:</span>
-              <span class="text-white font-bold tracking-wider">
+              <span data-preview-field="academicYear" class="text-white font-bold tracking-wider">
                 ${sanitizeHtml(toPersianDigits(state.meta.academicYear))}
               </span>
             </div>
@@ -241,7 +243,7 @@
 
               <div class="border-r-4 ${cfg.coverNameBorder} pr-3.5 py-1">
                 <span class="text-[10.5px] font-semibold text-slate-300 block mb-0.5">دانش‌آموز:</span>
-                <div class="font-peyda text-2xl font-bold text-white text-right">
+                <div data-preview-field="fullName" data-preview-fallback="نام و نام خانوادگی" class="font-peyda text-2xl font-bold text-white text-right">
                   ${sanitizeHtml(fullName) || 'نام و نام خانوادگی'}
                 </div>
               </div>
@@ -249,19 +251,19 @@
               <div class="grid grid-cols-2 gap-3 pt-3 border-t border-white/15 text-xs">
                 <div class="${cfg.coverFieldCard} p-3 rounded-lg border shadow-2xs">
                   <span class="block text-[10.5px] font-bold mb-1">رشته تحصیلی:</span>
-                  <strong class="${cfg.coverFieldText} font-bold block text-xs truncate" title="${sanitizeHtml(toPersianDigits(student.fieldOfStudy)) || '-'}">${sanitizeHtml(toPersianDigits(student.fieldOfStudy)) || '-'}</strong>
+                  <strong data-preview-field="fieldOfStudy" data-preview-title="display" class="${cfg.coverFieldText} font-bold block text-xs truncate" title="${sanitizeHtml(toPersianDigits(student.fieldOfStudy)) || '-'}">${sanitizeHtml(toPersianDigits(student.fieldOfStudy)) || '-'}</strong>
                 </div>
                 <div class="${cfg.coverCounselorCard} p-3 rounded-lg border shadow-2xs">
                   <span class="block text-[10.5px] font-bold mb-1">مشاور:</span>
-                  <strong class="${cfg.coverCounselorText} font-bold block text-xs truncate" title="${sanitizeHtml(student.counselorName || '-')}">${sanitizeHtml(student.counselorName || '-')}</strong>
+                  <strong data-preview-field="counselorName" data-preview-title="display" class="${cfg.coverCounselorText} font-bold block text-xs truncate" title="${sanitizeHtml(student.counselorName || '-')}">${sanitizeHtml(student.counselorName || '-')}</strong>
                 </div>
                 <div class="${cfg.coverTimeframeCard} p-3 rounded-lg border shadow-2xs">
                   <span class="block text-[10.5px] font-bold mb-1">بازه زمانی:</span>
-                  <strong class="${cfg.coverTimeframeText} font-bold block text-xs truncate" title="${sanitizeHtml(toPersianDigits(student.timeframe)) || '-'}">${sanitizeHtml(toPersianDigits(student.timeframe)) || '-'}</strong>
+                  <strong data-preview-field="timeframe" data-preview-title="display" class="${cfg.coverTimeframeText} font-bold block text-xs truncate" title="${sanitizeHtml(toPersianDigits(student.timeframe)) || '-'}">${sanitizeHtml(toPersianDigits(student.timeframe)) || '-'}</strong>
                 </div>
                 <div class="${cfg.coverSchoolCard} p-3 rounded-lg border shadow-2xs">
                   <span class="block text-[10.5px] font-bold mb-1">نام مدرسه:</span>
-                  <strong class="${cfg.coverSchoolText} font-bold block text-xs truncate" title="${student.schoolName ? sanitizeHtml(toPersianDigits(student.schoolName)) : '-'}">${student.schoolName ? sanitizeHtml(toPersianDigits(student.schoolName)) : '-'}</strong>
+                  <strong data-preview-field="schoolName" data-preview-title="display" class="${cfg.coverSchoolText} font-bold block text-xs truncate" title="${student.schoolName ? sanitizeHtml(toPersianDigits(student.schoolName)) : '-'}">${student.schoolName ? sanitizeHtml(toPersianDigits(student.schoolName)) : '-'}</strong>
                 </div>
               </div>
             </div>
