@@ -945,26 +945,45 @@
     return Array.from(matchesByKey.values());
   }
 
+  const EMPTY_UNIT_WARNING_CACHE_MAX = 512;
+  const emptyUnitWarningCache = new Map();
+
   function getPlannerCellEmptyUnitWarning(item) {
     if (!item || typeof item !== 'object') return null;
     if (typeof isPlannerCellSpecial === 'function' && isPlannerCellSpecial(item)) return null;
     if (typeof isPlannerCellYalda === 'function' && isPlannerCellYalda(item)) return null;
     if (typeof isPlannerCellRest === 'function' && isPlannerCellRest(item)) return null;
-    const matches = detectEmptyPlannerUnits(item.topic || '', item.tests || '');
-    if (matches.length === 0) return null;
+    const topicStr = item.topic ? String(item.topic) : '';
+    const testsStr = item.tests ? String(item.tests) : '';
+    if (!topicStr && !testsStr) return null;
 
-    const quotedLabels = matches.map(m => `«${m.label}»`);
-    const joined = quotedLabels.length === 1
-      ? quotedLabels[0]
-      : `${quotedLabels.slice(0, -1).join('، ')} و ${quotedLabels[quotedLabels.length - 1]}`;
-    const verb = matches.length === 1 ? 'است' : 'هستند';
-    const message = `هشدار: ${joined} درس آزاد (بدون محتوا و اختیاری) ${verb}.`;
-    const signature = matches.map(m => `${m.subjectKey}:${m.grade}:${m.unit}`).join('|');
+    const cacheKey = topicStr + '\u0000' + testsStr;
+    if (emptyUnitWarningCache.has(cacheKey)) {
+      return emptyUnitWarningCache.get(cacheKey);
+    }
 
-    return {
-      hasWarning: true,
-      matches,
-      signature,
-      message,
-    };
+    const matches = detectEmptyPlannerUnits(topicStr, testsStr);
+    let result = null;
+    if (matches.length > 0) {
+      const quotedLabels = matches.map(m => `«${m.label}»`);
+      const joined = quotedLabels.length === 1
+        ? quotedLabels[0]
+        : `${quotedLabels.slice(0, -1).join('، ')} و ${quotedLabels[quotedLabels.length - 1]}`;
+      const verb = matches.length === 1 ? 'است' : 'هستند';
+      const message = `هشدار: ${joined} درس آزاد (بدون محتوا و اختیاری) ${verb}.`;
+      const signature = matches.map(m => `${m.subjectKey}:${m.grade}:${m.unit}`).join('|');
+
+      result = {
+        hasWarning: true,
+        matches,
+        signature,
+        message,
+      };
+    }
+
+    if (emptyUnitWarningCache.size >= EMPTY_UNIT_WARNING_CACHE_MAX) {
+      emptyUnitWarningCache.clear();
+    }
+    emptyUnitWarningCache.set(cacheKey, result);
+    return result;
   }

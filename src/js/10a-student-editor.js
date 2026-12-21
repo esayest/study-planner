@@ -348,12 +348,6 @@
           appState.student[prop] = nextVal;
         }
         const effect = STUDENT_FIELD_EFFECTS[prop] || DEFAULT_STUDENT_FIELD_EFFECT;
-        if (effect.resetStudent) {
-          resetStudentBudgets();
-        }
-        if (effect.updateNotesCounter && isPreviewHiddenForUpdates()) {
-          scheduleDossierNotesCounterUpdate(120);
-        }
         if (effect.updateCounselorNotesCounter) {
           updateCounselorPrivateNotesCounter();
         }
@@ -363,9 +357,19 @@
         if (effect.resetReport) {
           resetReportBudgets();
         }
-        const canDirectPatch = !useChangeOnly && typeof patchPreviewMetadataFieldDirect === 'function' && Boolean(PREVIEW_META_FIELD_PAGES[prop]);
-        const patchedDirectly = canDirectPatch ? patchPreviewMetadataFieldDirect(prop) : false;
+        let patchedDirectly = false;
+        if (!useChangeOnly && prop === 'extraNotes' && typeof patchStudentNotesDirect === 'function') {
+          patchedDirectly = patchStudentNotesDirect();
+        } else if (!useChangeOnly && typeof patchPreviewMetadataFieldDirect === 'function' && Boolean(PREVIEW_META_FIELD_PAGES[prop])) {
+          patchedDirectly = patchPreviewMetadataFieldDirect(prop);
+        }
         if (!patchedDirectly) {
+          if (effect.resetStudent) {
+            resetStudentBudgets();
+          }
+          if (effect.updateNotesCounter && isPreviewHiddenForUpdates()) {
+            scheduleDossierNotesCounterUpdate(120);
+          }
           if (effect.resetPlanner) {
             resetPlannerBudgets();
           }

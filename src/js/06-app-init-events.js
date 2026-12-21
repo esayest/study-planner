@@ -743,18 +743,24 @@
       }
 
       // اطمینان از تنظیم دقیق ابعاد و چندصفحه‌ای بودن پس از بارگذاری کامل فونت‌های فارسی وب
-      if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+      if (typeof document !== 'undefined' && document.fonts && document.fonts.ready && document.fonts.status !== 'loaded') {
         document.fonts.ready.then(() => {
-          if (checkAndFixAllDomOverflow()) {
+          invalidateOverflowVerification();
+          if (!isPreviewHiddenForUpdates() && checkAndFixAllDomOverflow()) {
             setZoom(currentZoom);
           }
         });
       }
-      setTimeout(() => {
-        if (checkAndFixAllDomOverflow()) {
-          setZoom(currentZoom);
-        }
-      }, 150);
+      if (!deferInitialRender) {
+        setTimeout(() => {
+          if (isPreviewHiddenForUpdates()) return;
+          const previewEl = typeof document !== 'undefined' ? document.getElementById('pdf-pages-wrapper') : null;
+          if (!previewEl || typeof previewEl.querySelector !== 'function' || !previewEl.querySelector('.a4-page')) return;
+          if (checkAndFixAllDomOverflow()) {
+            setZoom(currentZoom);
+          }
+        }, 150);
+      }
     } catch (e) {
       console.error('Error during initApp:', e);
       try {
@@ -820,6 +826,7 @@
       updateMobileUndoButton(findHighlightEditableForNode(e.target) || e.target);
     });
     document.addEventListener('input', (e) => {
+      if (e && e._mobileUndoSynced) return;
       if (isHighlightEditableElement(e.target) || textInputHistory.has(e.target)) {
         updateMobileUndoButton(e.target);
       }
@@ -851,6 +858,7 @@
     });
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
       document.addEventListener('click', (e) => {
+        if (!isMobileHeaderMenuOpen) return;
         const wrapper = document.getElementById('mobile-header-menu-wrapper');
         if (!wrapper) return;
         if (!e.target || !wrapper.contains(e.target)) {
@@ -927,7 +935,20 @@
         }
       };
 
-      window.addEventListener('resize', () => handleResizeOrOrientation(false), { passive: true });
+      let resizeLayoutRaf = null;
+      const scheduleResizeLayout = () => {
+        if (typeof requestAnimationFrame === 'function') {
+          if (resizeLayoutRaf !== null) return;
+          resizeLayoutRaf = requestAnimationFrame(() => {
+            resizeLayoutRaf = null;
+            handleResizeOrOrientation(false);
+          });
+        } else {
+          handleResizeOrOrientation(false);
+        }
+      };
+
+      window.addEventListener('resize', scheduleResizeLayout, { passive: true });
       window.addEventListener('orientationchange', () => {
         handleResizeOrOrientation(true);
         setTimeout(() => handleResizeOrOrientation(true), 80);
@@ -1198,25 +1219,34 @@
           return;
         }
 
-        const adminModalEl = document.getElementById('admin-counselors-modal');
-        const studentsModalEl = document.getElementById('students-manager-modal');
-        const isAdminModalOpen = Boolean(adminModalEl && !adminModalEl.classList.contains('hidden'));
-        const isStudentsModalOpen = Boolean(studentsModalEl && !studentsModalEl.classList.contains('hidden'));
-        const hasTopOverlayModal = Boolean(document.querySelector('#app-confirm-modal-overlay, #admin-reset-pass-modal-overlay, #sync-conflict-modal-overlay'));
-
         // بازگردانی محتوای جای‌گذاری‌شده یا پاک‌شده با Ctrl+Z / Cmd+Z (در تب برنامه و بدون مودال باز)
-        if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'z' || e.key === 'Z' || e.code === 'KeyZ')) {
-          const hasOpenModal = hasTopOverlayModal || isAdminModalOpen || isStudentsModalOpen;
+        const isUndoShortcut = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'z' || e.key === 'Z' || e.code === 'KeyZ');
+        const isEscapeKey = e.key === 'Escape';
+        if (!isUndoShortcut && !isEscapeKey) return;
+
+        if (isUndoShortcut) {
+          if (activeTab !== 'planner' || !lastPlannerUndoAction || isCopyMode || isMultiSelectMode || isYaldaMode || isRestMode) {
+            return;
+          }
           const activeEl = document.activeElement;
           const isInputFocused = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable);
-          if (!hasOpenModal && activeTab === 'planner' && !isInputFocused && lastPlannerUndoAction && !isCopyMode && !isMultiSelectMode && !isYaldaMode && !isRestMode) {
+          if (isInputFocused) return;
+          const adminModalEl = document.getElementById('admin-counselors-modal');
+          const studentsModalEl = document.getElementById('students-manager-modal');
+          const hasOpenModal = Boolean(
+            (adminModalEl && !adminModalEl.classList.contains('hidden')) ||
+            (studentsModalEl && !studentsModalEl.classList.contains('hidden')) ||
+            document.querySelector('#app-confirm-modal-overlay, #admin-reset-pass-modal-overlay, #sync-conflict-modal-overlay')
+          );
+          if (!hasOpenModal) {
             e.preventDefault();
             undoPlannerAction();
             return;
           }
+          return;
         }
 
-        if (e.key === 'Escape') {
+        if (isEscapeKey) {
           const mobileMenuPanel = document.getElementById('mobile-header-menu-panel');
           if (mobileMenuPanel && !mobileMenuPanel.classList.contains('hidden')) {
             e.preventDefault();
@@ -1224,15 +1254,17 @@
             return;
           }
 
-          if (hasTopOverlayModal) return;
+          if (document.querySelector('#app-confirm-modal-overlay, #admin-reset-pass-modal-overlay, #sync-conflict-modal-overlay')) return;
 
-          if (isAdminModalOpen) {
+          const adminModalEl = document.getElementById('admin-counselors-modal');
+          if (adminModalEl && !adminModalEl.classList.contains('hidden')) {
             e.preventDefault();
             closeAdminCounselorsModal();
             return;
           }
 
-          if (isStudentsModalOpen) {
+          const studentsModalEl = document.getElementById('students-manager-modal');
+          if (studentsModalEl && !studentsModalEl.classList.contains('hidden')) {
             e.preventDefault();
             closeStudentsModal();
             return;

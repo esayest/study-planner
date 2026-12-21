@@ -357,7 +357,7 @@
 
                       return `
                         <td class="${tdPaddingClass} align-middle" data-row="${r}">
-                          <div class="planner-card ${cardNightClass} rounded-lg ${cardPaddingClass} transition-colors">
+                          <div class="planner-card ${cardNightClass} rounded-lg ${cardPaddingClass}">
                             <!-- سطر ۱ درون سلول: عنوان مبحث یا نام کتاب -->
                             <div class="planner-topic-wrapper" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;width:100%;min-height:${topicWrapperMinH}px;">
                               <div class="planner-topic-text ${topicFontSizeClass}" style="text-align:center;-webkit-box-align:center;-webkit-box-pack:center;margin:0 auto;width:100%;" title="${sanitizeHtml(toPersianDigits(stripHighlightMarkup(item.topic)))}">

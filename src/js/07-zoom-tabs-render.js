@@ -302,24 +302,37 @@
       });
     }
 
-    // پشتیبانی تکمیلی از زوم با ژست‌های حرکتی ترک‌پد (Touchpad gestures / Ctrl + Wheel) متمرکز بر مکان کرسر
+    // پشتیبانی تکمیلی از زوم با ژست‌های حرکتی ترک‌پد (Touchpad gestures / Ctrl + Wheel) متمرکز بر مکان کرسر با هماهنگی فریم
     let wheelZoomTimer = null;
+    let wheelZoomRafId = null;
     let wheelDeltaAccum = 0;
+    let wheelClientX = 0;
+    let wheelClientY = 0;
+    const applyWheelZoomFrame = () => {
+      wheelZoomRafId = null;
+      if (wheelDeltaAccum === 0) return;
+      const rawTarget = currentZoom + wheelDeltaAccum;
+      const nextZoom = Math.min(1.4, Math.max(0.20, Math.round(rawTarget * 10000) / 10000));
+      wheelDeltaAccum = 0;
+      if (Math.abs(nextZoom - currentZoom) >= 0.0001) {
+        zoomAtPoint(wheelClientX, wheelClientY, nextZoom);
+      }
+    };
     previewScroll.addEventListener('wheel', (e) => {
       if (e.ctrlKey) {
         e.preventDefault();
         isZoomManuallyLocked = true;
         const normalizedDeltaY = e.deltaMode === 1 ? e.deltaY * 16 : (e.deltaMode === 2 ? e.deltaY * 100 : e.deltaY);
         wheelDeltaAccum += -normalizedDeltaY * 0.0025;
-        const rawTarget = currentZoom + wheelDeltaAccum;
-        const nextZoom = Math.min(1.4, Math.max(0.20, Math.round(rawTarget * 10000) / 10000));
+        wheelClientX = e.clientX;
+        wheelClientY = e.clientY;
 
-        if (rawTarget <= 0.20 || rawTarget >= 1.4) {
-          wheelDeltaAccum = 0;
-        }
-        if (Math.abs(nextZoom - currentZoom) >= 0.0001) {
-          wheelDeltaAccum = 0;
-          zoomAtPoint(e.clientX, e.clientY, nextZoom);
+        if (typeof requestAnimationFrame === 'function') {
+          if (wheelZoomRafId === null) {
+            wheelZoomRafId = requestAnimationFrame(applyWheelZoomFrame);
+          }
+        } else {
+          applyWheelZoomFrame();
         }
 
         if (wheelZoomTimer) clearTimeout(wheelZoomTimer);
@@ -406,17 +419,17 @@
       renderPreviewPages();
       previewIsDirty = false;
       pendingPatchPages.clear();
-    } else if (pendingPatchPages.size > 0 || pendingDirectPlannerDays.size > 0 || pendingDirectReportRows.size > 0) {
+    } else if (pendingPatchPages.size > 0 || pendingDirectPlannerDays.size > 0 || pendingDirectReportRows.size > 0 || pendingDirectStudentOverflowCheck) {
       flushScheduledPagePatches();
     } else {
       const previewContainer = document.getElementById('pdf-pages-wrapper');
       if (previewContainer && !previewContainer.querySelector('.a4-page')) {
         renderPreviewPages();
-      } else if (tabName === 'planner') {
+      } else if (tabName === 'planner' && !verifiedOverflowSections.planner) {
         if (checkAndFixPlannerDomOverflow()) setZoom(currentZoom);
-      } else if (tabName === 'student') {
+      } else if (tabName === 'student' && !verifiedOverflowSections.student) {
         if (checkAndFixStudentDomOverflow()) setZoom(currentZoom);
-      } else if (tabName === 'report') {
+      } else if (tabName === 'report' && !verifiedOverflowSections.report) {
         if (checkAndFixReportDomOverflow()) setZoom(currentZoom);
       }
     }

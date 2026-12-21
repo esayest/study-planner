@@ -23,6 +23,7 @@
   <link rel="preconnect" href="https://ovdkgboxpiretvhfeuzq.supabase.co" crossorigin>
   <link rel="dns-prefetch" href="https://ovdkgboxpiretvhfeuzq.supabase.co">
   <link rel="preload" href="assets/fonts/dana-regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/dana-medium.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/dana-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/PeydaWeb-Bold.woff2" as="font" type="font/woff2" crossorigin>
   <script src="js/supabase.min.js" defer></script>
@@ -126,7 +127,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 sm:gap-2">
             <h1 class="text-sm sm:text-base font-bold text-white tracking-wide truncate">سامانه برنامه‌ریزی</h1>
-            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۲.۱.۱</span>
+            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۲.۱.۳</span>
           </div>
           <p class="text-[10px] sm:text-xs text-slate-400 font-medium hidden sm:block">آکادمی مشاوره دکتر فروتن کیا</p>
         </div>
@@ -323,7 +324,7 @@
 
       <!-- پیل شناور کنترل زوم (و بازگشت به ویرایش در موبایل) در پایین پیش‌نمایش -->
       <div id="preview-toolbar" data-zoom-pill="floating" class="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-3 no-print" style="bottom: max(1rem, env(safe-area-inset-bottom, 1rem));">
-        <div dir="rtl" class="pointer-events-auto inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1.5 rounded-full bg-slate-950/85 backdrop-blur-xl border border-slate-700/80 shadow-[0_12px_32px_-4px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.06)_inset] text-white select-none max-w-full">
+        <div dir="rtl" class="pointer-events-auto inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1.5 rounded-full bg-slate-950/90 backdrop-blur-md border border-slate-700/80 shadow-[0_12px_32px_-4px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.06)_inset] text-white select-none max-w-full">
           <button type="button" id="btn-preview-back-editor" class="lg:hidden h-8 px-2.5 sm:px-3 rounded-full bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-bold text-[11px] flex items-center justify-center gap-1 shadow-xs transition cursor-pointer whitespace-nowrap shrink-0" title="بازگشت به ویرایش" aria-label="بازگشت به ویرایش">
             <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
             <span>ویرایش</span>
@@ -348,7 +349,7 @@
 
     <!-- ==================== نوار سوییچ شناور نمایش در موبایل (فقط موبایل، در کامپیوتر کاملاً مخفی) ==================== -->
     <div id="mobile-view-toggle-bar" class="lg:hidden no-print">
-      <div dir="rtl" class="pointer-events-auto inline-flex items-center gap-1 px-1.5 py-1.5 rounded-full bg-slate-950/85 backdrop-blur-xl border border-slate-700/80 shadow-[0_12px_32px_-4px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.06)_inset] text-white select-none">
+      <div dir="rtl" class="pointer-events-auto inline-flex items-center gap-1 px-1.5 py-1.5 rounded-full bg-slate-950/90 backdrop-blur-md border border-slate-700/80 shadow-[0_12px_32px_-4px_rgba(0,0,0,0.65),0_0_0_1px_rgba(255,255,255,0.06)_inset] text-white select-none">
         <button type="button" id="mobile-tab-editor" class="h-8 px-3 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
           <span>ویرایش</span>
@@ -406,7 +407,7 @@
 
     <!-- پاپ‌آپ فشرده ویرایش متن تبریک یلدا روی موبایل -->
     <div id="mobile-yalda-message-popover" class="hidden lg:hidden no-print" dir="rtl" role="dialog" aria-label="تنظیم متن تبریک یلدا">
-      <div class="mobile-yalda-popover-card rounded-2xl bg-slate-950/95 backdrop-blur-xl border border-rose-400/40 shadow-2xl p-3 text-white space-y-2.5">
+      <div class="mobile-yalda-popover-card rounded-2xl bg-slate-950/95 backdrop-blur-md border border-rose-400/40 shadow-2xl p-3 text-white space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-1.5 text-xs font-bold text-rose-200">
             <span class="w-2 h-2 rounded-full bg-rose-400 shrink-0"></span>
@@ -428,7 +429,7 @@
 
     <!-- پاپ‌آپ فشرده ویرایش متن پارت استراحت روی موبایل -->
     <div id="mobile-rest-message-popover" class="hidden lg:hidden no-print" dir="rtl" role="dialog" aria-label="تنظیم متن پارت استراحت">
-      <div class="mobile-rest-popover-card rounded-2xl bg-slate-950/95 backdrop-blur-xl border border-teal-400/40 shadow-2xl p-3 text-white space-y-2.5">
+      <div class="mobile-rest-popover-card rounded-2xl bg-slate-950/95 backdrop-blur-md border border-teal-400/40 shadow-2xl p-3 text-white space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-1.5 text-xs font-bold text-teal-200">
             <span class="w-2 h-2 rounded-full bg-teal-400 shrink-0"></span>

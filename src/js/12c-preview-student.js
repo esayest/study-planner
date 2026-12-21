@@ -344,7 +344,7 @@
         ${notes.map((note, idx) => {
           const colSpanClass = '';
           return `
-            <div class="${colSpanClass} counselor-note-card flex items-start gap-2.5 ${paddingClass} rounded-lg ${cfg.noteCardBg} border ${cfg.noteCardBorder} shadow-2xs transition">
+            <div class="${colSpanClass} counselor-note-card flex items-start gap-2.5 ${paddingClass} rounded-lg ${cfg.noteCardBg} border ${cfg.noteCardBorder} shadow-2xs">
               <span class="counselor-note-num w-5 h-5 rounded-md ${cfg.noteCardNum} border text-[10px] font-bold shrink-0 mt-0.5" dir="ltr">${toPersianDigits(startOffset + idx + 1)}</span>
               <p class="${fontClass} font-medium text-slate-800 flex-1 min-w-0 break-words [overflow-wrap:anywhere]">
                 ${renderPreviewHighlightedHtml(note, { preserveUrls: true, convertNewlines: false })}
@@ -492,7 +492,7 @@
                 <span class="w-5 h-5 rounded-md ${cfg.notesDiamond} flex items-center justify-center text-[10px] font-bold">◆</span>
                 <h3 class="text-xs font-bold ${cfg.pageTitleText}">توضیحات تکمیلی و نکات مهم</h3>
               </div>
-              <div class="flex-1 min-h-0">
+              <div class="flex-1 min-h-0" data-student-notes-grid="0">
                 ${renderStrategicNotesGrid(pageNotes, false, themeName, pageStart)}
               </div>
             </div>

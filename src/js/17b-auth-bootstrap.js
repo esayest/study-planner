@@ -64,20 +64,24 @@
     let workspaceRendered = false;
     const startupEditVersion = localEditVersion;
 
+    if (!hadRealDraft && pendingCloudSync) {
+      setCloudDirtyFlag(false);
+    }
+    // هم‌پوشانی دریافت فهرست دانش‌آموزان از سرور با رندر اولیه پیش‌نویس محلی برای شروع سریع‌تر
+    const studentsListPromise = fetchStudentsList();
+
     if (hadRealDraft && savedDraft) {
       const draftSchemaVersion = savedDraft.meta && savedDraft.meta.schemaVersion;
       appState = normalizeState(savedDraft);
       renderAll({ skipLocalSave: draftSchemaVersion === CURRENT_SCHEMA_VERSION });
       workspaceRendered = true;
-    } else if (!hadRealDraft && pendingCloudSync) {
-      setCloudDirtyFlag(false);
     }
     updateActiveStudentBarUI();
     if (typeof showCorruptLocalBackupModalIfNeeded === 'function') {
       showCorruptLocalBackupModalIfNeeded();
     }
 
-    const list = await fetchStudentsList();
+    const list = await studentsListPromise;
     if (!currentAuthSession || currentAuthSession.user.id !== uid) return;
 
     if (typeof initPushNotificationState === 'function') {

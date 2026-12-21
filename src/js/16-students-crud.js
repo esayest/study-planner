@@ -234,9 +234,16 @@
       clearSearchBtn.classList.toggle('hidden', !rawQ);
     }
 
+    const setListHtmlIfChanged = (html) => {
+      if (!listEl.innerHTML || listEl._lastRenderedHtml !== html) {
+        listEl.innerHTML = html;
+        listEl._lastRenderedHtml = html;
+      }
+    };
+
     if (isStudentsListLoading && studentsListCache.length === 0) {
       if (countBadge) countBadge.classList.add('hidden');
-      listEl.innerHTML = Array.from({ length: 3 }).map(() => `
+      setListHtmlIfChanged(Array.from({ length: 3 }).map(() => `
         <div class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 animate-pulse flex items-center justify-between gap-2">
           <div class="space-y-1.5 flex-1">
             <div class="h-3 bg-slate-200 rounded w-2/5"></div>
@@ -244,7 +251,7 @@
           </div>
           <div class="h-7 w-24 bg-slate-100 rounded-lg shrink-0"></div>
         </div>
-      `).join('');
+      `).join(''));
       return;
     }
 
@@ -263,7 +270,7 @@
     }
 
     if (filtered.length === 0) {
-      listEl.innerHTML = studentsListCache.length === 0
+      setListHtmlIfChanged(studentsListCache.length === 0
         ? `
           <div class="text-center py-7 px-3 bg-white rounded-xl border border-dashed border-slate-300 text-xs text-slate-500">
             هنوز دانش‌آموزی ثبت نشده است.
@@ -276,7 +283,7 @@
               نمایش همه
             </button>
           </div>
-        `;
+        `);
       return;
     }
 
@@ -287,7 +294,7 @@
     const delDisabledAttr = actionsLocked ? 'disabled' : '';
     const delDisabledCls = actionsLocked ? ' opacity-60 pointer-events-none' : '';
 
-    listEl.innerHTML = filtered.map(item => {
+    setListHtmlIfChanged(filtered.map(item => {
       const isCurrent = item.id === activeStudentId;
       const fullName = item.full_name || 'دانش‌آموز بدون نام';
       const cardBorder = isCurrent
@@ -308,7 +315,7 @@
           </div>
         </div>
       `;
-    }).join('');
+    }).join(''));
   }
 
   function openStudentsModal() {
@@ -331,6 +338,7 @@
   function setStudentsModalOpenButtonsDisabled(disabled) {
     const listEl = document.getElementById('students-modal-list');
     if (!listEl) return;
+    listEl._lastRenderedHtml = null;
     listEl.querySelectorAll('[data-student-action="open"]').forEach((btn) => {
       btn.disabled = Boolean(disabled);
       btn.classList.toggle('opacity-60', Boolean(disabled));
@@ -342,6 +350,7 @@
     const isDisabled = Boolean(disabled);
     const listEl = document.getElementById('students-modal-list');
     if (listEl) {
+      listEl._lastRenderedHtml = null;
       listEl.querySelectorAll('[data-student-action="open"], [data-student-action="delete"]').forEach((btn) => {
         btn.disabled = isDisabled;
         btn.classList.toggle('opacity-60', isDisabled);

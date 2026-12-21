@@ -89,7 +89,10 @@
       studentsCountBadge.textContent = '';
     }
     const studentsModalList = document.getElementById('students-modal-list');
-    if (studentsModalList) studentsModalList.innerHTML = '';
+    if (studentsModalList) {
+      studentsModalList.innerHTML = '';
+      studentsModalList._lastRenderedHtml = '';
+    }
     ['btn-create-new-student', 'btn-save-current-as-student', 'btn-save-student-cloud'].forEach((id) => {
       const btn = document.getElementById(id);
       if (!btn) return;
@@ -113,7 +116,10 @@
       adminCountBadge.textContent = '';
     }
     const adminList = document.getElementById('admin-counselors-list');
-    if (adminList) adminList.innerHTML = '';
+    if (adminList) {
+      adminList.innerHTML = '';
+      adminList._lastRenderedHtml = '';
+    }
     const adminCreateForm = document.getElementById('admin-create-counselor-form');
     if (adminCreateForm && typeof adminCreateForm.reset === 'function') {
       adminCreateForm.reset();

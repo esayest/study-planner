@@ -55,10 +55,29 @@
     }, delay);
   }
 
+  const verifiedOverflowSections = {
+    planner: false,
+    student: false,
+    report: false,
+  };
+
+  function invalidateOverflowVerification(section = null) {
+    if (!section) {
+      verifiedOverflowSections.planner = false;
+      verifiedOverflowSections.student = false;
+      verifiedOverflowSections.report = false;
+      return;
+    }
+    if (Object.prototype.hasOwnProperty.call(verifiedOverflowSections, section)) {
+      verifiedOverflowSections[section] = false;
+    }
+  }
+
   function resetPlannerBudgets() {
     cancelPendingMeasuredHeightsSave();
     measuredPlannerBodyBudget = 684;
     lastMeasuredPlannerHeaderH = 0;
+    verifiedOverflowSections.planner = false;
   }
   function checkAndFixPlannerDomOverflow(pass = 0, accumulatedSplits = null, budgetOverride = null) {
     if (isAdjustingPlannerDom) return false;
@@ -286,10 +305,12 @@
         if (pass < 8) {
           checkAndFixPlannerDomOverflow(pass + 1, splitBeforeDays, effectiveBodyBudget);
         }
+        verifiedOverflowSections.planner = true;
         setZoom(currentZoom);
         return true;
       }
     }
+    verifiedOverflowSections.planner = true;
     return false;
   }
 
@@ -319,6 +340,7 @@
     defaultStudentContinuationBudget = 580;
     studentPageBudgets = {};
     studentBudgetVersion++;
+    verifiedOverflowSections.student = false;
   }
 
   function checkAndFixStudentDomOverflow(pass = 0, shrunkPages = null) {
@@ -428,10 +450,12 @@
       if (pass < 8) {
         checkAndFixStudentDomOverflow(pass + 1, shrunkSet);
       }
+      verifiedOverflowSections.student = true;
       setZoom(currentZoom);
       updateDossierNotesCounter();
       return true;
     }
+    verifiedOverflowSections.student = true;
     return false;
   }
 
@@ -482,6 +506,7 @@
     humanitiesPageBudgets = {};
     generalReportPageBudgets = {};
     resetVideoClassesLayoutState();
+    verifiedOverflowSections.report = false;
   }
 
   function getActiveStreamReportPages(state) {
@@ -637,9 +662,11 @@
       if (pass < 6) {
         checkAndFixReportDomOverflow(pass + 1);
       }
+      verifiedOverflowSections.report = true;
       setZoom(currentZoom);
       return true;
     }
+    verifiedOverflowSections.report = true;
     return false;
   }
 
@@ -665,6 +692,7 @@
   let directOverflowBurstDeadline = 0;
   const DIRECT_OVERFLOW_THROTTLE_MS = 120;
   let pendingPlannerHeaderOverflowCheck = false;
+  let pendingDirectStudentOverflowCheck = false;
   const pendingDirectPlannerDays = new Set();
   const pendingDirectReportRows = new Set();
 
@@ -701,6 +729,7 @@
       directOverflowRafId = null;
     }
     pendingPlannerHeaderOverflowCheck = false;
+    pendingDirectStudentOverflowCheck = false;
     pendingDirectPlannerDays.clear();
     pendingDirectReportRows.forEach(tr => {
       if (tr) delete tr._prevDirectRowH;
@@ -717,6 +746,8 @@
     directOverflowBurstDeadline = 0;
     const checkPlannerHeader = pendingPlannerHeaderOverflowCheck;
     pendingPlannerHeaderOverflowCheck = false;
+    const checkStudentOverflow = pendingDirectStudentOverflowCheck;
+    pendingDirectStudentOverflowCheck = false;
     const plannerDays = Array.from(pendingDirectPlannerDays);
     pendingDirectPlannerDays.clear();
     const reportRows = Array.from(pendingDirectReportRows);
@@ -831,6 +862,19 @@
       }
     }
 
+    if (checkStudentOverflow && appState && appState.student) {
+      const studentPage = container.querySelector('.page-student');
+      if (!studentPage || (studentPage.offsetHeight > 0 && studentPage.scrollHeight > 797)) {
+        resetStudentBudgets();
+        if (checkAndFixStudentDomOverflow()) {
+          setZoom(currentZoom);
+        }
+        updateDossierNotesCounter();
+      } else if (studentPage.offsetHeight > 0) {
+        verifiedOverflowSections.student = true;
+      }
+    }
+
     if (reportRows.length > 0) {
       let needsReportRepatch = false;
       for (const tr of reportRows) {
@@ -852,6 +896,8 @@
       if (needsReportRepatch) {
         resetReportBudgets();
         patchPreviewPage('report');
+      } else {
+        verifiedOverflowSections.report = true;
       }
     }
   }
@@ -891,7 +937,7 @@
   }
 
   function flushScheduledPagePatches() {
-    const hadDirectChecks = pendingPlannerHeaderOverflowCheck || pendingDirectPlannerDays.size > 0 || pendingDirectReportRows.size > 0;
+    const hadDirectChecks = pendingPlannerHeaderOverflowCheck || pendingDirectStudentOverflowCheck || pendingDirectPlannerDays.size > 0 || pendingDirectReportRows.size > 0;
     if (hadDirectChecks) {
       if (directOverflowTimer) {
         clearTimeout(directOverflowTimer);
@@ -1005,9 +1051,44 @@
     }
 
     if (prop === 'fullName' || prop === 'counselorName' || prop === 'timeframe') {
+      verifiedOverflowSections.planner = false;
       pendingPlannerHeaderOverflowCheck = true;
       scheduleDirectOverflowCheck();
     }
+    return true;
+  }
+
+  // به‌روزرسانی مستقیم شبکه یادداشت‌های پرونده دانش‌آموز هنگام تک‌صفحه‌ای بودن + بررسی سرریز در فریم بعد
+  function patchStudentNotesDirect() {
+    if (isPreviewHiddenForUpdates() || typeof document === 'undefined' || !appState || !appState.student) return false;
+    if (pendingPatchPages.has('student')) return false;
+    const container = document.getElementById('pdf-pages-wrapper');
+    if (!container || typeof container.querySelectorAll !== 'function') return false;
+    const existingPages = container.querySelectorAll('.page-student');
+    if (!existingPages || existingPages.length !== 1) return false;
+    const pageEl = existingPages[0];
+    const gridWrap = pageEl && typeof pageEl.querySelector === 'function'
+      ? pageEl.querySelector('[data-student-notes-grid="0"]')
+      : null;
+    if (!gridWrap) return false;
+
+    const notesText = appState.student.extraNotes || '';
+    const pages = partitionStudentNotes(notesText, (pageIdx) => getStudentPageBudget(pageIdx));
+    if (pages.length !== 1) return false;
+
+    const themeName = normalizeThemeName(appState.meta && appState.meta.theme);
+    const pageNotes = pages[0] || [];
+    lastStudentNotesPartitionStats = {
+      text: notesText,
+      budgetVersion: studentBudgetVersion,
+      pageCount: 1,
+      totalRenderedCards: pageNotes.length,
+    };
+    gridWrap.innerHTML = renderStrategicNotesGrid(pageNotes, false, themeName, 0);
+    updateDossierNotesCounter();
+    verifiedOverflowSections.student = false;
+    pendingDirectStudentOverflowCheck = true;
+    scheduleDirectOverflowCheck();
     return true;
   }
 
@@ -1075,33 +1156,49 @@
     } else if (field === 'tests') {
       const testBar = td.querySelector('.planner-test-bar');
       if (testBar) {
-        const rowCount = (appState && appState.planner && appState.planner.rowCount) || 6;
-        const hasNightRoutine = Boolean(appState && appState.planner && appState.planner.hasNightRoutine);
-        const isNight = Boolean(hasNightRoutine && rowIdx === rowCount - 1);
-        const themeName = normalizeThemeName(appState && appState.meta && appState.meta.theme);
-        const cfg = getThemeConfig(themeName);
-        const theme = getDayTheme(dayKey, themeName);
         const hasTests = rawValue !== undefined && rawValue !== null && stripHighlightMarkup(rawValue).trim() !== '';
-        const testFontSizeClass = rowCount <= 5
-          ? 'text-[12px]'
-          : rowCount <= 7
-            ? 'text-[11px]'
-            : rowCount <= 9
-              ? 'text-[10.5px]'
-              : rowCount === 10
-                ? 'text-[9.5px]'
-                : 'text-[9px]';
-        const testBadgeClass = (isNight && hasTests)
-          ? cfg.plannerNightTestBadge
-          : (hasTests ? `border ${theme.testBadge} font-bold` : '');
-        testBar.innerHTML = hasTests
-          ? `<span class="planner-test-badge ${testBadgeClass} px-1.5 py-0.5 rounded w-full ${testFontSizeClass} shadow-2xs" title="${sanitizeHtml(toPersianDigits(stripHighlightMarkup(rawValue)))}"><span class="w-full text-center">${renderPreviewHighlightedHtml(rawValue)}</span></span>`
-          : `<span class="planner-test-badge text-slate-300 font-bold w-full ${testFontSizeClass}">-</span>`;
-        updated = true;
+        const existingBadge = hasTests ? testBar.querySelector('.planner-test-badge[title]') : null;
+        const existingInner = existingBadge ? existingBadge.firstElementChild : null;
+        if (hasTests && existingBadge && existingInner) {
+          const plainTitle = toPersianDigits(stripHighlightMarkup(rawValue));
+          if (existingBadge.getAttribute('title') !== plainTitle) {
+            existingBadge.setAttribute('title', plainTitle);
+          }
+          if (!hasHighlightMarkup(rawValue) && rawValue.indexOf('\n') === -1 && rawValue.indexOf('\r') === -1) {
+            existingInner.textContent = toPersianDigits(rawValue);
+          } else {
+            existingInner.innerHTML = renderPreviewHighlightedHtml(rawValue);
+          }
+          updated = true;
+        } else {
+          const rowCount = (appState && appState.planner && appState.planner.rowCount) || 6;
+          const hasNightRoutine = Boolean(appState && appState.planner && appState.planner.hasNightRoutine);
+          const isNight = Boolean(hasNightRoutine && rowIdx === rowCount - 1);
+          const themeName = normalizeThemeName(appState && appState.meta && appState.meta.theme);
+          const cfg = getThemeConfig(themeName);
+          const theme = getDayTheme(dayKey, themeName);
+          const testFontSizeClass = rowCount <= 5
+            ? 'text-[12px]'
+            : rowCount <= 7
+              ? 'text-[11px]'
+              : rowCount <= 9
+                ? 'text-[10.5px]'
+                : rowCount === 10
+                  ? 'text-[9.5px]'
+                  : 'text-[9px]';
+          const testBadgeClass = (isNight && hasTests)
+            ? cfg.plannerNightTestBadge
+            : (hasTests ? `border ${theme.testBadge} font-bold` : '');
+          testBar.innerHTML = hasTests
+            ? `<span class="planner-test-badge ${testBadgeClass} px-1.5 py-0.5 rounded w-full ${testFontSizeClass} shadow-2xs" title="${sanitizeHtml(toPersianDigits(stripHighlightMarkup(rawValue)))}"><span class="w-full text-center">${renderPreviewHighlightedHtml(rawValue)}</span></span>`
+            : `<span class="planner-test-badge text-slate-300 font-bold w-full ${testFontSizeClass}">-</span>`;
+          updated = true;
+        }
       }
     }
 
     if (updated) {
+      verifiedOverflowSections.planner = false;
       pendingDirectPlannerDays.add(dayKey);
       scheduleDirectOverflowCheck();
     }
@@ -1141,24 +1238,73 @@
     }
     td.innerHTML = hasVal ? renderPreviewHighlightedHtml(rawValue) : '-';
     if (tr) {
+      verifiedOverflowSections.report = false;
       pendingDirectReportRows.add(tr);
       scheduleDirectOverflowCheck();
     }
     return true;
   }
 
+  function patchTableRowCellByIdDirect(rowAttr, rowId, field, rawValue, { convertNewlines = true } = {}) {
+    if (isPreviewHiddenForUpdates() || typeof document === 'undefined' || pendingPatchPages.has('report')) return false;
+    const container = document.getElementById('pdf-pages-wrapper');
+    if (!container || typeof container.querySelectorAll !== 'function') return false;
+    const rows = container.querySelectorAll(`.page-report tr[${rowAttr}]`);
+    let targetRow = null;
+    const idStr = String(rowId ?? '');
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i].getAttribute(rowAttr) === idStr) {
+        targetRow = rows[i];
+        break;
+      }
+    }
+    if (!targetRow || typeof targetRow.querySelector !== 'function') return false;
+    const td = targetRow.querySelector(`td[data-field="${field}"]`);
+    if (!td) return false;
+
+    if (targetRow._prevDirectRowH === undefined) {
+      targetRow._prevDirectRowH = targetRow.offsetHeight || 0;
+    }
+
+    const valStr = (rawValue !== undefined && rawValue !== null) ? String(rawValue) : '';
+    const hasVal = Boolean(stripHighlightMarkup(valStr).trim());
+    if (!hasVal) {
+      td.textContent = '-';
+    } else if (!hasHighlightMarkup(valStr) && (!convertNewlines || (valStr.indexOf('\n') === -1 && valStr.indexOf('\r') === -1))) {
+      td.textContent = toPersianDigits(valStr);
+    } else {
+      td.innerHTML = renderPreviewHighlightedHtml(valStr, { convertNewlines });
+    }
+
+    verifiedOverflowSections.report = false;
+    pendingDirectReportRows.add(targetRow);
+    scheduleDirectOverflowCheck();
+    return true;
+  }
+
+  function patchVideoClassPreviewCellDirect(videoClassId, field, rawValue) {
+    return patchTableRowCellByIdDirect('data-video-class-id', videoClassId, field, rawValue, { convertNewlines: true });
+  }
+
+  function patchGeneralBookPreviewCellDirect(bookId, field, rawValue) {
+    return patchTableRowCellByIdDirect('data-book-id', bookId, field, rawValue, { convertNewlines: false });
+  }
+
   function patchPreviewPage(pageKey) {
     pendingPatchPages.delete(pageKey);
+    invalidateOverflowVerification(pageKey);
     if (pageKey === 'planner') {
       pendingDirectPlannerDays.clear();
       pendingPlannerHeaderOverflowCheck = false;
+    } else if (pageKey === 'student') {
+      pendingDirectStudentOverflowCheck = false;
     } else if (pageKey === 'report') {
       pendingDirectReportRows.forEach(tr => {
         if (tr) delete tr._prevDirectRowH;
       });
       pendingDirectReportRows.clear();
     }
-    if (pendingPatchPages.size === 0 && !pendingPlannerHeaderOverflowCheck && pendingDirectPlannerDays.size === 0 && pendingDirectReportRows.size === 0) {
+    if (pendingPatchPages.size === 0 && !pendingPlannerHeaderOverflowCheck && !pendingDirectStudentOverflowCheck && pendingDirectPlannerDays.size === 0 && pendingDirectReportRows.size === 0) {
       cancelScheduledPagePatch();
     }
     const container = document.getElementById('pdf-pages-wrapper');
@@ -1318,6 +1464,7 @@
 
   function renderPreviewPages() {
     cancelScheduledPagePatch();
+    invalidateOverflowVerification();
     previewIsDirty = false;
     pendingPatchPages.clear();
     const container = document.getElementById('pdf-pages-wrapper');

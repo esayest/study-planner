@@ -40,6 +40,310 @@ const isRemoteOrData = (href) => /^(?:https?:|\/\/|data:|blob:)/i.test(href.trim
 const escapeInlineScript = (code) => code.replace(/<\/(script)\b/gi, '<\\/$1');
 const escapeInlineStyle = (css) => css.replace(/<\/(style)\b/gi, '<\\/$1');
 
+/** Safe JS compactor: strips comments, blank lines, and redundant horizontal whitespace outside literals while preserving newlines (ASI safety) and all identifiers. */
+export function compactJs(code) {
+  const REGEX_PRECEDING_KEYWORDS = new Set([
+    'return', 'throw', 'case', 'delete', 'void', 'typeof', 'yield', 'await', 'in', 'instanceof', 'new', 'do', 'else', 'of',
+  ]);
+  const CONTROL_HEADER_KEYWORDS = new Set(['if', 'while', 'for', 'with']);
+  const len = code.length;
+  const parts = [];
+  let lastChar = '';
+  let prevChar = '';
+  let i = 0;
+  let lastTokenType = 'start';
+  let lastWord = '';
+  let afterDot = false;
+  const parenStack = [];
+  const tplBraceStack = [];
+  let pendingSpace = false;
+  let pendingNewline = false;
+
+  const isWordChar = (c) => (
+    (c >= 'a' && c <= 'z') ||
+    (c >= 'A' && c <= 'Z') ||
+    (c >= '0' && c <= '9') ||
+    c === '_' ||
+    c === '$' ||
+    c.charCodeAt(0) >= 128
+  );
+
+  function pushRaw(s) {
+    if (!s) return;
+    parts.push(s);
+    if (s.length >= 2) {
+      prevChar = s[s.length - 2];
+      lastChar = s[s.length - 1];
+    } else {
+      prevChar = lastChar;
+      lastChar = s[0];
+    }
+  }
+
+  function emitToken(tok) {
+    if (pendingNewline) {
+      if (lastChar && lastChar !== '\n') pushRaw('\n');
+      pendingNewline = false;
+      pendingSpace = false;
+    } else if (pendingSpace) {
+      const prev = lastChar;
+      const next = tok[0] || '';
+      if (
+        (prev && next && isWordChar(prev) && isWordChar(next)) ||
+        (prev === '+' && next === '+') ||
+        (prev === '-' && next === '-') ||
+        (prev === '/' && (next === '/' || next === '*')) ||
+        (prev === '<' && next === '!') ||
+        (prev === '>' && next === '>') ||
+        (prev === '=' && next === '=') ||
+        (prev === '!' && next === '=') ||
+        (prev >= '0' && prev <= '9' && next === '.')
+      ) {
+        pushRaw(' ');
+      }
+      pendingSpace = false;
+    }
+    pushRaw(tok);
+  }
+
+  function canStartRegex() {
+    return !(
+      lastTokenType === 'ident' ||
+      lastTokenType === 'number' ||
+      lastTokenType === 'string' ||
+      lastTokenType === 'punct-expr-end' ||
+      lastTokenType === 'rparen-expr'
+    );
+  }
+
+  while (i < len) {
+    const ch = code[i];
+    const next = i + 1 < len ? code[i + 1] : '';
+
+    if (ch === ' ' || ch === '\t' || ch === '\f' || ch === '\v') {
+      pendingSpace = true;
+      i++;
+      continue;
+    }
+    if (ch === '\n' || ch === '\r') {
+      pendingNewline = true;
+      i++;
+      continue;
+    }
+
+    if (ch === '/' && next === '/') {
+      i += 2;
+      while (i < len && code[i] !== '\n') i++;
+      pendingNewline = true;
+      continue;
+    }
+
+    if (ch === '/' && next === '*') {
+      let hasNl = false;
+      i += 2;
+      while (i < len && !(code[i] === '*' && code[i + 1] === '/')) {
+        if (code[i] === '\n') hasNl = true;
+        i++;
+      }
+      i = Math.min(len, i + 2);
+      if (hasNl) pendingNewline = true;
+      else pendingSpace = true;
+      continue;
+    }
+
+    if (ch === '"' || ch === "'") {
+      const start = i;
+      const q = ch;
+      i++;
+      while (i < len) {
+        if (code[i] === '\\') { i += 2; continue; }
+        if (code[i] === q) { i++; break; }
+        i++;
+      }
+      emitToken(code.slice(start, i));
+      lastTokenType = 'string';
+      lastWord = '';
+      afterDot = false;
+      continue;
+    }
+
+    if (ch === '`') {
+      const start = i;
+      i++;
+      while (i < len) {
+        if (code[i] === '\\') { i += 2; continue; }
+        if (code[i] === '`') { i++; break; }
+        if (code[i] === '$' && code[i + 1] === '{') {
+          i += 2;
+          tplBraceStack.push(0);
+          break;
+        }
+        i++;
+      }
+      const seg = code.slice(start, i);
+      emitToken(seg);
+      lastTokenType = seg.endsWith('${') ? 'punct-other' : 'string';
+      lastWord = '';
+      afterDot = false;
+      continue;
+    }
+
+    if (ch === '}' && tplBraceStack.length > 0 && tplBraceStack[tplBraceStack.length - 1] === 0) {
+      tplBraceStack.pop();
+      const start = i;
+      i++;
+      while (i < len) {
+        if (code[i] === '\\') { i += 2; continue; }
+        if (code[i] === '`') { i++; break; }
+        if (code[i] === '$' && code[i + 1] === '{') {
+          i += 2;
+          tplBraceStack.push(0);
+          break;
+        }
+        i++;
+      }
+      const seg = code.slice(start, i);
+      pendingSpace = false;
+      pendingNewline = false;
+      pushRaw(seg);
+      lastTokenType = seg.endsWith('${') ? 'punct-other' : 'string';
+      lastWord = '';
+      afterDot = false;
+      continue;
+    }
+
+    if (ch === '/' && canStartRegex()) {
+      const start = i;
+      i++;
+      let inClass = false;
+      while (i < len) {
+        const c = code[i];
+        if (c === '\\') { i += 2; continue; }
+        if (c === '[') { inClass = true; i++; continue; }
+        if (c === ']') { inClass = false; i++; continue; }
+        if (c === '/' && !inClass) { i++; break; }
+        i++;
+      }
+      while (i < len && ((code[i] >= 'a' && code[i] <= 'z') || (code[i] >= 'A' && code[i] <= 'Z'))) i++;
+      emitToken(code.slice(start, i));
+      lastTokenType = 'string';
+      lastWord = '';
+      afterDot = false;
+      continue;
+    }
+
+    if (
+      (ch >= 'a' && ch <= 'z') ||
+      (ch >= 'A' && ch <= 'Z') ||
+      ch === '_' ||
+      ch === '$' ||
+      ch.charCodeAt(0) >= 128
+    ) {
+      const start = i;
+      i++;
+      while (i < len && isWordChar(code[i])) i++;
+      const word = code.slice(start, i);
+      emitToken(word);
+      lastWord = afterDot ? '' : word;
+      lastTokenType = (!afterDot && REGEX_PRECEDING_KEYWORDS.has(word)) ? 'keyword-expr' : 'ident';
+      afterDot = false;
+      continue;
+    }
+
+    if (ch >= '0' && ch <= '9') {
+      const start = i;
+      i++;
+      while (i < len && (isWordChar(code[i]) || code[i] === '.')) {
+        if ((code[i] === 'e' || code[i] === 'E') && (code[i + 1] === '+' || code[i + 1] === '-')) {
+          i += 2;
+          continue;
+        }
+        i++;
+      }
+      emitToken(code.slice(start, i));
+      lastTokenType = 'number';
+      lastWord = '';
+      afterDot = false;
+      continue;
+    }
+
+    if ((ch === '+' && next === '+') || (ch === '-' && next === '-')) {
+      emitToken(ch + next);
+      i += 2;
+      lastTokenType = 'punct-expr-end';
+      lastWord = '';
+      afterDot = false;
+      continue;
+    }
+
+    if (ch === '{' && tplBraceStack.length > 0) {
+      tplBraceStack[tplBraceStack.length - 1]++;
+    } else if (ch === '}' && tplBraceStack.length > 0) {
+      tplBraceStack[tplBraceStack.length - 1]--;
+    }
+
+    if (ch === '(') {
+      parenStack.push(CONTROL_HEADER_KEYWORDS.has(lastWord));
+      emitToken('(');
+      lastTokenType = 'punct-other';
+      lastWord = '';
+      afterDot = false;
+      i++;
+      continue;
+    }
+    if (ch === ')') {
+      const isCtrl = parenStack.pop() || false;
+      emitToken(')');
+      lastTokenType = isCtrl ? 'rparen-ctrl' : 'rparen-expr';
+      lastWord = '';
+      afterDot = false;
+      i++;
+      continue;
+    }
+    if (ch === ']') {
+      emitToken(']');
+      lastTokenType = 'punct-expr-end';
+      lastWord = '';
+      afterDot = false;
+      i++;
+      continue;
+    }
+    if (ch === '}') {
+      emitToken('}');
+      lastTokenType = 'rbrace';
+      lastWord = '';
+      afterDot = false;
+      i++;
+      continue;
+    }
+
+    const isSingleDot = ch === '.' && prevChar !== '.' && next !== '.';
+    emitToken(ch);
+    lastTokenType = 'punct-other';
+    lastWord = '';
+    afterDot = isSingleDot;
+    i++;
+  }
+
+  return parts.join('');
+}
+
+/** Strips HTML comments and leading/trailing line indentation from template markup while preserving style/script/pre/textarea blocks verbatim. */
+export function compactHtmlTemplate(template) {
+  const preserved = [];
+  let work = template.replace(/<(style|script|pre|textarea)\b[^>]*>[\s\S]*?<\/\1>/gi, (m) => {
+    const idx = preserved.push(m) - 1;
+    return `__PRESERVED_BLOCK_${idx}__`;
+  });
+  work = work.replace(/<!--[\s\S]*?-->/g, '');
+  work = work
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .join('\n');
+  return work.replace(/__PRESERVED_BLOCK_(\d+)__/g, (_m, idx) => preserved[Number(idx)]);
+}
+
 /** Safe CSS minifier preserving strings, url(...), calc(...), media queries, and descendant selectors. */
 export function minifyCss(css) {
   let out = '';
@@ -183,11 +487,13 @@ export function buildIndexHtmlString() {
   const customCssBundle = minifyCss(customCssRaw);
   const cssBundle = escapeInlineStyle(`${tailwindCss}\n${customCssBundle}`);
 
-  const jsBundle = jsFiles
+  const jsBundleRaw = jsFiles
     .map((file) => fs.readFileSync(path.join(JS_DIR, file), 'utf8').replace(/\r\n/g, '\n').replace(/\n$/, ''))
     .join('\n');
+  const jsBundle = escapeInlineScript(compactJs(jsBundleRaw));
 
-  const html = template
+  const compactedTemplate = compactHtmlTemplate(template);
+  const html = compactedTemplate
     .replace(STYLES_MARKER, () => cssBundle)
     .replace(SCRIPT_MARKER, () => jsBundle);
 
@@ -278,11 +584,11 @@ export function buildStandalone({ inputFile = DIST_INDEX_PATH, outputFile = DIST
   }
 
   for (const name of ['DARK_LOGO_SRC', 'LIGHT_LOGO_SRC', 'AUTUMN_COVER_BG_SRC', 'WINTER_COVER_BG_SRC']) {
-    const pattern = new RegExp(`(const ${name} = ")([^"]+)(";)`);
+    const pattern = new RegExp(`(const ${name}\\s*=\\s*")([^"]+)(";)`);
     html = html.replace(pattern, (m, before, ref, after) =>
       isRemoteOrData(ref) ? m : before + inlineLocalAsset(ref) + after
     );
-    if (!new RegExp(`const ${name} = "data:image\\/`).test(html)) {
+    if (!new RegExp(`const ${name}\\s*=\\s*"data:image\\/`).test(html)) {
       throw new Error(`Could not inline local asset into ${name}.`);
     }
   }
@@ -308,10 +614,10 @@ export function buildStandalone({ inputFile = DIST_INDEX_PATH, outputFile = DIST
   }
 
   // 4. Verify standalone mobile file:// guards & embedded bundle syntax
-  if (!html.includes('function createSwitchableAuthStorage() {\n    const memoryFallback = new Map();')) {
+  if (!/function createSwitchableAuthStorage\(\)\s*\{\s*const memoryFallback\s*=\s*new Map\(\);/.test(html)) {
     throw new Error('Missing in-memory fallback in createSwitchableAuthStorage().');
   }
-  if (!html.includes("sessionStorage.getItem(STORAGE_KEY_MOBILE_VIEW)) || 'editor'; } catch (e)")) {
+  if (!/sessionStorage\.getItem\(STORAGE_KEY_MOBILE_VIEW\)\)\s*\|\|\s*'editor';\s*\}\s*catch\s*\(e\)/.test(html)) {
     throw new Error('Missing try/catch guard on mobile view sessionStorage read.');
   }
   const bundleMatch = html.match(/<script id="custom-app-bundle">([\s\S]*?)<\/script>/);

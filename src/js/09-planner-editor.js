@@ -227,7 +227,7 @@
           <div id="planner-clipboard-bar-container">
             ${renderPlannerClipboardBarHtml()}
           </div>
-          <div id="planner-editor-table-scroll" class="overflow-x-auto pb-4 custom-scrollbar rounded-xl border border-slate-300 shadow-sm bg-white ${(isCopyMode || isMultiSelectMode || yaldaModeActive || restModeActive) ? 'mode-interactive-locked' : ''} ${yaldaModeActive ? 'planner-yalda-mode-active' : ''} ${restModeActive ? 'planner-rest-mode-active' : ''}">
+          <div id="planner-editor-table-scroll" data-part-cols="${rowCount}" class="overflow-x-auto pb-4 custom-scrollbar rounded-xl border border-slate-300 shadow-sm bg-white ${(isCopyMode || isMultiSelectMode || yaldaModeActive || restModeActive) ? 'mode-interactive-locked' : ''} ${yaldaModeActive ? 'planner-yalda-mode-active' : ''} ${restModeActive ? 'planner-rest-mode-active' : ''}">
             <table class="text-right border-collapse" style="--planner-part-cols: ${rowCount}; width: ${tableWidth}px; min-width: ${tableWidth}px; table-layout: fixed;">
               <colgroup>
                 <col style="width: ${dayColWidth}px; min-width: ${dayColWidth}px; max-width: ${dayColWidth}px;" />
@@ -411,7 +411,8 @@
       }
       const nextVal = getEditableFieldValue(target);
       appState.planner.blocks[row][day][field] = nextVal;
-      syncPlannerCardEmptyUnitWarning(day, row);
+      const cardEl = typeof target.closest === 'function' ? target.closest('.planner-editor-card') : null;
+      syncPlannerCardEmptyUnitWarning(day, row, cardEl);
       const patchedDirectly = patchPlannerPreviewCellDirect(day, row, field, nextVal);
       if (!patchedDirectly) {
         if (cachedMeasuredHeights[appState.planner.rowCount]) {

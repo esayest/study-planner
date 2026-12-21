@@ -1031,6 +1031,7 @@
     state.lastInputAt = now;
     state.lastInputKind = (clearedBulk || typedBoundary) ? 'discrete' : kind;
     updateMobileUndoButton(el);
+    if (inputEvent) inputEvent._mobileUndoSynced = true;
   }
 
   function applyHighlightHistorySnapshot(el, state, snapshot, { focus = true } = {}) {
@@ -1165,6 +1166,7 @@
       state.lastInputAt = now;
       state.lastInputKind = (clearedBulk || typedBoundary) ? 'discrete' : kind;
       updateMobileUndoButton(el);
+      if (inputEvent) inputEvent._mobileUndoSynced = true;
     };
 
     const applySnapshot = (snapshot, { focus = true } = {}) => {
@@ -1758,6 +1760,18 @@
 
     document.addEventListener('touchend', (e) => {
       if (highlightToolbarEl && highlightToolbarEl.contains(e.target)) return;
+      const isToolbarVisible = Boolean(highlightToolbarEl && !highlightToolbarEl.classList.contains('hidden'));
+      const sel = typeof window !== 'undefined' && window.getSelection ? window.getSelection() : null;
+      const hasSel = Boolean(sel && sel.rangeCount > 0 && !sel.isCollapsed);
+      if (
+        !isToolbarVisible &&
+        !hasSel &&
+        !highlightToolbarContext &&
+        !findHighlightEditableForNode(e.target) &&
+        !findHighlightEditableForNode(document.activeElement)
+      ) {
+        return;
+      }
       scheduleHighlightToolbarUpdate(120);
     }, { passive: true });
 

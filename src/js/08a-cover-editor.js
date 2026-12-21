@@ -36,7 +36,7 @@
                 <span class="w-3.5 h-3.5 rounded-full bg-amber-400 shrink-0 inline-block"></span>
               </div>
               <div class="font-bold text-[11px] sm:text-xs text-slate-800">سرمه‌ای (کلاسیک)</div>
-              ${currentTheme === 'navy' ? '<span class="absolute top-1.5 left-1.5 text-indigo-600 font-bold text-xs">✓</span>' : ''}
+              ${currentTheme === 'navy' ? '<span class="theme-picker-check absolute top-1.5 left-1.5 text-indigo-600 font-bold text-xs">✓</span>' : ''}
             </button>
 
             <!-- گزینه ۲: صورتی و سرخابی -->
@@ -50,7 +50,7 @@
                 <span class="w-3.5 h-3.5 rounded-full bg-pink-400 shrink-0 inline-block"></span>
               </div>
               <div class="font-bold text-[11px] sm:text-xs text-slate-800">صورتی و سرخابی</div>
-              ${currentTheme === 'pink' ? '<span class="absolute top-1.5 left-1.5 text-pink-600 font-bold text-xs">✓</span>' : ''}
+              ${currentTheme === 'pink' ? '<span class="theme-picker-check absolute top-1.5 left-1.5 text-pink-600 font-bold text-xs">✓</span>' : ''}
             </button>
 
             <!-- گزینه ۳: پاییز -->
@@ -64,7 +64,7 @@
                 <span class="w-3.5 h-3.5 rounded-full bg-[#f0b429] border border-[#d99316]/40 shrink-0 inline-block"></span>
               </div>
               <div class="font-bold text-[11px] sm:text-xs text-slate-800">پاییز</div>
-              ${currentTheme === 'autumn' ? '<span class="absolute top-1.5 left-1.5 text-[#b45309] font-bold text-xs">✓</span>' : ''}
+              ${currentTheme === 'autumn' ? '<span class="theme-picker-check absolute top-1.5 left-1.5 text-[#b45309] font-bold text-xs">✓</span>' : ''}
             </button>
 
             <!-- گزینه ۴: زمستان -->
@@ -78,7 +78,7 @@
                 <span class="w-3.5 h-3.5 rounded-full bg-[#7dd3fc] border border-[#0284c7]/35 shrink-0 inline-block"></span>
               </div>
               <div class="font-bold text-[11px] sm:text-xs text-slate-800">زمستان</div>
-              ${currentTheme === 'winter' ? '<span class="absolute top-1.5 left-1.5 text-[#2b4c6f] font-bold text-xs">✓</span>' : ''}
+              ${currentTheme === 'winter' ? '<span class="theme-picker-check absolute top-1.5 left-1.5 text-[#2b4c6f] font-bold text-xs">✓</span>' : ''}
             </button>
           </div>
 
@@ -221,12 +221,27 @@
     }
 
     const themeButtons = document.querySelectorAll('.theme-picker-btn');
-    const themeLabels = {
-      navy: 'تم سرمه‌ای (کلاسیک) فعال شد.',
-      pink: 'تم صورتی و سرخابی فعال شد.',
-      autumn: 'تم پاییز فعال شد.',
-      winter: 'تم زمستان فعال شد.',
+    const themeActiveStyleMap = {
+      navy: {
+        activeCls: 'border-indigo-600 bg-indigo-50/70 shadow-sm ring-2 ring-indigo-500/20',
+        checkCls: 'theme-picker-check absolute top-1.5 left-1.5 text-indigo-600 font-bold text-xs',
+      },
+      pink: {
+        activeCls: 'border-pink-600 bg-pink-50/70 shadow-sm ring-2 ring-pink-500/20',
+        checkCls: 'theme-picker-check absolute top-1.5 left-1.5 text-pink-600 font-bold text-xs',
+      },
+      autumn: {
+        activeCls: 'border-[#b45309] bg-[#fdf5e6] shadow-sm ring-2 ring-[#d97706]/25',
+        checkCls: 'theme-picker-check absolute top-1.5 left-1.5 text-[#b45309] font-bold text-xs',
+      },
+      winter: {
+        activeCls: 'border-[#2b4c6f] bg-[#eef5fb] shadow-sm ring-2 ring-[#3b72a6]/25',
+        checkCls: 'theme-picker-check absolute top-1.5 left-1.5 text-[#2b4c6f] font-bold text-xs',
+      },
     };
+    const baseThemeBtnCls = 'theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 transition-all cursor-pointer text-center';
+    const inactiveThemeBtnCls = 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50';
+
     themeButtons.forEach(btn => {
       btn.addEventListener('click', () => {
         const selectedTheme = normalizeThemeName(btn.getAttribute('data-theme'));
@@ -234,7 +249,23 @@
           appState.meta.theme = selectedTheme;
           syncHighlightThemeAttribute(selectedTheme);
           debouncedSaveToLocalStorage(appState);
-          renderEditorPanel();
+          themeButtons.forEach(b => {
+            const bTheme = normalizeThemeName(b.getAttribute('data-theme'));
+            const isActive = bTheme === selectedTheme;
+            const styleCfg = themeActiveStyleMap[bTheme] || themeActiveStyleMap.navy;
+            b.className = `${baseThemeBtnCls} ${isActive ? styleCfg.activeCls : inactiveThemeBtnCls}`;
+            const oldCheck = typeof b.querySelector === 'function' ? b.querySelector('.theme-picker-check') : null;
+            if (isActive) {
+              if (!oldCheck && typeof document.createElement === 'function' && typeof b.appendChild === 'function') {
+                const checkEl = document.createElement('span');
+                checkEl.className = styleCfg.checkCls;
+                checkEl.textContent = '✓';
+                b.appendChild(checkEl);
+              }
+            } else if (oldCheck && typeof oldCheck.remove === 'function') {
+              oldCheck.remove();
+            }
+          });
           renderPreviewPages();
         }
       });
@@ -243,10 +274,14 @@
     const doodlesToggle = document.getElementById('cover-doodles-toggle');
     if (doodlesToggle) {
       doodlesToggle.addEventListener('change', (e) => {
-        appState.meta.showCoverDoodles = Boolean(e.target.checked);
+        const enabled = Boolean(e.target.checked);
+        appState.meta.showCoverDoodles = enabled;
+        const labelEl = typeof e.target.closest === 'function' ? e.target.closest('label') : null;
+        if (labelEl) {
+          labelEl.className = `flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border cursor-pointer select-none transition-colors ${enabled ? 'border-indigo-200 bg-indigo-50/55 text-indigo-950' : 'border-slate-200/90 bg-white text-slate-600 hover:bg-slate-50'}`;
+        }
         requestPagePatch('cover', { immediate: true });
         debouncedSaveToLocalStorage(appState);
-        renderEditorPanel(true);
       });
     }
 

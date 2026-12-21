@@ -75,19 +75,26 @@
       clearSearchBtn.classList.toggle('hidden', !rawQ);
     }
 
+    const setListHtmlIfChanged = (html) => {
+      if (!listEl.innerHTML || listEl._lastRenderedHtml !== html) {
+        listEl.innerHTML = html;
+        listEl._lastRenderedHtml = html;
+      }
+    };
+
     if (adminCounselorsError && adminCounselorsCache.length === 0 && !isAdminCounselorsLoading) {
       if (countBadge) countBadge.classList.add('hidden');
-      listEl.innerHTML = `
+      setListHtmlIfChanged(`
         <div class="text-center py-6 px-3 bg-white rounded-xl border border-rose-200 text-xs text-rose-600">
           خطا: ${sanitizeHtml(adminCounselorsError)}
         </div>
-      `;
+      `);
       return;
     }
 
     if (isAdminCounselorsLoading && adminCounselorsCache.length === 0) {
       if (countBadge) countBadge.classList.add('hidden');
-      listEl.innerHTML = Array.from({ length: 3 }).map(() => `
+      setListHtmlIfChanged(Array.from({ length: 3 }).map(() => `
         <div class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 animate-pulse flex items-center justify-between gap-2">
           <div class="space-y-1.5 flex-1">
             <div class="h-3 bg-slate-200 rounded w-1/3"></div>
@@ -95,7 +102,7 @@
           </div>
           <div class="h-7 w-24 bg-slate-100 rounded-lg shrink-0"></div>
         </div>
-      `).join('');
+      `).join(''));
       return;
     }
 
@@ -112,7 +119,7 @@
     }
 
     if (filtered.length === 0) {
-      listEl.innerHTML = adminCounselorsCache.length === 0
+      setListHtmlIfChanged(adminCounselorsCache.length === 0
         ? '<div class="text-center py-6 text-xs text-slate-500">مشاوری ثبت نشده است.</div>'
         : `
           <div class="text-center py-6 px-3 bg-white rounded-xl border border-dashed border-slate-300 space-y-2">
@@ -121,11 +128,11 @@
               نمایش همه
             </button>
           </div>
-        `;
+        `);
       return;
     }
 
-    listEl.innerHTML = filtered.map(c => {
+    setListHtmlIfChanged(filtered.map(c => {
       const isSelf = currentUserProfile && currentUserProfile.username === c.username;
       const isAdminRole = c.role === 'admin';
       const isActiveStatus = c.status === 'active';
@@ -163,7 +170,7 @@
           </div>
         </div>
       `;
-    }).join('');
+    }).join(''));
   }
 
   async function refreshAdminCounselorsList() {
@@ -314,7 +321,18 @@
     });
     document.getElementById('btn-save-current-as-student')?.addEventListener('click', () => saveCurrentPlanAsStudent());
     document.getElementById('btn-save-student-cloud')?.addEventListener('click', () => saveCurrentPlanAsStudent());
-    document.getElementById('students-search-input')?.addEventListener('input', renderStudentsModalList);
+    let studentsSearchRaf = null;
+    document.getElementById('students-search-input')?.addEventListener('input', () => {
+      if (typeof requestAnimationFrame === 'function') {
+        if (studentsSearchRaf !== null) return;
+        studentsSearchRaf = requestAnimationFrame(() => {
+          studentsSearchRaf = null;
+          renderStudentsModalList();
+        });
+      } else {
+        renderStudentsModalList();
+      }
+    });
     document.getElementById('btn-clear-students-search')?.addEventListener('click', () => {
       const searchInput = document.getElementById('students-search-input');
       if (searchInput) {
@@ -353,7 +371,18 @@
       setAdminCreatePanelOpen(!isAdminCreatePanelOpen);
     });
     document.getElementById('btn-refresh-counselors')?.addEventListener('click', () => refreshAdminCounselorsList());
-    document.getElementById('admin-counselors-search-input')?.addEventListener('input', renderAdminCounselorsList);
+    let adminSearchRaf = null;
+    document.getElementById('admin-counselors-search-input')?.addEventListener('input', () => {
+      if (typeof requestAnimationFrame === 'function') {
+        if (adminSearchRaf !== null) return;
+        adminSearchRaf = requestAnimationFrame(() => {
+          adminSearchRaf = null;
+          renderAdminCounselorsList();
+        });
+      } else {
+        renderAdminCounselorsList();
+      }
+    });
     document.getElementById('btn-clear-admin-search')?.addEventListener('click', () => {
       const searchInput = document.getElementById('admin-counselors-search-input');
       if (searchInput) {

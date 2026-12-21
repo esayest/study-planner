@@ -2,20 +2,18 @@
  * Service Worker for Study Planner PWA
  * آکادمی دکتر شهروز فروتن کیا
  * طراح و توسعه‌دهنده: محمد شکیبا (Mohammad Shakiba)
- * نسخه: 2.1.1
+ * نسخه: 2.1.3
  */
 
-const CACHE_NAME = 'study-planner-pwa-v2.1.1';
+const CACHE_NAME = 'study-planner-pwa-v2.1.3';
 
-// فایل‌های حیاتی مورد نیاز برنامه در حالت آفلاین
+// فایل‌های حیاتی مورد نیاز برنامه در حالت آفلاین (بارگذاری سریع اولیه)
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './js/supabase.min.js',
   './assets/icons/icon-192.png?v=2',
-  './assets/icons/icon-512.png?v=2',
-  './assets/icons/icon-maskable-512.png?v=2',
   './assets/icons/apple-touch-icon.png?v=2',
   './assets/icons/favicon-32.png?v=2',
   // فونت‌های دانا و پیدا (از assets بارگذاری می‌شوند تا حجم index.html کاهش یابد)
@@ -27,15 +25,18 @@ const CORE_ASSETS = [
   './assets/fonts/PeydaWeb-Medium.woff2',
   './assets/fonts/PeydaWeb-SemiBold.woff2',
   './assets/fonts/PeydaWeb-Bold.woff2',
-  // آرم‌ها و تصاویر جلد فصلی
+  // آرم‌های اصلی آکادمی
   './assets/academy-logo-dark-transparent.png',
-  './assets/academy-logo-transparent.png',
+  './assets/academy-logo-transparent.png'
+];
+
+// فایل‌های حجیم غیرحیاتی (آیکون‌های ۵۱۲ و پس‌زمینه‌های فصلی): پس از فعال‌سازی در پس‌زمینه کش می‌شوند تا نصب اولیه مسدود نشود
+const OPTIONAL_ASSETS = [
+  './assets/icons/icon-512.png?v=2',
+  './assets/icons/icon-maskable-512.png?v=2',
   './assets/cover-autumn-bg.jpg',
   './assets/cover-winter-bg.jpg'
 ];
-
-// فایل‌های کمکی و اختیاری (فایل standalone تنها در صورت درخواست صریح کاربر از شبکه کش می‌شود)
-const OPTIONAL_ASSETS = [];
 
 async function cleanRedirectedResponse(response) {
   if (!response || !response.redirected) return response;
@@ -62,23 +63,12 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
       await Promise.all(CORE_ASSETS.map((asset) => fetchAndCacheClean(cache, asset)));
-
-      if (OPTIONAL_ASSETS.length > 0) {
-        await Promise.allSettled(
-          OPTIONAL_ASSETS.map((asset) =>
-            fetchAndCacheClean(cache, asset).catch((err) => {
-              console.warn('[SW] Optional asset pre-cache skipped:', asset, err);
-            })
-          )
-        );
-      }
-
       await self.skipWaiting();
     })
   );
 });
 
-// مرحله فعال‌سازی و پاک‌سازی کش‌های قدیمی (Activation & Cache Cleanup)
+// مرحله فعال‌سازی و پاک‌سازی کش‌های قدیمی (Activation & Cache Cleanup + Background Optional Pre-cache)
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => {
@@ -89,7 +79,22 @@ self.addEventListener('activate', (event) => {
           }
         })
       );
-    }).then(() => self.clients.claim())
+    }).then(() => self.clients.claim()).then(async () => {
+      if (OPTIONAL_ASSETS.length === 0) return;
+      const cache = await caches.open(CACHE_NAME);
+      await Promise.allSettled(
+        OPTIONAL_ASSETS.map(async (asset) => {
+          try {
+            const existing = await cache.match(asset);
+            if (!existing) {
+              await fetchAndCacheClean(cache, asset);
+            }
+          } catch (err) {
+            console.warn('[SW] Optional asset pre-cache skipped:', asset, err);
+          }
+        })
+      );
+    })
   );
 });
 

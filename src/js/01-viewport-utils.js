@@ -8,6 +8,7 @@
   let lastMobileViewportWidth = 0;
   let maxMobileViewportHeight = 0;
   let mobileKeyboardOpen = false;
+  let isMobileHeaderMenuOpen = false;
   let ensureFieldVisibleTimer = null;
   let keyboardFocusOutTimer = null;
 
@@ -30,9 +31,10 @@
 
   function setMobileHeaderMenuOpen(open) {
     if (typeof document === 'undefined') return;
+    const next = Boolean(open);
+    isMobileHeaderMenuOpen = next;
     const panel = document.getElementById('mobile-header-menu-panel');
     const btn = document.getElementById('btn-mobile-header-menu');
-    const next = Boolean(open);
     if (panel) panel.classList.toggle('hidden', !next);
     if (btn) btn.setAttribute('aria-expanded', next ? 'true' : 'false');
   }
@@ -235,7 +237,18 @@
 
   updateAppViewportHeight();
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-    window.addEventListener('resize', updateAppViewportHeight, { passive: true });
+    const scheduleViewportUpdate = () => {
+      if (typeof requestAnimationFrame === 'function') {
+        if (viewportScrollRafId !== null) return;
+        viewportScrollRafId = requestAnimationFrame(() => {
+          viewportScrollRafId = null;
+          updateAppViewportHeight();
+        });
+      } else {
+        updateAppViewportHeight();
+      }
+    };
+    window.addEventListener('resize', scheduleViewportUpdate, { passive: true });
     window.addEventListener('orientationchange', () => {
       maxMobileViewportHeight = 0;
       updateAppViewportHeight();
@@ -243,19 +256,8 @@
       setTimeout(updateAppViewportHeight, 300);
     }, { passive: true });
     if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
-      const scheduleViewportScrollUpdate = () => {
-        if (typeof requestAnimationFrame === 'function') {
-          if (viewportScrollRafId !== null) return;
-          viewportScrollRafId = requestAnimationFrame(() => {
-            viewportScrollRafId = null;
-            updateAppViewportHeight();
-          });
-        } else {
-          updateAppViewportHeight();
-        }
-      };
-      window.visualViewport.addEventListener('resize', updateAppViewportHeight, { passive: true });
-      window.visualViewport.addEventListener('scroll', scheduleViewportScrollUpdate, { passive: true });
+      window.visualViewport.addEventListener('resize', scheduleViewportUpdate, { passive: true });
+      window.visualViewport.addEventListener('scroll', scheduleViewportUpdate, { passive: true });
     }
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
       document.addEventListener('focusin', handleEditableFocusIn, true);
@@ -371,7 +373,7 @@
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '2.1.1';
+  const APP_VERSION = '2.1.3';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {

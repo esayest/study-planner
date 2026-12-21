@@ -15,7 +15,7 @@
     const tableClasses = [streamCfg.tableClass, farhangianClass].filter(Boolean).join(' ');
 
     return `
-      <div class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
+      <div class="report-stream-table-card${isFarhangian ? ' report-farhangian-table-card' : ''} border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs">
         <div class="px-2.5 py-1.5 sm:px-3 sm:py-2 bg-indigo-950 text-white flex items-center justify-between text-xs font-bold border-b border-indigo-900">
           <div class="flex items-center gap-2">
             <span class="${badgeColor} w-2 h-2 rounded-full shadow-2xs"></span>
@@ -517,7 +517,6 @@
   });
 
   function handleVideoClassInput(e) {
-    resetReportBudgets();
     const target = e.target;
     const videoClassId = target.getAttribute('data-video-class-id');
     const field = target.getAttribute('data-field');
@@ -531,7 +530,13 @@
     if (rawVal !== row[field]) {
       setEditableFieldValue(target, row[field]);
     }
-    requestPagePatch('report');
+    const patchedDirectly = typeof patchVideoClassPreviewCellDirect === 'function'
+      ? patchVideoClassPreviewCellDirect(videoClassId, field, row[field])
+      : false;
+    if (!patchedDirectly) {
+      resetReportBudgets();
+      requestPagePatch('report');
+    }
     debouncedSaveToLocalStorage(appState);
   }
 
@@ -545,14 +550,19 @@
   }
 
   function handleGeneralBookInput(e) {
-    resetReportBudgets();
     const target = e.target;
     const bookId = target.getAttribute('data-book-id');
     const field = target.getAttribute('data-field');
     const book = appState.report.books.find(b => b.id === bookId);
     if (book) {
       book[field] = getEditableFieldValue(target);
-      requestPagePatch('report');
+      const patchedDirectly = typeof patchGeneralBookPreviewCellDirect === 'function'
+        ? patchGeneralBookPreviewCellDirect(bookId, field, book[field])
+        : false;
+      if (!patchedDirectly) {
+        resetReportBudgets();
+        requestPagePatch('report');
+      }
       debouncedSaveToLocalStorage(appState);
     }
   }

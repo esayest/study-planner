@@ -500,13 +500,26 @@
     return ('planner-editor-card ' + baseDefault + ' rounded-xl p-2 flex flex-col gap-1.5 transition shadow-sm hover:border-indigo-300').trim();
   }
 
-  function syncPlannerCardEmptyUnitWarning(dayKey, r) {
+  function buildPartCardHeaderKey(specialType, isSelected, hasAnySelected, warningSig) {
+    if (isRestMode) return specialType === 'rest' ? 'R1' : 'R0';
+    if (isYaldaMode) return specialType === 'yalda' ? 'Y1' : 'Y0';
+    if (isCopyMode) {
+      if (isSelected) return 'C1';
+      return hasAnySelected ? 'C0P1' : 'C0P0';
+    }
+    if (specialType === 'yalda') return 'NY';
+    if (specialType === 'rest') return 'NR';
+    if (warningSig) return 'NW:' + warningSig;
+    return 'N0';
+  }
+
+  function syncPlannerCardEmptyUnitWarning(dayKey, r, cardEl = null) {
     if (typeof document === 'undefined') return;
-    const card = document.querySelector(`.planner-editor-card[data-day="${dayKey}"][data-row="${r}"]`);
+    const card = cardEl || document.querySelector(`.planner-editor-card[data-day="${dayKey}"][data-row="${r}"]`);
     if (!card) return;
     const cellItem = appState?.planner?.blocks?.[r]?.[dayKey];
     const specialType = getPlannerCellSpecialType(cellItem);
-    const warning = specialType ? null : getPlannerCellEmptyUnitWarningByCoord(dayKey, r);
+    const warning = specialType ? null : getPlannerCellEmptyUnitWarning(cellItem);
     const hasWarning = Boolean(warning);
     const nextSig = warning ? warning.signature : '';
     const prevSig = card.getAttribute('data-empty-unit-sig') || '';
@@ -526,7 +539,58 @@
         const rowCount = (appState && appState.planner && appState.planner.rowCount) || 6;
         const hasNight = Boolean(appState && appState.planner && appState.planner.hasNightRoutine);
         const isNight = Boolean(hasNight && r === rowCount - 1);
-        slot.innerHTML = renderPartCardHeaderHtml(dayKey, r, isNight, false, false, selectedParts.size, warning, specialType);
+        const nextHtml = renderPartCardHeaderHtml(dayKey, r, isNight, false, false, selectedParts.size, warning, specialType);
+        slot.innerHTML = nextHtml;
+        slot._lastRenderedHtml = nextHtml;
+        slot._lastHeaderKey = buildPartCardHeaderKey(specialType, false, selectedParts.size > 0, nextSig);
+      }
+    }
+  }
+
+  function syncPlannerCardVisualAndHeader(card, { updateHeader = false, rowCount = 6, hasNight = false, selectedCount = 0, hasAnySelected = false } = {}) {
+    const dayKey = card.getAttribute('data-day');
+    const partIdx = parseInt(card.getAttribute('data-row'), 10);
+    const isSelected = isCopyMode && selectedParts.has(makePartKey(dayKey, partIdx));
+    const defaultClasses = (card.getAttribute('data-default-classes') || '').trim();
+    const cellItem = appState?.planner?.blocks?.[partIdx]?.[dayKey];
+    const specialType = getPlannerCellSpecialType(cellItem);
+    const warning = specialType ? null : getPlannerCellEmptyUnitWarning(cellItem);
+    const hasWarning = Boolean(warning);
+    const warnStr = hasWarning ? 'true' : 'false';
+    const sigStr = warning ? warning.signature : '';
+    const yaldaStr = specialType === 'yalda' ? 'true' : 'false';
+    const restStr = specialType === 'rest' ? 'true' : 'false';
+    const nextClassName = getPlannerCardClasses(defaultClasses, isSelected, hasWarning, specialType);
+
+    if (card.getAttribute('data-empty-unit-warning') !== warnStr) {
+      card.setAttribute('data-empty-unit-warning', warnStr);
+    }
+    if (card.getAttribute('data-empty-unit-sig') !== sigStr) {
+      card.setAttribute('data-empty-unit-sig', sigStr);
+    }
+    if (card.getAttribute('data-yalda') !== yaldaStr) {
+      card.setAttribute('data-yalda', yaldaStr);
+    }
+    if (card.getAttribute('data-rest') !== restStr) {
+      card.setAttribute('data-rest', restStr);
+    }
+    if (card.className !== nextClassName) {
+      card.className = nextClassName;
+    }
+
+    if (updateHeader) {
+      const slot = card.querySelector('.planner-card-header-slot');
+      if (slot) {
+        const headerKey = buildPartCardHeaderKey(specialType, isSelected, hasAnySelected, sigStr);
+        if (slot._lastHeaderKey !== headerKey) {
+          const isNight = Boolean(hasNight && partIdx === rowCount - 1);
+          const nextHtml = renderPartCardHeaderHtml(dayKey, partIdx, isNight, isSelected, isCopyMode, selectedCount, warning, specialType);
+          if (slot._lastRenderedHtml !== nextHtml) {
+            slot.innerHTML = nextHtml;
+            slot._lastRenderedHtml = nextHtml;
+          }
+          slot._lastHeaderKey = headerKey;
+        }
       }
     }
   }
@@ -534,36 +598,7 @@
   function updatePlannerSelectionVisuals({ skipClipboardBar = false, cards = null } = {}) {
     const cardList = cards || document.querySelectorAll('.planner-editor-card');
     for (let i = 0; i < cardList.length; i++) {
-      const card = cardList[i];
-      const dayKey = card.getAttribute('data-day');
-      const partIdx = parseInt(card.getAttribute('data-row'), 10);
-      const isSelected = isCopyMode && selectedParts.has(makePartKey(dayKey, partIdx));
-      const defaultClasses = (card.getAttribute('data-default-classes') || '').trim();
-      const cellItem = appState?.planner?.blocks?.[partIdx]?.[dayKey];
-      const specialType = getPlannerCellSpecialType(cellItem);
-      const warning = specialType ? null : getPlannerCellEmptyUnitWarningByCoord(dayKey, partIdx);
-      const hasWarning = Boolean(warning);
-      const warnStr = hasWarning ? 'true' : 'false';
-      const sigStr = warning ? warning.signature : '';
-      const yaldaStr = specialType === 'yalda' ? 'true' : 'false';
-      const restStr = specialType === 'rest' ? 'true' : 'false';
-      const nextClassName = getPlannerCardClasses(defaultClasses, isSelected, hasWarning, specialType);
-
-      if (card.getAttribute('data-empty-unit-warning') !== warnStr) {
-        card.setAttribute('data-empty-unit-warning', warnStr);
-      }
-      if (card.getAttribute('data-empty-unit-sig') !== sigStr) {
-        card.setAttribute('data-empty-unit-sig', sigStr);
-      }
-      if (card.getAttribute('data-yalda') !== yaldaStr) {
-        card.setAttribute('data-yalda', yaldaStr);
-      }
-      if (card.getAttribute('data-rest') !== restStr) {
-        card.setAttribute('data-rest', restStr);
-      }
-      if (card.className !== nextClassName) {
-        card.className = nextClassName;
-      }
+      syncPlannerCardVisualAndHeader(cardList[i], { updateHeader: false });
     }
 
     if (!skipClipboardBar) {
@@ -632,9 +667,17 @@
 
   function updatePlannerInteractionModeVisuals() {
     updateCardInputLockStates();
-    const cards = document.querySelectorAll('.planner-editor-card');
-    updateAllCardHeaders(cards);
-    updatePlannerSelectionVisuals({ skipClipboardBar: true, cards });
+    if (appState && appState.planner) {
+      const cards = document.querySelectorAll('.planner-editor-card');
+      const rowCount = appState.planner.rowCount;
+      const hasNight = Boolean(appState.planner.hasNightRoutine);
+      const selectedCount = selectedParts.size;
+      const hasAnySelected = selectedCount > 0;
+      const passOpts = { updateHeader: true, rowCount, hasNight, selectedCount, hasAnySelected };
+      for (let i = 0; i < cards.length; i++) {
+        syncPlannerCardVisualAndHeader(cards[i], passOpts);
+      }
+    }
     updateAllDayActionSlots();
     updateAllColumnActionSlots();
     updateClipboardBar();
@@ -960,6 +1003,7 @@
     const rowCount = appState.planner.rowCount;
     const hasNight = Boolean(appState.planner && appState.planner.hasNightRoutine);
     const selectedCount = selectedParts.size;
+    const hasAnySelected = selectedCount > 0;
     const cardList = cards || document.querySelectorAll('.planner-editor-card');
 
     for (let i = 0; i < cardList.length; i++) {
@@ -968,12 +1012,20 @@
       const r = parseInt(card.getAttribute('data-row'), 10);
       const isNight = Boolean(hasNight && r === rowCount - 1);
       const isSelected = isCopyMode && selectedParts.has(makePartKey(dayKey, r));
+      const cellItem = appState.planner.blocks?.[r]?.[dayKey];
+      const specialType = getPlannerCellSpecialType(cellItem);
+      const warning = specialType ? null : getPlannerCellEmptyUnitWarning(cellItem);
+      const sigStr = warning ? warning.signature : '';
       const slot = card.querySelector('.planner-card-header-slot');
       if (slot) {
-        const nextHtml = renderPartCardHeaderHtml(dayKey, r, isNight, isSelected, isCopyMode, selectedCount);
-        if (slot._lastRenderedHtml !== nextHtml) {
-          slot.innerHTML = nextHtml;
-          slot._lastRenderedHtml = nextHtml;
+        const headerKey = buildPartCardHeaderKey(specialType, isSelected, hasAnySelected, sigStr);
+        if (slot._lastHeaderKey !== headerKey) {
+          const nextHtml = renderPartCardHeaderHtml(dayKey, r, isNight, isSelected, isCopyMode, selectedCount, warning, specialType);
+          if (slot._lastRenderedHtml !== nextHtml) {
+            slot.innerHTML = nextHtml;
+            slot._lastRenderedHtml = nextHtml;
+          }
+          slot._lastHeaderKey = headerKey;
         }
       }
     }
@@ -982,6 +1034,7 @@
   function updateAllDayActionSlots() {
     if (!appState || !appState.planner) return;
     const rowCount = appState.planner.rowCount;
+    const hiddenDays = Array.isArray(appState.planner.hiddenDays) ? appState.planner.hiddenDays : [];
     const slots = document.querySelectorAll('.planner-day-actions-slot');
     for (let i = 0; i < slots.length; i++) {
       const slot = slots[i];
@@ -994,11 +1047,15 @@
         }
       }
       const allSelected = isCopyMode && count === rowCount;
+      const isHidden = hiddenDays.includes(dayKey);
+      const stateKey = (allSelected ? '1' : '0') + '|' + (isHidden ? '1' : '0');
+      if (slot._lastDaySlotKey === stateKey) continue;
       const nextHtml = renderDayActionsSlotHtml(dayKey, dayLabel, allSelected);
       if (slot._lastRenderedHtml !== nextHtml) {
         slot.innerHTML = nextHtml;
         slot._lastRenderedHtml = nextHtml;
       }
+      slot._lastDaySlotKey = stateKey;
     }
   }
 
@@ -1017,11 +1074,14 @@
         }
       }
       const allSelected = isCopyMode && count === orderedDays.length;
+      const stateKey = allSelected ? '1' : '0';
+      if (slot._lastColSlotKey === stateKey) continue;
       const nextHtml = renderColActionsSlotHtml(r, title, allSelected);
       if (slot._lastRenderedHtml !== nextHtml) {
         slot.innerHTML = nextHtml;
         slot._lastRenderedHtml = nextHtml;
       }
+      slot._lastColSlotKey = stateKey;
     }
   }
 
@@ -1635,7 +1695,10 @@
         }
       }
       const allSelected = isCopyMode && count === rowCount;
-      slot.innerHTML = renderDayActionsSlotHtml(dayKey, formattedDayLabel, allSelected);
+      const nextHtml = renderDayActionsSlotHtml(dayKey, formattedDayLabel, allSelected);
+      slot.innerHTML = nextHtml;
+      slot._lastRenderedHtml = nextHtml;
+      slot._lastDaySlotKey = (allSelected ? '1' : '0') + '|' + (isNowHidden ? '1' : '0');
     }
 
     // ریست بودجه و به‌روزرسانی آنی پیش‌نمایش PDF

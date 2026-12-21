@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { buildIndexHtmlString, DIST_INDEX_PATH, listOrderedFiles } from './build.mjs';
+import { buildIndexHtmlString, compactHtmlTemplate, compactJs, DIST_INDEX_PATH, listOrderedFiles } from './build.mjs';
 import { buildUpdatePlan } from './bump-version.mjs';
 import { createStaticServer, resolveSafeFilePath } from './serve.mjs';
 
@@ -2780,6 +2780,74 @@ const runtimeTests = [
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }
+  }],
+  ['performance optimizations: compactJs edge cases, direct preview patchers, empty-unit cache, and non-blocking SW optional assets', (html) => {
+    // 1. compactJs preserves tricky JS grammar (regex vs division, property keywords, template expressions, operators)
+    const trickySamples = [
+      'function f(a, b) { if (a) /foo\\/bar/.test(b); return (a + b) / 2; }',
+      'const x = obj.return / 2; const y = 1 .toString(); const z = a + +b - -c;',
+      'const s = `hello ${a ? `nested ${b / 2}` : /re\\/x/.source} // not a comment`;',
+      'function g() { const r = /[/*]+/g; /* block\ncomment */ return\n42; }',
+    ];
+    for (const sample of trickySamples) {
+      const compacted = compactJs(sample);
+      new vm.Script(compacted);
+      assert.ok(!compacted.includes('block\ncomment'), 'Block comments must be stripped');
+    }
+    assert.equal(vm.runInNewContext(`(${compactJs('function g() { /* multi\nline */ return\n42; }')})()`), undefined, 'Newline after return (ASI) must be preserved');
+    assert.ok(compactJs('const s = `a // b /* c */`;').includes('a // b /* c */'), 'Template literal text must remain verbatim');
+    assert.ok(compactJs('const y = 1 .toString();').includes('1 .toString()'), 'Space before numeric property dot must be preserved');
+    assert.ok(compactJs('const z = a + +b - -c;').includes('+ +') && compactJs('const z = a + +b - -c;').includes('- -'), 'Unary +/- separation must be preserved');
+    const htmlTpl = '<!-- strip -->\n  <div>ok</div>\n  <pre>\n    keep\n  </pre>';
+    const compactedTpl = compactHtmlTemplate(htmlTpl);
+    assert.ok(!compactedTpl.includes('strip'));
+    assert.ok(compactedTpl.includes('\n    keep\n'));
+
+    // 2. Direct preview data attributes exist for Video Classes, General Books, and Student Notes grid
+    const ctx = createAppTestContext({ html, innerWidth: 1280, innerHeight: 800 });
+    const { app } = ctx;
+    const state = app.getInitialState();
+    state.student.fieldOfStudy = 'علوم تجربی';
+    state.student.extraNotes = 'نکته اول\nنکته دوم';
+    state.report.showVideoClasses = true;
+    state.report.videoClasses = [{ id: 'vc_1', subject: 'زیست', source: 'آکادمی', progress: 'جلسه ۳' }];
+    app.setState(state);
+    const previewHtml = ctx.getPreviewHtml();
+    assert.ok(previewHtml.includes('data-student-notes-grid="0"'), 'Page 3 must expose data-student-notes-grid="0" for direct patching');
+    assert.ok(previewHtml.includes('data-video-class-id="vc_1"'), 'Video class preview row must carry data-video-class-id');
+    assert.ok(previewHtml.includes('data-field="progress"'), 'Video class preview cells must carry data-field');
+
+    // General report preview rows carry data-book-id & data-field
+    const genState = app.getInitialState();
+    genState.student.fieldOfStudy = 'عمومی';
+    genState.report.books = [{ id: 'b_1', name: 'کتاب تست', topicsCovered: 'فصل ۱', notes: 'خوب' }];
+    app.setState(genState);
+    const genPreviewHtml = ctx.getPreviewHtml();
+    assert.ok(genPreviewHtml.includes('data-book-id="b_1"'), 'General report preview row must carry data-book-id');
+    assert.ok(genPreviewHtml.includes('data-field="topicsCovered"'), 'General report preview cells must carry data-field');
+
+    // 3. Planner editor emits data-part-cols for direct CSS fullscreen sizing (replacing :has)
+    app.switchTab('planner');
+    assert.ok(ctx.getEditorHtml().includes(`data-part-cols="${genState.planner.rowCount}"`), 'Planner scroll wrapper must set data-part-cols');
+    const mobileCss = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', '03-editor-mobile.css'), 'utf8');
+    assert.ok(!mobileCss.includes(':has('), '03-editor-mobile.css should use direct attributes/classes instead of :has()');
+
+    // 4. Empty-unit warning cache returns consistent results across repeated lookups
+    const w1 = app.getPlannerCellEmptyUnitWarning({ topic: 'فارسی دهم درس ۴', tests: '' });
+    const w2 = app.getPlannerCellEmptyUnitWarning({ topic: 'فارسی دهم درس ۴', tests: '' });
+    const wNone = app.getPlannerCellEmptyUnitWarning({ topic: 'فارسی دهم درس ۳', tests: '' });
+    assert.ok(w1 && w1.hasWarning && w1.signature === 'farsi:10:4');
+    assert.deepEqual(w2, w1);
+    assert.equal(wNone, null);
+
+    // 5. Service Worker keeps heavy non-critical assets in OPTIONAL_ASSETS rather than blocking CORE_ASSETS
+    const swText = fs.readFileSync(path.join(ROOT_DIR, 'sw.js'), 'utf8');
+    const coreMatch = swText.match(/const CORE_ASSETS = \[([\s\S]*?)\];/);
+    const optMatch = swText.match(/const OPTIONAL_ASSETS = \[([\s\S]*?)\];/);
+    assert.ok(coreMatch && optMatch, 'sw.js must define CORE_ASSETS and OPTIONAL_ASSETS');
+    assert.ok(!coreMatch[1].includes('cover-autumn-bg.jpg') && !coreMatch[1].includes('icon-512.png'), 'Heavy seasonal covers & 512px icons must not block SW install in CORE_ASSETS');
+    assert.ok(optMatch[1].includes('cover-autumn-bg.jpg') && optMatch[1].includes('icon-512.png'), 'Heavy optional assets must still be pre-cached via OPTIONAL_ASSETS');
+    app.cancelPendingSave();
   }],
 ];
 

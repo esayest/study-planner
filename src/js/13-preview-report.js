@@ -296,10 +296,10 @@
               const hasProgress = Boolean(stripHighlightMarkup(progress).trim());
               const rowBg = index % 2 === 0 ? 'bg-white' : cfg.reportRowAlt;
               return `
-                <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} text-[11px] leading-snug">
-                  <td class="py-1.5 px-1.5 font-bold ${cfg.reportBookName} break-words text-right">${hasSubject ? renderPreviewHighlightedHtml(subject) : '-'}</td>
-                  <td class="py-1.5 px-1.5 text-slate-700 font-medium break-words text-right">${hasSource ? renderPreviewHighlightedHtml(source) : '-'}</td>
-                  <td class="py-1.5 px-1.5 text-slate-700 font-medium break-words text-right">${hasProgress ? renderPreviewHighlightedHtml(progress) : '-'}</td>
+                <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} text-[11px] leading-snug" data-video-class-id="${sanitizeHtml(row && row.id ? row.id : '')}">
+                  <td class="py-1.5 px-1.5 font-bold ${cfg.reportBookName} break-words text-right" data-field="subject">${hasSubject ? renderPreviewHighlightedHtml(subject) : '-'}</td>
+                  <td class="py-1.5 px-1.5 text-slate-700 font-medium break-words text-right" data-field="source">${hasSource ? renderPreviewHighlightedHtml(source) : '-'}</td>
+                  <td class="py-1.5 px-1.5 text-slate-700 font-medium break-words text-right" data-field="progress">${hasProgress ? renderPreviewHighlightedHtml(progress) : '-'}</td>
                 </tr>
               `;
             }).join('')}
@@ -586,17 +586,17 @@
                       ? cfg.noteCardNum
                       : 'bg-white border-slate-300 text-slate-800';
                     return `
-                      <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} text-xs transition-colors hover:bg-slate-50">
+                      <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} text-xs" data-book-id="${sanitizeHtml(b && b.id ? b.id : '')}">
                         <td class="text-center font-bold py-2 ${cfg.reportRowLabelBg}">
                           <span class="counselor-note-num w-5 h-5 rounded-md inline-flex items-center justify-center border ${numPillClass} text-[10.5px] font-bold shadow-2xs">
                             ${toPersianDigits(rowNumber)}
                           </span>
                         </td>
-                        <td class="py-2 px-3 font-bold ${cfg.reportBookName} break-words">
+                        <td class="py-2 px-3 font-bold ${cfg.reportBookName} break-words" data-field="name">
                           ${b.name && stripHighlightMarkup(b.name).trim() ? renderPreviewHighlightedHtml(b.name, { convertNewlines: false }) : '-'}
                         </td>
-                        <td class="py-2 px-3 text-slate-700 font-medium break-words">${b.topicsCovered && stripHighlightMarkup(b.topicsCovered).trim() ? renderPreviewHighlightedHtml(b.topicsCovered, { convertNewlines: false }) : '-'}</td>
-                        <td class="py-2 px-3 text-[11px] text-slate-600 leading-snug break-words">${b.notes && stripHighlightMarkup(b.notes).trim() ? renderPreviewHighlightedHtml(b.notes, { convertNewlines: false }) : '-'}</td>
+                        <td class="py-2 px-3 text-slate-700 font-medium break-words" data-field="topicsCovered">${b.topicsCovered && stripHighlightMarkup(b.topicsCovered).trim() ? renderPreviewHighlightedHtml(b.topicsCovered, { convertNewlines: false }) : '-'}</td>
+                        <td class="py-2 px-3 text-[11px] text-slate-600 leading-snug break-words" data-field="notes">${b.notes && stripHighlightMarkup(b.notes).trim() ? renderPreviewHighlightedHtml(b.notes, { convertNewlines: false }) : '-'}</td>
                       </tr>
                     `;
                   }).join('')}
