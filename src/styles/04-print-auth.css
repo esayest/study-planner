@@ -28,7 +28,6 @@ html:has(body.is-printing) {
 
 body.is-printing #app-header,
 body.is-printing #mobile-view-toggle-bar,
-body.is-printing #mobile-yalda-message-popover,
 body.is-printing #mobile-rest-message-popover,
 body.is-printing #editor-panel-wrapper,
 body.is-printing #preview-toolbar,
@@ -85,7 +84,6 @@ body.is-printing .a4-page {
   .no-print,
   #app-header,
   #mobile-view-toggle-bar,
-  #mobile-yalda-message-popover,
   #mobile-rest-message-popover,
   #editor-panel-wrapper,
   #preview-toolbar,

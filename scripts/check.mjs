@@ -173,7 +173,6 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
         setHighlightSelection: (el, start, end) => { highlightToolbarContext = { el, start, end }; },
         setActiveTab: tab => { activeTab = tab; },
         setUserProfile: profile => { currentUserProfile = profile; updateHeaderAccountUI(); },
-        updateMobileYaldaControls,
         updateMobileRestControls,
         renderPlannerEditorHtml,
         setPlannerStartDay,
@@ -2116,131 +2115,50 @@ const runtimeTests = [
 
     app.cancelPendingSave();
   }],
-  ['Yalda part works for all counselors, auto-merges contiguous spans, preserves hidden study text, and renders pure Persian congratulations', (html) => {
-    const { app, undo, ensureElement, getPreviewHtml, getEditorHtml } = createUndoTestContext(html);
+  ['Legacy Yalda cells migrate cleanly to Rest parts on load while stripping Yalda fields and preserving study text', (html) => {
+    const { app, ensureElement, getPreviewHtml, getEditorHtml } = createUndoTestContext(html);
     const bar = ensureElement('mobile-view-toggle-bar');
     bar.firstElementChild = createFakeElement();
-    const state = app.getInitialState();
-    state.planner.rowCount = 7;
-    state.planner.hasNightRoutine = true;
-    while (state.planner.blocks.length < 7) {
-      state.planner.blocks.push(JSON.parse(JSON.stringify(state.planner.blocks[0])));
-    }
-    state.planner.blocks[3].sun = { topic: 'فارسی دهم درس ۴', tests: '۲۰ تست' };
-    state.planner.blocks[4].sun = { topic: 'ریاضی فصل ۲', tests: '۱۵ تست' };
-    app.setState(state);
 
-    // Regular counselor sees bottom floating bar trigger on Page 2 Planner (and not on Cover)
-    undo.setUserProfile({ id: 'u_counselor', username: 'c1', display_name: 'مشاور', role: 'counselor' });
-    app.switchTab('cover');
-    assert.equal(bar.getAttribute('data-yalda-available'), 'false');
+    assert.equal(typeof app.enterYaldaMode, 'undefined', 'Yalda mode API should be removed');
+    assert.equal(app.SPECIAL_PLANNER_PARTS.yalda, undefined, 'Yalda should be removed from SPECIAL_PLANNER_PARTS');
+    assert.ok(app.SPECIAL_PLANNER_PARTS.rest, 'Rest should remain registered in SPECIAL_PLANNER_PARTS');
+
+    const legacy = app.getInitialState();
+    legacy.planner.rowCount = 6;
+    legacy.planner.yaldaTitle = 'شب یلدا مبارک';
+    legacy.planner.yaldaSubtitle = 'متن قدیمی یلدا';
+    legacy.planner.blocks[2].sun = { topic: 'فارسی دهم درس ۴', tests: '۲۰ تست', yalda: true };
+    legacy.planner.blocks[3].sun = { topic: '', tests: '', yalda: true };
+    legacy.planner.blocks[4].sun = { topic: 'ریاضی', tests: '۱۰ تست', rest: true };
+
+    const migrated = app.normalizeState(JSON.parse(JSON.stringify(legacy)));
+    assert.equal('yaldaTitle' in migrated.planner, false, 'yaldaTitle should be stripped');
+    assert.equal('yaldaSubtitle' in migrated.planner, false, 'yaldaSubtitle should be stripped');
+    assert.equal(migrated.planner.blocks[2].sun.yalda, undefined, 'yalda flag should be stripped');
+    assert.equal(migrated.planner.blocks[2].sun.rest, true, 'legacy yalda cell converts to rest');
+    assert.equal(migrated.planner.blocks[2].sun.topic, 'فارسی دهم درس ۴', 'preserved topic survives migration');
+    assert.equal(migrated.planner.blocks[2].sun.tests, '۲۰ تست', 'preserved tests survive migration');
+    assert.equal(migrated.planner.blocks[3].sun.rest, true);
+    assert.equal(migrated.planner.blocks[4].sun.rest, true);
+
+    app.setState(migrated);
     app.switchTab('planner');
-    assert.equal(bar.getAttribute('data-yalda-available'), 'true');
-    assert.ok(getEditorHtml().includes('btn-desktop-yalda-mode'), 'Counselor should see desktop Yalda chip');
-
-    // Enter Yalda mode as counselor and mark 4 consecutive parts (3..6, including Night Routine at 6) via Shift+click
-    assert.equal(app.enterYaldaMode(), true);
-    assert.equal(app.isYaldaMode(), true);
-    assert.equal(bar.getAttribute('data-yalda-mode'), 'true');
-    assert.match(undo.renderPlannerClipboardBarHtml(), /btn-yalda-mode-done/);
-    assert.equal(app.togglePlannerCellYalda('sun', 3, false), true);
-    assert.equal(app.togglePlannerCellYalda('sun', 6, true), true);
-    // Also mark a single non-adjacent part on Monday
-    assert.equal(app.togglePlannerCellYalda('mon', 1, false), true);
+    assert.ok(!getEditorHtml().includes('btn-desktop-yalda-mode'), 'Desktop Yalda chip should be removed');
+    assert.ok(getEditorHtml().includes('btn-desktop-rest-mode'), 'Desktop Rest chip should remain');
 
     const sunSegments = app.getPlannerDaySegments('sun');
-    assert.equal(sunSegments.length, 4, '3 normal cells + 1 merged 4-part Yalda segment');
-    assert.deepEqual({ ...sunSegments[3] }, { type: 'yalda', startRow: 3, endRow: 6, span: 4 });
+    assert.equal(sunSegments.length, 4, '2 normal + 3-part merged Rest + 1 normal');
+    assert.deepEqual({ ...sunSegments[2] }, { type: 'rest', startRow: 2, endRow: 4, span: 3 });
 
-    // Underlying topic/tests are preserved and empty-unit warning is suppressed on Yalda cell
-    assert.equal(app.getState().planner.blocks[3].sun.topic, 'فارسی دهم درس ۴');
-    assert.equal(app.getState().planner.blocks[3].sun.tests, '۲۰ تست');
-    assert.equal(app.getPlannerCellEmptyUnitWarning(app.getState().planner.blocks[3].sun), null);
-    assert.ok(getEditorHtml().includes('متن قبلی محفوظ است'));
-
-    // Preview HTML merges the 4 parts with colspan="4", renders pure congratulations (no mention of rest)
     const previewHtml = getPreviewHtml();
-    assert.match(previewHtml, /colspan="4"[^>]*data-yalda-span="4"/);
-    assert.match(previewHtml, /colspan="1"[^>]*data-yalda-span="1"/);
-    assert.ok(previewHtml.includes('شب یلدا مبارک'));
-    assert.ok(previewHtml.includes('با آرزوی شبی گرم، شاد و پر از لحظات قشنگ در کنار خانواده'));
-    assert.ok(!previewHtml.includes('استراحت'), 'Yalda banner must not mention rest');
-
-    // Customizing Yalda message & presets updates preview and normalizes cleanly
-    const poetic = app.YALDA_MESSAGE_PRESETS.find(p => p.id === 'poetic');
-    assert.equal(app.setPlannerYaldaMessage({ title: poetic.title, subtitle: poetic.subtitle }), true);
-    assert.ok(getPreviewHtml().includes(poetic.title));
-    assert.ok(getPreviewHtml().includes(poetic.subtitle));
-    const roundtripped = app.normalizeState(JSON.parse(JSON.stringify(app.getState())));
-    assert.equal(roundtripped.planner.blocks[3].sun.yalda, true);
-    assert.equal(roundtripped.planner.blocks[6].sun.yalda, true);
-    assert.equal(roundtripped.planner.yaldaTitle, poetic.title);
-    assert.equal(roundtripped.planner.yaldaSubtitle, poetic.subtitle);
-
-    // Shifting startDay keeps Yalda aligned with the row data
-    undo.setPlannerStartDay(app.getState(), 'sun');
-    assert.equal(app.getState().planner.blocks[3].mon.yalda, true);
-
-    app.exitYaldaMode();
-    assert.equal(app.isYaldaMode(), false);
-    assert.equal(bar.getAttribute('data-yalda-mode'), 'false');
-    app.cancelPendingSave();
-  }],
-  ['Yalda copy/paste, removal, and clear/undo work for counselors and admins and restore state', (html) => {
-    const { app, undo, button, ensureElement, getPreviewHtml } = createUndoTestContext(html);
-    const bar = ensureElement('mobile-view-toggle-bar');
-    bar.firstElementChild = createFakeElement();
-    const controls = ensureElement('mobile-copy-controls');
-    const counter = ensureElement('mobile-copy-selected-count');
-    controls.querySelector = selector => selector === '#mobile-copy-selected-count' ? counter : null;
-
-    const state = app.getInitialState();
-    state.planner.blocks[0].sat = { topic: 'زیست فصل ۱', tests: '۳۰ تست' };
-    state.planner.blocks[1].sat = { topic: 'شیمی فصل ۲', tests: '۲۵ تست' };
-    app.setState(state);
-
-    // Regular counselor marks two parts as Yalda and copies one to another day
-    undo.setUserProfile({ id: 'u_counselor', username: 'c1', display_name: 'مشاور', role: 'counselor' });
-    app.switchTab('planner');
-    assert.equal(app.enterYaldaMode(), true);
-    app.togglePlannerCellYalda('sat', 0, false);
-    app.togglePlannerCellYalda('sat', 1, false);
-    app.exitYaldaMode();
-
-    assert.match(getPreviewHtml(), /colspan="2"[^>]*data-yalda-span="2"/);
-    app.copySinglePart('sat', 0);
-    app.pasteClipboardAt('tue', 0);
-    assert.equal(app.getState().planner.blocks[0].tue.yalda, true, 'Counselor copy/paste preserves Yalda');
-    app.undoPlannerAction();
-    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[0].tue), false, 'Undo reverses pasted Yalda');
-
-    // Admin also retains full Yalda access
-    undo.setUserProfile({ id: 'u_admin', username: 'admin', display_name: 'مدیر', role: 'admin' });
-    app.copySinglePart('sat', 0);
-    app.pasteClipboardAt('wed', 0);
-    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[0].wed), true, 'Admin copy/paste preserves Yalda');
-
-    // Removing Yalda on sat:0 restores preserved topic/tests underneath, Mobile Undo restores Yalda
-    assert.equal(app.removeYaldaSinglePart('sat', 0), true);
-    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[0].sat), false);
-    assert.equal(app.getState().planner.blocks[0].sat.topic, 'زیست فصل ۱');
-    assert.equal(app.getState().planner.blocks[0].sat.tests, '۳۰ تست');
-    assert.equal(button.disabled, false);
-    button.dispatchEvent(new Event('click'));
-    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[0].sat), true, 'Mobile Undo restores removed Yalda');
-
-    // Clear Day clears Yalda cells too, and Undo restores them cleanly
-    app.clearDay('sat');
-    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[0].sat), false);
-    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[1].sat), false);
-    app.undoPlannerAction();
-    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[0].sat), true);
-    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[1].sat), true);
-    assert.equal(app.getState().planner.blocks[1].sat.topic, 'شیمی فصل ۲');
+    assert.match(previewHtml, /colspan="3"[^>]*data-rest-span="3"/);
+    assert.ok(!previewHtml.includes('شب یلدا مبارک'), 'Legacy Yalda banner copy must not render');
+    assert.ok(previewHtml.includes('استراحت'));
 
     app.cancelPendingSave();
   }],
-  ['Rest part coexists with Yalda, auto-merges contiguous spans separately from Yalda, preserves study text, and supports presets', (html) => {
+  ['Rest part works for all counselors, auto-merges contiguous spans, preserves hidden study text, and supports presets', (html) => {
     const { app, undo, ensureElement, getPreviewHtml, getEditorHtml } = createUndoTestContext(html);
     const bar = ensureElement('mobile-view-toggle-bar');
     bar.firstElementChild = createFakeElement();
@@ -2254,48 +2172,27 @@ const runtimeTests = [
     state.planner.blocks[3].sun = { topic: 'ریاضی فصل ۲', tests: '۱۵ تست' };
     app.setState(state);
 
-    // Available only on Planner tab, alongside Yalda
+    // Available only on Planner tab
     undo.setUserProfile({ id: 'u_counselor', username: 'c1', display_name: 'مشاور', role: 'counselor' });
     app.switchTab('cover');
     assert.equal(bar.getAttribute('data-rest-available'), 'false');
     app.switchTab('planner');
     assert.equal(bar.getAttribute('data-rest-available'), 'true');
-    assert.equal(bar.getAttribute('data-yalda-available'), 'true');
     assert.ok(getEditorHtml().includes('btn-desktop-rest-mode'), 'Counselor should see desktop Rest chip');
-    assert.ok(getEditorHtml().includes('btn-desktop-yalda-mode'), 'Counselor should see desktop Yalda chip');
 
-    // Entering Rest mode exits Yalda mode cleanly
-    assert.equal(app.enterYaldaMode(), true);
-    assert.equal(app.isYaldaMode(), true);
+    // Enter Rest mode and mark sun:2..5 via Shift+click (including adjacent cells) plus mon:1 as single Rest
     assert.equal(app.enterRestMode(), true);
     assert.equal(app.isRestMode(), true);
-    assert.equal(app.isYaldaMode(), false);
     assert.equal(bar.getAttribute('data-rest-mode'), 'true');
-    assert.equal(bar.getAttribute('data-yalda-mode'), 'false');
     assert.match(undo.renderPlannerClipboardBarHtml(), /btn-rest-mode-done/);
 
-    // Mark sun:2..4 as Rest via Shift+click, sun:5..6 as Yalda, and mon:1 as single Rest
     assert.equal(app.togglePlannerCellRest('sun', 2, false), true);
-    assert.equal(app.togglePlannerCellRest('sun', 4, true), true);
+    assert.equal(app.togglePlannerCellRest('sun', 5, true), true);
     assert.equal(app.togglePlannerCellRest('mon', 1, false), true);
-    assert.equal(app.enterYaldaMode(), true);
-    assert.equal(app.togglePlannerCellYalda('sun', 5, false), true);
-    assert.equal(app.togglePlannerCellYalda('sun', 6, false), true);
 
-    // Adjacent Rest and Yalda segments must remain separate
     const sunSegments = app.getPlannerDaySegments('sun');
-    assert.equal(sunSegments.length, 4, '2 normal cells + 3-part Rest + 2-part Yalda');
-    assert.deepEqual({ ...sunSegments[2] }, { type: 'rest', startRow: 2, endRow: 4, span: 3 });
-    assert.deepEqual({ ...sunSegments[3] }, { type: 'yalda', startRow: 5, endRow: 6, span: 2 });
-
-    // Switching a Yalda cell to Rest replaces Yalda cleanly while keeping preserved study text
-    assert.equal(app.enterRestMode(), true);
-    assert.equal(app.togglePlannerCellRest('sun', 5, false), true);
-    assert.equal(app.isPlannerCellRest(app.getState().planner.blocks[5].sun), true);
-    assert.equal(app.isPlannerCellYalda(app.getState().planner.blocks[5].sun), false);
-    const updatedSunSegments = app.getPlannerDaySegments('sun');
-    assert.deepEqual({ ...updatedSunSegments[2] }, { type: 'rest', startRow: 2, endRow: 5, span: 4 });
-    assert.deepEqual({ ...updatedSunSegments[3] }, { type: 'yalda', startRow: 6, endRow: 6, span: 1 });
+    assert.equal(sunSegments.length, 4, '2 normal cells + 4-part Rest + 1 normal');
+    assert.deepEqual({ ...sunSegments[2] }, { type: 'rest', startRow: 2, endRow: 5, span: 4 });
 
     // Underlying topic/tests are preserved and empty-unit warning is suppressed on Rest cell
     assert.equal(app.getState().planner.blocks[2].sun.topic, 'فارسی دهم درس ۴');
@@ -2319,7 +2216,6 @@ const runtimeTests = [
     const roundtripped = app.normalizeState(JSON.parse(JSON.stringify(app.getState())));
     assert.equal(roundtripped.planner.blocks[2].sun.rest, true);
     assert.equal(roundtripped.planner.blocks[5].sun.rest, true);
-    assert.equal(roundtripped.planner.blocks[6].sun.yalda, true);
     assert.equal(roundtripped.planner.restTitle, motivating.title);
     assert.equal(roundtripped.planner.restSubtitle, motivating.subtitle);
 

@@ -464,9 +464,6 @@
     hideHighlightToolbar();
     activeTab = tabName;
     updateEditorTabButtons(tabName);
-    if (tabName !== 'planner' && isYaldaMode && typeof exitYaldaMode === 'function') {
-      exitYaldaMode({ skipVisualUpdate: true });
-    }
     if (tabName !== 'planner' && isRestMode && typeof exitRestMode === 'function') {
       exitRestMode({ skipVisualUpdate: true });
     }
@@ -563,9 +560,6 @@
     resetPlannerBudgets();
     resetStudentBudgets();
     resetReportBudgets();
-    if (typeof exitYaldaMode === 'function') {
-      exitYaldaMode({ skipVisualUpdate: true });
-    }
     if (typeof exitRestMode === 'function') {
       exitRestMode({ skipVisualUpdate: true });
     }
@@ -636,15 +630,12 @@
 
     const mayHaveNativeTextInputs =
       activeTab !== 'report' &&
-      (activeTab !== 'planner' || isYaldaMessageEditorOpen || isRestMessageEditorOpen);
+      (activeTab !== 'planner' || isRestMessageEditorOpen);
     if (mayHaveNativeTextInputs) {
       panel.querySelectorAll('input[type="text"], input[type="tel"], textarea').forEach(attachTextInputUndoHistory);
     }
     mobileUndoFields.clear();
     updateMobileUndoButton();
-    if (typeof updateMobileYaldaControls === 'function') {
-      updateMobileYaldaControls();
-    }
     if (typeof updateMobileRestControls === 'function') {
       updateMobileRestControls();
     }

@@ -174,9 +174,6 @@
       mobileSampleBtn.classList.toggle('hidden', !isAdmin);
       mobileSampleBtn.classList.toggle('flex', isAdmin);
     }
-    if (typeof updateMobileYaldaControls === 'function') {
-      updateMobileYaldaControls();
-    }
     if (typeof updateMobileRestControls === 'function') {
       updateMobileRestControls();
     }

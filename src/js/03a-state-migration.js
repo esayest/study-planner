@@ -296,9 +296,8 @@
             topic: truncateWithWarning(topic ?? '', topicMax, topicLabel, truncations),
             tests: truncateWithWarning(tests ?? '', testsMax, testsLabel, truncations),
           };
-          if (val.yalda === true) {
-            cellObj.yalda = true;
-          } else if (val.rest === true) {
+          // تبدیل خودکار پارت‌های یلدای قدیمی ذخیره‌شده به پارت استراحت
+          if (val.rest === true || val.yalda === true) {
             cellObj.rest = true;
           }
           row[day] = cellObj;
@@ -335,22 +334,6 @@
       hiddenDays,
       blocks: cleanBlocks,
     };
-    if (typeof p.yaldaTitle === 'string') {
-      plannerObj.yaldaTitle = truncateWithWarning(
-        p.yaldaTitle,
-        FIELD_MAX_LENGTHS.planner.yaldaTitle,
-        FIELD_LENGTH_LABELS.yaldaTitle,
-        truncations
-      );
-    }
-    if (typeof p.yaldaSubtitle === 'string') {
-      plannerObj.yaldaSubtitle = truncateWithWarning(
-        p.yaldaSubtitle,
-        FIELD_MAX_LENGTHS.planner.yaldaSubtitle,
-        FIELD_LENGTH_LABELS.yaldaSubtitle,
-        truncations
-      );
-    }
     if (typeof p.restTitle === 'string') {
       plannerObj.restTitle = truncateWithWarning(
         p.restTitle,

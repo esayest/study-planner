@@ -106,13 +106,12 @@
       : (rowCount <= 7 ? 15 : (rowCount <= 9 ? 13.5 : (rowCount === 10 ? 12.5 : 12)));
 
     const segments = getPlannerDaySegments(dKey, planner, rowCount);
-    const yaldaMsg = segments.some(s => s.type === 'yalda') ? getPlannerYaldaMessage(planner) : null;
     const restMsg = segments.some(s => s.type === 'rest') ? getPlannerRestMessage(planner) : null;
 
     for (let sIdx = 0; sIdx < segments.length; sIdx++) {
       const seg = segments[sIdx];
-      if (seg.type === 'yalda' || seg.type === 'rest') {
-        const specialMsg = seg.type === 'yalda' ? yaldaMsg : restMsg;
+      if (seg.type === 'rest') {
+        const specialMsg = restMsg;
         const segWidth = colWidth * seg.span;
         const sideArtW = seg.span >= 3 ? (isDense ? 92 : 112) : (seg.span === 2 ? (isDense ? 66 : 78) : 14);
         const usableW = Math.max(48, segWidth - sideArtW - 18);
@@ -298,19 +297,6 @@
                     </td>
                     <!-- ستون‌های پارت‌های ۱ تا N با پشتیبانی از ادغام خودکار پارت‌های ویژه متوالی -->
                     ${getPlannerDaySegments(d.key, state.planner, rowCount).map((seg) => {
-                      if (seg.type === 'yalda') {
-                        return `
-                          <td colspan="${seg.span}" class="${tdPaddingClass} align-middle planner-yalda-td" data-row="${seg.startRow}" data-yalda-span="${seg.span}">
-                            ${renderPlannerYaldaPreviewBannerHtml({
-                              span: seg.span,
-                              rowCount,
-                              isDense,
-                              planner: state.planner,
-                              themeName,
-                            })}
-                          </td>
-                        `;
-                      }
                       if (seg.type === 'rest') {
                         return `
                           <td colspan="${seg.span}" class="${tdPaddingClass} align-middle planner-rest-td" data-row="${seg.startRow}" data-rest-span="${seg.span}">

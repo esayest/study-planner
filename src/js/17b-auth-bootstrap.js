@@ -17,9 +17,6 @@
     resetPlannerBudgets();
     resetStudentBudgets();
     resetReportBudgets();
-    if (typeof exitYaldaMode === 'function') {
-      exitYaldaMode({ skipVisualUpdate: true });
-    }
     if (typeof exitRestMode === 'function') {
       exitRestMode({ skipVisualUpdate: true });
     }

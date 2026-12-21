@@ -30,13 +30,42 @@
   }
 
   function getPlannerCellSpecialType(cell) {
-    if (isPlannerCellYalda(cell)) return 'yalda';
     if (isPlannerCellRest(cell)) return 'rest';
     return null;
   }
 
   function isPlannerCellSpecial(cell) {
     return getPlannerCellSpecialType(cell) !== null;
+  }
+
+  function getPlannerDaySegments(dayKey, planner, rowCountOverride) {
+    const rowCount = rowCountOverride || (planner && planner.rowCount) || 6;
+    const blocks = (planner && Array.isArray(planner.blocks)) ? planner.blocks : [];
+    const segments = [];
+    let r = 0;
+    while (r < rowCount) {
+      const item = blocks[r] && blocks[r][dayKey];
+      const specialType = getPlannerCellSpecialType(item);
+      if (specialType) {
+        const startRow = r;
+        while (r < rowCount && getPlannerCellSpecialType(blocks[r] && blocks[r][dayKey]) === specialType) {
+          r++;
+        }
+        segments.push({
+          type: specialType,
+          startRow,
+          endRow: r - 1,
+          span: r - startRow,
+        });
+      } else {
+        segments.push({
+          type: 'normal',
+          row: r,
+        });
+        r++;
+      }
+    }
+    return segments;
   }
 
   function getPlannerRestMessage(planner) {
@@ -194,8 +223,8 @@
     `;
   }
 
-  // رجیستری مشترک پارت‌های ویژه (پارت استراحت دائمی + پارت‌های مناسبتی قابل فعال/غیرفعال‌سازی)
-  const SPECIAL_PLANNER_PART_TYPES = Object.freeze(['rest', 'yalda']);
+  // رجیستری مشترک پارت‌های ویژه (پارت استراحت دائمی + آماده برای پارت‌های مناسبتی آینده)
+  const SPECIAL_PLANNER_PART_TYPES = Object.freeze(['rest']);
 
   const SPECIAL_PLANNER_PARTS = Object.freeze({
     rest: Object.freeze({
@@ -212,21 +241,6 @@
       countActive: countActiveRestParts,
       renderMiniIconSvg: renderRestMiniIconSvg,
       renderPreviewBannerHtml: renderPlannerRestPreviewBannerHtml,
-    }),
-    yalda: Object.freeze({
-      type: 'yalda',
-      enabledInToolbar: true,
-      seasonal: true,
-      label: 'پارت یلدا',
-      shortLabel: 'یلدا',
-      titleField: 'yaldaTitle',
-      subtitleField: 'yaldaSubtitle',
-      presets: YALDA_MESSAGE_PRESETS,
-      isCell: isPlannerCellYalda,
-      getMessage: getPlannerYaldaMessage,
-      countActive: countActiveYaldaParts,
-      renderMiniIconSvg: renderYaldaMiniIconSvg,
-      renderPreviewBannerHtml: renderPlannerYaldaPreviewBannerHtml,
     }),
   });
 

@@ -373,7 +373,7 @@
   // ==========================================
   // نگارش رسمی سامانه (Single Source of Truth)
   // ==========================================
-  const APP_VERSION = '2.3.4';
+  const APP_VERSION = '2.4.0';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {
@@ -691,8 +691,6 @@
     planner: Object.freeze({
       topic: 500,
       tests: 200,
-      yaldaTitle: 60,
-      yaldaSubtitle: 160,
       restTitle: 60,
       restSubtitle: 160,
     }),
@@ -726,8 +724,6 @@
     counselorPrivateNotes: 'یادداشت‌ها (برای مشاور)',
     topic: 'مبحث / کتاب',
     tests: 'توضیحات / تست',
-    yaldaTitle: 'عنوان پارت یلدا',
-    yaldaSubtitle: 'متن تبریک یلدا',
     restTitle: 'عنوان پارت استراحت',
     restSubtitle: 'متن پارت استراحت',
     bookName: 'نام کتاب / منبع',

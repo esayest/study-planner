@@ -951,7 +951,6 @@
   function getPlannerCellEmptyUnitWarning(item) {
     if (!item || typeof item !== 'object') return null;
     if (typeof isPlannerCellSpecial === 'function' && isPlannerCellSpecial(item)) return null;
-    if (typeof isPlannerCellYalda === 'function' && isPlannerCellYalda(item)) return null;
     if (typeof isPlannerCellRest === 'function' && isPlannerCellRest(item)) return null;
     const topicStr = item.topic ? String(item.topic) : '';
     const testsStr = item.tests ? String(item.tests) : '';

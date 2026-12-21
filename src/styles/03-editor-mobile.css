@@ -619,7 +619,6 @@ body {
   }
   #mobile-view-toggle-bar > div,
   #mobile-view-toggle-bar[data-copy-mode="true"] > div,
-  #mobile-view-toggle-bar[data-yalda-mode="true"] > div,
   #mobile-view-toggle-bar[data-rest-mode="true"] > div {
     box-sizing: border-box;
     max-width: 100%;
@@ -637,8 +636,6 @@ body {
     height: 2rem;
     padding-inline: 0.75rem;
   }
-  #mobile-view-toggle-bar[data-yalda-available="true"] #mobile-tab-editor,
-  #mobile-view-toggle-bar[data-yalda-available="true"] #mobile-tab-preview,
   #mobile-view-toggle-bar[data-rest-available="true"] #mobile-tab-editor,
   #mobile-view-toggle-bar[data-rest-available="true"] #mobile-tab-preview {
     padding-inline: 0.55rem;
@@ -710,19 +707,16 @@ body {
     line-height: 1.5;
     white-space: nowrap;
   }
-  /* دکمه و کنترل‌های حالت یلدا و استراحت در نوار شناور پایین موبایل */
-  #mobile-yalda-divider,
-  #btn-mobile-yalda,
-  #mobile-yalda-controls,
+  /* دکمه و کنترل‌های حالت استراحت در نوار شناور پایین موبایل */
+  #mobile-special-divider,
   #btn-mobile-rest,
   #mobile-rest-controls {
     display: none;
   }
-  #mobile-view-toggle-bar[data-yalda-available="true"]:not([data-copy-mode="true"]):not([data-yalda-mode="true"]):not([data-rest-mode="true"]) #mobile-yalda-divider,
-  #mobile-view-toggle-bar[data-rest-available="true"]:not([data-copy-mode="true"]):not([data-yalda-mode="true"]):not([data-rest-mode="true"]) #mobile-yalda-divider {
+  #mobile-view-toggle-bar[data-rest-available="true"]:not([data-copy-mode="true"]):not([data-rest-mode="true"]) #mobile-special-divider {
     display: block !important;
   }
-  #mobile-view-toggle-bar[data-rest-available="true"]:not([data-copy-mode="true"]):not([data-yalda-mode="true"]):not([data-rest-mode="true"]) #btn-mobile-rest {
+  #mobile-view-toggle-bar[data-rest-available="true"]:not([data-copy-mode="true"]):not([data-rest-mode="true"]) #btn-mobile-rest {
     display: inline-flex !important;
     align-items: center;
     justify-content: center;
@@ -811,97 +805,8 @@ body {
   body.keyboard-open #mobile-view-toggle-bar[data-rest-mode="true"] {
     display: none !important;
   }
-  #mobile-view-toggle-bar[data-yalda-available="true"]:not([data-copy-mode="true"]):not([data-yalda-mode="true"]):not([data-rest-mode="true"]) #btn-mobile-yalda {
-    display: inline-flex !important;
-    align-items: center;
-    justify-content: center;
-    width: 2rem;
-    height: 2rem;
-    padding: 0;
-    border-radius: 50%;
-    border: 1px solid rgba(251, 113, 133, 0.45);
-    background: linear-gradient(145deg, #be123c, #881337);
-    box-shadow: 0 3px 10px rgba(190, 18, 60, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-  }
-  #btn-mobile-yalda:active {
-    transform: scale(0.92);
-  }
-  #mobile-view-toggle-bar[data-yalda-mode="true"] > div {
-    border-color: rgba(251, 113, 133, 0.55);
-    background: rgba(34, 8, 18, 0.92);
-  }
-  #mobile-view-toggle-bar[data-yalda-mode="true"] > div > :not(#mobile-yalda-controls) {
-    display: none !important;
-  }
-  #mobile-view-toggle-bar[data-yalda-mode="true"] #mobile-yalda-controls {
-    display: flex !important;
-    align-items: center;
-    gap: 6px;
-    padding-inline-start: 6px;
-  }
-  #mobile-yalda-count {
-    color: #ffe4e6;
-    font-size: 11.5px;
-    font-weight: 700;
-    line-height: 1.4;
-    white-space: nowrap;
-  }
-  #btn-mobile-yalda-text,
-  #btn-mobile-yalda-done {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    height: 2rem;
-    padding-inline: 0.65rem;
-    border-radius: 9999px;
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-    white-space: nowrap;
-    touch-action: manipulation;
-    transition: background-color 160ms ease, transform 140ms ease, border-color 160ms ease;
-  }
-  #btn-mobile-yalda-text {
-    color: #fecdd3;
-    border: 1px solid rgba(251, 113, 133, 0.35);
-    background: rgba(190, 18, 60, 0.35);
-  }
-  #btn-mobile-yalda-text[aria-expanded="true"] {
-    color: #fff1f2;
-    border-color: rgba(253, 164, 175, 0.7);
-    background: rgba(225, 29, 72, 0.65);
-  }
-  #btn-mobile-yalda-done {
-    color: #ecfdf5;
-    border: 1px solid rgba(52, 211, 153, 0.45);
-    background: linear-gradient(145deg, #059669, #047857);
-  }
-  #btn-mobile-yalda-text:active,
-  #btn-mobile-yalda-done:active {
-    transform: scale(0.94);
-  }
-  #mobile-yalda-message-popover {
-    position: fixed !important;
-    left: max(0.75rem, env(safe-area-inset-left, 0.75rem)) !important;
-    right: max(0.75rem, env(safe-area-inset-right, 0.75rem)) !important;
-    bottom: calc(4.25rem + env(safe-area-inset-bottom, 0.875rem)) !important;
-    z-index: 45 !important;
-    max-width: 24rem;
-    margin: 0 auto;
-  }
-  body.keyboard-open #mobile-yalda-message-popover {
-    top: calc(var(--app-height, 100dvh) + var(--app-offset-top, 0px) - 0.75rem) !important;
-    bottom: auto !important;
-    transform: translateY(-100%) !important;
-  }
-  body.keyboard-open #mobile-view-toggle-bar[data-yalda-mode="true"] {
-    display: none !important;
-  }
   /* هنگام نمایش کیبورد، بازگردانی بالای گوشه چپ کیبورد باقی بماند */
-  body.keyboard-open #mobile-view-toggle-bar:not([data-copy-mode="true"]):not([data-yalda-mode="true"]):not([data-rest-mode="true"]) {
+  body.keyboard-open #mobile-view-toggle-bar:not([data-copy-mode="true"]):not([data-rest-mode="true"]) {
     position: fixed !important;
     top: calc(var(--app-height, 100dvh) + var(--app-offset-top, 0px) - 4.25rem) !important;
     bottom: auto !important;
@@ -909,7 +814,7 @@ body {
     right: auto !important;
     padding: 0 !important;
   }
-  body.keyboard-open #mobile-view-toggle-bar:not([data-copy-mode="true"]):not([data-yalda-mode="true"]):not([data-rest-mode="true"]) > div {
+  body.keyboard-open #mobile-view-toggle-bar:not([data-copy-mode="true"]):not([data-rest-mode="true"]) > div {
     height: auto;
     border-radius: 18px;
   }
@@ -919,7 +824,7 @@ body {
   #mobile-view-toggle-bar[data-copy-mode="true"] #mobile-copy-controls {
     display: flex !important;
   }
-  body.keyboard-open #mobile-view-toggle-bar:not([data-copy-mode="true"]):not([data-yalda-mode="true"]):not([data-rest-mode="true"]) > div > :not(#btn-mobile-undo) {
+  body.keyboard-open #mobile-view-toggle-bar:not([data-copy-mode="true"]):not([data-rest-mode="true"]) > div > :not(#btn-mobile-undo) {
     display: none !important;
   }
   body.keyboard-open #btn-mobile-undo {
@@ -928,7 +833,6 @@ body {
     border-radius: 13px;
   }
   body.mobile-view-preview #mobile-view-toggle-bar,
-  body.mobile-view-preview #mobile-yalda-message-popover,
   body.mobile-view-preview #mobile-rest-message-popover {
     display: none !important;
   }
@@ -1008,7 +912,6 @@ body {
     display: contents !important;
   }
   #mobile-view-toggle-bar,
-  #mobile-yalda-message-popover,
   #mobile-rest-message-popover,
   #mobile-header-menu-wrapper,
   #btn-mobile-new-plan,
@@ -1108,7 +1011,6 @@ body {
     padding: 0 !important;
   }
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .planner-night-toggle-chip,
-  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #btn-desktop-yalda-mode,
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #btn-desktop-rest-mode {
     min-height: 30px !important;
     padding-left: 0.65rem !important;
@@ -1324,47 +1226,6 @@ body {
   gap: 0.375rem; /* replaces space-y-1.5 cleanly inside flexbox */
   box-sizing: border-box;
   transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-/* کارت پارت شب یلدا در جدول ویرایشگر */
-.planner-editor-card.planner-card-yalda {
-  background: linear-gradient(145deg, #fffaf5 0%, #fff1f3 55%, #fdf6e9 100%);
-  border: 1.5px solid #e11d48;
-  box-shadow: 0 2px 8px -2px rgba(190, 18, 60, 0.16);
-}
-.planner-editor-card.planner-card-yalda:hover {
-  border-color: #be123c;
-}
-.planner-yalda-mode-active .planner-editor-card {
-  cursor: pointer;
-}
-.planner-yalda-mode-active .planner-editor-card:hover {
-  border-color: #e11d48 !important;
-  box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.18);
-}
-.planner-yalda-editor-preview {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 3px;
-  padding: 6px 4px;
-  border-radius: 0.5rem;
-  background: rgba(255, 255, 255, 0.62);
-  border: 1px dashed rgba(190, 18, 60, 0.28);
-  min-height: 62px;
-}
-.planner-yalda-editor-icons {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-}
-.planner-yalda-editor-icons svg {
-  width: 22px;
-  height: 22px;
 }
 
 /* کارت پارت استراحت در جدول ویرایشگر */
