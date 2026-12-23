@@ -1,12 +1,9 @@
-/* ==========================================================================
-   تنظیمات دقیق چاپ در ابعاد استاندارد A4 (Print Stylesheet)
-   ========================================================================== */
+/* A4 print rules & login overlay themes */
 @page {
   size: A4 landscape;
   margin: 0 !important;
 }
 
-/* حالت آماده‌سازی برای چاپ قبل از باز شدن پنجره پرینت */
 html.is-printing,
 body.is-printing {
   background: #ffffff !important;
@@ -290,8 +287,6 @@ body.is-printing .a4-page {
   }
 }
 
-
-/* ==================== استایل‌های سامانه ورود اختصاصی ==================== */
 @keyframes authShake {
   0%, 100% { transform: translateX(0); }
   20%, 60% { transform: translateX(-8px); }
@@ -312,7 +307,6 @@ body.auth-locked #mobile-header-menu-panel {
   }
 }
 
-/* ==================== استایل‌های حالت روشن و متغیرهای تم صفحه ورود ==================== */
 #auth-login-overlay {
   --auth-overlay-bg: #020617;
   --auth-overlay-image: none;
@@ -406,7 +400,6 @@ body.auth-locked #mobile-header-menu-panel {
   }
 }
 
-/* کلاس auth-light برای پشتیبانی هماهنگ با کلاینت */
 html.auth-locked-light,
 body.auth-locked.auth-light {
   background-color: #f1f5f9 !important;
@@ -555,7 +548,6 @@ body.auth-locked.auth-light {
   text-align: right;
 }
 
-/* انیمیشن چشمک‌زن زرد برای وضعیت در حال ذخیره */
 @keyframes sync-dot-blink {
   0%, 100% {
     opacity: 1;
@@ -574,7 +566,6 @@ body.auth-locked.auth-light {
   animation: sync-dot-blink 1s ease-in-out infinite !important;
 }
 
-/* بهینه‌سازی ریسپانسیو و ضد سرریز مودال‌های دانش‌آموزان و مشاوران در موبایل */
 #students-manager-modal,
 #admin-counselors-modal {
   padding: max(0.875rem, env(safe-area-inset-top, 0.875rem)) 0.75rem max(1rem, env(safe-area-inset-bottom, 1rem)) 0.75rem !important;
@@ -660,7 +651,6 @@ body.auth-locked.auth-light {
   border-radius: 9999px;
 }
 
-/* بهینه‌سازی ریسپانسیو و ضد سرریز صفحه ورود در مرورگرهای موبایل با نوار آدرس پایینی */
 #auth-login-overlay.hidden,
 body:not(.auth-locked) #auth-login-overlay {
   display: none !important;

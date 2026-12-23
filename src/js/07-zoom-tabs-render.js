@@ -32,7 +32,7 @@
     const clampedZoom = Math.min(1.4, Math.max(0.20, Math.round(newZoom * 10000) / 10000));
     if (Math.abs(clampedZoom - currentZoom) < 0.0001) return;
 
-    // خواندن تمام ابعاد هندسی پیش از تغییر استایل (جلوگیری از Forced Synchronous Layout)
+    // Batch geometry reads before style writes (avoid forced synchronous layout)
     const scRect = previewScroll.getBoundingClientRect();
     const pcRect = previewContainer.getBoundingClientRect();
     const cs = window.getComputedStyle(previewScroll);
@@ -49,11 +49,9 @@
     const focalViewportX = focalClientX - scRect.left;
     const focalViewportY = focalClientY - scRect.top;
 
-    // مختصات نقطه روی سند مقیاس‌بندی‌نشده در لحظه قبل از تغییر مقیاس
     const unscaledX = currentZoom > 0 ? (focalClientX - pcRect.left) / currentZoom : 0;
     const unscaledY = currentZoom > 0 ? (focalClientY - pcRect.top) / currentZoom : 0;
 
-    // اعمال یکجای تغییرات استایل و اسکرول
     pagesWrapper.style.transition = 'none';
     previewScroll.style.scrollBehavior = 'auto';
 
@@ -74,7 +72,6 @@
       previewScroll.scrollTop = 0;
     }
 
-    // بازگردانی ترنزیشن در فریم بعدی جهت جلوگیری از غیرفعال ماندن دائمی انیمیشن
     if (zoomTransitionRestoreRaf !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(zoomTransitionRestoreRaf);
       zoomTransitionRestoreRaf = null;
@@ -216,7 +213,7 @@
       pinchStartDist = getDistance(e.touches);
       pinchStartZoom = currentZoom;
 
-      // کش کردن یک‌باره ابعاد کانتینر در شروع ژست تا در هر فریم touchmove بازچیدمان اجباری رخ ندهد
+      // Cache container metrics at pinch start to avoid per-frame reflows
       const mid = getMidpoint(e.touches);
       const pcRect = previewContainer.getBoundingClientRect();
       const scRect = previewScroll.getBoundingClientRect();
@@ -309,7 +306,7 @@
       });
     }
 
-    // پشتیبانی تکمیلی از زوم با ژست‌های حرکتی ترک‌پد (Touchpad gestures / Ctrl + Wheel) متمرکز بر مکان کرسر با کش هندسی (بدون reflow در هر فریم)
+    // Ctrl+Wheel / trackpad focal zoom with cached geometry
     let wheelZoomTimer = null;
     let wheelZoomRafId = null;
     let wheelDeltaAccum = 0;
@@ -419,7 +416,7 @@
       }
     }, { passive: false });
 
-    // مهار رویدادهای ناسازگار ژست در سافاری iOS جهت استفاده از ژست استاندارد لمسی
+    // Suppress non-standard iOS Safari gesture events
     previewScroll.addEventListener('gesturestart', (e) => {
       e.preventDefault();
     }, { passive: false });
@@ -499,7 +496,6 @@
       }
     }
 
-    // اسکرول نرم پیش‌نمایش به صفحه مرتبط با تب انتخابی
     const tabToPage = {
       cover: 'pdf-page-1',
       planner: 'pdf-page-2',
@@ -581,7 +577,6 @@
     syncHighlightThemeAttribute(appState && appState.meta && appState.meta.theme);
     const scrollTarget = (isMobileLayout() && document.getElementById('editor-scroll-body')) || panel;
 
-    // ثبت دقیق موقعیت اسکرول‌های عمودی و افقی پنل و کانتینرهای درونی جدول پیش از بازسازی DOM
     const sameTab = (renderedTab === activeTab);
     const shouldPreserve = preserveScroll && sameTab;
 
@@ -635,12 +630,12 @@
       panel.querySelectorAll('input[type="text"], input[type="tel"], textarea').forEach(attachTextInputUndoHistory);
     }
     mobileUndoFields.clear();
+    lastTrackedMobileUndoField = null;
     updateMobileUndoButton();
     if (typeof updateMobileRestControls === 'function') {
       updateMobileRestControls();
     }
 
-    // بازگردانی بی‌درنگ موقعیت اسکرول‌ها پس از درج HTML جدید
     if (shouldPreserve) {
       scrollTarget.scrollTop = prevPanelScrollTop;
       scrollTarget.scrollLeft = prevPanelScrollLeft;

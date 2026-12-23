@@ -8,7 +8,7 @@
     }
   }
 
-  async function loadWorkspaceForCurrentUser(preexistingLocalDraft = undefined) {
+  async function loadWorkspaceForCurrentUser(preexistingLocalDraft = undefined, { prefetchedStudentsPromise = null } = {}) {
     if (!currentAuthSession || !currentAuthSession.user) return;
     const uid = currentAuthSession.user.id;
 
@@ -64,8 +64,8 @@
     if (!hadRealDraft && pendingCloudSync) {
       setCloudDirtyFlag(false);
     }
-    // هم‌پوشانی دریافت فهرست دانش‌آموزان از سرور با رندر اولیه پیش‌نویس محلی برای شروع سریع‌تر
-    const studentsListPromise = fetchStudentsList();
+    // Overlap students fetch with initial local draft render
+    const studentsListPromise = fetchStudentsList(prefetchedStudentsPromise);
 
     if (hadRealDraft && savedDraft) {
       const draftSchemaVersion = savedDraft.meta && savedDraft.meta.schemaVersion;
@@ -193,7 +193,6 @@
     }
   }
 
-  // هماهنگی خودکار حالت روشن صفحه ورود بر اساس تنظیمات کلاینت کاربر
   function syncAuthColorScheme() {
     try {
       const isClientLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
@@ -221,7 +220,7 @@
     }
   }
 
-  async function applyAuthenticatedUI(session, expectedSeq = null, { prefetchedProfilePromise = null } = {}) {
+  async function applyAuthenticatedUI(session, expectedSeq = null, { prefetchedProfilePromise = null, prefetchedStudentsPromise = null } = {}) {
     const mySeq = expectedSeq === null ? ++authTransitionSeq : expectedSeq;
     const nextSession = session || currentAuthSession;
     const targetUid = nextSession && nextSession.user ? nextSession.user.id : null;
@@ -229,9 +228,10 @@
 
     currentAuthSession = nextSession;
     const preexistingLocalDraft = loadCurrentFromLocalStorage() || false;
+    const studentsPrefetch = prefetchedStudentsPromise || prefetchStudentsList(currentAuthSession.user);
     await loadCurrentUserProfile(currentAuthSession.user, prefetchedProfilePromise);
 
-    // بررسی مجدد پس از await تا در صورت خروج یا ورود جدید در میانه کار، رابط کاربری باز نشود
+    // Re-check auth transition sequence after await before unlocking UI
     if (
       mySeq !== authTransitionSeq ||
       !currentAuthSession ||
@@ -252,7 +252,7 @@
     syncMobileKeyboardState();
 
     startApplication({ deferInitialRender: true });
-    await loadWorkspaceForCurrentUser(preexistingLocalDraft);
+    await loadWorkspaceForCurrentUser(preexistingLocalDraft, { prefetchedStudentsPromise: studentsPrefetch });
     return mySeq === authTransitionSeq;
   }
 
@@ -316,7 +316,6 @@
     const iconEyeShow = document.getElementById('icon-eye-show');
     const iconEyeHide = document.getElementById('icon-eye-hide');
 
-    // کلیک روی دکمه چشم برای نمایش/مخفی‌سازی رمز عبور
     if (btnTogglePass && passInput) {
       btnTogglePass.addEventListener('click', () => {
         const isPass = passInput.getAttribute('type') === 'password';
@@ -328,7 +327,6 @@
       });
     }
 
-    // ارسال فرم ورود (احراز هویت سرورمحور Supabase)
     if (loginForm) {
       loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -477,7 +475,6 @@
       });
     }
 
-    // هماهنگی خودکار رویداد تغییر حالت تاریک/روشن سیستم کاربر
     try {
       if (window.matchMedia) {
         const schemeQuery = window.matchMedia('(prefers-color-scheme: light)');
@@ -494,19 +491,15 @@
     if (sb && sb.auth) {
       sb.auth.onAuthStateChange((event, session) => {
         if (event === 'SIGNED_OUT') {
-          // فقط در صورتی که کاربری واقعاً در حال حاضر نشست معتبر داشته باشد عملیات خروج انجام شود
           if (!currentAuthSession) return;
           resetWorkspaceOnSignOut();
         } else if (event === 'SIGNED_IN' && session && session.user) {
           if (isManualLoginInFlight) return;
           if (!currentAuthSession) {
-            // همگام‌سازی ورود از تب دیگر زمانی که این تب روی صفحه ورود مانده است
             applyAuthenticatedUI(session);
           } else if (currentAuthSession.user && currentAuthSession.user.id === session.user.id) {
-            // به‌روزرسانی توکن دسترسی جدید پس از احیای نشست یا همگام‌سازی بین تب‌ها
             currentAuthSession = session;
           } else {
-            // تغییر حساب کاربری در تب دیگر روی فضای ذخیره‌سازی مشترک: بازنشانی و ورود به نشست جدید
             resetWorkspaceOnSignOut();
             applyAuthenticatedUI(session);
           }
@@ -533,9 +526,11 @@
           return false;
         }
         let prefetchedProfilePromise = null;
+        let prefetchedStudentsPromise = null;
         if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-          // دریافت موازی پروفایل کاربر هم‌زمان با راستی‌آزمایی نشست جهت حذف یک رفت‌وبرگشت شبکه‌ای متوالی در شروع
+          // Prefetch profile & students in parallel with getUser() to eliminate sequential startup RTTs
           prefetchedProfilePromise = prefetchCurrentUserProfile(session.user);
+          prefetchedStudentsPromise = prefetchStudentsList(session.user);
           let userCheck = null;
           let userErr = null;
           try {
@@ -548,7 +543,7 @@
           if (startupSeq !== authTransitionSeq) return false;
 
           if (userErr) {
-            // تفکیک خطاهای قطعی احراز هویت (۴۰۱ / ۴۰۳) از خطاهای گذرا، شبکه، سرور ۵xx یا خطاهای تلاش مجدد Supabase
+            // Distinguish definitive 401/403 auth errors from transient network/5xx errors
             const isRetryable = Boolean(
               (typeof window !== 'undefined' && window.supabase && typeof window.supabase.isAuthRetryableFetchError === 'function' && window.supabase.isAuthRetryableFetchError(userErr)) ||
               userErr.name === 'AuthRetryableFetchError'
@@ -577,7 +572,7 @@
               applyLockedUI();
               return false;
             } else {
-              // خطای گذرای شبکه، پورتال کپتیو یا سرور ۵xx: نشست معتبر محلی حفظ شده و برنامه در حالت آفلاین باز می‌شود
+              // Transient error: keep cached session for offline access
               console.warn('[Auth] Transient network/server error verifying session. Keeping cached session for offline mode:', userErr);
             }
           } else if (!userCheck || !userCheck.user) {
@@ -588,7 +583,7 @@
             return false;
           }
         }
-        return await applyAuthenticatedUI(session, startupSeq, { prefetchedProfilePromise });
+        return await applyAuthenticatedUI(session, startupSeq, { prefetchedProfilePromise, prefetchedStudentsPromise });
       } catch (e) {
         if (startupSeq !== authTransitionSeq) return false;
         console.warn('[Auth] Unexpected error during authentication startup:', e);
@@ -605,7 +600,6 @@
     })();
   }
 
-  // ==================== راه‌اندازی (Init) ====================
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       initPWA();

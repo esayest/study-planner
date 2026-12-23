@@ -1,6 +1,3 @@
-  // -------------------------------------------------------------
-  // صفحه ۱ پیش‌نمایش: طرح جلد فاخر و اصیل آکادمیک با حفظ رنگ‌های زنده و شاداب
-  // -------------------------------------------------------------
   function getActiveCoverQuote(state) {
     if (!state || !state.meta || !state.meta.showCoverQuote) return null;
     const rawText = typeof state.meta.coverQuote === 'string' ? state.meta.coverQuote : '';
@@ -86,7 +83,6 @@
       }).join('');
 
       const seasonalQuoteHtml = coverQuote ? `
-                <!-- جمله انگیزشی مشاور -->
                 <div class="mt-3 pt-3 border-t ${seasonal.dividerBorderClass}">
                   <div class="${cfg.coverQuoteWrap} px-3.5 py-2.5 text-center">
                     <div class="flex items-center justify-center gap-2 mb-1">
@@ -112,18 +108,14 @@
 
       return `
         <div class="a4-page page-cover theme-${themeName} flex flex-col justify-between ${cfg.coverBg} relative overflow-hidden" id="pdf-page-1">
-          <!-- تصویر زمینه نقاشی فصلی -->
           <img src="${seasonal.bgSrc}" alt="" decoding="async" class="${seasonal.bgImgClass}" />
           <div class="${seasonal.scrimClass}"></div>
-          <!-- قاب حاشیه‌ای بسیار ظریف پیرامون صفحه -->
           <div class="absolute inset-3 border ${seasonal.frameBorderClass} rounded-xl pointer-events-none z-10"></div>
 
-          <!-- چیدمان یکپارچه و مینیمال اطلاعات روی جلد -->
           <div class="relative z-10 flex-1 flex items-center justify-start px-4">
             <div class="w-[42%] max-w-[428px]">
               <div class="${cfg.coverCardBg} px-6 ${coverQuote ? 'py-4' : 'py-5'}">${coverDoodleHtml}
                 <div class="relative z-10">
-                <!-- لوگوی آکادمی -->
                 <div class="flex items-center justify-center ${coverQuote ? 'pb-3' : 'pb-3.5'} border-b ${seasonal.dividerBorderClass}">
                   <img
                     src="${LIGHT_LOGO_SRC}"
@@ -133,7 +125,6 @@
                   />
                 </div>
 
-                <!-- عنوان دفترچه، هفته و سال تحصیلی -->
                 <div class="text-center ${coverQuote ? 'py-3' : 'py-4'}">
                   <span class="font-peyda text-[10.5px] font-medium ${cfg.coverCardSubtitle} block mb-1">
                     دفترچه اختصاصی برنامه‌ریزی
@@ -148,7 +139,6 @@
                   </div>
                 </div>
 
-                <!-- نام دانش‌آموز -->
                 <div class="border-t border-b ${cfg.coverNameBorder} ${coverQuote ? 'py-2' : 'py-2.5'}">
                   <span class="text-[10px] font-medium ${seasonal.labelTextClass} block mb-0.5">دانش‌آموز</span>
                   <div data-preview-field="fullName" data-preview-fallback="نام و نام خانوادگی" data-preview-title="display" class="font-peyda text-[19px] font-bold ${seasonal.studentNameClass} text-right truncate leading-snug" title="${sanitizeHtml(fullName) || 'نام و نام خانوادگی'}">
@@ -156,7 +146,6 @@
                   </div>
                 </div>
 
-                <!-- فهرست خط‌کشی‌شده مشخصات -->
                 <dl class="text-[11px]">${seasonalMetaHtml}
                 </dl>${seasonalQuoteHtml}
                 </div>
@@ -164,14 +153,12 @@
             </div>
           </div>
 
-          <!-- خط زینتی پایین صفحه ۱ -->
           <div class="cover-bottom-bar absolute bottom-0 left-0 right-0 h-[4px] z-50 pointer-events-none" style="${cfg.coverBottomBar} -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;"></div>
         </div>
       `;
     }
 
     const darkCoverQuoteHtml = coverQuote ? `
-        <!-- کادر جمله انگیزشی روی جلد -->
         <div class="relative z-10 px-6 pb-4 pt-1 flex justify-center">
           <div class="cover-quote-card ${cfg.coverQuoteWrap} relative w-full max-w-[790px] rounded-2xl px-8 py-3.5 text-center overflow-hidden">
             <div class="cover-quote-top-line" aria-hidden="true"></div>
@@ -198,7 +185,6 @@
 
     return `
       <div class="a4-page page-cover theme-${themeName} flex flex-col justify-between ${cfg.coverBg} text-white relative overflow-hidden" id="pdf-page-1">${coverDoodleHtml}
-        <!-- کادر حاشیه‌ای ظریف هندسی درون صفحه -->
         <div class="absolute inset-4 border ${cfg.coverBorder} rounded-2xl pointer-events-none z-[2]"></div>
 
         <div class="relative z-10 flex-1 flex items-center justify-between gap-10 px-6 ${coverQuote ? 'pt-3 pb-1' : ''}">
@@ -271,7 +257,6 @@
 
         </div>${darkCoverQuoteHtml}
 
-        <!-- خط زینتی پایین صفحه ۱ برای نمایش تمیز در چاپ و مانیتور -->
         <div class="cover-bottom-bar absolute bottom-0 left-0 right-0 h-[4px] z-50 pointer-events-none" style="${cfg.coverBottomBar} -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;"></div>
       </div>
     `;

@@ -9,19 +9,32 @@
 - `npm run build` — compiles `src/` + static assets → `dist/` (`dist/index.html`, `manifest.json`, `sw.js`, `assets/`, `js/`)
 - `npm run build:standalone` — compiles `dist/` + `dist/index-mobile-standalone.html` (`scripts/build.mjs --standalone`)
 - `npm run bump -- <X.Y.Z|patch|minor|major> [--dry-run] [--build]` — updates all 7 versioned files in one command (add `--build` to also run standalone build + check)
-- `npm run check` (alias: `npm test`) — validates JSON, syntax-checks all `src/js/*.js` + scripts + `sw.js`, verifies `src/` → `dist/index.html` sync, and runs headless VM runtime tests (`scripts/check.mjs`, exporting `createAppTestContext()`)
+- `npm run check` (alias: `npm test`) — validates JSON, syntax-checks all `src/js/*.js` + scripts + `scripts/tests/*.mjs` + `sw.js`, verifies `src/` → `dist/index.html` sync, and runs headless VM runtime tests (`scripts/check.mjs`, exporting `createAppTestContext()`); pass optional filter terms (e.g. `npm run check -- cloud`) to run a subset of tests
 - `npm run dev` — builds `dist/` and starts local server on port 3000 (`scripts/serve.mjs`)
+
+## Test Suite Map (`scripts/tests/`)
+- `scripts/tests/harness.mjs` — Shared VM sandbox, DOM mocks (`createFakeElement`, `createAppTestContext`, `createUndoTestContext`)
+- `scripts/tests/01-core-state.test.mjs` — Version bump, schema migration, validation, dossier isolation, Jalali dates, Safari compat
+- `scripts/tests/02-planner-undo.test.mjs` — Mobile/desktop Undo, planner clipboard, copy controls, bidi arrow navigation
+- `scripts/tests/03-empty-units-rest.test.mjs` — Empty-unit detector & live UI sync, legacy Yalda migration, Rest parts
+- `scripts/tests/04-report-themes.test.mjs` — Planner test badges, seasonal themes (winter), report grade toggles
+- `scripts/tests/05-cloud-sync-auth.test.mjs` — Optimistic-locked sync, keepalive, conflicts, logout fallback, SW push deep links
+- `scripts/tests/06-perf-server.test.mjs` — `serve.mjs` security, CSS checks, build compactor, direct patch caches, prefetch & SW preload
 
 ## Source File Map (`src/`)
 - `src/template.html` — HTML shell, `<head>`, modals, and `/* @INJECT_STYLES */` / `/* @INJECT_APP_SCRIPT */` markers
 - `tailwind.config.cjs` & `src/tailwind.css` — Build-time Tailwind CSS configuration and entry directives (compiled and minified into `/* @INJECT_STYLES */` by `scripts/build.mjs`)
 - `src/styles/01-fonts-typography.css` — `@font-face` (Dana & Peyda) and typography weight adjustments
 - `src/styles/02-a4-preview.css` — `.a4-page` (297mm×210mm) and 4-page print preview styling
-- `src/styles/03-editor-mobile.css` — Report editor tables, CSS equal-height editor row stretching, responsive mobile/tablet UI, compact mobile Undo/copy controls; only Undo floats above the keyboard, while copy controls stay in the bottom bar
+- `src/styles/03a-editor-desktop.css` — Report/planner editor tables, CSS equal-height editor row stretching, cover quote/doodle & desktop UI styles
+- `src/styles/03b-editor-mobile.css` — Responsive mobile/tablet media queries, PC fullscreen rules, keyboard-open layout, compact mobile Undo/copy/rest bars
 - `src/styles/04-print-auth.css` — `@page` / `@media print` A4 rules and login overlay light/dark themes
 - `src/styles/05-highlight-marker.css` — Theme-synced text highlight marker styling, `.hl-editable` fields, and floating marker toolbar
 - `src/js/01-viewport-utils.js` — Mobile viewport/keyboard height, `APP_VERSION`, Persian digits, Jalali dates, `sanitizeHtml`, `showToast`, input limits
-- `src/js/01b-text-highlight.js` — Text highlight markup (`[[hl]]...[[/hl]]`), `contenteditable` serialization/selection offsets, floating marker toolbar, `Ctrl+Shift+H` & highlight undo
+- `src/js/01b1-highlight-markup.js` — Text highlight markup (`[[hl]]...[[/hl]]`) parsing, stripping, slicing, and editor/preview HTML renderers
+- `src/js/01b2-highlight-dom.js` — `contenteditable` DOM serialization, selection offset measurement/restoration, range highlight application
+- `src/js/01b3-highlight-history.js` — Per-field Undo/Redo history stacks for highlightable fields and native text inputs
+- `src/js/01b4-highlight-toolbar.js` — Floating marker toolbar UI/positioning, clean paste/drop/copy/cut, `Ctrl+Shift+H` & global highlight events
 - `src/js/01c-jalali-dates.js` — Zero-dependency Jalali↔Gregorian converter (`jalaliToIsoDate`, `gregorianToJalali`) and smart Persian timeframe end-date parser (`parseTimeframeEndDate`)
 - `src/js/02-subjects.js` — Subject lists (Humanities, Tajrobi, Riyazi, Tizhooshan, Maaref, Farhangian), stream configs, ordered days
 - `src/js/02a-themes.js` — Day/theme palettes (`DAY_THEMES`, `AUTUMN_DAY_THEMES`, `getThemeConfig`), `createEmptyBlock`
@@ -32,14 +45,24 @@
 - `src/js/03b-sample-state.js` — Sample Persian plan payload (`getSampleState`)
 - `src/js/04-storage-tracking.js` — Active student tracking (`activeStudentId`, `activeStudentUpdatedAt`), `localStorage`, debounced save, dirty-flag persistence caching, conditional `flushPendingSave`, serialized keepalive sync & JWT expiry check
 - `src/js/05-validation-mutations.js` — `validateState`, planner row/day/nightRoutine mutations, books & video classes mutations
-- `src/js/06-app-init-events.js` — `normalizeState`, PC fullscreen & mobile view, mobile Undo routing for cell/day/column clears, focused/earlier fields and planner pastes, `initApp`, `bindGlobalEvents` (`Ctrl+S`, `Ctrl+P`, `Ctrl+Z`, cross-tab sync)
+- `src/js/06a-layout-undo-modes.js` — UI mode state, copy/rest history back, mobile Undo routing, zoom auto-fit, horizontal scroll hints, PC fullscreen & mobile view
+- `src/js/06b-state-normalize.js` — `normalizeProgressMatrix`, `normalizeState`, `sanitizeMeasuredHeightsCache`, corrupt backup recovery modal
+- `src/js/06c-app-init-events.js` — `initApp`, `bindGlobalEvents` (`Ctrl+S`, `Ctrl+P`, `Ctrl+Z`, cross-tab sync, mobile back gesture)
 - `src/js/07-zoom-tabs-render.js` — Zoom & pinch-to-zoom, tab switching, `renderAll`, `renderEditorPanel`
 - `src/js/08a-cover-editor.js` — Page 1 Cover editor (`renderCoverEditorHtml`, quote controls, `bindCoverEditorEvents`)
-- `src/js/08b-planner-clipboard.js` — Page 2 clipboard, multi-select, shared paste/clear Undo (`lastPlannerUndoAction`, `undoPlannerAction`, `clearPlannerUndoAction`), grouped cell/day/column clearing (`clearPlannerCells`), mobile bottom-bar selection count/cancel (`updateMobileCopyControls`), desktop table-top clipboard/Undo bars, holiday toggle
-- `src/js/09-planner-editor.js` — Page 2 Weekly Planner editor, spreadsheet keyboard nav (`Tab`, bidi-aware arrows, `Ctrl+Enter`), `showConfirmModal`
+- `src/js/08b-planner-clipboard.js` — Page 2 part keys, surgical card patching, copy/paste, part/day/column selection
+- `src/js/08c-planner-selection-ui.js` — Planner card warning/selection visuals, input lock states, day/column/card header slot renderers
+- `src/js/08d-planner-clear-undo.js` — Unified paste/clear Undo (`undoPlannerAction`), desktop/mobile Undo & copy bars, `clearPlannerCells`, day/column clears, holiday toggle
+- `src/js/08e-planner-rest-ui.js` — Rest mode UI, desktop/mobile rest controls, rest message editor, cell rest toggle/removal
+- `src/js/09a-planner-editor-render.js` — Page 2 Weekly Planner editor HTML rendering & field input handlers
+- `src/js/09b-planner-editor-events.js` — Page 2 delegated click/input events, spreadsheet keyboard nav (`Tab`, bidi-aware arrows, `Ctrl+Enter`), planner settings controls
+- `src/js/09c-confirm-modal.js` — Reusable confirmation modal (`showConfirmModal`, `renderModalBody`)
 - `src/js/10a-student-editor.js` — Page 3 Student Dossier editor (`extraNotes`, `counselorPrivateNotes`, counters, `STUDENT_FIELD_EFFECTS`)
 - `src/js/10b-report-editor.js` — Page 4 Progress Matrix, Farhangian toggle, Video Classes & General Books editor
-- `src/js/11-preview-overflow.js` — DOM overflow measurement & budget auto-adjustment, debounced `STORAGE_KEY_MEASURED_HEIGHTS` persistence, surgical direct cell preview patching (`patchPlannerPreviewCellDirect` / `patchReportPreviewCellDirect`) with next-rAF overflow checks, throttled `requestPagePatch`, `patchPreviewPage` / `renderPreviewPages`
+- `src/js/11a-overflow-planner.js` — Planner content signatures, debounced `STORAGE_KEY_MEASURED_HEIGHTS` persistence, `verifiedOverflowSections`, `checkAndFixPlannerDomOverflow`
+- `src/js/11b-overflow-student-report.js` — Student dossier & report page budgets, `checkAndFixStudentDomOverflow`, `checkAndFixReportDomOverflow`, `checkAndFixAllDomOverflow`
+- `src/js/11c-preview-direct-patch.js` — Preview DOM caches, coalesced notes patch, `runPendingDirectOverflowChecks`, surgical direct cell patchers (`patchPlannerPreviewCellDirect`, `patchReportPreviewCellDirect`, `patchTableRowCellByIdDirect`)
+- `src/js/11d-preview-render.js` — `patchPreviewPage`, throttled `requestPagePatch`, `renderPreviewPages`
 - `src/js/12a-preview-cover.js` — A4 preview renderer for Page 1 Cover (navy, pink, autumn, quote & doodles)
 - `src/js/12b-preview-planner.js` — A4 preview renderer & row height estimation / pagination for Page 2 Weekly Planner
 - `src/js/12c-preview-student.js` — A4 preview renderer & note splitting / pagination for Page 3 Student Dossier
@@ -67,6 +90,6 @@
 
 ## Conventions & Version Bumps
 - **Planner Undo**: Paste and cell/day/column clears share one pending action. `clearPlannerCells` records every changed cell and preserves per-field history; day and column clears run immediately without a confirmation modal. Undo restores both `topic` and `tests`, including highlight markup, for the entire cleared scope in one step through the desktop Undo bar or existing mobile Undo button. A clear exits copy mode while retaining the Undo action. A pending clear takes priority over mobile field history; restoring it consumes duplicate field checkpoints so earlier edits remain reachable. Further planner input, dismissing the bar, or resetting the planner clears the pending action. Clearing an already empty scope preserves the pending action. `undoPastedContent` / `getLastPastedUndoAction` remain paste-only compatibility exports; `undoPlannerAction` / `getLastPlannerUndoAction` cover both actions.
-- RTL Persian (`dir="rtl"`, `lang="fa"`), zero external CDN dependencies, offline-first PWA (`sw.js`, `manifest.json`).
+- RTL Persian UI (`dir="rtl"`, `lang="fa"`), concise English code comments (preserve `sw.js` `* نسخه:` header for `bump-version.mjs`), zero external CDN dependencies, offline-first PWA (`sw.js`, `manifest.json`).
 - All `src/js/*.js` files are concatenated inside one IIFE in numeric order, while remaining individually syntax-checkable via `node --check`.
 - **Version bumps**: NEVER manually read or edit the 7 versioned files — run `npm run bump -- <X.Y.Z|patch|minor|major> --build` instead (handles `package.json`, `package-lock.json`, `sw.js`, `src/template.html`, `src/js/01-viewport-utils.js`, `README.md`, and `AUTHOR.md`, then runs standalone build & check).

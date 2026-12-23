@@ -1,4 +1,3 @@
-  // ==================== احراز هویت سرورمحور و همگام‌سازی Supabase ====================
   function createSwitchableAuthStorage() {
     const memoryFallback = new Map();
     const getTabPersistMode = () => {
@@ -32,7 +31,7 @@
         try {
           const mode = getTabPersistMode();
           if (mode === 'session') {
-            // فقط در sessionStorage همین تب ذخیره شود تا نشست ماندگار تب‌های دیگر در localStorage پاک نشود
+            // Keep session-only logins in tab sessionStorage without clearing localStorage in other tabs
             if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(key, value);
           } else {
             if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);
@@ -278,8 +277,7 @@
   function findDuplicateStudentByName(fullName, { excludeStudentId = null, counselorId, preferredCounselorName = '', preferredCounselorId = null } = {}) {
     const targetKey = normalizeStudentNameKey(fullName);
     if (!targetKey) return null;
-    // فقط زمانی به مشاور فعال/کاربر جاری برمی‌گردیم که counselorId اصلاً پاس داده نشده باشد.
-    // counselorId === null به‌معنای جست‌وجوی سراسری (ادمین) است و نباید فیلتر مشاور اعمال شود.
+    // Fallback to active counselor only when counselorId is omitted; null means admin global search
     const ownerId = counselorId === undefined
       ? (activeStudentCounselorId || (currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null))
       : counselorId;
@@ -294,7 +292,6 @@
       }
     }
     if (matches.length <= 1) return matches[0] || null;
-    // چند مشاور دانش‌آموزی با همین نام دارند؛ ابتدا با نام مشاور و سپس با شناسه او تفکیک می‌کنیم.
     const prefNameKey = normalizeStudentNameKey(preferredCounselorName);
     if (prefNameKey) {
       const byName = matches.find(item => item.counselor && getCachedCounselorNameKey(item) === prefNameKey);
@@ -477,7 +474,7 @@
   }
 
   async function flushCloudSync({ silent = true, forceOverwrite = false } = {}) {
-    // اگر نام دانش‌آموز نسبت به نام اصلی پرونده بازشده تغییر کرده باشد، هرگز پرونده اصلی بازنویسی نمی‌شود
+    // Never overwrite original record if student name changed
     if (hasActiveStudentNameChanged()) {
       return { ok: false, skipped: true, nameChanged: true };
     }
@@ -486,7 +483,7 @@
       return { ok: false, skipped: true };
     }
 
-    // منتظر پایان هرگونه همگام‌سازی ابری در حال اجرا می‌مانیم تا از مسابقه همزمانی جلوگیری شود
+    // Serialize against any in-flight cloud sync to prevent race overwrites
     let lastInFlightResult = null;
     while (cloudSyncInFlightPromise) {
       try {
@@ -666,7 +663,7 @@
           }
 
           studentsListCache = studentsListCache.filter(item => item.id !== syncStudentId);
-          // فقط در صورتی که پرونده فعال جاری هنوز همان پرونده در حال ارسال باشد ردگیری پاک شود
+          // Clear tracking only if active student still matches the uploaded one
           if (activeStudentId === syncStudentId) {
             cloudSyncFailed = false;
             setActiveStudentTracking(null);
@@ -702,7 +699,6 @@
           }
         }
 
-        // فقط در صورت انطباق شناسه پرونده فعال و نسخه ویرایش محلی، نشانگر ابری پاک شود
         if (activeStudentId === syncStudentId) {
           cloudSyncRetryCount = 0;
           cloudSyncFailed = false;
@@ -713,7 +709,7 @@
               showToast('برنامه با موفقیت در سایت ذخیره شد.', 'success');
             }
           } else {
-            // ویرایش‌های جدیدی در حین آپلود در فرم ثبت شده است؛ پس از اتمام قفل همگام‌سازی جاری ارسال می‌شوند
+            // Newer edits arrived mid-upload; chain another flush after lock releases
             setCloudDirtyFlag(true);
             shouldFlushNewerLocalEdits = true;
           }

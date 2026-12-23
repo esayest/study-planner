@@ -61,7 +61,23 @@
     return currentUserProfile;
   }
 
-  async function fetchStudentsList() {
+  function prefetchStudentsList(user) {
+    if (!user || !user.id) return null;
+    const sb = initSupabaseClient();
+    if (!sb || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null;
+    try {
+      return Promise.resolve(
+        sb
+          .from('students')
+          .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, updated_at, counselor:profiles(username, display_name)')
+          .order('updated_at', { ascending: false })
+      ).catch(() => null);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function fetchStudentsList(prefetchedResultPromise = null) {
     const sb = initSupabaseClient();
     if (!sb || !currentAuthSession || !currentAuthSession.user) {
       lastStudentsFetchSucceeded = false;
@@ -91,11 +107,19 @@
     }
 
     try {
-      const { data, error } = await sb
-        .from('students')
-        .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, updated_at, counselor:profiles(username, display_name)')
-        .order('updated_at', { ascending: false });
+      let res = null;
+      if (prefetchedResultPromise) {
+        res = await prefetchedResultPromise;
+      }
       if (!isCurrentFetchValid()) return studentsListCache;
+      if (!res || res.error) {
+        res = await sb
+          .from('students')
+          .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, updated_at, counselor:profiles(username, display_name)')
+          .order('updated_at', { ascending: false });
+      }
+      if (!isCurrentFetchValid()) return studentsListCache;
+      const { data, error } = res;
       if (error) throw error;
       lastStudentsFetchSucceeded = true;
       studentsListCache = Array.isArray(data) ? data : [];
@@ -425,7 +449,7 @@
       }
       if (error || !data) throw error || new Error('پرونده یافت نشد');
       if (abortOnLocalEdit && (localEditVersion !== preFetchEditVersion || pendingCloudSync)) {
-        // کاربر در حین دریافت از سرور مشغول ویرایش بوده است؛ تغییرات محلی حفظ می‌شوند
+        // Preserve local edits typed while remote fetch was in flight
         return false;
       }
 
@@ -532,7 +556,6 @@
             switchTab('student');
           }
         } else {
-          // کاربر در حین ثبت یا به‌روزرسانی پرونده ویرایش جدیدی ثبت کرده است؛ تغییرات جدید حفظ و همگام‌سازی مجدد می‌شود
           setActiveStudentTracking(data.id, data.counselor_id, data.full_name, data.updated_at);
           setCloudDirtyFlag(true);
           saveCurrentToLocalStorage(appState);
@@ -639,7 +662,7 @@
         return null;
       }
 
-      // همیشه فهرست سرور را تازه می‌کنیم تا پرونده‌های تکراری به‌دقت تشخیص داده شوند
+      // Refresh students list first for accurate duplicate detection
       await fetchStudentsList();
       if (!isSameSession()) return null;
       if (!lastStudentsFetchSucceeded) {
@@ -653,7 +676,6 @@
       const studentName = getStudentFullName(clean.student) || 'دانش‌آموز بدون نام';
       const isCounselor = !currentUserProfile || currentUserProfile.role === 'counselor';
 
-      // اولویت با بررسی پرونده‌های متعلق به خود کاربر؛ برای مدیر فقط در صورت تطابق دقیق نام مشاور پرونده سایرین بررسی می‌شود
       let dupStudent = findDuplicateStudentByName(studentName, {
         counselorId: ownerId,
       });
@@ -712,7 +734,6 @@
           saveCurrentToLocalStorage(appState);
           renderAll();
         } else {
-          // کاربر حین ارسال فایل ورودی ویرایش جدیدی در فرم انجام داده است؛ تغییرات جدید حفظ و همگام‌سازی مجدد می‌شود
           setCloudDirtyFlag(true);
           saveCurrentToLocalStorage(appState);
           if (!hasActiveStudentNameChanged() && !(typeof navigator !== 'undefined' && navigator.onLine === false)) {
@@ -734,7 +755,6 @@
       };
 
       if (dupStudent) {
-        // ۱. دانش‌آموز با این نام از قبل در سرور وجود دارد: به‌روزرسانی پس از تأیید کاربر
         const updatePayload = buildStudentRowPayload(clean);
         updatePayload.updated_at = getNextSyncTimestamp(dupStudent.updated_at);
         const { data, error } = await sb
@@ -749,7 +769,6 @@
 
         return applySyncedImportResult(data, `برنامه «${data.full_name || studentName}» در سایت به‌روزرسانی و بارگذاری شد.`);
       } else {
-        // ۲. دانش‌آموز با این نام در سرور وجود ندارد: ایجاد پرونده جدید در سرور با محتوای JSON
         const insertPayload = buildStudentRowPayload(clean, ownerId);
         const { data, error } = await sb
           .from('students')

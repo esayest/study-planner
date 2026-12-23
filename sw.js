@@ -2,12 +2,12 @@
  * Service Worker for Study Planner PWA
  * آکادمی دکتر شهروز فروتن کیا
  * طراح و توسعه‌دهنده: محمد شکیبا (Mohammad Shakiba)
- * نسخه: 2.4.0
+ * نسخه: 2.4.1
  */
 
-const CACHE_NAME = 'study-planner-pwa-v2.4.0';
+const CACHE_NAME = 'study-planner-pwa-v2.4.1';
 
-// فایل‌های حیاتی مورد نیاز برنامه در حالت آفلاین (بارگذاری سریع اولیه)
+// Critical offline shell assets
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -16,7 +16,6 @@ const CORE_ASSETS = [
   './assets/icons/icon-192.png?v=2',
   './assets/icons/apple-touch-icon.png?v=2',
   './assets/icons/favicon-32.png?v=2',
-  // فونت‌های دانا و پیدا (از assets بارگذاری می‌شوند تا حجم index.html کاهش یابد)
   './assets/fonts/dana-regular.woff2',
   './assets/fonts/dana-medium.woff2',
   './assets/fonts/dana-demibold.woff2',
@@ -25,12 +24,11 @@ const CORE_ASSETS = [
   './assets/fonts/PeydaWeb-Medium.woff2',
   './assets/fonts/PeydaWeb-SemiBold.woff2',
   './assets/fonts/PeydaWeb-Bold.woff2',
-  // آرم‌های اصلی آکادمی
   './assets/academy-logo-dark-transparent.png',
   './assets/academy-logo-transparent.png'
 ];
 
-// فایل‌های حجیم غیرحیاتی (آیکون‌های ۵۱۲ و پس‌زمینه‌های فصلی): پس از فعال‌سازی در پس‌زمینه کش می‌شوند تا نصب اولیه مسدود نشود
+// Non-critical large assets pre-cached after activation
 const OPTIONAL_ASSETS = [
   './assets/icons/icon-512.png?v=2',
   './assets/icons/icon-maskable-512.png?v=2',
@@ -58,17 +56,26 @@ async function fetchAndCacheClean(cache, asset) {
   await cache.put(asset, cleanRes);
 }
 
-// مرحله نصب (Installation & Pre-caching)
+let appCachePromise = null;
+function getAppCache() {
+  if (!appCachePromise) {
+    appCachePromise = caches.open(CACHE_NAME).catch((err) => {
+      appCachePromise = null;
+      throw err;
+    });
+  }
+  return appCachePromise;
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
+    getAppCache().then(async (cache) => {
       await Promise.all(CORE_ASSETS.map((asset) => fetchAndCacheClean(cache, asset)));
       await self.skipWaiting();
     })
   );
 });
 
-// مرحله فعال‌سازی و پاک‌سازی کش‌های قدیمی (Activation & Cache Cleanup + Background Optional Pre-cache)
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => {
@@ -79,9 +86,16 @@ self.addEventListener('activate', (event) => {
           }
         })
       );
-    }).then(() => self.clients.claim()).then(async () => {
+    }).then(async () => {
+      if (self.registration && self.registration.navigationPreload && typeof self.registration.navigationPreload.enable === 'function') {
+        try {
+          await self.registration.navigationPreload.enable();
+        } catch (err) {}
+      }
+      await self.clients.claim();
+    }).then(async () => {
       if (OPTIONAL_ASSETS.length === 0) return;
-      const cache = await caches.open(CACHE_NAME);
+      const cache = await getAppCache();
       await Promise.allSettled(
         OPTIONAL_ASSETS.map(async (asset) => {
           try {
@@ -98,26 +112,27 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// استراتژی پاسخ‌دهی به درخواست‌ها
 self.addEventListener('fetch', (event) => {
-  // فقط درخواست‌های GET با پروتکل http/https و هم‌مبدأ را مدیریت کن
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (!url.protocol.startsWith('http')) return;
   if (url.origin !== self.location.origin) return;
 
-  // برای درخواست‌های ناوبری صفحه اصلی (HTML)، استراتژی Network-First جهت دریافت آنی تغییرات جدید
+  // Network-First with Navigation Preload for HTML shell
   if (event.request.mode === 'navigate') {
     const rootPath = new URL('./', self.location).pathname;
     const indexPath = new URL('./index.html', self.location).pathname;
     const isShellRoute = url.pathname === rootPath || url.pathname === indexPath;
     let backgroundWork = Promise.resolve();
-    const responsePromise = fetch(event.request).then((networkResponse) => {
+    const preloadPromise = event.preloadResponse
+      ? Promise.resolve(event.preloadResponse).catch(() => null)
+      : Promise.resolve(null);
+    const responsePromise = preloadPromise.then((preloaded) => preloaded || fetch(event.request)).then((networkResponse) => {
       if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
         const responseToCache = networkResponse.clone();
         backgroundWork = (async () => {
           try {
-            const cache = await caches.open(CACHE_NAME);
+            const cache = await getAppCache();
             const clean = await cleanRedirectedResponse(responseToCache);
             if (isShellRoute) {
               await cache.put('./', clean.clone());
@@ -132,7 +147,7 @@ self.addEventListener('fetch', (event) => {
       }
       return networkResponse;
     }).catch(async () => {
-      const cache = await caches.open(CACHE_NAME);
+      const cache = await getAppCache();
       const cached = isShellRoute
         ? ((await cache.match('./index.html')) || (await cache.match('./')))
         : (
@@ -158,7 +173,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // فایل‌های استاتیک نسخه‌بندی‌شده با CACHE_NAME (فونت‌ها، تصاویر، آیکون‌ها، کتابخانه Supabase): Cache-First خالص بدون ترافیک پس‌زمینه تکراری در هر بارگذاری
+  // Cache-First for versioned immutable assets
   const isImmutableCoreAsset =
     url.pathname.includes('/assets/fonts/') ||
     url.pathname.includes('/assets/icons/') ||
@@ -167,22 +182,21 @@ self.addEventListener('fetch', (event) => {
     url.pathname.includes('/assets/cover-');
 
   let staticBackgroundWork = Promise.resolve();
-  const staticResponsePromise = caches.open(CACHE_NAME).then((cache) =>
+  const staticResponsePromise = getAppCache().then((cache) =>
     cache.match(event.request).then((cachedResponse) => {
       if (cachedResponse) {
         if (!isImmutableCoreAsset) {
-          // برای سایر فایل‌های استاتیک مثل manifest.json، به‌روزرسانی نامحسوس در پس‌زمینه (Stale-While-Revalidate)
+          // Stale-While-Revalidate for mutable static assets (e.g., manifest.json)
           staticBackgroundWork = fetch(event.request).then(async (networkResponse) => {
             if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
               await cache.put(event.request, await cleanRedirectedResponse(networkResponse));
             }
-          }).catch(() => {/* وضعیت آفلاین */});
+          }).catch(() => {});
         }
 
         return cachedResponse;
       }
 
-      // در صورت عدم وجود در کش، دریافت از شبکه و ذخیره در کش
       return fetch(event.request).then((networkResponse) => {
         if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
           return networkResponse;
@@ -214,7 +228,6 @@ self.addEventListener('fetch', (event) => {
   event.waitUntil(staticResponsePromise.then(() => staticBackgroundWork, () => {}));
 });
 
-// دریافت اعلان‌های وب‌پوش (یادآور روز پایانی برنامه دانش‌آموزان)
 self.addEventListener('push', (event) => {
   let payload = {};
   try {
@@ -249,7 +262,7 @@ function buildSafePushTargetUrl(data, scopeHref) {
 
   if (rawUrl) {
     try {
-      // مسیرهای شروع‌شده با «/» نسبت به scope اپلیکیشن (شامل زیرمسیر GitHub Pages) حل می‌شوند
+      // Resolve leading "/" paths relative to SW scope (supports GitHub Pages subpaths)
       const normalizedInput = rawUrl.startsWith('/') && !rawUrl.startsWith('//')
         ? rawUrl.replace(/^\/+/, './')
         : rawUrl;
@@ -270,7 +283,6 @@ function buildSafePushTargetUrl(data, scopeHref) {
   return targetUrl.href;
 }
 
-// باز کردن مستقیم پرونده دانش‌آموز یا فهرست دانش‌آموزان هنگام کلیک روی اعلان
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = (event.notification && event.notification.data) || {};

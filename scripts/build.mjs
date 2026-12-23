@@ -40,8 +40,52 @@ const isRemoteOrData = (href) => /^(?:https?:|\/\/|data:|blob:)/i.test(href.trim
 const escapeInlineScript = (code) => code.replace(/<\/(script)\b/gi, '<\\/$1');
 const escapeInlineStyle = (css) => css.replace(/<\/(style)\b/gi, '<\\/$1');
 
+const HTML_TPL_BLOCK_TAG_RE = /^(?:div|table|thead|tbody|tfoot|colgroup|col|tr|th|td|section|header|footer|ul|ol|li|nav|main|article|form|p|h[1-6]|option|select|optgroup|svg|defs|g|path|circle|rect|line|polygon|symbol|use|hr|br)\b/i;
+
+function isSafeHtmlTemplateBody(staticParts) {
+  let hasTag = false;
+  for (let i = 0; i < staticParts.length; i++) {
+    const p = staticParts[i];
+    if (/<(?:pre|textarea|style|script)\b/i.test(p)) return false;
+    if (!hasTag && /<[a-zA-Z][\w:-]*[\s/>]/.test(p)) hasTag = true;
+  }
+  return hasTag;
+}
+
+/** Compacts HTML markup inside a JS template literal chunk without altering inline text spacing or interpolated expressions. */
+function compactHtmlTemplateChunk(chunk) {
+  if (!chunk || (chunk.indexOf('\n') === -1 && chunk.indexOf('<!--') === -1)) return chunk;
+  let s = chunk.replace(/<!--[\s\S]*?-->/g, '');
+  // Collapse multiline whitespace & indentation between tags; strip space completely when either side is a block/table/SVG tag
+  s = s.replace(/>[ \t]*\n[ \t]*</g, (match, offset, full) => {
+    const before = full.slice(Math.max(0, offset - 32), offset);
+    const after = full.slice(offset + match.length, offset + match.length + 24);
+    const prevCloseMatch = before.match(/<\/([a-zA-Z][\w:-]*)\s*$/);
+    const nextOpenMatch = after.match(/^\/?([a-zA-Z][\w:-]*)/);
+    if (
+      (prevCloseMatch && HTML_TPL_BLOCK_TAG_RE.test(prevCloseMatch[1])) ||
+      (nextOpenMatch && HTML_TPL_BLOCK_TAG_RE.test(nextOpenMatch[1]))
+    ) {
+      return '><';
+    }
+    return '> <';
+  });
+  // Collapse leading/trailing newlines+indentation right next to template boundaries or tag edges
+  s = s.replace(/^[ \t]*\n[ \t]+(?=<)/, '');
+  s = s.replace(/>[ \t]*\n[ \t]+$/g, '>');
+  s = s.replace(/^[ \t]*\n[ \t]+/g, '\n');
+  // Collapse multiline attribute indentation inside opening tags (<tag\n  attr="x"\n>)
+  s = s.replace(/<[a-zA-Z][\w:-]*\b[^>]*\n[^>]*>/g, (tag) =>
+    tag.replace(/[ \t]*\n[ \t]*/g, ' ').replace(/\s+>/g, '>').replace(/\s+\/>/g, '/>')
+  );
+  // Collapse remaining line-leading indentation on multiline HTML text lines to a single space
+  s = s.replace(/[ \t]*\n[ \t]+/g, ' ');
+  s = s.replace(/[ \t]+\n/g, ' ');
+  return s;
+}
+
 /** Safe JS compactor: strips comments, blank lines, and redundant horizontal whitespace outside literals while preserving newlines (ASI safety) and all identifiers. */
-export function compactJs(code) {
+export function compactJs(code, { compactHtmlTemplates = false } = {}) {
   const REGEX_PRECEDING_KEYWORDS = new Set([
     'return', 'throw', 'case', 'delete', 'void', 'typeof', 'yield', 'await', 'in', 'instanceof', 'new', 'do', 'else', 'of',
   ]);
@@ -56,8 +100,87 @@ export function compactJs(code) {
   let afterDot = false;
   const parenStack = [];
   const tplBraceStack = [];
+  const tplHtmlModeStack = [];
   let pendingSpace = false;
   let pendingNewline = false;
+
+  // Peek static chunks of a template literal starting at backtick index `startTick`
+  function peekTemplateIsSafeHtml(startTick) {
+    if (!compactHtmlTemplates) return false;
+    const staticParts = [];
+    let p = startTick + 1;
+    let chunkStart = p;
+    let braceDepth = 0;
+    let inExpr = false;
+    while (p < len) {
+      const c = code[p];
+      if (!inExpr) {
+        if (c === '\\') { p += 2; continue; }
+        if (c === '`') {
+          staticParts.push(code.slice(chunkStart, p));
+          return isSafeHtmlTemplateBody(staticParts);
+        }
+        if (c === '$' && code[p + 1] === '{') {
+          staticParts.push(code.slice(chunkStart, p));
+          p += 2;
+          inExpr = true;
+          braceDepth = 1;
+          continue;
+        }
+        p++;
+      } else {
+        if (c === '"' || c === "'") {
+          const q = c;
+          p++;
+          while (p < len) {
+            if (code[p] === '\\') { p += 2; continue; }
+            if (code[p] === q) { p++; break; }
+            p++;
+          }
+          continue;
+        }
+        if (c === '`') {
+          // Skip nested template literal cleanly
+          let nestedDepth = 0;
+          p++;
+          while (p < len) {
+            if (code[p] === '\\') { p += 2; continue; }
+            if (nestedDepth === 0 && code[p] === '`') { p++; break; }
+            if (nestedDepth === 0 && code[p] === '$' && code[p + 1] === '{') { nestedDepth = 1; p += 2; continue; }
+            if (nestedDepth > 0) {
+              if (code[p] === '{') nestedDepth++;
+              else if (code[p] === '}') nestedDepth--;
+            }
+            p++;
+          }
+          continue;
+        }
+        if (c === '/' && code[p + 1] === '/') {
+          p += 2;
+          while (p < len && code[p] !== '\n') p++;
+          continue;
+        }
+        if (c === '/' && code[p + 1] === '*') {
+          p += 2;
+          while (p < len && !(code[p] === '*' && code[p + 1] === '/')) p++;
+          p = Math.min(len, p + 2);
+          continue;
+        }
+        if (c === '{') braceDepth++;
+        else if (c === '}') {
+          braceDepth--;
+          if (braceDepth === 0) {
+            p++;
+            inExpr = false;
+            chunkStart = p;
+            continue;
+          }
+        }
+        p++;
+      }
+    }
+    return false;
+  }
 
   const isWordChar = (c) => (
     (c >= 'a' && c <= 'z') ||
@@ -169,20 +292,28 @@ export function compactJs(code) {
 
     if (ch === '`') {
       const start = i;
+      const isHtmlTpl = peekTemplateIsSafeHtml(start);
       i++;
+      let hasExpr = false;
       while (i < len) {
         if (code[i] === '\\') { i += 2; continue; }
         if (code[i] === '`') { i++; break; }
         if (code[i] === '$' && code[i + 1] === '{') {
           i += 2;
           tplBraceStack.push(0);
+          tplHtmlModeStack.push(isHtmlTpl);
+          hasExpr = true;
           break;
         }
         i++;
       }
-      const seg = code.slice(start, i);
+      let seg = code.slice(start, i);
+      if (isHtmlTpl) {
+        const inner = hasExpr ? seg.slice(1, -2) : seg.slice(1, -1);
+        seg = '`' + compactHtmlTemplateChunk(inner) + (hasExpr ? '${' : '`');
+      }
       emitToken(seg);
-      lastTokenType = seg.endsWith('${') ? 'punct-other' : 'string';
+      lastTokenType = hasExpr ? 'punct-other' : 'string';
       lastWord = '';
       afterDot = false;
       continue;
@@ -190,23 +321,31 @@ export function compactJs(code) {
 
     if (ch === '}' && tplBraceStack.length > 0 && tplBraceStack[tplBraceStack.length - 1] === 0) {
       tplBraceStack.pop();
+      const isHtmlTpl = tplHtmlModeStack.pop() || false;
       const start = i;
       i++;
+      let hasExpr = false;
       while (i < len) {
         if (code[i] === '\\') { i += 2; continue; }
         if (code[i] === '`') { i++; break; }
         if (code[i] === '$' && code[i + 1] === '{') {
           i += 2;
           tplBraceStack.push(0);
+          tplHtmlModeStack.push(isHtmlTpl);
+          hasExpr = true;
           break;
         }
         i++;
       }
-      const seg = code.slice(start, i);
+      let seg = code.slice(start, i);
+      if (isHtmlTpl) {
+        const inner = hasExpr ? seg.slice(1, -2) : seg.slice(1, -1);
+        seg = '}' + compactHtmlTemplateChunk(inner) + (hasExpr ? '${' : '`');
+      }
       pendingSpace = false;
       pendingNewline = false;
       pushRaw(seg);
-      lastTokenType = seg.endsWith('${') ? 'punct-other' : 'string';
+      lastTokenType = hasExpr ? 'punct-other' : 'string';
       lastWord = '';
       afterDot = false;
       continue;
@@ -369,7 +508,7 @@ export function minifyCss(css) {
     if (ch === '"' || ch === "'") {
       if (pendingSpace) {
         const last = out.length > 0 ? out[out.length - 1] : '';
-        if (last && last !== '{' && last !== '}' && last !== ';' && last !== ',') {
+        if (last && last !== '{' && last !== '}' && last !== ';' && last !== ',' && last !== ':') {
           out += ' ';
         }
         pendingSpace = false;
@@ -403,7 +542,7 @@ export function minifyCss(css) {
 
     if (pendingSpace) {
       const last = out.length > 0 ? out[out.length - 1] : '';
-      if (last && last !== '{' && last !== '}' && last !== ';' && last !== ',') {
+      if (last && last !== '{' && last !== '}' && last !== ';' && last !== ',' && last !== ':') {
         out += ' ';
       }
       pendingSpace = false;
@@ -490,7 +629,7 @@ export function buildIndexHtmlString() {
   const jsBundleRaw = jsFiles
     .map((file) => fs.readFileSync(path.join(JS_DIR, file), 'utf8').replace(/\r\n/g, '\n').replace(/\n$/, ''))
     .join('\n');
-  const jsBundle = escapeInlineScript(compactJs(jsBundleRaw));
+  const jsBundle = escapeInlineScript(compactJs(jsBundleRaw, { compactHtmlTemplates: true }));
 
   const compactedTemplate = compactHtmlTemplate(template);
   const html = compactedTemplate

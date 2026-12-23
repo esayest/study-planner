@@ -1,8 +1,7 @@
-  // ==================== اعلان‌های وب‌پوش (PWA Web Push Opt-In Pop-up) ====================
   const STORAGE_KEY_PUSH_PROMPT_STATE_PREFIX = 'forootan_kia_push_prompt_';
   const STORAGE_KEY_PUSH_SYNC_CACHE_PREFIX = 'forootan_kia_push_sync_';
-  const PUSH_PROMPT_SNOOZE_MS = 3 * 24 * 60 * 60 * 1000; // ۳ روز یادآوری مجدد پس از «بعداً»
-  const PUSH_SYNC_REFRESH_MS = 7 * 24 * 60 * 60 * 1000; // همگام‌سازی مجدد اشتراک بدون تغییر هر ۷ روز
+  const PUSH_PROMPT_SNOOZE_MS = 3 * 24 * 60 * 60 * 1000; // Re-prompt after 3 days when snoozed
+  const PUSH_SYNC_REFRESH_MS = 7 * 24 * 60 * 60 * 1000; // Re-sync unchanged subscription every 7 days
 
   let isPushSubscribedLocal = false;
   let isPushBusy = false;
@@ -250,7 +249,7 @@
     try {
       await savePushSubscriptionToSupabase(sub);
     } catch (saveErr) {
-      // اگر این endpoint متعلق به حساب قبلی روی همین مرورگر بوده، اشتراک تازه می‌سازیم
+      // Recreate subscription if endpoint belonged to a previous user on this browser
       const code = String((saveErr && saveErr.code) || '');
       if (code === '42501' || code === '23505') {
         await sub.unsubscribe();
@@ -524,7 +523,6 @@
         return;
       }
 
-      // permission === 'default': نمایش پاپ‌آپ فعال‌سازی اعلان پس از بارگذاری کامل
       isPushSubscribedLocal = false;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         pendingPushOnlineSync = true;
@@ -690,7 +688,7 @@
       document.body.classList.contains('auth-locked')
     );
     if (!currentAuthSession || isAuthLocked) {
-      // اگر تب روی صفحه ورود یا در حال راه‌اندازی است، مقصد اعلان صف می‌شود تا بلافاصله پس از ورود باز شود
+      // Queue notification target while auth-locked so it opens right after login
       queuedPushNavigationTarget = {
         studentId: target.studentId || null,
         openStudents: Boolean(target.openStudents),

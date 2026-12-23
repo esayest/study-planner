@@ -274,7 +274,7 @@
       document.addEventListener('keydown', onUserInteraction, true);
     }
 
-    // در مرورگرهای بدون پشتیبانی کامل از afterprint، پس از بازگشت از پنجره چاپ، اولین تعامل کاربر یا مهلت ایمنی پاک‌سازی را انجام می‌دهد
+    // Fallback cleanup when browser lacks reliable afterprint support
     if (!deferArming) {
       armPostPrintFallbacks();
     }
@@ -282,7 +282,6 @@
     return cleanup;
   }
 
-  // خروجی چاپ و ذخیره فایل PDF از طریق پنجره استاندارد مرورگر
   function handlePrintPdf() {
     if (document.body.classList.contains('is-printing')) {
       return;
@@ -305,7 +304,6 @@
 
     const sessionSeq = ++activePrintSessionSeq;
 
-    // ۱–۳. ذخیره وضعیت فعلی، تغییر عنوان سند برای Save as PDF و فعال‌سازی حالت چاپ
     const printSnapshot = enterPrintLayoutState();
     const cleanup = attachPrintCleanupHandlers(printSnapshot, {
       armDelayMs: 850,
@@ -314,7 +312,6 @@
       deferArming: true,
     });
 
-    // ۴. رندر کامل و محاسبه دقیق سرریز DOM روی ابعاد واقعی و بدون مقیاس A4
     try {
       renderPreviewPages();
     } catch (err) {
@@ -324,7 +321,6 @@
       return;
     }
 
-    // ۵–۶. انتظار برای آماده‌شدن فونت‌ها و تصاویر جلد، سپس اندازه‌گیری دقیق سرریز و فراخوانی window.print
     waitForPrintAssetsReady(2500).then(() => {
       if (sessionSeq !== activePrintSessionSeq || activePrintCleanup !== cleanup) return;
 
@@ -349,7 +345,6 @@
     });
   }
 
-  // شناسنامه و مشخصات نرم‌افزار
   if (typeof window !== 'undefined') {
     window.StudyPlannerApp = {
       name: 'Dr. Forootan Kia Study Planner',
@@ -524,7 +519,6 @@
     };
   }
 
-    // ==================== پشتیبانی از Progressive Web App (PWA) ====================
   function initPWA() {
     if (initPWA._initialized) return;
     initPWA._initialized = true;
@@ -637,5 +631,4 @@
       setPwaInstallVisible(false);
     });
   }
-
 

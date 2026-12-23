@@ -1,4 +1,3 @@
-  // پالت رنگارنگ، متنوع و زنده ایام هفته با رنگ‌های خالص و باکنتراست (بدون گرادینت تارکننده)
   const DAY_THEMES = {
     sat: {
       key: 'sat',
@@ -218,7 +217,6 @@
     },
   };
 
-  // نگاشت خودکار تم‌های روزهای هفته دوم به همان رنگ‌های پایه
   ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'].forEach(k => {
     DAY_THEMES[k + '_2'] = DAY_THEMES[k];
     AUTUMN_DAY_THEMES[k + '_2'] = AUTUMN_DAY_THEMES[k];

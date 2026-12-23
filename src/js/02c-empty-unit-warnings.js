@@ -1,4 +1,4 @@
-  // ==================== تشخیص درس‌های آزاد (بدون محتوا / اختیاری) در برنامه هفتگی ====================
+  // Empty/optional textbook unit detector for planner warnings
   const EMPTY_BOOK_UNITS = Object.freeze({
     jameeh: Object.freeze({
       label: 'جامعه‌شناسی',
@@ -125,7 +125,7 @@
       .replace(/[\u200C\u00A0]/g, ' ')
       .replace(/\r\n?/g, '\n');
 
-    // تفکیک چسبیدگی‌های رایج تایپ فارسی (بدون نیاز به lookbehind جهت سازگاری کامل مرورگرهای موبایل)
+    // Split common joined Persian tokens without lookbehind (Safari < 16.4)
     s = s
       .replace(/(^|[^آ-ی])جامعه(?=شناسی|دهم|یازدهم|دوازدهم|درس|دروس|مرور)/g, '$1جامعه ')
       .replace(/(^|[^آ-ی])فارسی(?=دهم|یازدهم|دوازدهم|درس|دروس|مرور)/g, '$1فارسی ')
@@ -137,7 +137,8 @@
   }
 
   const EMPTY_UNIT_FAST_SUBJECT_RE = /(?:ف[\u0627\u0623\u0625\u0671]رس|[\u0627\u0623\u0625\u0671]دب[\u064A\u0649\u06CC\u06D0\u06CD][\u0627\u0623\u0625\u0671]ت|ج[\u0627\u0623\u0625\u0671]مع)/;
-  const EMPTY_UNIT_COMPLEX_MARKERS_RE = /\[\[\/?hl\]\]|[\u064B-\u065F\u0670\u0640\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/;
+  // Exclude ZWNJ (\u200C) so normal Persian text stays on fast path (normalized to space)
+  const EMPTY_UNIT_COMPLEX_MARKERS_RE = /\[\[\/?hl\]\]|[\u064B-\u065F\u0670\u0640\u200B\u200D-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/;
   const EMPTY_UNIT_TOKEN_RE = /(\n)|(\d{4}\/\d{1,2}\/\d{1,2}|\d{1,2}\/\d{1,2}\/\d{2,4})|(\d{1,2}:\d{2}(?::\d{2})?)|(\d+\.\d+)|(\d+)|([آ-یa-zA-Z]+)|([+\-–—\/,:،؛;()\[\]%٪|.])/g;
 
   function mayContainEmptyUnitSubject(topicStr, testsStr) {
@@ -275,7 +276,6 @@
     const w2 = (tokens[idx + 2] && tokens[idx + 2].type === 'word') ? tokens[idx + 2].text : '';
     const w3 = (tokens[idx + 3] && tokens[idx + 3].type === 'word') ? tokens[idx + 3].text : '';
 
-    // عبارات چندکلمه‌ای (اولویت بالاتر برای جلوگیری از خطا)
     if (w0 === 'علوم' && w1 === 'و' && w2 === 'فنون') {
       return { subject: 'other', consumed: w3 === 'ادبی' ? 4 : 3 };
     }
@@ -286,7 +286,7 @@
       if (w2 === 'فارسی') {
         return { subject: 'farsi', consumed: 3 };
       }
-      // «تاریخ ادبیات» بدون «فارسی» می‌تواند مربوط به علوم و فنون ادبی باشد
+      // Standalone "tarikh adabiat" without "farsi" belongs to literary arts (other)
       return { subject: 'other', consumed: 2 };
     }
     if (w0 === 'نگارش' && w1 === 'فارسی') {
@@ -341,7 +341,6 @@
       return { subject: 'other', consumed: 2 };
     }
 
-    // تک‌کلمه‌ای‌ها
     if (w0 === 'جامعه') {
       return { subject: 'jameeh', consumed: w1 === 'ی' ? 2 : 1 };
     }
@@ -379,7 +378,7 @@
     if (t === '%' || t === '٪') return true;
     if (next.type !== 'word') return false;
 
-    // «۴ درس اول» یا «چهار درس» = تعداد درس، نه درس ۴ (مگر در جایگاه پایه مثل «فارسی ۱۰ درس ۴» یا پس از «درس» مثل «درس ۴ درس ۵»)
+    // Treat "<N> dars" as lesson count unless preceded by grade/lesson keyword
     if ((t === 'درس' || t === 'دروس' || EMPTY_UNIT_STRICT_LESSON_WORDS.has(t)) && !afterStrictLesson) {
       if (allowLessonPrefixAfter) {
         const kwLen = matchStrictLessonKeywordAt(tokens, qIdx);
@@ -395,26 +394,21 @@
       }
       return true;
     }
-    // «۱۵ د» (۱۵ دقیقه) در صورتی که بعد از «د» عددی نباشد
     if (t === 'د' && !isShortLessonPrefixAt(tokens, qIdx)) {
       return true;
     }
-    // «۱۵ تا تست» یا «۱۵ تا» (شمارنده)، در مقابل «۴ تا ۵» یا «۴ تا درس ۵» (بازه عددی)
     if (t === 'تا') {
       let afterTa = qIdx + 1;
       const nestedStrict = matchStrictLessonKeywordAt(tokens, afterTa);
       if (nestedStrict > 0) afterTa += nestedStrict;
       return !isUnitNumberTokenAt(tokens, afterTa);
     }
-    // «۴ یا ۵ تست» (بازه شمارشی با «یا»)
     if (t === 'یا' && isUnitNumberTokenAt(tokens, qIdx + 1)) {
       return isTrailingQuantifierAt(tokens, qIdx + 1, { allowTestAfterStrictLesson: false, afterStrictLesson: false });
     }
-    // «صفحه ۳۰» بعد از «درس ۴» یعنی شماره صفحه ۳۰ است، نه ۴ صفحه
     if (t === 'صفحه' || t === 'صفحات' || t === 'ص') {
       return !isUnitNumberTokenAt(tokens, qIdx + 1);
     }
-    // در «فارسی دهم درس ۱۵ تست» یا «درس ۴ لغات»، کلمه «درس» مستقیماً بر عدد حاکم است
     if (allowTestAfterStrictLesson && EMPTY_UNIT_STRICT_LESSON_TRAILING_ASPECTS.has(t)) {
       return false;
     }
@@ -457,7 +451,7 @@
       const numVal = getEmptyUnitTokenNumber(tokens[i]);
       if (numVal === null || numVal < 1 || numVal > 30) break;
 
-      // تاریخ/کسر دوتایی مانند «۴/۱۵» خارج از عبارت صریح «درس» نادیده گرفته می‌شود
+      // Ignore date/fraction pairs like 4/15 outside explicit lesson clauses
       if (!strictLesson && tokens[i + 1] && tokens[i + 1].type === 'punct' && tokens[i + 1].text === '/' && isUnitNumberTokenAt(tokens, i + 2)) {
         i += 3;
         break;
@@ -465,12 +459,10 @@
 
       const allowTest = first && strictLesson && afterStrictLesson;
       if (isTrailingQuantifierAt(tokens, i, { allowTestAfterStrictLesson: allowTest, afterStrictLesson: first && afterStrictLesson })) {
-        // اگر پس از عدد، شمارنده آمده بود، این عدد و شمارنده‌اش درس نیستند
         i += 1;
         break;
       }
 
-      // بررسی بازه عددی مانند «۴ تا ۵ صفحه» یا «۱۰ تا ۱۵ تست» که کل بازه شمارشی است (و «از درس ۳ تا درس ۴»)
       const nextTok = tokens[i + 1];
       if (nextTok && EMPTY_UNIT_RANGE_CONNECTORS.has(nextTok.text)) {
         let afterRangeIdx = i + 2;
@@ -481,12 +473,11 @@
             i = afterRangeIdx + 1;
             break;
           }
-          // بازه معتبر: فقط دو سر بازه (ابتدا و انتها) ثبت می‌شوند؛ اعداد میانی بازه‌های عریض (مثل ۱ تا ۱۰) خطای کاذب نمی‌دهند
+          // Record only range endpoints to avoid false positives on wide ranges (e.g. 1..10)
           units.push(numVal);
           units.push(getEmptyUnitTokenNumber(tokens[afterRangeIdx]));
           i = afterRangeIdx + 1;
           first = false;
-          // ادامه زنجیره خط‌تیره‌ای سه‌تایی یا بیشتر (مثل ۳-۴-۵) یا اتصال با «و»/«،»
           if (i < tokens.length && (EMPTY_UNIT_LIST_CONNECTORS.has(tokens[i].text) || (strictLesson && tokens[i].text === '/') || (tokens[i].text === '-' || tokens[i].text === '–' || tokens[i].text === '—'))) {
             let probe = i + 1;
             const subStrict = matchStrictLessonKeywordAt(tokens, probe);
@@ -504,7 +495,6 @@
       i += 1;
       first = false;
 
-      // ادامه فهرست با «و»، «،»، «,» (یا «/» در حالت صریح «درس»)
       if (i < tokens.length && (EMPTY_UNIT_LIST_CONNECTORS.has(tokens[i].text) || (strictLesson && tokens[i].text === '/'))) {
         let probe = i + 1;
         const subStrict = matchStrictLessonKeywordAt(tokens, probe);
@@ -525,7 +515,6 @@
 
   function skipNonUnitNumbers(tokens, startIdx) {
     let i = startIdx;
-    // رد کردن نقطه یا دونقطه بعد از مخفف‌هایی مثل ص.۱۴ یا ج:۴
     if (i < tokens.length && tokens[i].type === 'punct' && (tokens[i].text === '.' || tokens[i].text === ':')) {
       i++;
     }
@@ -644,7 +633,6 @@
       for (let i = 0; i < tokens.length; ) {
         const tok = tokens[i];
 
-        // ۱. جداکننده عبارت (خط جدید، +، ؛، ;)
         if (tok.type === 'sep') {
           ctx.pendingUnits = [];
           ctx.leadingReviewActive = false;
@@ -657,7 +645,6 @@
           continue;
         }
 
-        // ۲. تاریخ، ساعت و اعشار (هرگز درس نیستند)
         if (tok.type === 'date' || tok.type === 'time' || tok.type === 'decimal') {
           ctx.justSawSubject = false;
           ctx.sawConnectorSinceGrade = false;
@@ -665,7 +652,6 @@
           continue;
         }
 
-        // ۳. علائم نگارشی
         if (tok.type === 'punct') {
           if (tok.text === '،' || tok.text === ',') {
             ctx.sawConnectorSinceGrade = ctx.grades.length > 0 && !ctx.hasUnitSinceGrade;
@@ -676,7 +662,6 @@
           continue;
         }
 
-        // ۴. حرف ربط «و» بین پایه‌ها (مثل فارسی دهم و یازدهم درس ۱۳)
         if (tok.type === 'word' && tok.text === 'و') {
           if (ctx.grades.length > 0 && !ctx.hasUnitSinceGrade) {
             ctx.sawConnectorSinceGrade = true;
@@ -685,7 +670,6 @@
           continue;
         }
 
-        // ۵. استثناها (بجز ۴، بدون درس ۴، غیر از ۱۴، منهای ۴)
         const exclLen = matchExclusionKeywordAt(tokens, i);
         if (exclLen > 0) {
           let probe = i + exclLen;
@@ -707,7 +691,6 @@
           continue;
         }
 
-        // ۶. نام کتاب / درس
         const subjMatch = matchSubjectAt(tokens, i);
         if (subjMatch) {
           if (subjMatch.subject === 'other') {
@@ -735,7 +718,6 @@
           continue;
         }
 
-        // ۷. پیشوند صریح پایه (پایه دهم، پایه ۱۰، سال یازدهم، پایه نهم)
         if (tok.type === 'word' && EMPTY_UNIT_GRADE_PREFIXES.has(tok.text)) {
           let probe = i + 1;
           if (probe < tokens.length && tokens[probe].type === 'word' && tokens[probe].text === 'ی') {
@@ -770,7 +752,6 @@
           continue;
         }
 
-        // ۸. کلمه صریح درس / دروس / د۴
         const strictLen = matchStrictLessonKeywordAt(tokens, i);
         if (strictLen > 0) {
           let probe = i + strictLen;
@@ -783,7 +764,6 @@
           continue;
         }
 
-        // ۹. کلمات مرور / مطالعه / خواندن / تکمیل / جمع‌بندی
         const revLen = matchReviewKeywordAt(tokens, i);
         if (revLen > 0) {
           let probe = i + revLen;
@@ -823,7 +803,6 @@
           continue;
         }
 
-        // ۱۰. پیشوندهای غیردرس (فصل ۴، جلسه ۴، ج۴، صفحه ۱۵، ص ۱۴، آزمون ۴، تست ۱۵، پارت ۴، بار چهارم...)
         if (tok.type === 'word' && EMPTY_UNIT_NON_UNIT_PREFIXES.has(tok.text)) {
           ctx.justSawSubject = false;
           ctx.sawConnectorSinceGrade = false;
@@ -831,14 +810,12 @@
           continue;
         }
 
-        // ۱۱. پایه‌های صریح دبیرستان (دهم، یازدهم، دوازدهم)
         if (tok.type === 'word' && Object.prototype.hasOwnProperty.call(EMPTY_UNIT_EXPLICIT_GRADE_WORDS, tok.text)) {
           applyGrade([EMPTY_UNIT_EXPLICIT_GRADE_WORDS[tok.text]], false);
           i++;
           continue;
         }
 
-        // ۱۲. پایه‌های غیردبیرستانی (اول تا نهم) زمانی که هنوز پایه دبیرستانی نداریم (مثل «فارسی نهم درس ۴»)
         if (tok.type === 'word' && Object.prototype.hasOwnProperty.call(EMPTY_UNIT_NON_HS_GRADE_WORDS, tok.text)) {
           if (ctx.grades.length === 0) {
             applyGrade([EMPTY_UNIT_NON_HS_GRADE_WORDS[tok.text]], false);
@@ -847,7 +824,6 @@
           }
         }
 
-        // ۱۳. پایه‌های عددی یا کاردینال بلافاصله پس از نام درس (فارسی ۱۰، جامعه ۱۰، فارسی ۱، فارسی ۲، فارسی ۳، فارسی ۹)
         if (ctx.justSawSubject && (ctx.subject === 'farsi' || ctx.subject === 'jameeh')) {
           let candidateGrade = null;
           let isBookNum = false;
@@ -877,7 +853,6 @@
                 i++;
                 continue;
               }
-              // فهرست چند پایه مثل «فارسی ۱۰ و ۱۱ درس ۴» یا «فارسی ۱ و ۲ درس ۴» (فقط وقتی کلیدواژه درس/مرور در عبارت باشد)
               const hasExplicitKw = ctx.pendingUnits.some(p => p.explicitKeyword) || hasExplicitUnitKeywordAheadInClause(tokens, afterNumIdx + 1);
               if (hasExplicitKw) {
                 const multiGrades = [candidateGrade];
@@ -914,7 +889,6 @@
           }
         }
 
-        // ۱۴. عدد بدون کلیدواژه در بخش مبحث (یا پس از «مرور فارسی دهم ۴»)
         if ((allowBareUnit || ctx.leadingReviewActive) && isUnitNumberTokenAt(tokens, i) && ctx.subject && ctx.subject !== 'other' && ctx.grades.length > 0 && !ctx.gradeFromBookNum) {
           const parsed = parseUnitList(tokens, i, { strictLesson: false, afterStrictLesson: false });
           emitUnits(parsed.units, ctx.leadingReviewActive);
@@ -922,7 +896,6 @@
           continue;
         }
 
-        // سایر کلمات خنثی (مثل نام انتشارات یا توضیحات)
         if (tok.type === 'word' && tok.text !== 'ی' && tok.text !== 'کتاب') {
           ctx.justSawSubject = false;
         }
@@ -932,7 +905,7 @@
     };
 
     scanField(topicRaw, true);
-    // حفظ زمینه کتاب/پایه از مبحث برای فیلد توضیحات/تست، اما عدم پذیرش عدد بدون کلیدواژه در فیلد تست
+    // Carry subject/grade context into tests box, but disallow bare numbers as units there
     ctx.pendingUnits = [];
     ctx.leadingReviewActive = false;
     ctx.justSawSubject = Boolean(ctx.justSawSubject && ctx.grades.length === 0);

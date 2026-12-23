@@ -1,5 +1,5 @@
 
-  // اندازه‌گیری بلادرنگ ارتفاع بصری ویوپورت جهت جلوگیری از برش صفحه توسط نوار آدرس پایینی مرورگرهای موبایل
+  // Track visual viewport height so mobile browser chrome does not clip layout
   let lastAppViewportHeight = 0;
   let lastAppOffsetTop = 0;
   let lastWrittenAppHeight = -1;
@@ -39,7 +39,6 @@
     if (btn) btn.setAttribute('aria-expanded', next ? 'true' : 'false');
   }
 
-  // اطمینان از اینکه فیلد فعال پس از باز شدن کیبورد داخل ناحیه اسکرول فرم دیده می‌شود
   function ensureFocusedFieldVisible() {
     if (typeof document === 'undefined' || !isMobileLayout()) return;
     if (document.body && document.body.classList.contains('is-printing')) return;
@@ -125,7 +124,7 @@
     }
   }
 
-  // تشخیص باز بودن کیبورد مجازی موبایل (تفاوت ارتفاع بصری با ارتفاع چیدمان)
+  // Detect mobile virtual keyboard via layout vs visual viewport height delta
   function syncMobileKeyboardState() {
     if (typeof document === 'undefined' || !document.body) return;
     const vv = window.visualViewport;
@@ -203,7 +202,6 @@
         lastAppOffsetTop = offsetTop;
       }
       syncMobileKeyboardState();
-      // فقط هنگام کوچک شدن محسوس ویوپورت یا جابجایی ناشی از کیبورد اسکرول اصلاح می‌شود
       if (
         (previousHeight > 0 && (previousHeight - vh) > 120) ||
         (offsetTop > 0 && Math.abs(offsetTop - previousOffsetTop) > 2 && isEditableField(document.activeElement))
@@ -278,9 +276,6 @@
     }
   });
 
-  // ==========================================
-  // ۱. آرم رسمی و اصلی آکادمی با رنگ‌های دقیق و شفافیت ۱۰۰٪
-  // ==========================================
   function getOfficialLogoUri() {
     if (typeof document !== 'undefined') {
       const favicon = document.querySelector('link[rel="icon"]') || document.querySelector('link[rel~="icon"]');
@@ -288,7 +283,7 @@
     }
     return '';
   }
-  // مسیر آرم تیره، آرم روشن و تصاویر جلد فصلی؛ نسخه استندالون در scripts/build.mjs به base64 تبدیل می‌شود.
+  // Inlined as base64 in standalone build by scripts/build.mjs
   const DARK_LOGO_SRC = "assets/academy-logo-dark-transparent.png";
   const LIGHT_LOGO_SRC = "assets/academy-logo-transparent.png";
   const AUTUMN_COVER_BG_SRC = "assets/cover-autumn-bg.jpg";
@@ -370,10 +365,7 @@
     return str.replace(NON_LATIN_DIGITS_RE, nonLatinDigitToLatin);
   }
 
-  // ==========================================
-  // نگارش رسمی سامانه (Single Source of Truth)
-  // ==========================================
-  const APP_VERSION = '2.4.0';
+  const APP_VERSION = '2.4.1';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {
@@ -567,7 +559,7 @@
     const normalizedMessage = String(message || '');
     if (!normalizedMessage) return;
 
-    // جلوگیری از نمایش پیام‌های تکراری هم‌زمان
+    // Deduplicate active toasts with identical message
     if (container.children && container.children.length > 0) {
       for (let i = 0; i < container.children.length; i++) {
         const existing = container.children[i];
@@ -659,14 +651,13 @@
       container.appendChild(toast);
     }
 
-    // زمان ماندگاری یکپارچه و استاندارد برای تمامی پیام‌های اعلان (۴۰۰۰ میلی‌ثانیه / ۴ ثانیه)
     const STANDARD_TOAST_DURATION = 4000;
     const autoHideMs = STANDARD_TOAST_DURATION;
 
     autoHideTimer = setTimeout(dismiss, autoHideMs);
   }
 
-  // محدودیت‌های مجاز طول متن در فیلدها (Single Source of Truth)
+  // Field max lengths (single source of truth)
   const FIELD_MAX_LENGTHS = Object.freeze({
     meta: Object.freeze({
       academicYear: 40,
@@ -836,7 +827,6 @@
     return { maxLen, label };
   }
 
-  // روزهای هفته به ترتیب اصلی و استاندارد (شنبه تا جمعه)
   const DAYS_OF_WEEK = [
     { key: 'sat', label: 'شنبه' },
     { key: 'sun', label: 'یکشنبه' },
@@ -847,13 +837,11 @@
     { key: 'fri', label: 'جمعه' },
   ];
 
-  // کلیه کلیدهای مجاز برای ایام در برنامه‌های تا ۱۴ روز
   const ALL_PLANNER_DAY_KEYS = [
     'sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri',
     'sat_2', 'sun_2', 'mon_2', 'tue_2', 'wed_2', 'thu_2', 'fri_2'
   ];
 
-  // رشته‌های تحصیلی استاندارد
   const FIELDS_OF_STUDY = [
     'ریاضی و فیزیک',
     'علوم تجربی',

@@ -1,4 +1,3 @@
-  // ==================== فرم صفحه ۳: مشخصات دانش‌آموز ====================
   function renderStudentEditorHtml() {
     const s = appState.student;
     const currentField = (s.fieldOfStudy || '').trim();
@@ -9,13 +8,11 @@
     return `
       <div class="space-y-4 editor-form-constrained">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <!-- ۱. نام و نام خانوادگی -->
           <div class="md:col-span-2">
             <label class="block font-bold text-sky-900 mb-1">نام و نام خانوادگی دانش‌آموز <span class="text-rose-500">*</span>:</label>
             <input type="text" data-prop="fullName" maxlength="${FIELD_MAX_LENGTHS.student.fullName}" data-maxlength-label="${FIELD_LENGTH_LABELS.fullName}" value="${sanitizeHtml(getStudentFullName(s))}" placeholder="مثال: علیرضا محمدی" class="student-field w-full p-2.5 rounded-xl border border-sky-200 focus:ring-2 focus:ring-sky-500 focus:outline-none bg-sky-50/20 font-bold" />
           </div>
 
-          <!-- ۲. رشته تحصیلی -->
           <div>
             <label class="block font-bold text-emerald-900 mb-1">رشته تحصیلی <span class="text-rose-500">*</span>:</label>
             <select data-prop="fieldOfStudy" class="student-field w-full p-2.5 rounded-xl border border-emerald-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-emerald-50/20 font-bold">
@@ -26,52 +23,43 @@
             </select>
           </div>
 
-          <!-- ۳. نام مدرسه -->
           <div>
             <label class="block font-bold text-purple-900 mb-1">نام مدرسه:</label>
             <input type="text" data-prop="schoolName" maxlength="${FIELD_MAX_LENGTHS.student.schoolName}" data-maxlength-label="${FIELD_LENGTH_LABELS.schoolName}" value="${sanitizeHtml(s.schoolName)}" placeholder="مثال: دبیرستان علامه حلی / نمونه دولتی" class="student-field w-full p-2.5 rounded-xl border border-purple-200 focus:ring-2 focus:ring-purple-500 focus:outline-none bg-purple-50/20" />
           </div>
 
-          <!-- ۴. هفته -->
           <div>
             <label class="block font-bold text-orange-900 mb-1">هفته:</label>
             <input type="text" inputmode="numeric" data-prop="weeksPassed" maxlength="${FIELD_MAX_LENGTHS.student.weeksPassed}" data-maxlength-label="${FIELD_LENGTH_LABELS.weeksPassed}" value="${sanitizeHtml(s.weeksPassed)}" placeholder="مثال: ۱ (نمایش: هفته اول)" class="student-field w-full p-2.5 rounded-xl border border-orange-200 focus:ring-2 focus:ring-orange-500 focus:outline-none bg-orange-50/20 font-bold" />
           </div>
 
-          <!-- ۵. شماره تماس -->
           <div>
             <label class="block font-bold text-cyan-900 mb-1">شماره تماس:</label>
             <input type="tel" data-prop="phone" dir="ltr" maxlength="${FIELD_MAX_LENGTHS.student.phone}" data-maxlength-label="${FIELD_LENGTH_LABELS.phone}" value="${sanitizeHtml(s.phone)}" placeholder="مثال: ۰۹۱۲۳۴۵۶۷۸۹" class="student-field w-full p-2.5 rounded-xl border border-cyan-200 focus:ring-2 focus:ring-cyan-500 focus:outline-none bg-cyan-50/20 font-bold text-left" />
           </div>
 
-          <!-- ۶. مشاور ناظر -->
           <div>
             <label class="block font-bold text-indigo-900 mb-1">مشاور ناظر <span class="text-rose-500">*</span>:</label>
             <input type="text" data-prop="supervisorCounselor" maxlength="${FIELD_MAX_LENGTHS.student.supervisorCounselor}" data-maxlength-label="${FIELD_LENGTH_LABELS.supervisorCounselor}" value="${sanitizeHtml(s.supervisorCounselor || '')}" placeholder="مثال: دکتر شهروز فروتن کیا" class="student-field w-full p-2.5 rounded-xl border border-indigo-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none font-medium text-indigo-950 bg-indigo-50/20" />
           </div>
 
-          <!-- ۷. مشاور -->
           <div>
             <label class="block font-bold text-amber-900 mb-1">مشاور <span class="text-rose-500">*</span>:</label>
             <input type="text" data-prop="counselorName" maxlength="${FIELD_MAX_LENGTHS.student.counselorName}" data-maxlength-label="${FIELD_LENGTH_LABELS.counselorName}" value="${sanitizeHtml(s.counselorName)}" placeholder="مثال: دکتر فروتن کیا" class="student-field w-full p-2.5 rounded-xl border border-amber-200 focus:ring-2 focus:ring-amber-500 focus:outline-none font-medium text-amber-950 bg-amber-50/20" />
           </div>
 
-          <!-- ۸. آزمون‌های آزمایشی -->
           <div>
             <label class="block font-bold text-rose-900 mb-1">آزمون‌های آزمایشی:</label>
             <input type="text" data-prop="exams" maxlength="${FIELD_MAX_LENGTHS.student.exams}" data-maxlength-label="${FIELD_LENGTH_LABELS.exams}" value="${sanitizeHtml(s.exams)}" placeholder="مثال: قلم‌چی، ماز، سنجش" class="student-field w-full p-2.5 rounded-xl border border-rose-200 focus:ring-2 focus:ring-rose-500 focus:outline-none bg-rose-50/20" />
           </div>
 
-          <!-- ۹. بازه زمانی -->
           <div>
             <label class="block font-bold text-fuchsia-900 mb-1">بازه زمانی:</label>
             <input type="text" data-prop="timeframe" maxlength="${FIELD_MAX_LENGTHS.student.timeframe}" data-maxlength-label="${FIELD_LENGTH_LABELS.timeframe}" value="${sanitizeHtml(s.timeframe)}" placeholder="مثال: ۱۵ آبان تا ۲۰ آبان" class="student-field w-full p-2.5 rounded-xl border border-fuchsia-200 focus:ring-2 focus:ring-fuchsia-500 focus:outline-none font-medium text-fuchsia-950 bg-fuchsia-50/20" />
             <div id="dossier-timeframe-reminder-hint" class="hidden mt-1 text-[10.5px] font-semibold flex items-center gap-1.5 leading-snug"></div>
           </div>
 
-          <!-- ۱۰ و ۱۱. بخش تفکیک‌شده یادداشت‌های پرونده: نکات دانش‌آموز (در PDF) و یادداشت اختصاصی مشاور (خارج از PDF) -->
           <div class="md:col-span-2 dossier-notes-split-grid pt-1">
-            <!-- بخش ۱: توضیحات تکمیلی و نکات مهم (قابل چاپ در PDF) -->
             <div class="dossier-note-section-card rounded-xl border border-indigo-200/90 bg-indigo-50/35 p-3 flex flex-col gap-2 shadow-2xs">
               <div class="flex items-center justify-between gap-1.5 flex-nowrap min-w-0">
                 <div class="flex items-center gap-1.5 min-w-0 flex-1">
@@ -101,7 +89,6 @@
               >${renderEditorHighlightedHtml(s.extraNotes || '')}</div>
             </div>
 
-            <!-- بخش ۲: یادداشت‌ها (برای مشاور) — فقط در ویرایشگر و خارج از خروجی PDF -->
             <div class="dossier-note-section-card rounded-xl border border-amber-300/80 bg-amber-50/45 p-3 flex flex-col gap-2 shadow-2xs">
               <div class="flex items-center justify-between gap-1.5 flex-nowrap min-w-0">
                 <div class="flex items-center gap-1.5 min-w-0 flex-1">
@@ -287,7 +274,7 @@
     }
   }
 
-  // نگاشت فیلدهای تب دانش‌آموز به صفحات پیش‌نمایش و بودجه‌های متأثر برای پرهیز از رندر و اندازه‌گیری غیرضروری سایر صفحات
+  // Map student fields to affected preview pages/budgets to avoid unrelated re-renders
   const STUDENT_FIELD_EFFECTS = Object.freeze({
     fullName: { pages: ['student', 'cover', 'planner', 'report'], resetPlanner: true },
     fieldOfStudy: { pages: ['student', 'cover', 'planner', 'report'], resetPlanner: true, resetReport: true },

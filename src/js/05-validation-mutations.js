@@ -1,6 +1,3 @@
-  // ==========================================
-  // ۲. اعتبارسنجی (Validation)
-  // ==========================================
   function validateState(state) {
     const errors = [];
     const warnings = [];
@@ -216,9 +213,6 @@
     };
   }
 
-  // ==========================================
-  // ۳. محاسبات برنامه هفتگی (Planner Calculations)
-  // ==========================================
   function setPlannerRowCount(state, newCount) {
     cachedMeasuredHeights = {};
     resetPlannerBudgets();
@@ -280,7 +274,7 @@
     resetPlannerCopying();
     if (typeof lastRestCoord !== 'undefined') lastRestCoord = null;
 
-    // تغییر روز شروع فقط برچسب روزها را جابه‌جا می‌کند؛ داده‌های هر ردیف در همان ردیف می‌مانند و روزهای پنهان دست‌نخورده باقی می‌مانند
+    // Changing startDay shifts day labels only; row data and hiddenDays stay intact
     if (Array.isArray(state.planner.blocks)) {
       state.planner.blocks.forEach(block => {
         if (!block || typeof block !== 'object') return;
@@ -361,9 +355,6 @@
     }
   }
 
-  // ==========================================
-  // ۴. مدیریت گزارش وضعیت (Report Logic)
-  // ==========================================
   const MAX_REPORT_BOOKS = 30;
   let bookIdCounter = 0;
   function generateUniqueBookId() {

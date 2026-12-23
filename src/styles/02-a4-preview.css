@@ -1,6 +1,4 @@
-/* ==========================================================================
-   ابعاد استاندارد صفحه A4 در نمایشگر (297mm در 210mm)
-   ========================================================================== */
+/* A4 landscape preview (297mm x 210mm) */
 .a4-page {
   direction: rtl;
   text-align: right;
@@ -21,7 +19,6 @@
   margin-bottom: 0 !important;
 }
 
-/* تضمین ثبات ابعاد و پدینگ استاندارد صفحات A4 در مانیتور و چاپ */
 .page-cover {
   padding: 8mm 12mm;
 }
@@ -39,7 +36,6 @@
   padding: 6mm 10mm;
 }
 
-/* تضمین ثبات ابعاد و جلوگیری از به‌هم‌ریختگی جدول برنامه‌ریزی هفتگی و گزارش وضعیت */
 .page-planner table,
 .page-report table {
   table-layout: fixed !important;
@@ -62,7 +58,6 @@
   white-space: normal !important;
 }
 
-/* کارت‌های استاندارد، دلباز و خوش‌فرم با حداکثر خوانایی و بهره‌گیری از فضای جدول */
 .planner-card {
   min-height: 78px !important;
   display: flex !important;
@@ -141,7 +136,7 @@
   width: 100% !important;
 }
 
-/* حل ریشه‌ای انحراف به بالای فونت دانا: هدایت دقیق و نوری به مرکز پیل */
+/* Optical vertical centering for Dana font inside pills */
 .planner-test-badge {
   font-weight: 700 !important;
   line-height: 1.2 !important;
@@ -160,14 +155,12 @@
   box-sizing: border-box !important;
 }
 
-/* چیدمان فشرده‌تر برای برنامه‌های ۱۰ و ۱۱ پارته جهت حفظ خوانایی و عدم سرریز در A4 افقی */
+/* Dense layout for 10-11 part plans */
 .page-planner.planner-dense .planner-card {
   min-height: 72px !important;
 }
 
-/* ==========================================================================
-   پارت استراحت و تجدید قوا (طراحی آرام، مینیمال و چاپ‌پذیر با فنجان و شاخه اکالیپتوس)
-   ========================================================================== */
+/* Rest part banner styles */
 .planner-rest-banner {
   position: relative !important;
   min-height: 78px !important;
@@ -387,7 +380,6 @@
   border-radius: 8px !important;
 }
 
-/* سنتر نوری پیل‌های شماره‌دار توصیه‌های مشاور و ردیف‌های جدول */
 .counselor-note-num {
   display: inline-flex !important;
   align-items: center !important;
@@ -397,7 +389,6 @@
   box-sizing: border-box !important;
 }
 
-/* استایل‌های اختصاصی و فشرده تنظیمات جدول برنامه (بهینه‌شده برای موبایل و دسکتاپ) */
 .planner-setting-card {
   background: #ffffff !important;
   border: 1px solid #e2e8f0 !important;
@@ -431,7 +422,6 @@
   box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.15) !important;
 }
 
-/* پیل‌های روزهای هفته: ابعاد باشکوه و کامل، سنتر دقیق و فونت چشم‌نواز پیدا */
 .day-badge-pill {
   font-family: 'Peyda', 'Dana', sans-serif !important;
   font-weight: 700 !important;
@@ -441,7 +431,7 @@
   justify-content: center !important;
   min-width: 68px !important;
   min-height: 29px !important;
-  padding: 5.5px 14px 5.5px 14px !important; /* پدینگ متناسب و سنتر نوری متقارن */
+  padding: 5.5px 14px 5.5px 14px !important;
   border-radius: 10px !important;
   line-height: 1 !important;
   box-sizing: border-box !important;
@@ -450,7 +440,6 @@
   white-space: nowrap !important;
 }
 
-/* سنتر نوری بج‌های شماره صفحات */
 .page-badge-num {
   display: inline-flex !important;
   align-items: center !important;
@@ -460,7 +449,6 @@
   box-sizing: border-box !important;
 }
 
-/* سنتر نوری عنوان مبحث درون سلول‌ها */
 .planner-topic-inner {
   display: block !important;
   text-align: center !important;
@@ -473,7 +461,6 @@
   white-space: normal !important;
 }
 
-/* سنتر نوری متون یادداشت‌های مشاور */
 .counselor-note-card p {
   padding-top: 0 !important;
   min-width: 0 !important;
@@ -481,7 +468,6 @@
   word-break: break-word !important;
 }
 
-/* سنتر نوری اینپوت‌های ادیتور */
 .planner-input-tests {
   padding-top: 2.5px !important;
   padding-bottom: 2.5px !important;
@@ -491,7 +477,6 @@
   padding-bottom: 5px !important;
 }
 
-/* سنتر نوری برچسب‌ها و مقادیر کارت‌های مشخصات پرونده دانش‌آموز (صفحه ۳) */
 .dossier-card-label {
   display: flex !important;
   align-items: center !important;
@@ -503,7 +488,6 @@
   line-height: 1.25 !important;
 }
 
-/* تنظیم متوازن پدینگ فیلدهای ورودی فرم ادیتور */
 .student-field:not(textarea):not(#dossier-extra-notes-textarea):not(#dossier-counselor-notes-textarea),
 .report-input-field,
 #cover-academic-year-input {
@@ -512,7 +496,6 @@
   line-height: 1.25 !important;
 }
 
-/* دکمه‌های ناوبری تب‌های ویرایشگر */
 .editor-tab-btn {
   display: inline-flex !important;
   align-items: center !important;
@@ -523,7 +506,6 @@
   box-sizing: border-box !important;
 }
 
-/* دکمه تمام‌صفحه بخش تنظیمات در نمای دسکتاپ */
 #btn-editor-fullscreen {
   box-sizing: border-box !important;
 }
@@ -536,7 +518,6 @@
   line-height: 1 !important;
 }
 
-/* دکمه‌های پرش به صفحات در نوار پیش‌نمایش */
 .page-jump-btn {
   display: inline-flex !important;
   align-items: center !important;
@@ -547,7 +528,6 @@
   box-sizing: border-box !important;
 }
 
-/* دکمه‌های عملیاتی هدر (پلن جدید و بارگذاری داده‌های نمونه) - تراز دقیق نوری آیکون و متن */
 #btn-new-plan,
 #btn-load-sample:not(.hidden) {
   display: inline-flex !important;
@@ -571,7 +551,6 @@
   line-height: 1 !important;
 }
 
-/* دکمه چاپ و ذخیره PDF - تراز نوری آیکون پرینتر و متن */
 #btn-print-pdf {
   display: inline-flex !important;
   align-items: center !important;
@@ -587,7 +566,6 @@
   line-height: 1 !important;
 }
 
-/* دکمه‌های سوییچ نمای موبایل - تراز نوری آیکون و متن */
 #mobile-tab-editor,
 #mobile-tab-preview {
   display: inline-flex !important;
@@ -606,7 +584,6 @@
   line-height: 1 !important;
 }
 
-/* سنتر نوری نشان نسخه برنامه در هدر */
 .app-version-badge {
   display: inline-flex !important;
   align-items: center !important;
@@ -617,7 +594,6 @@
   box-sizing: border-box !important;
 }
 
-/* سنتر نوری کنترل‌های زوم نوار ابزار */
 #btn-zoom-out,
 #btn-zoom-in {
   display: inline-flex !important;
@@ -648,8 +624,6 @@
   box-sizing: border-box !important;
 }
 
-
-/* سنتر نوری پیل‌های اطلاعات سربرگ در صفحات ۲، ۳ و ۴ */
 .page-header-pill,
 .page-header-meta-pill {
   display: inline-flex !important;
@@ -660,7 +634,6 @@
   box-sizing: border-box !important;
 }
 
-/* سنتر نوری نشان سال تحصیلی روی جلد */
 .cover-academic-pill {
   display: inline-flex !important;
   align-items: center !important;
@@ -670,7 +643,6 @@
   box-sizing: border-box !important;
 }
 
-/* سنتر نوری دکمه‌های کپی، حذف و مخفی‌سازی روزانه */
 .btn-copy-day,
 .btn-clear-day,
 .btn-toggle-hide-day {
@@ -683,7 +655,6 @@
   box-sizing: border-box !important;
 }
 
-/* سنتر نوری نشان منبع کتاب، بج‌های پرونده و شمارنده یادداشت‌ها */
 .book-source-badge,
 .dossier-visibility-badge,
 #dossier-notes-counter,
@@ -696,7 +667,6 @@
   box-sizing: border-box !important;
 }
 
-/* سنتر نوری و تراز افقی تب‌های فشرده پایه در گزارش */
 .btn-humanities-grade-tab,
 .btn-maaref-grade-tab,
 .btn-tajrobi-grade-tab,

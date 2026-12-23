@@ -1,5 +1,3 @@
-  // ==================== عملیات ذخیره، نمونه و خروجی‌ها ====================
-  // پرچم جلوگیری از اجرای هم‌زمان خروج از حساب
   let isLoggingOut = false;
 
   function resetWorkspaceOnSignOut() {
@@ -7,7 +5,7 @@
     studentsFetchSeq++;
     adminCounselorsFetchSeq++;
     cancelActivePrintSession();
-    // ذخیره فوری آخرین ویرایش‌های در صف دیبونس قبل از پاک کردن نشست تا تغییرات ۴۰۰ میلی‌ثانیه آخر از دست نرود
+    // Flush debounced local edits before clearing session
     if (saveStorageTimeout && appState && appState.student) {
       try { saveCurrentToLocalStorage(appState); } catch (e) {}
     }
@@ -256,10 +254,8 @@
     });
   }
 
-  // پرچم جلوگیری از اجرای هم‌زمان بازنشانی برنامه
   let isResettingPlan = false;
 
-  // پیش از پاک‌کردن برنامه، تغییرات ذخیره‌نشده دانش‌آموز فعال را به سرور می‌فرستیم
   async function flushActiveStudentBeforeReset() {
     const startAuthSeq = authTransitionSeq;
     const startUid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null;
@@ -504,7 +500,7 @@
     e.target.value = '';
     if (!file) return;
 
-    // محدودیت حجم فایل (حداکثر ۲ مگابایت جهت جلوگیری از حملات DoS و پر شدن حافظه)
+    // Cap JSON import size at 2 MB
     const MAX_FILE_SIZE = 2 * 1024 * 1024;
     if (file.size > MAX_FILE_SIZE) {
       showToast('خطا: حجم فایل انتخاب‌شده بیش از حد مجاز (حداکثر ۲ مگابایت) است.', 'error');
@@ -532,14 +528,13 @@
           throw new Error('فایل انتخاب‌شده خالی است.');
         }
 
-        // محدودیت تعداد کاراکتر متن JSON
         if (text.length > 2000000) {
           throw new Error('حجم محتوای فایل بیش از حد مجاز است.');
         }
 
         let data;
         try {
-          // محافظت در برابر Prototype Pollution با حذف کلیدهای مخرب در فرآیند Parse
+          // Strip prototype-pollution keys during JSON.parse
           data = JSON.parse(text, (key, value) => {
             if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
               return undefined;
@@ -550,7 +545,6 @@
           throw new Error('ساختار فایل JSON معتبر نیست.');
         }
 
-                // پشتیبانی از فایل‌های حاوی آرایه (مانند خروجی لیست دانش‌آموزان)
         if (Array.isArray(data)) {
           data = data.find(item => item && typeof item === 'object') || null;
         }
@@ -559,10 +553,8 @@
           throw new Error('محتوای فایل JSON معتبر نیست.');
         }
 
-        // استخراج و کپسوله‌سازی هوشمند اطلاعات فرمت‌های قدیمی
         data = extractImportPayload(data);
 
-        // پالایش عمیق کلیدهای شیء برای تضمین امنیت کامل
         sanitizeObjectKeys(data);
 
         const hasNonEmptyStringField = (obj, keys) => keys.some(
@@ -584,8 +576,7 @@
           throw new Error('فایل انتخاب‌شده حاوی اطلاعات مشخصات دانش‌آموز یا برنامه مطالعاتی نیست.');
         }
 
-        // تنها در صورتی که فایل ورودی فاقد جدول برنامه باشد و متعلق به همان دانش‌آموز فعلی (یا فرم بی‌نام) باشد،
-        // کپی عمیق جدول فعلی حفظ می‌شود تا برنامه یک دانش‌آموز به دانش‌آموز دیگری نشت نکند
+        // Preserve current planner only when import lacks planner and belongs to the same/unnamed student
         const currentOpenName = normalizeStudentNameKey(getStudentFullName(appState && appState.student));
         const importedPreviewStudent = normalizeLegacyStudent(isPlainObject(data.student) ? data.student : {});
         const importedStudentName = normalizeStudentNameKey(getStudentFullName(importedPreviewStudent));
@@ -604,7 +595,6 @@
           }
           isImportingJson = true;
           try {
-            // اگر تغییراتی روی دانش‌آموز قبلی در صف بوده ابتدا با اطلاعات همان دانش‌آموز ذخیره شود
             const canProceed = await flushActiveStudentBeforeReset();
             if (!canProceed || !isSameImportSession()) return;
             openStudentRequestSeq++;
@@ -629,7 +619,6 @@
               showToast('برنامه بارگذاری شد، اما توجه: ' + val.errors[0], 'warning');
             }
 
-            // همگام‌سازی ابری هوشمند با تأیید پیش از بازنویسی پرونده موجود
             if (currentAuthSession && currentAuthSession.user) {
               await syncImportedJsonWithServer(appState);
             } else {

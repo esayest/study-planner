@@ -1,4 +1,3 @@
-  // ==================== فرم صفحه ۱: جلد ====================
   function renderCoverEditorHtml() {
     const currentTheme = normalizeThemeName(appState.meta && appState.meta.theme);
     const showCoverDoodles = isCoverDoodlesEnabled(appState);
@@ -21,11 +20,9 @@
 
     return `
       <div class="space-y-5 editor-form-constrained">
-        <!-- انتخاب تم رنگی قالب پی‌دی‌اف -->
         <div class="space-y-2">
           <label class="block font-bold text-slate-700 text-xs">تم رنگی قالب پی‌دی‌اف:</label>
           <div class="grid grid-cols-2 gap-2.5">
-            <!-- گزینه ۱: سرمه‌ای -->
             <button 
               type="button" 
               class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 transition-all cursor-pointer text-center ${currentTheme === 'navy' ? 'border-indigo-600 bg-indigo-50/70 shadow-sm ring-2 ring-indigo-500/20' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
@@ -39,7 +36,6 @@
               ${currentTheme === 'navy' ? '<span class="theme-picker-check absolute top-1.5 left-1.5 text-indigo-600 font-bold text-xs">✓</span>' : ''}
             </button>
 
-            <!-- گزینه ۲: صورتی و سرخابی -->
             <button 
               type="button" 
               class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 transition-all cursor-pointer text-center ${currentTheme === 'pink' ? 'border-pink-600 bg-pink-50/70 shadow-sm ring-2 ring-pink-500/20' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
@@ -53,7 +49,6 @@
               ${currentTheme === 'pink' ? '<span class="theme-picker-check absolute top-1.5 left-1.5 text-pink-600 font-bold text-xs">✓</span>' : ''}
             </button>
 
-            <!-- گزینه ۳: پاییز -->
             <button 
               type="button" 
               class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 transition-all cursor-pointer text-center ${currentTheme === 'autumn' ? 'border-[#b45309] bg-[#fdf5e6] shadow-sm ring-2 ring-[#d97706]/25' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
@@ -67,7 +62,6 @@
               ${currentTheme === 'autumn' ? '<span class="theme-picker-check absolute top-1.5 left-1.5 text-[#b45309] font-bold text-xs">✓</span>' : ''}
             </button>
 
-            <!-- گزینه ۴: زمستان -->
             <button 
               type="button" 
               class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 transition-all cursor-pointer text-center ${currentTheme === 'winter' ? 'border-[#2b4c6f] bg-[#eef5fb] shadow-sm ring-2 ring-[#3b72a6]/25' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
@@ -82,7 +76,6 @@
             </button>
           </div>
 
-          <!-- گزینه‌های نمایشی جلد (طرح پس‌زمینه و جمله انگیزشی) -->
           <div class="grid grid-cols-2 gap-2">
             <label
               for="cover-doodles-toggle"

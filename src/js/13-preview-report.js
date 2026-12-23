@@ -1,6 +1,3 @@
-  // -------------------------------------------------------------
-  // صفحه ۴ پیش‌نمایش: گزارش وضعیت مطالعه
-  // -------------------------------------------------------------
   function estimateReportBookRowHeight(b) {
     const calcLines = (txt, cpl) => {
       const plain = stripHighlightMarkup(txt);
@@ -89,7 +86,7 @@
       let maxLines = 1;
       for (const s of subjects) {
         const val = (progress && progress.farhangian && progress.farhangian[s.id]) ? progress.farhangian[s.id][row.key] : '';
-        // فرهنگیان ۴ ستون با عرض ۱۹٪ دارد (حدود ۱۵۰ پیکسل)، تقریباً ۱۸ کاراکتر در سطر
+        // Farhangian has 4 columns (~150px each, ~18 chars/line)
         const lines = estimateProgressCellLines(val, 18);
         if (lines > maxLines) maxLines = lines;
       }
@@ -111,7 +108,7 @@
       gradeHeights[g] = estimateGradeFn(progress, g);
     });
 
-    // چیدمان مرحله‌ای حریصانه: تا زمانی که جدول بعدی در صفحه فعلی جا شود اضافه می‌شود و تنها بخش سرریزکننده به صفحه بعد می‌رود
+    // Greedy packing: keep adding tables until page budget is exceeded
     const pages = [];
     let current = { grades: [], hasFarhangian: false, estHeight: 0 };
 
@@ -173,7 +170,6 @@
     ).map(({ grades, hasFarhangian, estHeight }) => ({ grades, hasFarhangian, estHeight }));
   }
 
-  // ==================== جدول اختیاری پیشروی کلاس‌ها ====================
   function getVideoClassesRows(state) {
     return (state && state.report && Array.isArray(state.report.videoClasses))
       ? state.report.videoClasses
@@ -234,7 +230,6 @@
     const budget = Math.max(80, videoClassesPageBudget);
     let remainingRows = rows;
 
-    // الحاق جدول پیشروی کلاس‌ها به آخرین صفحه گزارش (۴ یا ۴.۲) در صورت وجود فضای کافی، حتی زمانی که جدول فرهنگیان فعال است
     if (!forceVideoClassesNewPage && pages.length > 0) {
       const lastPageIdx = pages.length - 1;
       const lastPage = pages[lastPageIdx];
@@ -273,7 +268,6 @@
   function renderVideoClassesTableHtml(rows, cfg, isAttached = false) {
     const titleClass = cfg.videoClassesTitleBar;
     return `
-      <!-- جدول اختیاری پیشروی کلاس‌ها و منابع -->
       <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs video-classes-block ${isAttached ? 'mt-3' : ''}">
         <div class="px-2 py-1.5 border-b ${titleClass} text-sm font-bold flex items-center justify-between gap-2">
           <span>پیشروی کلاس‌ها و منابع</span>
@@ -327,7 +321,6 @@
     return `
       <div class="a4-page page-report theme-${themeName} flex flex-col justify-start bg-white text-slate-900 relative" id="${pageId}">
         <div>
-          <!-- سربرگ رسمی صفحه پیشروی کلاس‌ها -->
           <div class="flex items-center justify-between ${cfg.pageHeaderBorder} pb-2 mb-3">
             <div class="flex items-center gap-2.5">
               <div class="page-badge-num w-7 h-7 rounded-lg ${cfg.pageBadge} flex items-center justify-center font-bold text-xs shadow-2xs" ${badgeDir}>${badgeText}</div>
@@ -347,9 +340,7 @@
     `;
   }
 
-
-  // ==================== پیش‌نمایش و رندر گزارش ۵ رشته با پیکربندی واحد ====================
-  function renderStreamGradeSection(streamKey, gradeKey, progress, cfg) {
+function renderStreamGradeSection(streamKey, gradeKey, progress, cfg) {
     const streamCfg = REPORT_STREAM_CONFIGS[streamKey];
     const gradeCfg = (streamCfg && streamCfg.grades && (streamCfg.grades[gradeKey] || streamCfg.grades[streamCfg.defaultActiveGrade])) || {};
     const slot = STREAM_PREVIEW_STYLE_SLOTS[gradeCfg.styleSlot || 'g10'] || STREAM_PREVIEW_STYLE_SLOTS.g10;
@@ -369,6 +360,8 @@
 
     const subjects = (streamCfg && streamCfg.subjectsMap && streamCfg.subjectsMap[gradeKey]) || [];
     const gradeData = (progress && progress[gradeKey]) || {};
+    const activeTdCls = `${cellPadCls} ${colWidth} text-center break-words whitespace-normal align-middle font-bold ${statusCell} ${cfg.reportActiveCellBg} ${cellValTextCls}`;
+    const emptyTdCls = `${cellPadCls} ${colWidth} text-center break-words whitespace-normal align-middle text-slate-300 font-normal`;
 
     return `
       <table class="w-full table-fixed border-collapse text-center">
@@ -385,15 +378,22 @@
             const isStatus = row.key === 'status';
             const rowBg = isStatus ? statusRow : (rIdx % 2 === 0 ? 'bg-white' : cfg.reportRowAlt);
             const headerBg = isStatus ? statusHeader : cfg.reportRowLabelBg;
+            let rowCellsHtml = '';
+            for (let si = 0; si < subjects.length; si++) {
+              const s = subjects[si];
+              const subjObj = gradeData[s.id];
+              const rawVal = (subjObj && subjObj[row.key] !== undefined && subjObj[row.key] !== null) ? subjObj[row.key] : '';
+              if (rawVal === '') {
+                rowCellsHtml += `<td class="${emptyTdCls}" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}">-</td>`;
+              } else {
+                const hasVal = stripHighlightMarkup(rawVal).trim() !== '';
+                rowCellsHtml += `<td class="${hasVal ? activeTdCls : emptyTdCls}" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}">${hasVal ? renderPreviewHighlightedHtml(rawVal) : '-'}</td>`;
+              }
+            }
             return `
               <tr class="${rowBg} divide-x divide-x-reverse ${cfg.reportTableDivide} ${rowTextCls}">
                 <td class="py-1.5 px-1 ${firstColW} font-bold ${headerBg}">${row.label}</td>
-                ${subjects.map(s => {
-                  const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
-                  const hasVal = Boolean(val !== '' && stripHighlightMarkup(val).trim() !== '');
-                  const cellCls = hasVal ? ('font-bold ' + statusCell + ' ' + cfg.reportActiveCellBg + ' ' + cellValTextCls) : 'text-slate-300 font-normal';
-                  return `<td class="${cellPadCls} ${colWidth} text-center break-words whitespace-normal align-middle ${cellCls}" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}">${hasVal ? renderPreviewHighlightedHtml(val) : '-'}</td>`;
-                }).join('')}
+                ${rowCellsHtml}
               </tr>
             `;
           }).join('')}
@@ -427,7 +427,6 @@
     const boxWidthClass = isStandalone ? 'w-[75%] min-w-[500px]' : 'w-[62%] min-w-[460px]';
     const farhangianSubjects = (subjectsMap && subjectsMap.farhangian) || HUMANITIES_SUBJECTS.farhangian || [];
     return `
-      <!-- جدول ۲: کنکور فرهنگیان (مرکزچین و استاندارد) -->
       <div class="${wrapClass}">
         <div class="${boxWidthClass} ${cfg.humanitiesFarhangianBorder} rounded-lg overflow-hidden shadow-2xs">
           <table class="w-full table-fixed border-collapse text-center">
@@ -499,7 +498,6 @@
       return `
         <div class="a4-page page-report theme-${themeName} flex flex-col justify-start bg-white text-slate-900 relative" id="${pageId}">
           <div>
-            <!-- سربرگ رسمی و شکیل صفحه ۴ -->
             <div class="flex items-center justify-between ${cfg.pageHeaderBorder} pb-2 mb-3">
               <div class="flex items-center gap-2.5">
                 <div class="page-badge-num w-7 h-7 rounded-lg ${cfg.pageBadge} flex items-center justify-center font-bold text-xs shadow-2xs" ${badgeDir}>${badgeText}</div>
@@ -552,7 +550,6 @@
       return `
         <div class="a4-page page-report theme-${themeName} flex flex-col justify-start bg-white text-slate-900 relative" id="${pageId}">
           <div>
-            <!-- سربرگ رسمی و شکیل صفحه ۴ -->
             <div class="flex items-center justify-between ${cfg.pageHeaderBorder} pb-2 mb-3">
               <div class="flex items-center gap-2.5">
                 <div class="page-badge-num w-7 h-7 rounded-lg ${cfg.pageBadge} flex items-center justify-center font-bold ${totalReportPages > 1 ? 'text-xs' : 'text-sm'} shadow-2xs" dir="ltr">${badgeLabel}</div>
@@ -566,7 +563,6 @@
               </div>
             </div>
 
-            <!-- جدول منابع و سرفصل‌ها با چیدمان استاندارد و تمیز -->
             <div class="${cfg.reportTableBorder} rounded-lg overflow-hidden shadow-2xs mb-2.5">
               <table class="w-full table-fixed border-collapse text-right text-xs">
                 <thead>

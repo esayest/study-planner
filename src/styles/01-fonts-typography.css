@@ -1,15 +1,5 @@
-/* ==========================================================================
-   سامانه هوشمند برنامه‌ریزی تحصیلی آکادمی دکتر فروتن کیا
-   طراح و پدیدآورنده (Author): Mohammad Shakiba (محمد شکیبا)
-   استایل‌های اختصاصی ابعاد استاندارد A4 (ابعاد: 297mm x 210mm)
-   ========================================================================== */
 
-/* ==========================================================================
-   فونت‌های اختصاصی و حرفه‌ای: دانا (Dana) و پیدا (Peyda)
-   ترکیب هنرمندانه: قلم «پیدا» برای سربرگ‌ها، تیترها و برندینگ؛ قلم «دانا» برای جداول و بدنه
-   ========================================================================== */
 
-/* --- قلم دانا (Dana) با متریک‌های استاندارد تایپوگرافی فارسی (نسبت طلایی ۷۲٪ به ۲۸٪) --- */
 @font-face {
   font-family: 'Dana';
   src: url('assets/fonts/dana-regular.woff2') format('woff2');
@@ -51,7 +41,6 @@
   line-gap-override: 0%;
 }
 
-/* --- قلم پیدا (Peyda) --- */
 @font-face {
   font-family: 'Peyda';
   src: url('assets/fonts/PeydaWeb-Regular.woff2') format('woff2');
@@ -113,7 +102,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* هارمونی تایپوگرافی: تیترها، عناوین جداول، نشان‌ها و برندینگ با قلم هندسی و باشکوه پیدا (Peyda) */
 h1, h2, h3, h4, h5, h6,
 thead th,
 th,
@@ -136,7 +124,7 @@ th,
   letter-spacing: -0.012em;
 }
 
-/* ارث‌بری فونت برای کنترل‌های فرم و پاراگراف درون تیترها و نشان‌ها (سازگار با همه مرورگرها، با حفظ دقیق specificity و بدون سلکتور *) */
+/* Inherit font into form controls without universal * selector */
 thead th p, thead th button, thead th input, thead th textarea, thead th select,
 .font-peyda p, .font-peyda button, .font-peyda input, .font-peyda textarea, .font-peyda select,
 .font-heading p, .font-heading button,
@@ -149,7 +137,6 @@ thead th p, thead th button, thead th input, thead th textarea, thead th select,
   font-family: inherit;
 }
 
-/* متون بدنه، سلول‌های جدول برنامه‌ریزی، توضیحات، ارقام و فیلدهای فرم با قلم دقیق و متوازن دانا (Dana) */
 p,
 table td,
 input, textarea, select, button,
@@ -161,20 +148,15 @@ input, textarea, select, button,
   font-family: 'Dana', -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, sans-serif !important;
 }
 
-/* ==========================================================================
-   تعدیل و توازن اوزان تایپوگرافی و جلوگیری از پُرشدن و گرفتگی حروف (Anti-Chunky)
-   ========================================================================== */
 .font-black,
 .font-extrabold {
   font-weight: 700 !important;
 }
 
-/* فیلدهای فرم، تایپ متون و ورودی‌ها */
 input, textarea, select {
   font-weight: 500 !important;
 }
 
-/* سرفصل‌های جدول با پایداری وزن ۷۰۰ و حروف گشوده */
 table th, thead th {
   font-weight: 700 !important;
 }
@@ -185,12 +167,11 @@ table td strong, table td .font-bold {
   font-weight: 700 !important;
 }
 
-/* فعال‌سازی ویژگی‌های OpenType جهت نمایش ارقام فارسی زیبا و هم‌تراز */
+/* Enable OpenType Persian numeral features */
 body, input, textarea, select, button, table, .a4-page {
   font-feature-settings: "ss01" on, "tnum" on;
 }
 
-/* اسکرول‌بار سفارشی */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -206,7 +187,6 @@ body, input, textarea, select, button, table, .a4-page {
   background: #475569;
 }
 
-/* اسکرول‌بار اختصاصی سطوح روشن و پنل ویرایشگر */
 .custom-scrollbar::-webkit-scrollbar {
   height: 8px;
   width: 8px;
@@ -223,14 +203,12 @@ body, input, textarea, select, button, table, .a4-page {
   background: #94a3b8;
 }
 
-/* اسکرول افقی پارت‌ها در پنل ویرایشگر برنامه */
 #planner-editor-table-scroll {
   overflow-x: auto;
   overflow-y: visible;
   -webkit-overflow-scrolling: touch;
 }
 
-/* قفل ورودی‌ها و باز شدن تاچ‌تارگت کل کارت در حالت انتخاب چندگانه */
 .mode-interactive-locked .planner-input-topic,
 .mode-interactive-locked .planner-input-tests {
   pointer-events: none !important;

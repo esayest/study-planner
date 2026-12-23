@@ -1,4 +1,3 @@
-  // ماتریس دروس رشته ادبیات و علوم انسانی (صفحه ۴)
   const HUMANITIES_SUBJECTS = {
     grade10: [
       { id: 'fonoun', name: 'فنون ۱۰' },
@@ -74,9 +73,7 @@
     return createInitialProgressMatrix(HUMANITIES_SUBJECTS);
   }
 
-
-  // ماتریس دروس رشته علوم تجربی (صفحه ۴)
-  const TAJROBI_SUBJECTS = {
+const TAJROBI_SUBJECTS = {
     grade10: [
       { id: 'zist10', name: 'زیست ۱۰' },
       { id: 'shimi10', name: 'شیمی ۱۰' },
@@ -127,7 +124,6 @@
     return field === 'علوم تجربی' || field.includes('تجربی');
   }
 
-  // ماتریس دروس رشته ریاضی و فیزیک (صفحه ۴)
   const RIYAZI_SUBJECTS = {
     grade10: [
       { id: 'shimi10', name: 'شیمی ۱۰' },
@@ -181,13 +177,11 @@
     return field === 'ریاضی و فیزیک' || field === 'ریاضی فیزیک' || field.includes('ریاضی');
   }
 
-
-  function isHumanitiesField(state) {
+function isHumanitiesField(state) {
     const field = (state && state.student && state.student.fieldOfStudy) ? String(state.student.fieldOfStudy).trim() : '';
     return field === 'ادبیات و علوم انسانی' || field.includes('انسانی');
   }
 
-  // ماتریس دروس رشته تیزهوشان (صفحه ۴)
   const TIZHOOSHAN_SUBJECTS = {
     tahsili: [
       { id: 'riyazi', name: 'ریاضی' },
@@ -216,7 +210,6 @@
     return field === 'تیزهوشان' || field.includes('تیزهوشان') || /سمپاد/i.test(field);
   }
 
-  // ماتریس دروس رشته علوم و معارف اسلامی (صفحه ۴)
   const MAAREF_SUBJECTS = {
     grade10: [
       { id: 'fonoun', name: 'فنون ۱۰' },
@@ -515,7 +508,7 @@
     for (let i = 0; i < count; i++) {
       const dayIndex = (validStartIndex + i) % 7;
       const baseDay = DAYS_OF_WEEK[dayIndex];
-      const cycle = Math.floor(i / 7) + 1; // ۱ برای روزهای اول تا هفتم، ۲ برای روزهای هشتم تا چهاردهم
+      const cycle = Math.floor(i / 7) + 1; // 1 for week 1 (days 1-7), 2 for week 2 (days 8-14)
       const dayKey = cycle === 1 ? baseDay.key : (baseDay.key + '_2');
       const dayLabel = cycle === 1 ? baseDay.label : `${baseDay.label} (هفته ${toPersianDigits(cycle)})`;
 

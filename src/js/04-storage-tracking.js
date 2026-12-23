@@ -349,7 +349,7 @@
       return true;
     } catch (err) {
       console.warn('خطا در ذخیره‌سازی اولیه محلی:', err);
-      // تلاش اول برای جبران خطا: پاکسازی کش موقت ارتفاع‌ها و کاهش بکاپ‌های قدیمی
+      // Quota fallback: drop measured heights cache and prune old backups
       try {
         cancelPendingMeasuredHeightsSave();
         localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS);
@@ -407,7 +407,7 @@
         clearTimeout(cloudSaveTimeout);
         cloudSaveTimeout = null;
       }
-      // اگر نام دانش‌آموز تغییر کرده باشد، flush ابری زمان‌بندی نمی‌شود تا پرونده اصلی بازنویسی نشود
+      // Skip cloud autosave if student was renamed to avoid overwriting original record
       if (!hasActiveStudentNameChanged()) {
         cloudSaveTimeout = setTimeout(() => {
           cloudSaveTimeout = null;
@@ -416,6 +416,8 @@
       }
     }
   }
+
+  const KEEPALIVE_TEXT_ENCODER = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
 
   function flushCloudSyncKeepalive() {
     if (!activeStudentId || !pendingCloudSync || !currentAuthSession || !currentAuthSession.access_token) {
@@ -462,8 +464,8 @@
       const expectedUpdatedAt = activeStudentUpdatedAt;
       payload.updated_at = getNextSyncTimestamp(expectedUpdatedAt);
       const bodyStr = JSON.stringify(payload);
-      const byteLen = typeof TextEncoder !== 'undefined'
-        ? new TextEncoder().encode(bodyStr).length
+      const byteLen = KEEPALIVE_TEXT_ENCODER
+        ? KEEPALIVE_TEXT_ENCODER.encode(bodyStr).length
         : bodyStr.length * 2;
       if (byteLen > 60000) {
         return { sent: false, reason: 'tooLarge' };
@@ -667,7 +669,6 @@
         if (corruptStorageBackupInfo && corruptStorageBackupInfo.rawString === raw) {
           return null;
         }
-        // داده‌ها آسیب‌دیده‌اند - پشتیبان‌گیری اضطراری فوری
         pruneStorageBackups(2);
         const timestamp = Date.now();
         const backupKey = STORAGE_KEY_CORRUPT_BACKUP_PREFIX + timestamp;

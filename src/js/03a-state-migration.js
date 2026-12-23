@@ -1,19 +1,16 @@
-    // ==========================================
-  // مدیریت نسخه‌های ساختار داده (Schema Versioning & Migration)
-  // ==========================================
+  // Schema versioning & legacy state migration
   const isPlainObject = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
   const hasProgressData = (entry) =>
     isPlainObject(entry) && ['status', 'r1', 'r2', 'r3'].some(k => String(entry[k] ?? '').trim() !== '');
 
-  // نرمال‌سازی حروف فارسی و عربی (تبدیل ي/ى و ك و حذف فواصل نامرئی) با مسیر سریع برای رشته‌های از قبل استاندارد
   const PERSIAN_NORM_NEEDED_RE = /[\u064A\u0649\u0643\u200C\u200B\uFEFF\t\r\n]|\s{2,}|^\s|\s$/;
 
   function normalizePersianText(str) {
     if (typeof str !== 'string') return '';
     if (!str || !PERSIAN_NORM_NEEDED_RE.test(str)) return str;
     return str
-      .replace(/[\u064A\u0649]/g, '\u06CC') // ي / ى -> ی
-      .replace(/\u0643/g, '\u06A9') // ك -> ک
+      .replace(/[\u064A\u0649]/g, '\u06CC')
+      .replace(/\u0643/g, '\u06A9')
       .replace(/[\u200C\u200B\uFEFF]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
@@ -85,12 +82,12 @@
     'counselorNotes', 'counselor_notes'
   ]);
 
-  // استخراج خودکار و جامع فیلدهای مشخصات دانش‌آموز از نسخه‌های قدیمی و مترادف‌های فارسی و انگلیسی
+  const CANONICAL_FIELDS_OF_STUDY_SET = new Set(FIELDS_OF_STUDY);
+
   function normalizeLegacyStudent(src) {
     if (!src || typeof src !== 'object') return {};
     const out = {};
 
-    // ۱. نام و نام خانوادگی
     const rawFullName = getFirstDefinedProp(src, LEGACY_STUDENT_FULLNAME_KEYS);
     const rawFirstName = getFirstDefinedProp(src, LEGACY_STUDENT_FIRSTNAME_KEYS);
     const rawLastName = getFirstDefinedProp(src, LEGACY_STUDENT_LASTNAME_KEYS);
@@ -113,30 +110,31 @@
       out.lastName = lastName;
     }
 
-    // ۲. نام مدرسه
     const rawSchoolName = getFirstDefinedProp(src, LEGACY_STUDENT_SCHOOL_KEYS);
     if (rawSchoolName !== undefined) {
       out.schoolName = String(rawSchoolName).trim();
     }
 
-    // ۳. رشته تحصیلی (با نرمال‌سازی حروف عربی و نیم‌فاصله)
     const rawField = getFirstDefinedProp(src, LEGACY_STUDENT_FIELD_KEYS);
     if (rawField !== undefined) {
-      let fieldOfStudy = normalizePersianText(String(rawField));
-      if (fieldOfStudy) {
-        if (/تجربی/.test(fieldOfStudy)) fieldOfStudy = 'علوم تجربی';
-        else if (/ریاضی/.test(fieldOfStudy)) fieldOfStudy = 'ریاضی و فیزیک';
-        else if (/انسانی/.test(fieldOfStudy)) fieldOfStudy = 'ادبیات و علوم انسانی';
-        else if (/معارف/.test(fieldOfStudy)) fieldOfStudy = 'علوم و معارف اسلامی';
-        else if (/زبان/.test(fieldOfStudy)) fieldOfStudy = 'منحصرا زبان';
-        else if (/(?:^|\s)هنر(?:\s|$)/.test(fieldOfStudy)) fieldOfStudy = 'هنر';
-        else if (/تیزهوشان|سمپاد/i.test(fieldOfStudy)) fieldOfStudy = 'تیزهوشان';
-        else if (/ماده\s*[2۲٢][8۸٨]/i.test(fieldOfStudy)) fieldOfStudy = 'ماده ۲۸';
+      if (typeof rawField === 'string' && CANONICAL_FIELDS_OF_STUDY_SET.has(rawField)) {
+        out.fieldOfStudy = rawField;
+      } else {
+        let fieldOfStudy = normalizePersianText(String(rawField));
+        if (fieldOfStudy) {
+          if (/تجربی/.test(fieldOfStudy)) fieldOfStudy = 'علوم تجربی';
+          else if (/ریاضی/.test(fieldOfStudy)) fieldOfStudy = 'ریاضی و فیزیک';
+          else if (/انسانی/.test(fieldOfStudy)) fieldOfStudy = 'ادبیات و علوم انسانی';
+          else if (/معارف/.test(fieldOfStudy)) fieldOfStudy = 'علوم و معارف اسلامی';
+          else if (/زبان/.test(fieldOfStudy)) fieldOfStudy = 'منحصرا زبان';
+          else if (/(?:^|\s)هنر(?:\s|$)/.test(fieldOfStudy)) fieldOfStudy = 'هنر';
+          else if (/تیزهوشان|سمپاد/i.test(fieldOfStudy)) fieldOfStudy = 'تیزهوشان';
+          else if (/ماده\s*[2۲٢][8۸٨]/i.test(fieldOfStudy)) fieldOfStudy = 'ماده ۲۸';
+        }
+        out.fieldOfStudy = fieldOfStudy;
       }
-      out.fieldOfStudy = fieldOfStudy;
     }
 
-    // ۴. مشاور و مشاور ناظر (مقادیر پیش‌فرض سازمانی در صورت نبود کلید از defaults.student خوانده می‌شوند)
     const rawCounselor = getFirstDefinedProp(src, LEGACY_STUDENT_COUNSELOR_KEYS);
     if (rawCounselor !== undefined) {
       out.counselorName = String(rawCounselor).trim();
@@ -147,37 +145,31 @@
       out.supervisorCounselor = String(rawSupervisor).trim();
     }
 
-    // ۵. تلفن همراه
     const rawPhone = getFirstDefinedProp(src, LEGACY_STUDENT_PHONE_KEYS);
     if (rawPhone !== undefined) {
       out.phone = String(rawPhone).trim();
     }
 
-    // ۶. آزمون آزمایشی
     const rawExams = getFirstDefinedProp(src, LEGACY_STUDENT_EXAMS_KEYS);
     if (rawExams !== undefined) {
       out.exams = String(rawExams).trim();
     }
 
-    // ۷. هفته مطالعاتی
     const rawWeeks = getFirstDefinedProp(src, LEGACY_STUDENT_WEEKS_KEYS);
     if (rawWeeks !== undefined) {
       out.weeksPassed = String(rawWeeks).trim();
     }
 
-    // ۸. بازه زمانی برنامه
     const rawTimeframe = getFirstDefinedProp(src, LEGACY_STUDENT_TIMEFRAME_KEYS);
     if (rawTimeframe !== undefined) {
       out.timeframe = String(rawTimeframe).trim();
     }
 
-    // ۹. توضیحات تکمیلی و نکات مهم (قابل نمایش در PDF)
     const rawExtraNotes = getFirstDefinedProp(src, LEGACY_STUDENT_EXTRANOTES_KEYS);
     if (rawExtraNotes !== undefined) {
       out.extraNotes = String(rawExtraNotes).trim();
     }
 
-    // ۱۰. یادداشت‌های اختصاصی مشاور (فقط در ویرایشگر و خارج از خروجی PDF)
     const hasExplicitExtraNotes =
       (src.extraNotes !== undefined && src.extraNotes !== null) ||
       (src.extra_notes !== undefined && src.extra_notes !== null);
@@ -204,7 +196,6 @@
   const VALID_START_DAY_SET = new Set(DAYS_OF_WEEK.map(d => d.key));
   const ALL_PLANNER_DAY_KEYS_SET = new Set(ALL_PLANNER_DAY_KEYS);
 
-  // سازگاری کامل جدول برنامه‌ریزی هفتگی با فرمت‌های قدیمی
   function normalizeLegacyPlanner(rawPlanner, defaults, truncations = null) {
     if (!rawPlanner || typeof rawPlanner !== 'object') {
       return defaults.planner;
@@ -213,7 +204,7 @@
 
     let rawBlocks = p.blocks || p.schedule || p.rows || p.table || p.plan || [];
 
-    // اگر جدول به صورت ستونی ذخیره شده باشد (مثلا { sat: [...], sun: [...] })
+    // Transpose column-oriented legacy schedule ({ sat: [...], sun: [...] })
     if (!Array.isArray(rawBlocks) && typeof rawBlocks === 'object' && rawBlocks !== null) {
       const dayKeys = ALL_PLANNER_DAY_KEYS;
       const maxLen = Math.max(...dayKeys.map(k => Array.isArray(rawBlocks[k]) ? rawBlocks[k].length : 0), 0);
@@ -290,13 +281,21 @@
             };
           }
         } else if (val && typeof val === 'object') {
-          const topic = val.topic ?? val.lesson ?? val.subject ?? val.title ?? val.name ?? val.dars ?? val.mabhas ?? '';
-          const tests = val.tests ?? val.count ?? val.test ?? val.testCount ?? val.test_count ?? val.tedad ?? '';
+          const rawTopic = typeof val.topic === 'string'
+            ? val.topic
+            : (val.topic ?? val.lesson ?? val.subject ?? val.title ?? val.name ?? val.dars ?? val.mabhas ?? '');
+          const rawTests = typeof val.tests === 'string'
+            ? val.tests
+            : (val.tests ?? val.count ?? val.test ?? val.testCount ?? val.test_count ?? val.tedad ?? '');
           const cellObj = {
-            topic: truncateWithWarning(topic ?? '', topicMax, topicLabel, truncations),
-            tests: truncateWithWarning(tests ?? '', testsMax, testsLabel, truncations),
+            topic: (typeof rawTopic === 'string' && rawTopic.length <= topicMax)
+              ? rawTopic
+              : truncateWithWarning(rawTopic ?? '', topicMax, topicLabel, truncations),
+            tests: (typeof rawTests === 'string' && rawTests.length <= testsMax)
+              ? rawTests
+              : truncateWithWarning(rawTests ?? '', testsMax, testsLabel, truncations),
           };
-          // تبدیل خودکار پارت‌های یلدای قدیمی ذخیره‌شده به پارت استراحت
+          // Migrate legacy Yalda cells to Rest parts
           if (val.rest === true || val.yalda === true) {
             cellObj.rest = true;
           }
@@ -363,7 +362,6 @@
     }
   }
 
-  // سازگاری کامل بخش منابع و کتب گزارش
   function normalizeLegacyReport(rawReport, defaults) {
     const r = (rawReport && typeof rawReport === 'object') ? rawReport : {};
     let books = r.books || r.resources || r.sources || r.readingList || defaults.report.books;
@@ -424,7 +422,6 @@
     };
   }
 
-  // استخراج ساختار داده از انواع فایل‌های ورودی (آرایه، ریشه تک‌نفره، کپسوله‌شده)
   function extractImportPayload(data) {
     if (!data) return {};
     if (Array.isArray(data)) {
@@ -432,7 +429,7 @@
     }
     if (!isPlainObject(data)) return {};
 
-    // مسیر سریع برای داده استاندارد که همه بخش‌های اصلی را دارد
+    // Fast path for standard state payload
     if (
       isPlainObject(data.student) &&
       isPlainObject(data.planner) &&
@@ -443,7 +440,7 @@
       return data;
     }
 
-    // اگر ورودی درون پوشه { data: { meta, student, planner, report } } کپسوله شده باشد، ابتدا آن را باز می‌کنیم
+    // Unwrap { data: { meta, student, planner, report } } envelope
     const isStateEnvelope = (obj) => isPlainObject(obj) && Boolean(
       obj.student || obj.planner || obj.report || obj.meta ||
       obj.studentInfo || obj.student_info || obj.profile || obj.studentData
@@ -512,17 +509,15 @@
   }
 
   const MIGRATIONS = {
-    // ارتقای داده‌های نسخه‌های قدیمی (بدون schemaVersion یا نسخه ۰) به نسخه ۱
+    // v0 -> v1: normalize names, humanities keys, and drop deprecated fields
     0: (data) => {
       const next = isPlainObject(data) ? data : {};
       next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 1 } : { schemaVersion: 1 };
 
-      // اطمینان از آرایه بودن روزهای تعطیل در برنامه هفتگی
       if (isPlainObject(next.planner) && !Array.isArray(next.planner.hiddenDays)) {
         next.planner.hiddenDays = [];
       }
 
-      // ۱. استانداردسازی نام دانش‌آموز (تفکیک نام و نام خانوادگی <-> نام کامل)
       if (isPlainObject(next.student)) {
         if (!next.student.fullName && (next.student.firstName || next.student.lastName)) {
           next.student.fullName = `${next.student.firstName || ''} ${next.student.lastName || ''}`.trim();
@@ -534,7 +529,6 @@
         }
       }
 
-      // ۲. مهاجرت کلیدهای قدیمی فارسی یا دارای فاصله پایانی در ماتریس انسانی به شناسه استاندارد (subj.id)
       if (isPlainObject(next.report) && isPlainObject(next.report.humanitiesProgress)) {
         ['grade10', 'grade11', 'grade12', 'farhangian'].forEach((gradeKey) => {
           const oldGrade = isPlainObject(next.report.humanitiesProgress[gradeKey])
@@ -580,7 +574,6 @@
         });
       }
 
-      // ۳. حذف فیلدهای منسوخ گزارش
       if (isPlainObject(next.report)) {
         delete next.report.bannerText;
         delete next.report.counselorOverallAnalysis;
@@ -589,7 +582,7 @@
 
       return next;
     },
-    // ارتقای داده‌های نسخه ۱ به نسخه ۲: افزودن جدول اختیاری پیشروی کلاس‌ها
+    // v1 -> v2: add optional videoClasses
     1: (data) => {
       const next = isPlainObject(data) ? data : {};
       next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 2 } : { schemaVersion: 2 };
@@ -602,7 +595,7 @@
       }
       return next;
     },
-    // ارتقای داده‌های نسخه ۲ به نسخه ۳: افزودن ماتریس دروس تیزهوشان
+    // v2 -> v3: add tizhooshanProgress
     2: (data) => {
       const next = isPlainObject(data) ? data : {};
       next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 3 } : { schemaVersion: 3 };
@@ -612,7 +605,7 @@
       }
       return next;
     },
-    // ارتقای داده‌های نسخه ۳ به نسخه ۴: تفکیک ماتریس تیزهوشان به «استعداد تحصیلی» و «استعداد تحلیلی»
+    // v3 -> v4: split tizhooshanProgress into tahsili & tahlili
     3: (data) => {
       const next = isPlainObject(data) ? data : {};
       next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 4 } : { schemaVersion: 4 };
@@ -642,7 +635,7 @@
       }
       return next;
     },
-    // ارتقای داده‌های نسخه ۴ به نسخه ۵: افزودن ماتریس دروس علوم و معارف اسلامی
+    // v4 -> v5: add maarefProgress
     4: (data) => {
       const next = isPlainObject(data) ? data : {};
       next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 5 } : { schemaVersion: 5 };
@@ -652,7 +645,7 @@
       }
       return next;
     },
-    // ارتقای داده‌های نسخه ۵ به نسخه ۶: افزودن جمله انگیزشی اختیاری روی صفحه جلد
+    // v5 -> v6: add optional cover quote
     5: (data) => {
       const next = isPlainObject(data) ? data : {};
       next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 6 } : { schemaVersion: 6 };
@@ -669,7 +662,7 @@
       next.meta.coverQuoteAuthor = rawAuthor;
       return next;
     },
-    // ارتقای داده‌های نسخه ۶ به نسخه ۷: افزودن یادداشت اختصاصی مشاور (خارج از خروجی PDF)
+    // v6 -> v7: add counselorPrivateNotes (excluded from PDF)
     6: (data) => {
       const next = isPlainObject(data) ? data : {};
       next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 7 } : { schemaVersion: 7 };
@@ -691,7 +684,7 @@
       }
       return next;
     },
-    // ارتقای داده‌های نسخه ۷ به نسخه ۸: افزودن قابلیت نمایش یا حذف پایه‌های دهم، یازدهم و دوازدهم در گزارش وضعیت
+    // v7 -> v8: add report grade visibility toggles (10/11/12)
     7: (data) => {
       const next = isPlainObject(data) ? data : {};
       next.meta = isPlainObject(next.meta) ? { ...next.meta, schemaVersion: 8 } : { schemaVersion: 8 };
@@ -709,7 +702,6 @@
     const rawVersion = Number(raw.meta && raw.meta.schemaVersion);
     let version = Number.isFinite(rawVersion) ? rawVersion : 0;
 
-    // هشدار در صورت باز شدن فایل ساخته‌شده با نسخه جدیدتر سامانه
     if (version > CURRENT_SCHEMA_VERSION) {
       if (typeof showToast === 'function') {
         showToast('این فایل با نسخه جدیدتری از سامانه ساخته شده است و ممکن است برخی بخش‌ها نمایش داده نشوند.', 'warning');
@@ -723,7 +715,7 @@
       version = Math.floor(version);
     }
 
-    // یک‌بار کلون عمیق تا ورودی اصلی در هیچ مسیری (چه نیازمند مهاجرت و چه به‌روز) تغییر نکند
+    // Clone once so caller input is never mutated
     let current = clonePlainData(raw);
     if (version >= CURRENT_SCHEMA_VERSION || !MIGRATIONS[version]) {
       return current;
@@ -745,6 +737,7 @@
     includeProgressMatrices = true,
     includeDefaultBooks = true,
     includeDefaultDates = true,
+    includeMetaTimestamps = true,
   } = {}) {
     const rowCount = 6;
     const blocks = [];
@@ -756,9 +749,9 @@
 
     return {
       meta: {
-        id: `plan_${Date.now()}`,
+        id: includeMetaTimestamps ? `plan_${Date.now()}` : '',
         schemaVersion: CURRENT_SCHEMA_VERSION,
-        updatedAt: new Date().toISOString(),
+        updatedAt: includeMetaTimestamps ? new Date().toISOString() : '',
         academicYear: includeDefaultDates ? getDefaultAcademicYear() : '۱۴۰۵ - ۱۴۰۶',
         theme: 'navy',
         showCoverDoodles: true,
@@ -782,11 +775,11 @@
         counselorPrivateNotes: '',
       },
       planner: {
-        rowCount: rowCount, // تعداد پارت‌های مطالعاتی (ستون‌ها) بین ۳ تا ۱۱
-        startDay: 'sat', // روز شروع در جدول برنامه‌ریزی
-        dayCount: 7, // تعداد روزهای برنامه (بین ۲ تا ۱۴ روز - پیش‌فرض: ۷ روز)
-        hasNightRoutine: false, // تبدیل پارت آخر به روتین شبانه
-        hiddenDays: [], // روزهای تعطیل / مخفی‌شده از پیش‌نمایش
+        rowCount: rowCount,
+        startDay: 'sat',
+        dayCount: 7,
+        hasNightRoutine: false,
+        hiddenDays: [],
         blocks: blocks,
       },
       report: {

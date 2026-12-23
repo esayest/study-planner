@@ -1,6 +1,3 @@
-  // ==========================================
-  // ۱ج. مبدل و تحلیل‌گر هوشمند تاریخ‌های شمسی (Jalali) جهت یادآور پایان برنامه
-  // ==========================================
 
   const JALALI_MONTH_NAMES = [
     '',
@@ -18,7 +15,7 @@
     'اسفند',
   ];
 
-  // نگاشت نام ماه‌های شمسی (پس از نرمال‌سازی حروف عربی، آ->ا و حذف نیم‌فاصله) شامل غلط‌های املایی رایج
+  // Normalized Persian month names including common typos
   const JALALI_MONTH_ALIASES = [
     { month: 1, patterns: ['فروردین', 'فروردن'] },
     { month: 2, patterns: ['اردیبهشت', 'اردی بهشت', 'اردبیهشت', 'اردیبهش'] },
@@ -50,7 +47,7 @@
     .map((p) => p.replace(/\s+/g, '\\s*'))
     .join('|');
 
-  // الگوریتم استاندارد Borkowski/Jalaali برای تبدیل دقیق شمسی <-> میلادی (بدون وابستگی خارجی)
+  // Borkowski/Jalaali algorithm for zero-dependency Jalali <-> Gregorian conversion
   const JALALI_BREAKS = [-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178];
 
   function jDiv(a, b) {
@@ -270,7 +267,7 @@
     const refJdn = g2d(refG.gy, refG.gm, refG.gd);
     const todayJ = gregorianToJalali(refG.gy, refG.gm, refG.gd) || { jy: 1405, jm: 9, jd: 1 };
 
-    // ۱. اولویت با سال تحصیلی ثبت‌شده در جلد (مهر تا اسفند = سال اول، فروردین تا شهریور = سال دوم)
+    // 1. Prefer cover academicYear (Mehr-Esfand = year 1, Farvardin-Shahrivar = year 2)
     const span = parseAcademicYearSpan(academicYear);
     if (span) {
       const candidateYear = jm >= 7 ? span.startYear : span.endYear;
@@ -282,7 +279,7 @@
       }
     }
 
-    // ۲. در غیر این صورت، نزدیک‌ترین سال معتبر به تاریخ امروز تهران (پوشش خودکار عبور از اسفند به فروردین)
+    // 2. Otherwise pick nearest valid year to Tehran today (handles Esfand -> Farvardin rollover)
     const candidates = [todayJ.jy - 1, todayJ.jy, todayJ.jy + 1].filter((y) => isValidJalaliDate(y, jm, jd));
     if (candidates.length === 0) return null;
 
@@ -292,7 +289,6 @@
       const candJdn = j2d(y, jm, jd);
       if (candJdn === null) return;
       const diff = candJdn - refJdn;
-      // ترجیح خفیف به تاریخ‌های آینده/نزدیک در حالت تساوی فاصله
       const score = Math.abs(diff) + (diff < -120 ? 15 : 0);
       if (score < bestScore) {
         bestScore = score;
@@ -305,11 +301,11 @@
   function normalizeTimeframeInput(rawStr) {
     if (rawStr === null || rawStr === undefined) return '';
     return toLatinDigits(String(rawStr))
-      .replace(/[\u064A\u0649]/g, '\u06CC') // ي / ى -> ی
-      .replace(/\u0643/g, '\u06A9') // ك -> ک
-      .replace(/[\u0622\u0623\u0625]/g, '\u0627') // آ / أ / إ -> ا
-      .replace(/[\u200C\u200B\uFEFF]/g, ' ') // نیم‌فاصله -> فاصله
-      .replace(/\u0640+/g, '-') // کشیده «ـ» -> خط تیره
+      .replace(/[\u064A\u0649]/g, '\u06CC')
+      .replace(/\u0643/g, '\u06A9')
+      .replace(/[\u0622\u0623\u0625]/g, '\u0627')
+      .replace(/[\u200C\u200B\uFEFF]/g, ' ')
+      .replace(/\u0640+/g, '-')
       .replace(/[–—−]/g, '-')
       .replace(/\\/g, '/')
       .replace(/\s+/g, ' ')
@@ -356,7 +352,7 @@
   }
 
   function parseNumericTimeframeDates(normalized, opts, { allowBareEndDay = false } = {}) {
-    // بدون lookbehind برای سازگاری کامل با Safari / iOS WebKit < 16.4
+    // No lookbehind (Safari < 16.4)
     NUMERIC_TIMEFRAME_TOKEN_RE.lastIndex = 0;
     const rawTokens = [];
     let match;
@@ -377,7 +373,7 @@
     if (rawTokens.length === 0) return [];
     if (rawTokens.length === 1 && hasTrailingRangeSeparator(normalized)) return [];
 
-    // تشخیص ترتیب دو‌بخشی (ماه/روز در برابر روز/ماه مثل «11/9 until 17/9»)
+    // Detect 2-part numeric order (MM/DD vs DD/MM)
     const twoPartTokens = rawTokens.filter((t) => t.c === null);
     let twoPartOrder = 'MD';
     if (twoPartTokens.length > 0) {
@@ -396,7 +392,7 @@
       }
     }
 
-    // تشخیص ترتیب سه‌بخشی سال‌در‌انتها (در ایران پیش‌فرض روز/ماه/سال DD/MM/YYYY است مگر شواهد قطعی MM/DD/YYYY)
+    // Default 3-part year-last to DD/MM/YYYY unless clearly MM/DD/YYYY
     const yearLastTokens = rawTokens.filter((t) => t.c !== null && t.c >= 1300 && t.c <= 1599);
     let yearLastOrder = 'DM';
     if (yearLastTokens.length > 0) {
@@ -417,7 +413,7 @@
       }
     }
 
-    // تشخیص ترتیب سه‌بخشی با سال دورقمی (YY/MM/DD در برابر DD/MM/YY مثل «25/09/05 تا 02/10/05»)
+    // Distinguish 2-digit year order (YY/MM/DD vs DD/MM/YY)
     const shortYearTokens = rawTokens.filter(
       (t) => t.c !== null && !(t.a >= 1300 && t.a <= 1599) && !(t.c >= 1300 && t.c <= 1599)
     );
@@ -513,7 +509,6 @@
       }
     });
 
-    // حالت «۱۴۰۵/۰۹/۱۵ تا ۲۲» (تاریخ عددی در ابتدا و فقط روز پایانی پس از جداکننده)
     if (allowBareEndDay && parsed.length === 1) {
       tryAppendBareNumericEndDay(normalized, parsed);
     }
@@ -524,8 +519,7 @@
   function parseNamedTimeframeDates(normalized, opts, { excludeSpans = [], allowBareDay = true, fallbackExplicitYear = null } = {}) {
     if (hasTrailingRangeSeparator(normalized)) return [];
 
-    // مثال‌ها: «15 آبان تا 20 آبان»، «۱۵ آذر ماه تا ۲۰»، «۱۵ آبانماه تا ۲۲ آبانماه»، «8تا14 آذر»، «۱۵ آذر تا ۲۰ ذر»
-    // بدون lookbehind برای سازگاری کامل با Safari / iOS WebKit < 16.4
+    // No lookbehind (Safari < 16.4)
     NAMED_MONTH_TOKEN_RE.lastIndex = 0;
 
     const matches = [];
@@ -575,13 +569,11 @@
       if (built) parsed.push(built);
     });
 
-    // حالت «۱۵ تا ۲۰ آبان» یا «۱۵ آذر ماه تا ۲۰» (فقط یک نام ماه در بازه آمده است)
     if (allowBareDay && matches.length === 1) {
       const only = matches[0];
       const before = normalized.slice(0, only.index).trim();
       const after = normalized.slice(only.endIndex).trim();
 
-      // حالت «۱۵ آذر تا ۲۰» (ماه فقط در ابتدا آمده و در انتها فقط روز یا سال آمده)
       const afterDayMatch = AFTER_DAY_RANGE_RE.exec(after);
       if (afterDayMatch) {
         const endJd = parseInt(afterDayMatch[1], 10);
@@ -603,17 +595,12 @@
     return parsed;
   }
 
-  /**
-   * استخراج تاریخ پایان برنامه از متن آزاد «بازه زمانی» (فارسی یا عددی).
-   * در صورت وجود هر دو تاریخ شروع و پایان، تاریخ بزرگ‌تر (پایانی) برگردانده می‌شود.
-   */
   function parseTimeframeEndDate(timeframeStr, { academicYear = '', referenceDate = new Date() } = {}) {
     const normalized = normalizeTimeframeInput(timeframeStr);
     if (!normalized) return null;
 
     const opts = { academicYear, referenceDate };
 
-    // استخراج همزمان تاریخ‌های عددی و با نام ماه (پشتیبانی از بازه‌های ترکیبی مثل «۱۴۰۵/۰۹/۱۵ تا ۲۲ آذر»)
     const numericExplicit = parseNumericTimeframeDates(normalized, opts, { allowBareEndDay: false });
     const numericFallbackYear = numericExplicit.length === 1 && numericExplicit[0].hasExplicitYear
       ? { jy: numericExplicit[0].jy, jm: numericExplicit[0].jm }
@@ -638,7 +625,7 @@
 
     if (dates.length === 0) return null;
 
-    // مرتب‌سازی صعودی بر اساس تاریخ میلادی (ISO) تا بازه‌های معکوس مثل «26-22» نیز درست مدیریت شوند
+    // Sort ascending by ISO date so reversed ranges still yield the end date
     dates.sort((a, b) => a.isoDate.localeCompare(b.isoDate));
     const end = dates[dates.length - 1];
     const start = dates.length >= 2 ? dates[0] : null;
