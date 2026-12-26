@@ -110,7 +110,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 sm:gap-2">
             <h1 class="text-sm sm:text-base font-bold text-white tracking-wide truncate">سامانه برنامه‌ریزی</h1>
-            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۲.۴.۱</span>
+            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۲.۵.۰</span>
           </div>
           <p class="text-[10px] sm:text-xs text-slate-400 font-medium hidden sm:block">آکادمی مشاوره دکتر فروتن کیا</p>
         </div>
@@ -161,6 +161,11 @@
 
         <div id="header-logout-divider" class="h-5 sm:h-6 w-px bg-slate-700 mx-0.5 sm:mx-1 hidden lg:block"></div>
 
+        <button type="button" id="btn-editor-dark-mode" class="hidden lg:inline-flex p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-amber-300 transition border border-slate-700 hover:border-slate-600 shrink-0 cursor-pointer items-center justify-center" title="حالت تاریک" aria-label="تغییر به حالت تاریک" aria-pressed="false">
+          <svg id="icon-editor-theme-moon" class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+          <svg id="icon-editor-theme-sun" class="w-3.5 h-3.5 sm:w-4 sm:h-4 hidden text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+        </button>
+
         <button type="button" id="btn-logout" class="hidden lg:inline-flex p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-rose-950/80 text-rose-300 hover:text-rose-200 transition border border-slate-700 hover:border-rose-500/40 shrink-0 cursor-pointer items-center justify-center" title="خروج از حساب کاربری" aria-label="خروج از حساب کاربری">
           <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
         </button>
@@ -174,6 +179,18 @@
             <div class="px-3 py-2 mb-1 border-b border-slate-800 sm:hidden">
               <div class="text-[11px] font-bold text-white">سامانه برنامه‌ریزی</div>
               <div class="text-[10px] text-slate-400">آکادمی مشاوره دکتر فروتن کیا</div>
+            </div>
+            <div class="pb-1 mb-1 border-b border-slate-800">
+              <button type="button" role="menuitemcheckbox" aria-checked="false" id="mobile-menu-editor-dark-mode" data-mobile-menu-action="btn-editor-dark-mode" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 active:bg-slate-800 text-slate-200 font-bold text-xs flex items-center justify-between gap-2.5 transition cursor-pointer">
+                <span class="flex items-center gap-2.5 min-w-0">
+                  <svg id="mobile-icon-editor-theme-moon" class="w-4 h-4 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                  <svg id="mobile-icon-editor-theme-sun" class="w-4 h-4 text-amber-300 shrink-0 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                  <span class="truncate">حالت تاریک</span>
+                </span>
+                <span id="mobile-dark-mode-switch" dir="ltr" class="editor-theme-switch-track" aria-hidden="true">
+                  <span id="mobile-dark-mode-knob" class="editor-theme-switch-knob"></span>
+                </span>
+              </button>
             </div>
             <button type="button" role="menuitem" data-mobile-menu-action="btn-export-json" class="w-full px-3 py-2.5 rounded-xl hover:bg-slate-800 active:bg-slate-800 text-slate-200 font-bold text-xs flex items-center gap-2.5 transition cursor-pointer">
               <svg class="w-4 h-4 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>

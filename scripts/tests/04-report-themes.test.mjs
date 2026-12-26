@@ -1,5 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import assert from 'node:assert/strict';
-import { createAppTestContext, createFakeElement, getAttr } from './harness.mjs';
+import { ROOT_DIR, createAppTestContext, createFakeElement, getAttr } from './harness.mjs';
 
 export const tests = [
   ['planner preview test badges keep day background colors without bg-white conflict', (html) => {
@@ -265,6 +267,122 @@ export const tests = [
     const tizPreview = ctx.getPreviewHtml();
     assert.ok(tizPreview.includes('data-grade="tahsili"'));
     assert.ok(tizPreview.includes('data-grade="tahlili"'));
+    app.cancelPendingSave();
+  }],
+  ['editor dark mode defaults to bright, toggles via PC & mobile controls, persists, syncs across tabs, and stays isolated from A4 print & appState', (html) => {
+    // 1. Template placement: PC button directly before logout in header (not in nav tabs); mobile switch at top of extra menu
+    const headerMatch = html.match(/<header id="app-header"[\s\S]*?<\/header>/);
+    const navTabsMatch = html.match(/<div id="editor-nav-tabs"[\s\S]*?<\/div>\s*<div id="editor-scroll-body"/);
+    const mobilePanelMatch = html.match(/<div id="mobile-header-menu-panel"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>\s*<\/div>\s*<\/header>/);
+    assert.ok(headerMatch && navTabsMatch && mobilePanelMatch, 'Expected header, editor nav tabs, and mobile menu panel in compiled HTML');
+    const pcDarkIdx = headerMatch[0].indexOf('id="btn-editor-dark-mode"');
+    const pcLogoutIdx = headerMatch[0].indexOf('id="btn-logout"');
+    assert.ok(pcDarkIdx > 0 && pcLogoutIdx > pcDarkIdx, 'PC dark mode button must appear beside (right before) #btn-logout');
+    assert.ok(!navTabsMatch[0].includes('btn-editor-dark-mode'), 'Editor nav tabs must not include a duplicate fullscreen dark mode button');
+    const mobileDarkIdx = mobilePanelMatch[0].indexOf('id="mobile-menu-editor-dark-mode"');
+    const mobileExportIdx = mobilePanelMatch[0].indexOf('data-mobile-menu-action="btn-export-json"');
+    assert.ok(mobileDarkIdx > 0 && mobileExportIdx > mobileDarkIdx, 'Mobile dark mode toggle must sit at top of #mobile-header-menu-panel');
+
+    // 2. CSS safety: screen-only, print-guarded, no :has()
+    const darkCss = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', '06-editor-dark-mode.css'), 'utf8');
+    assert.ok(!darkCss.includes(':has('), '06-editor-dark-mode.css must not use :has()');
+    assert.ok(darkCss.includes('@media screen'), '06-editor-dark-mode.css must scope dark overrides to @media screen');
+    assert.ok(darkCss.includes(':not(.is-printing)'), '06-editor-dark-mode.css must guard against .is-printing');
+    assert.ok(!darkCss.includes('.a4-page'), '06-editor-dark-mode.css must never alter .a4-page print preview styles');
+    assert.ok(!darkCss.includes('#auth-login-overlay'), '06-editor-dark-mode.css must not override #auth-login-overlay');
+
+    // 3. Runtime behavior: fresh context starts bright, toggles via PC button & mobile menu, persists, syncs across tabs
+    const ctx = createAppTestContext({ html, innerWidth: 1280, innerHeight: 800, exposeUndoForTest: true });
+    const { app, sandbox, storage, ensureElement } = ctx;
+    const windowListeners = new Map();
+    sandbox.addEventListener = (type, fn) => {
+      if (!windowListeners.has(type)) windowListeners.set(type, []);
+      windowListeners.get(type).push(fn);
+    };
+
+    const pcBtn = ensureElement('btn-editor-dark-mode');
+    pcBtn.click = () => pcBtn.dispatchEvent(new Event('click'));
+    const pcMoon = ensureElement('icon-editor-theme-moon');
+    const pcSun = ensureElement('icon-editor-theme-sun');
+    pcSun.classList.add('hidden');
+
+    const mobilePanel = ensureElement('mobile-header-menu-panel');
+    const mobileMenuBtn = ensureElement('btn-mobile-header-menu');
+    const mobileDarkBtn = ensureElement('mobile-menu-editor-dark-mode');
+    mobileDarkBtn.setAttribute('data-mobile-menu-action', 'btn-editor-dark-mode');
+    mobileDarkBtn.closest = (sel) => (sel === '[data-mobile-menu-action]' ? mobileDarkBtn : null);
+    const mobileMoon = ensureElement('mobile-icon-editor-theme-moon');
+    const mobileSun = ensureElement('mobile-icon-editor-theme-sun');
+    mobileSun.classList.add('hidden');
+    const mobileSwitch = ensureElement('mobile-dark-mode-switch');
+
+    sandbox.undoTest.bindGlobalEvents();
+    app.setState(app.getSampleState());
+    const stateBefore = JSON.stringify(app.getState());
+    const previewBefore = ctx.getPreviewHtml();
+
+    // Default bright
+    assert.equal(app.isEditorDarkMode(), false);
+    assert.equal(sandbox.document.body.classList.contains('editor-dark'), false);
+    assert.equal(sandbox.document.documentElement.getAttribute('data-editor-theme'), 'light');
+    assert.equal(storage.has('forootan_kia_editor_dark_mode'), false);
+
+    // PC toggle -> dark
+    pcBtn.click();
+    assert.equal(app.isEditorDarkMode(), true);
+    assert.equal(sandbox.document.body.classList.contains('editor-dark'), true);
+    assert.equal(sandbox.document.documentElement.classList.contains('editor-dark'), true);
+    assert.equal(sandbox.document.documentElement.getAttribute('data-editor-theme'), 'dark');
+    assert.equal(pcBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(pcMoon.classList.contains('hidden'), true);
+    assert.equal(pcSun.classList.contains('hidden'), false);
+    assert.equal(mobileDarkBtn.getAttribute('aria-checked'), 'true');
+    assert.equal(mobileMoon.classList.contains('hidden'), true);
+    assert.equal(mobileSun.classList.contains('hidden'), false);
+    assert.equal(mobileSwitch.classList.contains('is-checked'), true);
+    assert.equal(storage.get('forootan_kia_editor_dark_mode'), 'dark');
+
+    // Does not leak into appState or alter A4 preview HTML
+    assert.equal(JSON.stringify(app.getState()), stateBefore);
+    assert.equal(ctx.getPreviewHtml(), previewBefore);
+
+    // Mobile extra menu tap -> toggles back to light and closes menu
+    mobilePanel.classList.remove('hidden');
+    mobileMenuBtn.setAttribute('aria-expanded', 'true');
+    const mobClickEv = new Event('click');
+    Object.defineProperty(mobClickEv, 'target', { value: mobileDarkBtn, configurable: true });
+    mobilePanel.dispatchEvent(mobClickEv);
+    assert.equal(mobilePanel.classList.contains('hidden'), true, 'Tapping dark mode in mobile menu must close the menu');
+    assert.equal(app.isEditorDarkMode(), false);
+    assert.equal(sandbox.document.body.classList.contains('editor-dark'), false);
+    assert.equal(mobileSwitch.classList.contains('is-checked'), false);
+    assert.equal(storage.get('forootan_kia_editor_dark_mode'), 'light');
+
+    // Cross-tab storage event sync works even while auth-locked
+    sandbox.document.body.classList.add('auth-locked');
+    for (const fn of windowListeners.get('storage') || []) {
+      fn({ key: 'forootan_kia_editor_dark_mode', newValue: 'dark' });
+    }
+    assert.equal(app.isEditorDarkMode(), true);
+    assert.equal(sandbox.document.body.classList.contains('editor-dark'), true);
+
+    for (const fn of windowListeners.get('storage') || []) {
+      fn({ key: 'forootan_kia_editor_dark_mode', newValue: 'light' });
+    }
+    assert.equal(app.isEditorDarkMode(), false);
+    assert.equal(sandbox.document.body.classList.contains('editor-dark'), false);
+
+    // Persisted localStorage restores dark mode via storage-clear/reload check, and unknown values fall back to bright
+    storage.set('forootan_kia_editor_dark_mode', 'dark');
+    for (const fn of windowListeners.get('storage') || []) {
+      fn({ key: null, newValue: null });
+    }
+    assert.equal(app.isEditorDarkMode(), true);
+    storage.set('forootan_kia_editor_dark_mode', 'unexpected');
+    for (const fn of windowListeners.get('storage') || []) {
+      fn({ key: null, newValue: null });
+    }
+    assert.equal(app.isEditorDarkMode(), false);
     app.cancelPendingSave();
   }],
 ];

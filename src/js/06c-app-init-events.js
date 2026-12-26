@@ -1,5 +1,6 @@
   function initApp({ deferInitialRender = false } = {}) {
     updateAppVersionBadge();
+    syncEditorDarkModeUI(editorDarkMode);
     try {
       let saved = null;
       if (!deferInitialRender) {
@@ -102,6 +103,7 @@
   function bindGlobalEvents() {
     initHighlightSystem();
     document.getElementById('btn-new-plan')?.addEventListener('click', handleNewPlan);
+    document.getElementById('btn-editor-dark-mode')?.addEventListener('click', toggleEditorDarkMode);
     document.getElementById('btn-logout')?.addEventListener('click', handleLogout);
     document.getElementById('btn-load-sample')?.addEventListener('click', handleLoadSample);
     document.getElementById('btn-export-json')?.addEventListener('click', handleExportJson);
@@ -342,6 +344,10 @@
 
       // Cross-tab localStorage sync
       window.addEventListener('storage', (e) => {
+        if (e.key === STORAGE_KEY_EDITOR_DARK_MODE || e.key === null) {
+          setEditorDarkMode(e.key === null ? readSavedEditorDarkMode() : e.newValue === 'dark', { persist: false });
+          if (e.key === STORAGE_KEY_EDITOR_DARK_MODE) return;
+        }
         if (!currentAuthSession || (typeof document !== 'undefined' && document.body && document.body.classList.contains('auth-locked'))) {
           return;
         }

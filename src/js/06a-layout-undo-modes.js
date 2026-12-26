@@ -2,6 +2,84 @@
   let activeTab = 'cover';
   let mobileView = 'editor';
   let pcEditorFullscreen = false;
+  let editorDarkMode = false;
+
+  function readSavedEditorDarkMode() {
+    try {
+      return typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEY_EDITOR_DARK_MODE) === 'dark';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function syncEditorDarkModeUI(enabled = editorDarkMode) {
+    const next = Boolean(enabled);
+    if (typeof document === 'undefined') return;
+    if (document.documentElement) {
+      if (document.documentElement.classList) {
+        document.documentElement.classList.toggle('editor-dark', next);
+      }
+      if (typeof document.documentElement.setAttribute === 'function') {
+        document.documentElement.setAttribute('data-editor-theme', next ? 'dark' : 'light');
+      }
+    }
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle('editor-dark', next);
+    }
+
+    const pcBtn = document.getElementById('btn-editor-dark-mode');
+    if (pcBtn) {
+      pcBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
+      pcBtn.setAttribute('title', next ? 'حالت روشن' : 'حالت تاریک');
+      pcBtn.setAttribute('aria-label', next ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک');
+      if (pcBtn.classList) {
+        pcBtn.classList.toggle('border-amber-400/40', next);
+        pcBtn.classList.toggle('border-slate-700', !next);
+        pcBtn.classList.toggle('text-amber-300', next);
+        pcBtn.classList.toggle('text-slate-300', !next);
+      }
+    }
+    const pcMoon = document.getElementById('icon-editor-theme-moon');
+    const pcSun = document.getElementById('icon-editor-theme-sun');
+    if (pcMoon && pcMoon.classList) pcMoon.classList.toggle('hidden', next);
+    if (pcSun && pcSun.classList) pcSun.classList.toggle('hidden', !next);
+
+    const mobileBtn = document.getElementById('mobile-menu-editor-dark-mode');
+    if (mobileBtn) {
+      mobileBtn.setAttribute('aria-checked', next ? 'true' : 'false');
+    }
+    const mobileMoon = document.getElementById('mobile-icon-editor-theme-moon');
+    const mobileSun = document.getElementById('mobile-icon-editor-theme-sun');
+    const mobileSwitch = document.getElementById('mobile-dark-mode-switch');
+    if (mobileMoon && mobileMoon.classList) mobileMoon.classList.toggle('hidden', next);
+    if (mobileSun && mobileSun.classList) mobileSun.classList.toggle('hidden', !next);
+    if (mobileSwitch && mobileSwitch.classList) mobileSwitch.classList.toggle('is-checked', next);
+  }
+
+  function setEditorDarkMode(enabled, { persist = true } = {}) {
+    const next = Boolean(enabled);
+    editorDarkMode = next;
+    if (persist) {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(STORAGE_KEY_EDITOR_DARK_MODE, next ? 'dark' : 'light');
+        }
+      } catch (e) {}
+    }
+    syncEditorDarkModeUI(next);
+    return next;
+  }
+
+  function toggleEditorDarkMode() {
+    return setEditorDarkMode(!editorDarkMode);
+  }
+
+  function isEditorDarkMode() {
+    return editorDarkMode;
+  }
+
+  // Apply saved preference immediately (default bright) to prevent a bright flash on reload
+  setEditorDarkMode(readSavedEditorDarkMode(), { persist: false });
   let pendingFullscreenPreviewTab = null;
   let currentZoom = 0.68;
   let isZoomManuallyLocked = false;

@@ -2,6 +2,7 @@
   const STORAGE_KEY_CURRENT = 'forootan_kia_current_plan';
   const STORAGE_KEY_MEASURED_HEIGHTS = 'forootan_kia_measured_heights_v3';
   const STORAGE_KEY_MOBILE_VIEW = 'forootan_kia_mobile_view';
+  const STORAGE_KEY_EDITOR_DARK_MODE = 'forootan_kia_editor_dark_mode';
   const STORAGE_KEY_CORRUPT_BACKUP_PREFIX = 'forootan_kia_corrupt_backup_';
   const STORAGE_KEY_ACTIVE_STUDENT_PREFIX = 'forootan_kia_active_student_';
   const STORAGE_KEY_ACTIVE_STUDENT_NAME_PREFIX = 'forootan_kia_active_student_name_';
