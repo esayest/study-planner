@@ -190,7 +190,6 @@
             <div class="flex items-center gap-2 min-w-0">
               ${renderRestMiniIconSvg('w-4 h-4 shrink-0')}
               <span class="text-xs font-bold text-teal-950 whitespace-nowrap">${countText}</span>
-              <span class="text-[11px] text-teal-700/85 font-medium truncate">(روی هر پارت کلیک کنید؛ Shift+کلیک برای انتخاب بازه‌ای)</span>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button
@@ -253,7 +252,6 @@
           <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-600 animate-pulse shrink-0"></span>
             <span id="clipboard-selected-counter" class="text-[10.5px] sm:text-xs font-bold text-emerald-950 whitespace-nowrap">${toPersianDigits(count)} پارت آماده جای‌گذاری</span>
-            <span class="text-[11px] text-emerald-700/85 font-medium hidden xl:inline truncate">(روی «جای‌گذاری» کلیک کنید)</span>
           </div>
 
           <div class="flex items-center gap-1.5 shrink-0">
@@ -288,7 +286,6 @@
           <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-indigo-600 animate-pulse shrink-0"></span>
             <span id="clipboard-selected-counter" class="text-[10.5px] sm:text-xs font-bold text-indigo-950 whitespace-nowrap">${toPersianDigits(count)} پارت انتخاب شده</span>
-            <span class="text-[11px] text-indigo-600/80 font-medium hidden xl:inline truncate">(روی «جای‌گذاری» در پارت مقصد کلیک کنید)</span>
           </div>
 
           <div class="flex items-center gap-1.5 shrink-0">

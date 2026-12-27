@@ -97,17 +97,15 @@ export const tests = [
     modal.classList.remove('hidden');
     const listEl = ensureElement('students-modal-list');
     const searchEl = ensureElement('students-search-input');
+    const normalRow = ensureElement('students-normal-actions-row');
     const toggleBtn = ensureElement('btn-toggle-students-batch-mode');
     const toolbar = ensureElement('students-batch-toolbar');
     const footer = ensureElement('students-batch-footer');
     const selectedLabel = ensureElement('students-batch-selected-label');
     const exportBtn = ensureElement('btn-students-batch-export');
     const selectAllBtn = ensureElement('btn-students-batch-select-all');
-    const clearBtn = ensureElement('btn-students-batch-clear');
-    const limitHint = ensureElement('students-batch-limit-hint');
     toolbar.classList.add('hidden');
     footer.classList.add('hidden');
-    limitHint.classList.add('hidden');
 
     sync.setStudentsListCache([
       { id: 'stu-1', counselor_id: 'c-1', full_name: 'علی رضایی', weeks_passed: '۳', field_of_study: 'علوم تجربی' },
@@ -119,6 +117,7 @@ export const tests = [
     app.setStudentsBatchSelectMode(true);
     assert.equal(app.isStudentsBatchSelectMode(), true);
     assert.equal(toggleBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(normalRow.classList.contains('hidden'), true, 'Batch mode must hide normal action row to stay uncluttered');
     assert.equal(toolbar.classList.contains('hidden'), false);
     assert.equal(footer.classList.contains('hidden'), false);
     assert.equal(exportBtn.disabled, true);
@@ -130,9 +129,8 @@ export const tests = [
     app.toggleSelectAllVisibleBatchStudents();
     assert.deepEqual(Array.from(app.getSelectedBatchStudentIds()).sort(), ['stu-1', 'stu-3']);
     assert.equal(exportBtn.disabled, false);
-    assert.equal(clearBtn.classList.contains('hidden'), false);
     assert.ok(selectedLabel.textContent.includes('۲'));
-    assert.equal(selectAllBtn.textContent, 'لغو انتخاب لیست');
+    assert.equal(selectAllBtn.textContent, 'لغو انتخاب همه');
 
     // Clear search -> stu-2 appears unchecked, stu-1 & stu-3 remain checked
     searchEl.value = '';
@@ -143,6 +141,7 @@ export const tests = [
     sync.resetWorkspaceOnSignOut();
     assert.equal(app.isStudentsBatchSelectMode(), false);
     assert.deepEqual(Array.from(app.getSelectedBatchStudentIds()), []);
+    assert.equal(normalRow.classList.contains('hidden'), false);
     assert.equal(toolbar.classList.contains('hidden'), true);
     assert.equal(footer.classList.contains('hidden'), true);
     app.cancelPendingSave();

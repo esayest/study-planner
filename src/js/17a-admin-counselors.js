@@ -337,11 +337,6 @@
         toggleSelectAllVisibleBatchStudents();
       }
     });
-    document.getElementById('btn-students-batch-clear')?.addEventListener('click', () => {
-      if (typeof clearBatchStudentSelection === 'function') {
-        clearBatchStudentSelection();
-      }
-    });
     document.getElementById('btn-students-batch-export')?.addEventListener('click', () => {
       if (typeof startBatchPdfExportFromSelection === 'function') {
         startBatchPdfExportFromSelection();

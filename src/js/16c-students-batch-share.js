@@ -11,17 +11,6 @@
   let activeBatchPdfCancelRequested = false;
   let activeBatchPdfResults = [];
 
-  function formatPdfSizePersian(bytes) {
-    const n = Number(bytes) || 0;
-    if (n <= 0) return '۰ کیلوبایت';
-    if (n >= 1024 * 1024) {
-      const mb = (n / (1024 * 1024)).toFixed(1).replace(/\.0$/, '');
-      return `${toPersianDigits(mb)} مگابایت`;
-    }
-    const kb = Math.max(1, Math.round(n / 1024));
-    return `${toPersianDigits(kb)} کیلوبایت`;
-  }
-
   function getFilteredStudentsForModal() {
     const searchInput = typeof document !== 'undefined' ? document.getElementById('students-search-input') : null;
     const counselorSelect = typeof document !== 'undefined' ? document.getElementById('students-counselor-filter') : null;
@@ -62,14 +51,13 @@
 
   function updateStudentsBatchSelectionUI() {
     if (typeof document === 'undefined') return;
+    const normalRow = document.getElementById('students-normal-actions-row');
     const toggleBtn = document.getElementById('btn-toggle-students-batch-mode');
-    const toggleLabel = document.getElementById('label-toggle-students-batch-mode');
     const toolbar = document.getElementById('students-batch-toolbar');
     const footer = document.getElementById('students-batch-footer');
     const selectAllBtn = document.getElementById('btn-students-batch-select-all');
-    const clearBtn = document.getElementById('btn-students-batch-clear');
+    const cancelBtn = document.getElementById('btn-students-batch-cancel');
     const selectedLabel = document.getElementById('students-batch-selected-label');
-    const limitHint = document.getElementById('students-batch-limit-hint');
     const exportBtn = document.getElementById('btn-students-batch-export');
     const exportLabel = document.getElementById('label-students-batch-export');
 
@@ -77,39 +65,28 @@
     const visibleItems = getFilteredStudentsForModal();
     const allVisibleSelected = visibleItems.length > 0 && visibleItems.every((item) => selectedBatchStudentIds.has(item.id));
 
-    if (toggleBtn) {
-      toggleBtn.setAttribute('aria-pressed', isStudentsBatchSelectMode ? 'true' : 'false');
-      toggleBtn.className = isStudentsBatchSelectMode
-        ? 'h-8 px-2 sm:px-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 disabled:opacity-60 text-slate-950 border border-amber-500 text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95 shrink-0 whitespace-nowrap'
-        : 'h-8 px-2 sm:px-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 disabled:opacity-60 text-amber-900 border border-amber-300/80 text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1 shadow-2xs cursor-pointer active:scale-95 shrink-0 whitespace-nowrap';
-    }
-    if (toggleLabel) {
-      toggleLabel.textContent = isStudentsBatchSelectMode ? 'خروج از انتخاب' : 'ارسال PDF';
-    }
+    if (normalRow) normalRow.classList.toggle('hidden', isStudentsBatchSelectMode);
+    if (toggleBtn) toggleBtn.setAttribute('aria-pressed', isStudentsBatchSelectMode ? 'true' : 'false');
     if (toolbar) toolbar.classList.toggle('hidden', !isStudentsBatchSelectMode);
     if (footer) footer.classList.toggle('hidden', !isStudentsBatchSelectMode);
 
     if (selectAllBtn) {
       selectAllBtn.disabled = visibleItems.length === 0 || isBatchPdfGenerating;
-      selectAllBtn.textContent = allVisibleSelected ? 'لغو انتخاب لیست' : 'انتخاب همه';
+      selectAllBtn.textContent = allVisibleSelected ? 'لغو انتخاب همه' : 'انتخاب همه';
     }
-    if (clearBtn) {
-      clearBtn.classList.toggle('hidden', count === 0);
-      clearBtn.disabled = isBatchPdfGenerating;
+    if (cancelBtn) {
+      cancelBtn.disabled = isBatchPdfGenerating;
     }
     if (selectedLabel) {
-      selectedLabel.textContent = `${toPersianDigits(count)} برنامه انتخاب شده`;
-    }
-    if (limitHint) {
-      limitHint.classList.toggle('hidden', count < BATCH_PDF_SOFT_LIMIT);
+      selectedLabel.textContent = `${toPersianDigits(count)} انتخاب‌شده`;
     }
     if (exportBtn) {
       exportBtn.disabled = count === 0 || isBatchPdfGenerating;
     }
     if (exportLabel) {
       exportLabel.textContent = count > 0
-        ? `ساخت و ارسال ${toPersianDigits(count)} فایل PDF`
-        : 'ساخت و ارسال PDF';
+        ? `ارسال ${toPersianDigits(count)} فایل PDF`
+        : 'ارسال PDF';
     }
   }
 
@@ -233,28 +210,25 @@
     card.innerHTML = `
       <div class="px-4 py-3 border-b border-slate-200/90 bg-slate-50/90 flex items-center justify-between gap-2 shrink-0">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
-          <h3 class="text-xs sm:text-sm font-bold text-slate-900 truncate">${sanitizeHtml(title || 'در حال آماده‌سازی فایل‌های PDF')}</h3>
+          <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
+          <h3 class="text-xs sm:text-sm font-bold text-slate-900 truncate">${sanitizeHtml(title || 'آماده‌سازی فایل‌های PDF')}</h3>
         </div>
         ${counterText ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-200/90 shrink-0">${counterText}</span>` : ''}
       </div>
-      <div class="p-4 sm:p-5 space-y-4">
+      <div class="p-4 space-y-3.5">
         <div class="space-y-2">
           <div class="flex items-center justify-between gap-2 text-xs">
-            <span class="font-bold text-slate-700 truncate">${sanitizeHtml(subtitle || 'لطفاً چند لحظه صبر کنید...')}</span>
+            <span class="font-bold text-slate-700 truncate">${sanitizeHtml(subtitle || 'لطفاً صبر کنید...')}</span>
             <span class="font-bold text-indigo-700 shrink-0">${toPersianDigits(clampedPct)}٪</span>
           </div>
-          <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+          <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
             <div class="h-full rounded-full bg-gradient-to-l from-amber-400 via-amber-500 to-indigo-600 transition-all duration-200" style="width: ${clampedPct}%"></div>
           </div>
-          <p class="text-[11px] text-slate-500 leading-relaxed">
-            صفحات هر برنامه با کیفیت چاپ استاندارد A4 رندر شده و به‌صورت فایل‌های PDF مجزا آماده ارسال می‌شوند.
-          </p>
         </div>
         ${canCancel ? `
-          <div class="flex justify-end pt-1">
-            <button type="button" id="btn-batch-pdf-cancel-job" class="h-8 px-3.5 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-300 text-xs font-bold transition cursor-pointer active:scale-95">
-              لغو عملیات
+          <div class="flex justify-end">
+            <button type="button" id="btn-batch-pdf-cancel-job" class="h-8 px-3 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-300 text-xs font-bold transition cursor-pointer active:scale-95">
+              لغو
             </button>
           </div>
         ` : ''}
@@ -277,39 +251,28 @@
     card.innerHTML = `
       <div class="px-4 py-3 border-b border-rose-200/90 bg-rose-50/80 flex items-center justify-between gap-2 shrink-0">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0"></span>
-          <h3 class="text-xs sm:text-sm font-bold text-rose-950 truncate">برخی برنامه‌های انتخابی ناقص هستند</h3>
+          <span class="w-2 h-2 rounded-full bg-rose-600 shrink-0"></span>
+          <h3 class="text-xs sm:text-sm font-bold text-rose-950 truncate">برنامه‌های ناقص</h3>
         </div>
         <button type="button" id="btn-batch-pdf-close-x" class="w-7 h-7 rounded-lg bg-rose-100/80 hover:bg-rose-200/80 text-rose-700 flex items-center justify-center transition cursor-pointer shrink-0" aria-label="بستن">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
-      <div class="p-3.5 sm:p-4 space-y-3 overflow-y-auto flex-1 min-h-0">
-        <p class="text-xs text-slate-700 leading-relaxed">
-          مطابق قوانین چاپ، پیش از ساخت PDF باید خطاهای زیر اصلاح شوند یا تیک پرونده‌های ناقص از انتخاب برداشته شود:
-        </p>
-        <div class="space-y-2">
-          ${invalidList.map((entry) => `
-            <div class="rounded-xl border border-rose-200/90 bg-rose-50/50 p-2.5 space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <strong class="text-xs font-bold text-slate-900 truncate">${sanitizeHtml(entry.name || 'دانش‌آموز بدون نام')}</strong>
-                <button type="button" data-batch-fix-id="${sanitizeHtml(entry.id)}" class="px-2 py-0.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10.5px] font-bold transition cursor-pointer shrink-0 active:scale-95">باز کردن و اصلاح</button>
-              </div>
-              <ul class="text-[11px] text-rose-800 space-y-0.5 pr-3 list-disc">
-                ${entry.errors.map((errMsg) => `<li>${sanitizeHtml(errMsg)}</li>`).join('')}
-              </ul>
+      <div class="p-3 space-y-2 overflow-y-auto flex-1 min-h-0">
+        ${invalidList.map((entry) => `
+          <div class="rounded-xl border border-rose-200/90 bg-rose-50/50 p-2.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <strong class="text-xs font-bold text-slate-900 truncate">${sanitizeHtml(entry.name || 'دانش‌آموز بدون نام')}</strong>
+              <button type="button" data-batch-fix-id="${sanitizeHtml(entry.id)}" class="px-2 py-0.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10.5px] font-bold transition cursor-pointer shrink-0 active:scale-95">اصلاح</button>
             </div>
-          `).join('')}
-        </div>
-      </div>
-      <div class="px-4 py-3 border-t border-slate-200/90 bg-slate-50/80 flex items-center justify-end gap-2 shrink-0">
-        <button type="button" id="btn-batch-pdf-validation-back" class="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer active:scale-95">
-          بازگشت به لیست انتخاب
-        </button>
+            <ul class="text-[11px] text-rose-800 space-y-0.5 pr-3 list-disc">
+              ${entry.errors.map((errMsg) => `<li>${sanitizeHtml(errMsg)}</li>`).join('')}
+            </ul>
+          </div>
+        `).join('')}
       </div>
     `;
     card.querySelector('#btn-batch-pdf-close-x')?.addEventListener('click', () => closeBatchPdfModal());
-    card.querySelector('#btn-batch-pdf-validation-back')?.addEventListener('click', () => closeBatchPdfModal());
     card.querySelectorAll('[data-batch-fix-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const sid = btn.getAttribute('data-batch-fix-id');
@@ -381,7 +344,7 @@
     }
   }
 
-  async function shareGeneratedBatchPdfs(items = activeBatchPdfResults) {
+  async function shareGeneratedBatchPdfs(items = activeBatchPdfResults, { fallbackToDownloadOnError = false } = {}) {
     if (!Array.isArray(items) || items.length === 0) return { ok: false, reason: 'empty' };
     const files = items.map((it) => it.file).filter(Boolean);
     if (!canSharePdfFiles(files)) {
@@ -390,14 +353,19 @@
     try {
       // Pass ONLY files for maximum messaging-app compatibility (Telegram, WhatsApp, Eitaa, Bale)
       await navigator.share({ files });
-      showToast('فایل‌های PDF برای ارسال به پیام‌رسان تحویل داده شدند.', 'success');
+      showToast('فایل‌های PDF برای ارسال تحویل داده شدند.', 'success');
       return { ok: true };
     } catch (err) {
       if (err && err.name === 'AbortError') {
         return { ok: false, reason: 'aborted' };
       }
       console.warn('[Batch PDF Share]', err);
-      showToast('اشتراک‌گذاری مستقیم این دسته در مرورگر انجام نشد؛ از دکمه «دانلود جداگانه فایل‌ها» استفاده کنید.', 'warning', 4800);
+      if (fallbackToDownloadOnError) {
+        showToast('اشتراک‌گذاری مستقیم انجام نشد؛ فایل‌ها به‌صورت جداگانه دانلود می‌شوند.', 'warning');
+        await downloadGeneratedBatchPdfsSeparately(items);
+      } else {
+        showToast('اشتراک‌گذاری مستقیم این دسته در مرورگر انجام نشد.', 'warning');
+      }
       return { ok: false, reason: 'error', error: err };
     }
   }
@@ -408,72 +376,44 @@
     if (!card) return;
     const files = results.map((r) => r.file);
     const supportsNativeShare = canSharePdfFiles(files);
-    const totalBytes = results.reduce((sum, r) => sum + (r.sizeBytes || 0), 0);
     const countFa = toPersianDigits(results.length);
 
     card.innerHTML = `
       <div class="px-4 py-3 border-b border-emerald-200/90 bg-emerald-50/80 flex items-center justify-between gap-2 shrink-0">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-          <h3 class="text-xs sm:text-sm font-bold text-emerald-950 truncate">${countFa} فایل PDF آماده ارسال شد</h3>
+          <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+          <h3 class="text-xs sm:text-sm font-bold text-emerald-950 truncate">${countFa} فایل PDF آماده شد</h3>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-white text-emerald-800 border border-emerald-200/90">${formatPdfSizePersian(totalBytes)}</span>
-          <button type="button" id="btn-batch-pdf-close-x" class="w-7 h-7 rounded-lg bg-emerald-100/80 hover:bg-emerald-200/80 text-emerald-800 flex items-center justify-center transition cursor-pointer" aria-label="بستن">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
-          </button>
-        </div>
+        <button type="button" id="btn-batch-pdf-close-x" class="w-7 h-7 rounded-lg bg-emerald-100/80 hover:bg-emerald-200/80 text-emerald-800 flex items-center justify-center transition cursor-pointer shrink-0" aria-label="بستن">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
       </div>
-      <div class="p-3.5 sm:p-4 space-y-3 overflow-y-auto flex-1 min-h-0">
-        <p class="text-[11.5px] text-slate-600 leading-relaxed">
-          ${supportsNativeShare
-            ? 'برای ارسال هم‌زمان تمام فایل‌ها در تلگرام، ایتا، بله، واتساپ یا سایر پیام‌رسان‌ها، دکمه اشتراک‌گذاری زیر را بزنید.'
-            : 'در این مرورگر اشتراک‌گذاری مستقیم فایل پشتیبانی نمی‌شود؛ با زدن دکمه زیر، فایل‌ها به‌صورت جداگانه در پوشه Downloads ذخیره می‌شوند تا یکجا به پیام‌رسان ارسال کنید.'}
-        </p>
-        <div class="space-y-1.5">
-          ${results.map((item, idx) => `
-            <div class="batch-pdf-file-row rounded-xl border border-slate-200/90 bg-slate-50/70 px-2.5 py-2 flex items-center justify-between gap-2">
-              <div class="min-w-0 flex-1">
-                <div class="text-xs font-bold text-slate-900 truncate" title="${sanitizeHtml(item.fileName)}">${sanitizeHtml(item.fileName)}</div>
-                <div class="text-[10px] text-slate-500 mt-0.5">${toPersianDigits(item.pageCount)} صفحه • ${formatPdfSizePersian(item.sizeBytes)}</div>
-              </div>
-              <button type="button" data-batch-download-idx="${idx}" class="h-7 px-2.5 rounded-lg bg-white hover:bg-indigo-50 text-indigo-700 border border-slate-200 hover:border-indigo-300 text-[10.5px] font-bold transition cursor-pointer shrink-0 active:scale-95" title="دانلود این فایل PDF">دانلود</button>
-            </div>
-          `).join('')}
-        </div>
+      <div class="p-3 space-y-1.5 overflow-y-auto flex-1 min-h-0">
+        ${results.map((item) => `
+          <div class="batch-pdf-file-row rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 py-2 flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-900 truncate" title="${sanitizeHtml(item.fileName)}">${sanitizeHtml(item.fileName)}</span>
+            <span class="text-[10.5px] font-medium text-slate-500 shrink-0">${toPersianDigits(item.pageCount)} صفحه</span>
+          </div>
+        `).join('')}
       </div>
-      <div class="px-3.5 sm:px-4 py-3 border-t border-slate-200/90 bg-white space-y-2 shrink-0">
+      <div class="p-3 border-t border-slate-200/90 bg-white shrink-0">
         ${supportsNativeShare ? `
           <button type="button" id="btn-batch-pdf-native-share" class="w-full h-10 px-4 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs sm:text-[13px] font-bold transition flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-[0.99]">
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
-            <span>اشتراک‌گذاری ${countFa} فایل PDF در پیام‌رسان</span>
+            <span>اشتراک‌گذاری ${countFa} فایل PDF</span>
           </button>
-          <div class="flex items-center gap-2">
-            <button type="button" id="btn-batch-pdf-download-all" class="flex-1 h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold transition cursor-pointer active:scale-95">
-              دانلود جداگانه فایل‌ها
-            </button>
-            <button type="button" id="btn-batch-pdf-done" class="h-9 px-3.5 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-bold transition cursor-pointer shrink-0 active:scale-95">
-              بستن
-            </button>
-          </div>
         ` : `
-          <div class="flex items-center gap-2">
-            <button type="button" id="btn-batch-pdf-download-all" class="flex-1 h-10 px-4 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-[0.99]">
-              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-              <span>دانلود جداگانه ${countFa} فایل PDF</span>
-            </button>
-            <button type="button" id="btn-batch-pdf-done" class="h-10 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold transition cursor-pointer shrink-0 active:scale-95">
-              بستن
-            </button>
-          </div>
+          <button type="button" id="btn-batch-pdf-download-all" class="w-full h-10 px-4 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs sm:text-[13px] font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-[0.99]">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            <span>ذخیره ${countFa} فایل PDF</span>
+          </button>
         `}
       </div>
     `;
 
     card.querySelector('#btn-batch-pdf-close-x')?.addEventListener('click', () => closeBatchPdfModal());
-    card.querySelector('#btn-batch-pdf-done')?.addEventListener('click', () => closeBatchPdfModal());
     card.querySelector('#btn-batch-pdf-native-share')?.addEventListener('click', async () => {
-      await shareGeneratedBatchPdfs(activeBatchPdfResults);
+      await shareGeneratedBatchPdfs(activeBatchPdfResults, { fallbackToDownloadOnError: true });
     });
     const downloadAllBtn = card.querySelector('#btn-batch-pdf-download-all');
     if (downloadAllBtn) {
@@ -481,15 +421,6 @@
         await downloadGeneratedBatchPdfsSeparately(activeBatchPdfResults, { statusButton: downloadAllBtn });
       });
     }
-    card.querySelectorAll('[data-batch-download-idx]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = Number(btn.getAttribute('data-batch-download-idx'));
-        const item = activeBatchPdfResults[idx];
-        if (item && triggerSinglePdfDownload(item)) {
-          showToast(`فایل «${item.fileName}» دانلود شد.`, 'success');
-        }
-      });
-    });
   }
 
   async function collectAndValidateBatchPlans(orderedIds) {
