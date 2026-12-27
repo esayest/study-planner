@@ -350,19 +350,14 @@
     const textEl = document.getElementById('students-modal-copy-banner-text');
     if (!banner) return;
     let count = 0;
-    let sourceName = '';
     if (typeof isCrossStudentPasteMode === 'function' && isCrossStudentPasteMode()) {
       count = partClipboard.items.length;
-      sourceName = partClipboard.sourceStudentName || 'دانش‌آموز بدون نام';
     } else if (isCopyMode && selectedParts && selectedParts.size > 0) {
       count = selectedParts.size;
-      sourceName = typeof getCurrentStudentDisplayNameForCopy === 'function'
-        ? getCurrentStudentDisplayNameForCopy()
-        : 'دانش‌آموز بدون نام';
     }
     if (count > 0) {
       if (textEl) {
-        textEl.textContent = `${toPersianDigits(count)} پارت از «${sourceName}» آماده کپی — دانش‌آموز مقصد را انتخاب کنید`;
+        textEl.textContent = `${toPersianDigits(count)} پارت آماده جای‌گذاری`;
       }
       banner.classList.remove('hidden');
     } else {
@@ -560,11 +555,7 @@
       updateActiveStudentBarUI();
       closeStudentsModal();
       if (!silent) {
-        if (hasCrossClipboard && !isSameStudent) {
-          showToast(`پرونده «${data.full_name || 'دانش‌آموز'}» بارگذاری شد — ${toPersianDigits(partClipboard.items.length)} پارت آماده جای‌گذاری است.`, 'success');
-        } else {
-          showToast(`پرونده «${data.full_name || 'دانش‌آموز'}» بارگذاری شد.`, 'success');
-        }
+        showToast(`پرونده «${data.full_name || 'دانش‌آموز'}» بارگذاری شد.`, 'success');
       }
       return true;
     } catch (err) {

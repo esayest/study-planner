@@ -6,18 +6,6 @@
     return Boolean(partClipboard && Array.isArray(partClipboard.items) && partClipboard.items.length > 0);
   }
 
-  function getCurrentStudentDisplayNameForCopy() {
-    const liveName = appState && appState.student && typeof getStudentFullName === 'function'
-      ? getStudentFullName(appState.student).trim()
-      : '';
-    if (liveName) return liveName;
-    if (typeof getActiveStudentOriginalName === 'function') {
-      const orig = String(getActiveStudentOriginalName() || '').trim();
-      if (orig) return orig;
-    }
-    return 'دانش‌آموز بدون نام';
-  }
-
   function sanitizeCrossStudentClipboardData(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     if (raw.version !== 1 || !Array.isArray(raw.items) || raw.items.length === 0) return null;
@@ -50,13 +38,11 @@
       cleanItems.push({ dayOffset, rowOffset, topic, tests, rest });
     }
     if (cleanItems.length === 0) return null;
-    const sourceStudentName = String(raw.sourceStudentName || '').trim().slice(0, 120) || 'دانش‌آموز بدون نام';
     const sourceStudentId = raw.sourceStudentId ? String(raw.sourceStudentId) : null;
     const createdAt = Number.isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : Date.now();
     return {
       version: 1,
       sourceStudentId,
-      sourceStudentName,
       items: cleanItems,
       createdAt
     };
@@ -129,7 +115,6 @@
     const snapshot = sanitizeCrossStudentClipboardData({
       version: 1,
       sourceStudentId: (typeof activeStudentId !== 'undefined' && activeStudentId) ? activeStudentId : null,
-      sourceStudentName: getCurrentStudentDisplayNameForCopy(),
       items,
       createdAt: Date.now()
     });

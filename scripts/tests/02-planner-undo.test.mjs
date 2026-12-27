@@ -604,12 +604,12 @@ export const tests = [
     assert.equal(app.isCopyMode(), true);
     assert.equal(app.isCrossStudentPasteMode(), false);
     assert.match(undo.renderPlannerClipboardBarHtml(), /btn-clipboard-copy-to-student/);
-    assert.match(undo.renderPlannerClipboardBarHtml(), /کپی به دانش‌آموز دیگر/);
+    assert.match(undo.renderPlannerClipboardBarHtml(), /دانش‌آموز دیگر/);
 
-    // Opening Students modal shows transfer banner with source student name & count
+    // Opening Students modal shows minimal copy transfer banner
     sync.openStudentsModal();
     assert.equal(banner.classList.contains('hidden'), false, 'Students modal must display copy transfer banner');
-    assert.match(bannerText.textContent, /۲ پارت از «علی محمدی» آماده کپی/);
+    assert.equal(bannerText.textContent, '۲ پارت آماده جای‌گذاری');
 
     // Re-opening Student A preserves Student A's local Copy Mode selection (does not switch to cross-student Paste-Only)
     const reopenedA = await sync.openStudentById('stu-a', { silent: true });
@@ -627,14 +627,13 @@ export const tests = [
     assert.equal(app.isMultiSelectMode(), false);
     assert.equal(mobileBar.getAttribute('data-copy-mode'), 'true');
     assert.equal(mobileBar.getAttribute('data-cross-paste'), 'true');
-    assert.equal(mobileCounter.textContent, '۲ پارت از علی محمدی');
+    assert.equal(mobileCounter.textContent, '۲ پارت آماده');
     assert.equal(mobileTransferLabel.textContent, 'تغییر دانش‌آموز');
 
     // Verify sessionStorage persistence & hidden pre-rest text stripping
     const storedRaw = sandbox.sessionStorage.getItem('forootan_kia_planner_clipboard_counselor-1');
     assert.ok(storedRaw, 'Cross-student clipboard must be persisted in user-scoped sessionStorage');
     const stored = JSON.parse(storedRaw);
-    assert.equal(stored.sourceStudentName, 'علی محمدی');
     assert.equal(stored.items.length, 2);
     assert.equal(stored.items[1].rest, true);
     assert.equal(stored.items[1].topic, '', 'Copied Rest part must not leak Student A hidden pre-rest topic');
@@ -646,7 +645,7 @@ export const tests = [
     assert.equal(pasteOnlyHtml.includes('btn-toggle-part-tick'), false, 'Paste-Only Mode must not render Select checkboxes');
     assert.ok(pasteOnlyHtml.includes('disabled class="btn-copy-day-row'), 'Day copy buttons must be disabled in Paste-Only Mode');
     assert.ok(pasteOnlyHtml.includes('disabled class="btn-copy-part-col'), 'Column copy buttons must be disabled in Paste-Only Mode');
-    assert.match(undo.renderPlannerClipboardBarHtml(), /۲ پارت از «علی محمدی» آماده جای‌گذاری/);
+    assert.match(undo.renderPlannerClipboardBarHtml(), /۲ پارت آماده جای‌گذاری/);
     assert.match(undo.renderPlannerClipboardBarHtml(), /btn-clipboard-switch-student/);
 
     // Adjusting Student B's rowCount or switching tabs preserves the cross-student clipboard

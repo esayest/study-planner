@@ -466,8 +466,7 @@
             count: partClipboard.items.length,
             items: getCrossStudentClipboardPayload(),
             crossStudent: true,
-            sourceStudentId: partClipboard.sourceStudentId || null,
-            sourceStudentName: partClipboard.sourceStudentName || ''
+            sourceStudentId: partClipboard.sourceStudentId || null
           }
         : { count: selectedParts.size, items: getSelectedPartsPayload(), crossStudent: false }),
       isCrossStudentPasteMode: () => isCrossStudentPasteMode(),

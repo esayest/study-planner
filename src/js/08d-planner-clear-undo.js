@@ -248,13 +248,12 @@
 
     if (isCopyMode && isCrossStudentPasteMode()) {
       const count = partClipboard.items.length;
-      const sourceName = sanitizeHtml(partClipboard.sourceStudentName || 'دانش‌آموز بدون نام');
       return `
         <div id="planner-clipboard-bar" class="w-full bg-emerald-50/95 border border-emerald-300/90 text-emerald-950 px-2.5 sm:px-3 py-1.5 rounded-xl shadow-2xs hidden lg:flex items-center justify-between gap-2 sm:gap-3 animate-fade-in mb-2 select-none" dir="rtl">
           <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-600 animate-pulse shrink-0"></span>
-            <span id="clipboard-selected-counter" class="text-[10.5px] sm:text-xs font-bold text-emerald-950 truncate">${toPersianDigits(count)} پارت از «${sourceName}» آماده جای‌گذاری</span>
-            <span class="text-[11px] text-emerald-700/85 font-medium hidden xl:inline truncate">(روی «جای‌گذاری» در پارت مقصد کلیک کنید)</span>
+            <span id="clipboard-selected-counter" class="text-[10.5px] sm:text-xs font-bold text-emerald-950 whitespace-nowrap">${toPersianDigits(count)} پارت آماده جای‌گذاری</span>
+            <span class="text-[11px] text-emerald-700/85 font-medium hidden xl:inline truncate">(روی «جای‌گذاری» کلیک کنید)</span>
           </div>
 
           <div class="flex items-center gap-1.5 shrink-0">
@@ -275,7 +274,7 @@
               aria-label="لغو کپی"
             >
               <span class="text-xs font-bold leading-none">✕</span>
-              <span class="text-[10px] sm:text-[11px]">لغو کپی</span>
+              <span class="text-[10px] sm:text-[11px]">لغو</span>
             </button>
           </div>
         </div>
@@ -297,10 +296,10 @@
               type="button"
               id="btn-clipboard-copy-to-student"
               class="h-6 px-2 sm:px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-700 text-[10px] sm:text-[11px] font-bold inline-flex items-center gap-1 transition active:scale-95 cursor-pointer shadow-2xs shrink-0"
-              title="انتخاب دانش‌آموز دیگر برای جای‌گذاری این پارت‌ها"
+              title="کپی به برنامه دانش‌آموز دیگر"
             >
               <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-              <span class="whitespace-nowrap">کپی به دانش‌آموز دیگر</span>
+              <span class="whitespace-nowrap">دانش‌آموز دیگر</span>
             </button>
             <button 
               type="button" 
@@ -396,7 +395,7 @@
     bar.setAttribute('data-cross-paste', String(Boolean(copying && isCrossPaste)));
     const counter = controls.querySelector('#mobile-copy-selected-count');
     const label = isCrossPaste
-      ? `${toPersianDigits(partClipboard.items.length)} پارت از ${partClipboard.sourceStudentName || 'دانش‌آموز'}`
+      ? `${toPersianDigits(partClipboard.items.length)} پارت آماده`
       : `${toPersianDigits(selectedParts.size)} پارت انتخاب شده`;
     if (counter && counter.textContent !== label) counter.textContent = label;
     const transferBtn = controls.querySelector('#btn-mobile-copy-to-student');
