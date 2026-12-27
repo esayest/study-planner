@@ -9,6 +9,23 @@
 
   const pdfInlineAssetCache = new Map();
   let cachedPdfCaptureCssPromise = null;
+  let cachedPdfCaptureEncodedCssSource = '';
+  let cachedPdfCaptureEncodedCss = '';
+  const PDF_CSS_SLOT_TOKEN = '__SP_PDF_CAPTURE_CSS_SLOT__';
+
+  function getEncodedPdfCaptureCss(inlineCss) {
+    if (inlineCss === cachedPdfCaptureEncodedCssSource && cachedPdfCaptureEncodedCss) {
+      return cachedPdfCaptureEncodedCss;
+    }
+    const xmlEscaped = String(inlineCss || '')
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    cachedPdfCaptureEncodedCssSource = inlineCss;
+    cachedPdfCaptureEncodedCss = encodeURIComponent(xmlEscaped);
+    return cachedPdfCaptureEncodedCss;
+  }
 
   function isPdfWebKitEngine() {
     if (typeof isIosDevice === 'function' && isIosDevice()) return true;
@@ -462,6 +479,7 @@
 
   async function captureA4PageToJpeg(pageEl, themeName, sharedCanvas, captureCtx) {
     const inlineCss = await getPdfCaptureInlineCss();
+    const encodedInlineCss = getEncodedPdfCaptureCss(inlineCss);
     const pageW = Math.round(pageEl.offsetWidth) || PDF_DEFAULT_PAGE_CSS_W;
     const pageH = Math.round(pageEl.offsetHeight) || PDF_DEFAULT_PAGE_CSS_H;
 
@@ -475,20 +493,20 @@
     xhtmlBody.setAttribute('class', `pdf-capture-root theme-${themeName}`);
 
     const styleNode = document.createElementNS(PDF_XHTML_NS, 'style');
-    styleNode.textContent = `${inlineCss}\n.pdf-capture-root, .pdf-capture-root > .a4-page { width: ${pageW}px !important; height: ${pageH}px !important; min-height: ${pageH}px !important; max-height: ${pageH}px !important; }`;
+    styleNode.textContent = `${PDF_CSS_SLOT_TOKEN}\n.pdf-capture-root, .pdf-capture-root > .a4-page { width: ${pageW}px !important; height: ${pageH}px !important; min-height: ${pageH}px !important; max-height: ${pageH}px !important; }`;
     xhtmlBody.appendChild(styleNode);
     xhtmlBody.appendChild(clone);
 
     const serializer = new XMLSerializer();
-    // Strip XML 1.0 illegal control chars so stray pasted characters never break SVG parsing
+    // Serialize & encode only the lightweight page clone, then splice pre-encoded static CSS + fonts
     const serializedBody = serializer
       .serializeToString(xhtmlBody)
       .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '');
-    const svgMarkup =
+    const svgMarkupShell =
       `<svg xmlns="http://www.w3.org/2000/svg" width="${pageW}" height="${pageH}" viewBox="0 0 ${pageW} ${pageH}">` +
       `<foreignObject x="0" y="0" width="${pageW}" height="${pageH}">${serializedBody}</foreignObject>` +
       `</svg>`;
-    const svgDataUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`;
+    const svgDataUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkupShell).replace(PDF_CSS_SLOT_TOKEN, () => encodedInlineCss)}`;
 
     const targetW = Math.round(pageW * PDF_CAPTURE_SCALE);
     const targetH = Math.round(pageH * PDF_CAPTURE_SCALE);

@@ -14,15 +14,6 @@ body.is-printing {
   max-height: none !important;
 }
 
-html:has(body.is-printing) {
-  background: #ffffff !important;
-  color: #000000 !important;
-  overflow: visible !important;
-  height: auto !important;
-  min-height: 100% !important;
-  max-height: none !important;
-}
-
 body.is-printing #app-header,
 body.is-printing #mobile-view-toggle-bar,
 body.is-printing #mobile-rest-message-popover,
@@ -355,7 +346,7 @@ body.auth-locked #mobile-header-menu-panel {
 }
 
 @media (prefers-color-scheme: light) {
-  html:not([data-editor-theme="dark"]):has(body.auth-locked),
+  html.auth-locked:not([data-editor-theme="dark"]),
   html:not([data-editor-theme="dark"]) body.auth-locked {
     background-color: #f1f5f9 !important;
   }
@@ -411,7 +402,7 @@ html[data-editor-theme="light"] body.auth-locked,
 body.auth-locked.auth-light {
   background-color: #f1f5f9 !important;
 }
-html[data-editor-theme="dark"]:not(.is-printing):has(body.auth-locked),
+html.auth-locked[data-editor-theme="dark"]:not(.is-printing),
 body.editor-dark.auth-locked:not(.is-printing) {
   background-color: #020617 !important;
 }
@@ -595,7 +586,13 @@ html[data-editor-theme="light"] #auth-login-overlay,
 @media (max-width: 1023px) {
   #students-manager-modal,
   #admin-counselors-modal,
-  #batch-pdf-modal-overlay {
+  #batch-pdf-modal-overlay,
+  #app-confirm-modal-overlay,
+  #sync-conflict-modal-overlay,
+  #push-optin-popup-overlay,
+  #admin-reset-pass-modal-overlay,
+  #planner-ai-modal-overlay,
+  .toast {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
@@ -659,6 +656,13 @@ html[data-editor-theme="light"] #auth-login-overlay,
   overscroll-behavior: contain !important;
   -webkit-overflow-scrolling: touch;
   word-break: break-word;
+}
+
+#students-modal-list > div,
+#admin-counselors-list > div {
+  contain: layout style paint;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
 }
 
 #students-modal-list::-webkit-scrollbar,

@@ -76,7 +76,7 @@
     }
 
     const setListHtmlIfChanged = (html) => {
-      if (!listEl.innerHTML || listEl._lastRenderedHtml !== html) {
+      if (listEl._lastRenderedHtml !== html || (listEl.childNodes ? listEl.childNodes.length === 0 : !listEl.innerHTML)) {
         listEl.innerHTML = html;
         listEl._lastRenderedHtml = html;
       }

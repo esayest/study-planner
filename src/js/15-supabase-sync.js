@@ -189,7 +189,7 @@
 
     const liveName = appState && appState.student ? getStudentFullName(appState.student) : '';
     const nameChanged = Boolean(activeStudentId && hasActiveStudentNameChanged());
-    const cachedRow = activeStudentId ? studentsListCache.find(s => s.id === activeStudentId) : null;
+    const cachedRow = (activeStudentId && !liveName) ? studentsListCache.find(s => s.id === activeStudentId) : null;
     const displayName = activeStudentId
       ? (liveName || (cachedRow && cachedRow.full_name) || 'دانش‌آموز بدون نام')
       : (liveName || 'دانش‌آموز بدون نام');
@@ -367,7 +367,7 @@
     overlay.setAttribute('aria-labelledby', 'sync-conflict-modal-title');
 
     overlay.innerHTML = `
-      <div class="modal-card bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden transform scale-95 transition-all duration-200">
+      <div class="modal-card bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden transform scale-95 transition-[transform,opacity] duration-200">
         <div class="bg-amber-50 border-b border-amber-200 px-5 py-4 flex items-center justify-between gap-3">
           <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 border border-amber-200 flex items-center justify-center text-xl shrink-0">⚠️</div>

@@ -262,6 +262,12 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
         flushScheduledPagePatches,
         setMobileView,
         getPreviewIsDirty: () => previewIsDirty,
+        renderStudentsModalList,
+        setStudentsBatchSelectMode,
+        toggleBatchStudentSelection,
+        getCachedMeasuredHeights: () => cachedMeasuredHeights,
+        setCachedMeasuredHeights: val => { cachedMeasuredHeights = val; },
+        getEncodedPdfCaptureCss,
         getStatus: () => ({
           activeStudentId,
           activeStudentOriginalName,

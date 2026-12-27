@@ -76,6 +76,7 @@
     if (counselorFilter) {
       counselorFilter.classList.add('hidden');
       counselorFilter.innerHTML = '<option value="">همه مشاوران</option>';
+      counselorFilter._lastOptionsHtml = '<option value="">همه مشاوران</option>';
       counselorFilter.value = '';
     }
     const studentsSearchInput = document.getElementById('students-search-input');

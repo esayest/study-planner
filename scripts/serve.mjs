@@ -1,8 +1,13 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { buildDist, DIST_DIR, DIST_INDEX_PATH } from './build.mjs';
+
+const gzipAsync = promisify(zlib.gzip);
+const COMPRESSIBLE_EXTS = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.txt', '.md']);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -91,6 +96,20 @@ function getContentType(filePath) {
   return MIME_TYPES[ext] || 'application/octet-stream';
 }
 
+function getCacheControlHeader(filePath, rootDir) {
+  const relPosix = path.relative(rootDir, filePath).replace(/\\/g, '/').toLowerCase();
+  if (
+    relPosix.startsWith('assets/fonts/') ||
+    relPosix.startsWith('assets/icons/') ||
+    relPosix === 'js/supabase.min.js' ||
+    relPosix.startsWith('assets/academy-logo') ||
+    relPosix.startsWith('assets/cover-')
+  ) {
+    return 'public, max-age=31536000, immutable';
+  }
+  return 'no-cache';
+}
+
 function sendText(res, statusCode, text, extraHeaders = {}, isHead = false) {
   const body = Buffer.from(String(text), 'utf8');
   res.writeHead(statusCode, {
@@ -140,12 +159,25 @@ export function createStaticServer(rootDir = DIST_DIR) {
         await fs.promises.access(targetPath, fs.constants.R_OK);
       }
       const data = await fs.promises.readFile(targetPath);
-      res.writeHead(200, {
+      const ext = path.extname(targetPath).toLowerCase();
+      const acceptEncoding = String((req.headers && req.headers['accept-encoding']) || '');
+      const shouldGzip = data.byteLength >= 1024 && COMPRESSIBLE_EXTS.has(ext) && /\bgzip\b/i.test(acceptEncoding);
+      const headers = {
         'Content-Type': getContentType(targetPath),
-        'Content-Length': data.byteLength,
-        'Cache-Control': 'no-cache',
-      });
-      res.end(isHead ? undefined : data);
+        'Cache-Control': getCacheControlHeader(targetPath, rootDir),
+      };
+      if (shouldGzip) {
+        const compressed = await gzipAsync(data, { level: 6 });
+        headers['Content-Encoding'] = 'gzip';
+        headers['Vary'] = 'Accept-Encoding';
+        headers['Content-Length'] = compressed.byteLength;
+        res.writeHead(200, headers);
+        res.end(isHead ? undefined : compressed);
+      } else {
+        headers['Content-Length'] = data.byteLength;
+        res.writeHead(200, headers);
+        res.end(isHead ? undefined : data);
+      }
     } catch (err) {
       if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) {
         sendText(res, 404, 'Not Found', {}, isHead);

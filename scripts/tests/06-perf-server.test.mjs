@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import vm from 'node:vm';
+import zlib from 'node:zlib';
 import assert from 'node:assert/strict';
-import { compactHtmlTemplate, compactJs, listOrderedFiles } from '../build.mjs';
+import { compactHtmlTemplate, compactJs, listOrderedFiles, minifyCss } from '../build.mjs';
 import { createStaticServer, resolveSafeFilePath } from '../serve.mjs';
 import { ROOT_DIR, createAppTestContext, createFakeElement, noop } from './harness.mjs';
 
@@ -365,6 +366,307 @@ export const tests = [
     const swText = fs.readFileSync(path.join(ROOT_DIR, 'sw.js'), 'utf8');
     assert.ok(swText.includes('navigationPreload.enable'), 'sw.js should enable navigationPreload on activate');
     assert.ok(swText.includes('event.preloadResponse'), 'sw.js navigate handler should consume event.preloadResponse');
+    app.cancelPendingSave();
+  }],
+  ['deep optimization suite: isolated dark stylesheet, zero :has(), minifier safety, direct single-page overflow fast paths, O(1) modal/PDF caches, SW dedup & serve.mjs gzip', async (html) => {
+    // 1. Dark-mode CSS is isolated into #editor-dark-mode-styles and zero :has() remains across all src/styles/*.css
+    const mainCssMatch = html.match(/<style\s+id="custom-app-styles"[^>]*>([\s\S]*?)<\/style>/);
+    const darkCssMatch = html.match(/<style\s+id="editor-dark-mode-styles"\s+media="screen"[^>]*>([\s\S]*?)<\/style>/);
+    assert.ok(mainCssMatch && mainCssMatch[1], 'Compiled HTML must contain #custom-app-styles');
+    assert.ok(darkCssMatch && darkCssMatch[1], 'Compiled HTML must contain separate #editor-dark-mode-styles');
+    assert.ok(!mainCssMatch[1].includes('body.editor-dark:not(.is-printing)'), '#custom-app-styles must not carry dark-mode override block');
+    assert.ok(darkCssMatch[1].includes('body.editor-dark:not(.is-printing)'), '#editor-dark-mode-styles must carry dark-mode override block');
+    for (const cssFile of listOrderedFiles(path.join(ROOT_DIR, 'src', 'styles'), '.css')) {
+      const cssContent = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', cssFile), 'utf8');
+      assert.ok(!cssContent.includes(':has('), `${cssFile} must not use :has() selectors`);
+    }
+
+    // #theme-bootstrap disables #editor-dark-mode-styles in light mode and enables it in dark mode
+    const bootstrapMatch = html.match(/<script\s+id="theme-bootstrap"[^>]*>([\s\S]*?)<\/script>/);
+    assert.ok(bootstrapMatch && bootstrapMatch[1], 'Compiled HTML must include #theme-bootstrap');
+    const runBootstrap = (storedMode) => {
+      const darkStyleEl = { disabled: false, media: 'screen' };
+      const docEl = createFakeElement('html');
+      const metaEl = createFakeElement('meta');
+      vm.runInNewContext(bootstrapMatch[1], {
+        localStorage: { getItem: (k) => (k === 'forootan_kia_editor_dark_mode' ? storedMode : null) },
+        matchMedia: () => ({ matches: false }),
+        document: {
+          documentElement: docEl,
+          getElementById: (id) => (id === 'editor-dark-mode-styles' ? darkStyleEl : null),
+          querySelector: (sel) => (sel === 'meta[name="theme-color"]' ? metaEl : null),
+        },
+      });
+      return { darkStyleEl, docEl };
+    };
+    const lightBoot = runBootstrap('light');
+    assert.equal(lightBoot.darkStyleEl.disabled, true, 'Light bootstrap must disable #editor-dark-mode-styles');
+    assert.equal(lightBoot.darkStyleEl.media, 'not all', 'Light bootstrap must set media="not all" on #editor-dark-mode-styles');
+    const darkBoot = runBootstrap('dark');
+    assert.equal(darkBoot.darkStyleEl.disabled, false, 'Dark bootstrap must enable #editor-dark-mode-styles');
+    assert.equal(darkBoot.darkStyleEl.media, 'screen', 'Dark bootstrap must set media="screen" on #editor-dark-mode-styles');
+
+    // Runtime setEditorDarkMode / toggleEditorDarkMode dynamically toggle #editor-dark-mode-styles
+    const ctx = createAppTestContext({ html, innerWidth: 1280, innerHeight: 800, exposeCloudSyncForTest: true, initialStorage: { forootan_kia_editor_dark_mode: 'light' } });
+    const { app, sandbox, ensureElement } = ctx;
+    const sync = sandbox.cloudSyncTest;
+    const darkStyleNode = ensureElement('editor-dark-mode-styles');
+    darkStyleNode.disabled = false;
+    darkStyleNode.setAttribute('media', 'screen');
+    app.setEditorDarkMode(false);
+    assert.equal(darkStyleNode.disabled, true);
+    assert.equal(darkStyleNode.getAttribute('media'), 'not all');
+    app.toggleEditorDarkMode();
+    assert.equal(darkStyleNode.disabled, false);
+    assert.equal(darkStyleNode.getAttribute('media'), 'screen');
+    app.toggleEditorDarkMode();
+    assert.equal(darkStyleNode.disabled, true);
+    assert.equal(darkStyleNode.getAttribute('media'), 'not all');
+
+    // 2. minifyCss & compactJs ASI-safe compaction edge cases
+    const minCss = minifyCss(`
+      /* comment */
+      @media (max-width: 1023px) and (hover: hover) {
+        .a > .b ~ .c :not(.d) {
+          width: calc(100% - 2px) !important;
+          content: "a > b !important";
+          padding: 4px 8px;
+        }
+      }
+    `);
+    assert.ok(minCss.includes('@media (max-width:1023px) and (hover:hover)'), 'minifyCss must preserve @media and (...) spaces');
+    assert.ok(minCss.includes('.a>.b~.c :not(.d)'), 'minifyCss must strip spaces around >/~ while keeping descendant space before :not(');
+    assert.ok(minCss.includes('width:calc(100% - 2px)!important'), 'minifyCss must preserve calc() operator spacing and tighten !important');
+    assert.ok(minCss.includes('content:"a > b !important"'), 'minifyCss must preserve quoted strings verbatim');
+
+    const asiCode = `
+      function calc(a, b) {
+        const re =
+          /abc/g;
+        const ok =
+          a >
+          0 &&
+          re.test(b) ?
+          1 :
+          2;
+        let x = 1;
+        x++
+        const y = ok + x
+        return y;
+      }
+    `;
+    const compactedAsi = compactJs(asiCode);
+    new vm.Script(compactedAsi);
+    assert.equal(vm.runInNewContext(`(${compactedAsi})(1, 'abc')`), 3, 'ASI-safe newline compaction must execute identically');
+    assert.ok(!compactedAsi.includes('=\n/abc/g'), 'Newline after = should be compacted cleanly before regex literal');
+    assert.ok(!compactedAsi.includes(';\n'), 'Newline after ; should be compacted');
+    assert.ok(compactedAsi.includes('x++\nconst y'), 'Newline after postfix ++ must be preserved for ASI safety');
+    const tokenSep = compactJs('const a = x <\n!y; const b = z =\n= 1;');
+    assert.ok(tokenSep.includes('< !y') && tokenSep.includes('= =1'), 'Compacted newlines must still preserve token separation guards');
+
+    // 3. dist/assets/ pruning: only the 8 referenced fonts and no excluded legacy logos
+    const distFonts = fs.readdirSync(path.join(ROOT_DIR, 'dist', 'assets', 'fonts')).sort();
+    assert.equal(distFonts.length, 8, 'dist/assets/fonts must include only the 8 referenced font weights');
+    assert.equal(fs.existsSync(path.join(ROOT_DIR, 'dist', 'assets', 'academy-logo.png')), false, 'Unused academy-logo.png must be excluded from dist/assets');
+    assert.equal(fs.existsSync(path.join(ROOT_DIR, 'dist', 'assets', 'academy-logo-dark.png')), false, 'Unused academy-logo-dark.png must be excluded from dist/assets');
+
+    // 4. Single-page non-overflowing planner & report direct overflow fast paths skip full rebuilds
+    app.setState(app.getSampleState());
+    const wrapper = ensureElement('pdf-pages-wrapper');
+    const origQs = wrapper.querySelector;
+    const origQsa = wrapper.querySelectorAll;
+    sandbox.requestAnimationFrame = noop;
+
+    // 4a. Single-page planner row growth without overflow updates cachedMeasuredHeights directly
+    const plannerPageEl = createFakeElement();
+    plannerPageEl.classList.add('page-planner');
+    plannerPageEl.scrollHeight = 760;
+    plannerPageEl.offsetHeight = 794;
+    const plannerTbody = createFakeElement();
+    plannerTbody.offsetHeight = 560;
+    plannerTbody.scrollHeight = 560;
+    const plannerTableWrap = createFakeElement();
+    plannerTableWrap.offsetHeight = 600;
+    plannerTableWrap.scrollHeight = 600;
+    plannerPageEl.querySelector = (sel) => (sel === 'tbody' ? plannerTbody : sel === '.planner-table-wrapper' ? plannerTableWrap : null);
+    const pTopicInner = createFakeElement();
+    const pTopicText = createFakeElement();
+    const pTd = createFakeElement();
+    pTd.isConnected = true;
+    pTd.hasAttribute = () => false;
+    pTd.querySelector = (sel) => (sel === '.planner-topic-inner' ? pTopicInner : sel === '.planner-topic-text' ? pTopicText : null);
+    const pTr = createFakeElement();
+    pTr.isConnected = true;
+    pTr.offsetHeight = 118;
+    pTr.closest = (sel) => (sel === '.page-planner' ? plannerPageEl : null);
+    pTr.querySelector = (sel) => (sel === 'td[data-row="0"]' ? pTd : null);
+    let plannerQsaCalls = 0;
+    wrapper.querySelector = (sel) => (sel === '.page-planner tbody tr[data-day="sat"]' ? pTr : null);
+    wrapper.querySelectorAll = (sel) => {
+      if (sel === '.page-planner') plannerQsaCalls++;
+      return [];
+    };
+    const rowCount = app.getState().planner.rowCount;
+    sync.setCachedMeasuredHeights({ [rowCount]: { sat: { sig: 'old', height: 92 } } });
+    assert.equal(sync.patchPlannerPreviewCellDirect('sat', 0, 'topic', 'ریاضی چندخطی جدید'), true);
+    sync.flushScheduledPagePatches();
+    assert.equal(plannerQsaCalls, 0, 'Single-page non-overflowing planner growth must skip checkAndFixPlannerDomOverflow rebuild');
+    assert.equal(sync.getCachedMeasuredHeights()[rowCount].sat.height, 118, 'Single-page planner fast path must record measured row height');
+
+    // 4b. Single-page report row wrap without overflow updates _knownRowH without rebuilding report page, while sibling/overflowing report page DOES repatch
+    const reportPageEl = createFakeElement();
+    reportPageEl.classList.add('page-report');
+    reportPageEl.scrollHeight = 720;
+    const reportTr = createFakeElement();
+    reportTr.isConnected = true;
+    reportTr._knownRowH = 26;
+    reportTr.offsetHeight = 42;
+    reportTr.closest = (sel) => (sel === '.page-report' ? reportPageEl : null);
+    const reportTd = createFakeElement();
+    reportTd.isConnected = true;
+    reportTd.closest = (sel) => (sel === 'tr' ? reportTr : null);
+    let reportRepatchQsaCalls = 0;
+    wrapper.querySelector = (sel) => (
+      sel === '.page-report td[data-grade="grade10"][data-subject="zist10"][data-row="r2"]' ? reportTd : null
+    );
+    wrapper.querySelectorAll = (sel) => {
+      if (sel === '.page-report') reportRepatchQsaCalls++;
+      return [];
+    };
+    assert.equal(sync.patchReportPreviewCellDirect('tajrobi', 'grade10', 'zist10', 'r2', 'فصل ۱ و فصل ۲'), true);
+    sync.flushScheduledPagePatches();
+    assert.equal(reportTr._knownRowH, 42, 'Single-page report fast path must refresh _knownRowH');
+    assert.equal(reportRepatchQsaCalls, 0, 'Single-page non-overflowing report wrap must skip full report page repatch');
+    assert.equal(sync.getVerifiedOverflowSections().report, true);
+
+    // Multi-page sibling report page MUST trigger full report repatch on row height change
+    const siblingReportPage = createFakeElement();
+    siblingReportPage.classList.add('page-report');
+    reportPageEl.nextElementSibling = siblingReportPage;
+    reportTr.offsetHeight = 58;
+    assert.equal(sync.patchReportPreviewCellDirect('tajrobi', 'grade10', 'zist10', 'r2', 'فصل ۱ و فصل ۲ و فصل ۳'), true);
+    sync.flushScheduledPagePatches();
+    assert.ok(reportRepatchQsaCalls > 0, 'Multi-page report height change must trigger full report repatch');
+    wrapper.querySelector = origQs;
+    wrapper.querySelectorAll = origQsa;
+
+    // 5. renderStudentsModalList skips innerHTML getter on unchanged renders & toggleBatchStudentSelection patches row in O(1)
+    const listEl = ensureElement('students-modal-list');
+    let listHtmlReads = 0;
+    let listHtmlWrites = 0;
+    let listHtmlVal = '';
+    listEl.childNodes = [];
+    Object.defineProperty(listEl, 'innerHTML', {
+      get: () => { listHtmlReads++; return listHtmlVal; },
+      set: (v) => {
+        listHtmlWrites++;
+        listHtmlVal = String(v ?? '');
+        listEl.childNodes = listHtmlVal ? [createFakeElement()] : [];
+      },
+      configurable: true,
+    });
+    sync.setStudentsListCache([
+      { id: 'stu-opt-1', counselor_id: 'c-1', full_name: 'رضا احمدی', weeks_passed: '4', updated_at: '2026-12-20T10:00:00.000Z' },
+      { id: 'stu-opt-2', counselor_id: 'c-1', full_name: 'مریم نوری', weeks_passed: '5', updated_at: '2026-12-20T11:00:00.000Z' },
+    ]);
+    sync.renderStudentsModalList();
+    assert.equal(listHtmlWrites, 1);
+    const readsAfterFirst = listHtmlReads;
+    sync.renderStudentsModalList();
+    assert.equal(listHtmlWrites, 1, 'Unchanged renderStudentsModalList must not rewrite innerHTML');
+    assert.equal(listHtmlReads, readsAfterFirst, 'Unchanged renderStudentsModalList must not force DOM serialization via innerHTML getter');
+
+    // Batch toggle patches existing row element in place without touching listEl.innerHTML
+    const fakeBatchRow = createFakeElement();
+    const fakeCheckbox = createFakeElement();
+    fakeBatchRow.querySelector = (sel) => (sel === '.students-batch-checkbox' ? fakeCheckbox : null);
+    listEl.querySelector = (sel) => (sel === '[data-student-batch-row="stu-opt-1"]' ? fakeBatchRow : null);
+    sync.setStudentsBatchSelectMode(true);
+    const writesAfterBatchEnter = listHtmlWrites;
+    sync.toggleBatchStudentSelection('stu-opt-1');
+    assert.equal(listHtmlWrites, writesAfterBatchEnter, 'toggleBatchStudentSelection must patch row in place without rebuilding list innerHTML');
+    assert.equal(fakeBatchRow.getAttribute('aria-checked'), 'true');
+    assert.ok(fakeCheckbox.className.includes('bg-amber-500'));
+    sync.toggleBatchStudentSelection('stu-opt-1');
+    assert.equal(listHtmlWrites, writesAfterBatchEnter);
+    assert.equal(fakeBatchRow.getAttribute('aria-checked'), 'false');
+    sync.setStudentsBatchSelectMode(false, { skipRender: true });
+
+    // 6. Batch PDF pre-encoded CSS cache escapes XML characters and caches repeated calls
+    const rawCssSample = 'body > .a { content: "x&y"; }';
+    const encoded1 = sync.getEncodedPdfCaptureCss(rawCssSample);
+    const encoded2 = sync.getEncodedPdfCaptureCss(rawCssSample);
+    assert.equal(encoded1, encoded2);
+    assert.equal(decodeURIComponent(encoded1), 'body &gt; .a { content: "x&amp;y"; }');
+    assert.notEqual(sync.getEncodedPdfCaptureCss('.other{}'), encoded1);
+
+    // 7. Service Worker deduplicates './' and './index.html' during install (live VM verification)
+    const swText = fs.readFileSync(path.join(ROOT_DIR, 'sw.js'), 'utf8');
+    const swFetchedUrls = [];
+    const swCachedKeys = [];
+    const swListeners = {};
+    const swSandbox = {
+      self: null,
+      addEventListener: (type, fn) => { swListeners[type] = fn; },
+      skipWaiting: () => Promise.resolve(),
+      Request: class FakeRequest { constructor(url, opts) { this.url = url; this.opts = opts; } },
+      Response: class FakeResponse { constructor(body) { this.body = body; } clone() { return new FakeResponse(this.body); } },
+      caches: {
+        open: async () => ({
+          put: async (key) => { swCachedKeys.push(key); },
+        }),
+      },
+      fetch: async (req) => {
+        swFetchedUrls.push(typeof req === 'string' ? req : req.url);
+        return { ok: true, status: 200, redirected: false, clone() { return { ok: true, status: 200, redirected: false }; } };
+      },
+      console,
+      Promise,
+    };
+    swSandbox.self = swSandbox;
+    vm.runInNewContext(swText, swSandbox, { filename: 'sw.js' });
+    assert.equal(typeof swListeners.install, 'function', 'sw.js must register install listener');
+    let installPromise = null;
+    swListeners.install({ waitUntil: (p) => { installPromise = p; } });
+    await installPromise;
+    assert.equal(swFetchedUrls.filter((u) => u === './').length, 0, 'sw.js install must not fetch ./ separately from ./index.html');
+    assert.equal(swFetchedUrls.filter((u) => u === './index.html').length, 1, 'sw.js install must fetch ./index.html exactly once');
+    assert.ok(swCachedKeys.includes('./') && swCachedKeys.includes('./index.html'), 'sw.js install must populate cache for both ./ and ./index.html');
+
+    // 8. serve.mjs serves gzip-compressed HTML with Vary header and immutable caching for fonts
+    const server = createStaticServer(path.join(ROOT_DIR, 'dist'));
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address();
+    const fetchBuf = (reqPath, headers = {}) => new Promise((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port, path: reqPath, method: 'GET', headers }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    try {
+      const gzRes = await fetchBuf('/index.html', { 'Accept-Encoding': 'gzip, deflate' });
+      assert.equal(gzRes.status, 200);
+      assert.equal(gzRes.headers['content-encoding'], 'gzip');
+      assert.equal(gzRes.headers.vary, 'Accept-Encoding');
+      const unzipped = zlib.gunzipSync(gzRes.body).toString('utf8');
+      assert.ok(unzipped.startsWith('<!DOCTYPE html>') && unzipped.includes('id="editor-dark-mode-styles"'));
+      assert.ok(gzRes.body.length < Buffer.byteLength(unzipped, 'utf8') * 0.35, 'Gzipped HTML payload must be substantially smaller than raw HTML');
+
+      const plainRes = await fetchBuf('/index.html', { 'Accept-Encoding': 'identity' });
+      assert.equal(plainRes.status, 200);
+      assert.equal(plainRes.headers['content-encoding'], undefined);
+      assert.equal(plainRes.body.length, Buffer.byteLength(unzipped, 'utf8'));
+
+      const fontRes = await fetchBuf('/assets/fonts/dana-regular.woff2', { 'Accept-Encoding': 'gzip' });
+      assert.equal(fontRes.status, 200);
+      assert.equal(fontRes.headers['content-encoding'], undefined, 'Pre-compressed .woff2 fonts must not be double-gzipped');
+      assert.equal(fontRes.headers['cache-control'], 'public, max-age=31536000, immutable');
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
     app.cancelPendingSave();
   }],
 ];

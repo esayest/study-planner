@@ -174,7 +174,11 @@
     const isAdmin = Boolean(currentUserProfile && currentUserProfile.role === 'admin');
     filterSelect.classList.toggle('hidden', !isAdmin);
     if (!isAdmin) {
-      filterSelect.innerHTML = '<option value="">همه مشاوران</option>';
+      const emptyOpt = '<option value="">همه مشاوران</option>';
+      if (filterSelect._lastOptionsHtml !== emptyOpt) {
+        filterSelect.innerHTML = emptyOpt;
+        filterSelect._lastOptionsHtml = emptyOpt;
+      }
       filterSelect.value = '';
       return;
     }
@@ -187,10 +191,14 @@
         map.set(item.counselor_id, label);
       }
     });
-    filterSelect.innerHTML = `<option value="">همه مشاوران (${toPersianDigits(studentsListCache.length)})</option>` +
+    const nextOptionsHtml = `<option value="">همه مشاوران (${toPersianDigits(studentsListCache.length)})</option>` +
       Array.from(map.entries()).map(([cid, label]) => (
         `<option value="${sanitizeHtml(cid)}" ${cid === currentVal ? 'selected' : ''}>${sanitizeHtml(label)}</option>`
       )).join('');
+    if (filterSelect._lastOptionsHtml !== nextOptionsHtml) {
+      filterSelect.innerHTML = nextOptionsHtml;
+      filterSelect._lastOptionsHtml = nextOptionsHtml;
+    }
   }
 
   let cachedRelativeUpdateFormatter = undefined;
@@ -264,7 +272,7 @@
     }
 
     const setListHtmlIfChanged = (html) => {
-      if (!listEl.innerHTML || listEl._lastRenderedHtml !== html) {
+      if (listEl._lastRenderedHtml !== html || (listEl.childNodes ? listEl.childNodes.length === 0 : !listEl.innerHTML)) {
         listEl.innerHTML = html;
         listEl._lastRenderedHtml = html;
       }
@@ -293,7 +301,7 @@
         });
 
     if (typeof updateStudentsBatchSelectionUI === 'function') {
-      updateStudentsBatchSelectionUI();
+      updateStudentsBatchSelectionUI(filtered);
     }
 
     if (countBadge) {

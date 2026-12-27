@@ -36,7 +36,7 @@
                   <td class="sticky right-0 z-10 py-1.5 px-2 min-w-[84px] font-bold text-slate-700 bg-slate-50 text-right pr-3 text-[11px] whitespace-nowrap align-middle shadow-[-1px_0_0_0_#e2e8f0]">${row.label}:</td>
                   ${subjects.map(s => {
                     const val = (gradeData[s.id] && gradeData[s.id][row.key] !== undefined && gradeData[s.id][row.key] !== null) ? gradeData[s.id][row.key] : '';
-                    return `<td class="p-1 ${colMinWCls} align-middle"><div contenteditable="true" role="textbox" aria-multiline="true" data-highlightable="true" class="hl-editable ${streamCfg.inputClass} w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition bg-white text-indigo-950 leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" data-placeholder="-">${val ? renderEditorHighlightedHtml(val) : ''}</div></td>`;
+                    return `<td class="p-1 ${colMinWCls} align-middle"><div contenteditable="true" role="textbox" aria-multiline="true" data-highlightable="true" class="hl-editable ${streamCfg.inputClass} w-full p-1.5 text-center font-bold text-xs rounded-lg border border-slate-200 hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 focus:outline-none transition-colors bg-white text-indigo-950 leading-snug block" data-grade="${gradeKey}" data-subject="${s.id}" data-row="${row.key}" data-placeholder="-">${val ? renderEditorHighlightedHtml(val) : ''}</div></td>`;
                   }).join('')}
                 </tr>
               `).join('')}

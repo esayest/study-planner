@@ -49,7 +49,7 @@
     }
   }
 
-  function updateStudentsBatchSelectionUI() {
+  function updateStudentsBatchSelectionUI(preFilteredItems = null) {
     if (typeof document === 'undefined') return;
     const normalRow = document.getElementById('students-normal-actions-row');
     const toggleBtn = document.getElementById('btn-toggle-students-batch-mode');
@@ -62,7 +62,7 @@
     const exportLabel = document.getElementById('label-students-batch-export');
 
     const count = selectedBatchStudentIds.size;
-    const visibleItems = getFilteredStudentsForModal();
+    const visibleItems = Array.isArray(preFilteredItems) ? preFilteredItems : getFilteredStudentsForModal();
     const allVisibleSelected = visibleItems.length > 0 && visibleItems.every((item) => selectedBatchStudentIds.has(item.id));
 
     if (normalRow) normalRow.classList.toggle('hidden', isStudentsBatchSelectMode);
@@ -106,11 +106,30 @@
 
   function toggleBatchStudentSelection(studentId) {
     if (!studentId || !isStudentsBatchSelectMode || isBatchPdfGenerating) return;
+    const hadInvalid = batchInvalidStudentErrors.has(studentId);
+    let isNowSelected = false;
     if (selectedBatchStudentIds.has(studentId)) {
       selectedBatchStudentIds.delete(studentId);
       batchInvalidStudentErrors.delete(studentId);
     } else {
       selectedBatchStudentIds.add(studentId);
+      isNowSelected = true;
+    }
+    const listEl = typeof document !== 'undefined' ? document.getElementById('students-modal-list') : null;
+    const escapedId = String(studentId).replace(/["\\]/g, '\\$&');
+    const rowEl = (!hadInvalid && listEl && typeof listEl.querySelector === 'function')
+      ? listEl.querySelector(`[data-student-batch-row="${escapedId}"]`)
+      : null;
+    if (rowEl) {
+      rowEl.setAttribute('aria-checked', isNowSelected ? 'true' : 'false');
+      rowEl.className = `students-batch-row rounded-xl border ${isNowSelected ? 'border-amber-400 bg-amber-50/50 ring-1 ring-amber-400/30' : 'border-slate-200/90 bg-white hover:border-amber-300'} px-2.5 py-2 transition cursor-pointer select-none space-y-1.5`;
+      const cbEl = typeof rowEl.querySelector === 'function' ? rowEl.querySelector('.students-batch-checkbox') : null;
+      if (cbEl) {
+        cbEl.className = `students-batch-checkbox w-[18px] h-[18px] rounded-md border ${isNowSelected ? 'bg-amber-500 border-amber-600 text-white' : 'bg-white border-slate-300 text-transparent'} flex items-center justify-center shrink-0 transition`;
+      }
+      listEl._lastRenderedHtml = null;
+      updateStudentsBatchSelectionUI();
+      return;
     }
     updateStudentsBatchSelectionUI();
     renderStudentsModalList();
@@ -222,7 +241,7 @@
             <span class="font-bold text-indigo-700 shrink-0">${toPersianDigits(clampedPct)}٪</span>
           </div>
           <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
-            <div class="h-full rounded-full bg-gradient-to-l from-amber-400 via-amber-500 to-indigo-600 transition-all duration-200" style="width: ${clampedPct}%"></div>
+            <div class="h-full rounded-full bg-gradient-to-l from-amber-400 via-amber-500 to-indigo-600 transition-[width] duration-200" style="width: ${clampedPct}%"></div>
           </div>
         </div>
         ${canCancel ? `

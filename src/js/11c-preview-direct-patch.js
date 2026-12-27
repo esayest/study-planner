@@ -254,8 +254,22 @@
         }
 
         if (pageOverflowing || heightChanged) {
-          needsPlannerOverflowFix = true;
-          changedDays.push(dayKey);
+          const hasSiblingPlannerPage = Boolean(
+            page && (
+              (page.previousElementSibling && page.previousElementSibling.classList && page.previousElementSibling.classList.contains('page-planner')) ||
+              (page.nextElementSibling && page.nextElementSibling.classList && page.nextElementSibling.classList.contains('page-planner'))
+            )
+          );
+          if (page && !pageOverflowing && !hasSiblingPlannerPage && domH > 0) {
+            cachedMeasuredHeights[rowCount][dayKey] = {
+              sig: getDayContentSignature(dayKey, appState.planner),
+              height: domH,
+            };
+            schedulePersistMeasuredHeights();
+          } else {
+            needsPlannerOverflowFix = true;
+            changedDays.push(dayKey);
+          }
         } else {
           cachedMeasuredHeights[rowCount][dayKey] = {
             sig: getDayContentSignature(dayKey, appState.planner),
@@ -336,8 +350,18 @@
         const page = tr.closest('.page-report');
         const pageOverflowing = Boolean(page && page.scrollHeight > 797);
         const heightChanged = (typeof prevH !== 'number') || nextH <= 0 || Math.abs(nextH - prevH) >= 2;
-        if (pageOverflowing || heightChanged) {
+        if (pageOverflowing || nextH <= 0) {
           needsReportRepatch = true;
+        } else if (heightChanged) {
+          const hasSiblingReportPage = Boolean(
+            page && (
+              (page.previousElementSibling && page.previousElementSibling.classList && page.previousElementSibling.classList.contains('page-report')) ||
+              (page.nextElementSibling && page.nextElementSibling.classList && page.nextElementSibling.classList.contains('page-report'))
+            )
+          );
+          if (!page || hasSiblingReportPage) {
+            needsReportRepatch = true;
+          }
         }
       }
       if (needsReportRepatch) {

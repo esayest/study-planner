@@ -416,7 +416,54 @@ export const tests = [
     assert.match(src, /AI_BASE_URL/);
     assert.match(src, /AI_MODEL/);
     assert.match(src, /AI_REASONING_EFFORT/);
+    assert.match(src, /ALLOWED_AI_MODELS\s*=\s*\[\s*'gemini-helium',\s*'gemini-4-hydrogen',\s*'gemini-3\.8-flash',?\s*\]/);
+    assert.equal(/gemini-2\.5-flash/.test(src), false, 'Edge Function must not reference disallowed Gemini 2.5 models');
+    assert.match(src, /DEFAULT_REASONING_EFFORT\s*=\s*'medium'/);
+    assert.equal(/DEFAULT_REPORT_REASONING_EFFORT/.test(src), false, 'reportOnly should share the same medium default reasoning effort');
+    assert.match(src, /resolveModelsForRequest/);
+    assert.match(src, /resolveReasoningEffortForRequest/);
     assert.match(src, /generativelanguage\.googleapis\.com\/v1beta\/openai/);
+
+    // Execute the pure model/effort routing helpers extracted from index.ts to verify behavior
+    const fnStart = src.indexOf('function parseModelsList(');
+    const fnEnd = src.indexOf('Deno.serve(');
+    assert.ok(fnStart !== -1 && fnEnd > fnStart, 'Expected routing helpers before Deno.serve');
+    const helpersJs = src
+      .slice(fnStart, fnEnd)
+      .replace(/new Map<[^>]+>\(\)/g, 'new Map()')
+      .replace(/\):\s*(?:string\[\]|string\s*\|\s*null|number|string)\s*\{/g, ') {')
+      .replace(/(\b(?:raw|configuredModelsRaw|configuredEffortRaw|fallback))\s*:\s*(?:string\[\]|string\s*\|\s*null|string)/g, '$1');
+    const evalHelpers = new Function(
+      'ALLOWED_AI_MODELS',
+      'DEFAULT_REASONING_EFFORT',
+      `${helpersJs}\nreturn { resolveModelsForRequest, resolveReasoningEffortForRequest };`,
+    );
+    const {
+      resolveModelsForRequest,
+      resolveReasoningEffortForRequest,
+    } = evalHelpers(
+      ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash'],
+      'medium',
+    );
+
+    const expectedModels = ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash'];
+
+    // Strictly allows only helium -> hydrogen -> 3.8 flash in that exact order
+    assert.deepEqual(resolveModelsForRequest(''), expectedModels);
+    assert.deepEqual(resolveModelsForRequest('gemini-2.5-flash, gemini-2.5-flash-lite, gpt-4o'), expectedModels);
+    assert.deepEqual(resolveModelsForRequest('gemini-3.8-flash, gemini-helium'), expectedModels);
+    assert.deepEqual(resolveModelsForRequest('gemini-helium, gemini-4-hydrogen, gemini-3.8-flash'), expectedModels);
+    // Preserves optional gateway prefix (e.g. google/) while enforcing the same 3 models & order
+    assert.deepEqual(
+      resolveModelsForRequest('google/gemini-3.8-flash, google/gemini-2.5-flash'),
+      ['google/gemini-helium', 'google/gemini-4-hydrogen', 'google/gemini-3.8-flash'],
+    );
+
+    // Reasoning effort: defaults to medium across all modes (including reportOnly)
+    assert.equal(resolveReasoningEffortForRequest(''), 'medium');
+    assert.equal(resolveReasoningEffortForRequest('high'), 'high');
+    assert.equal(resolveReasoningEffortForRequest('minimal'), 'minimal');
+    assert.equal(resolveReasoningEffortForRequest('off'), null);
   }],
 
   ['AI modal does not auto-focus instruction textarea on phones or touch devices, but still focuses on desktop', (html) => {

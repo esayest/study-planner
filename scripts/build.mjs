@@ -20,11 +20,26 @@ export const DIST_INDEX_PATH = path.join(DIST_DIR, 'index.html');
 export const DIST_STANDALONE_PATH = path.join(DIST_DIR, 'index-mobile-standalone.html');
 
 const STYLES_MARKER = '/* @INJECT_STYLES */';
+const DARK_STYLES_MARKER = '/* @INJECT_DARK_STYLES */';
 const SCRIPT_MARKER = '/* @INJECT_APP_SCRIPT */';
 
 const STATIC_ROOT_FILES = ['manifest.json', 'sw.js'];
 const STATIC_ROOT_DIRS = ['js', 'assets'];
-const EXCLUDED_ASSET_FILES = new Set(['Study Planner App Icon.png']);
+const EXCLUDED_ASSET_FILES = new Set([
+  'Study Planner App Icon.png',
+  'academy-logo.png',
+  'academy-logo-dark.png',
+]);
+const USED_FONT_FILES = new Set([
+  'dana-regular.woff2',
+  'dana-medium.woff2',
+  'dana-demibold.woff2',
+  'dana-bold.woff2',
+  'PeydaWeb-Regular.woff2',
+  'PeydaWeb-Medium.woff2',
+  'PeydaWeb-SemiBold.woff2',
+  'PeydaWeb-Bold.woff2',
+]);
 
 const MIME_BY_EXT = {
   '.woff2': 'font/woff2',
@@ -203,12 +218,21 @@ export function compactJs(code, { compactHtmlTemplates = false } = {}) {
     }
   }
 
+  const NO_ASI_AFTER_CHARS = new Set([';', '{', ',', '(', '[', '?', ':', '=', '&', '|', '^', '*', '%', '<', '>']);
+
   function emitToken(tok) {
     if (pendingNewline) {
-      if (lastChar && lastChar !== '\n') pushRaw('\n');
+      if (lastChar && lastChar !== '\n') {
+        if (NO_ASI_AFTER_CHARS.has(lastChar)) {
+          pendingSpace = true;
+        } else {
+          pushRaw('\n');
+          pendingSpace = false;
+        }
+      }
       pendingNewline = false;
-      pendingSpace = false;
-    } else if (pendingSpace) {
+    }
+    if (pendingSpace) {
       const prev = lastChar;
       const next = tok[0] || '';
       if (
@@ -531,7 +555,7 @@ export function minifyCss(css) {
       continue;
     }
 
-    if (ch === '{' || ch === '}' || ch === ';' || ch === ',') {
+    if (ch === '{' || ch === '}' || ch === ';' || ch === ',' || ch === '>' || ch === '~') {
       if (ch === '}' && out.endsWith(';')) {
         out = out.slice(0, -1);
       }
@@ -540,9 +564,26 @@ export function minifyCss(css) {
       continue;
     }
 
+    if (ch === '!' && css.slice(i, i + 10).toLowerCase() === '!important') {
+      pendingSpace = false;
+      out += '!important';
+      i += 9;
+      continue;
+    }
+
+    if (ch === ')') {
+      pendingSpace = false;
+      out += ')';
+      continue;
+    }
+
     if (pendingSpace) {
       const last = out.length > 0 ? out[out.length - 1] : '';
-      if (last && last !== '{' && last !== '}' && last !== ';' && last !== ',' && last !== ':') {
+      if (
+        last &&
+        last !== '{' && last !== '}' && last !== ';' && last !== ',' &&
+        last !== ':' && last !== '>' && last !== '~' && last !== '('
+      ) {
         out += ' ';
       }
       pendingSpace = false;
@@ -605,6 +646,9 @@ export function buildIndexHtmlString() {
   if (!template.includes(STYLES_MARKER)) {
     throw new Error(`Missing ${STYLES_MARKER} marker in src/template.html`);
   }
+  if (!template.includes(DARK_STYLES_MARKER)) {
+    throw new Error(`Missing ${DARK_STYLES_MARKER} marker in src/template.html`);
+  }
   if (!template.includes(SCRIPT_MARKER)) {
     throw new Error(`Missing ${SCRIPT_MARKER} marker in src/template.html`);
   }
@@ -620,11 +664,14 @@ export function buildIndexHtmlString() {
   }
 
   const tailwindCss = compileTailwindCss();
-  const customCssRaw = styleFiles
+  const mainStyleFiles = styleFiles.filter((file) => file !== '06-editor-dark-mode.css');
+  const darkStyleFiles = styleFiles.filter((file) => file === '06-editor-dark-mode.css');
+  const readCssFiles = (files) => files
     .map((file) => fs.readFileSync(path.join(STYLES_DIR, file), 'utf8').replace(/\r\n/g, '\n').replace(/\n$/, ''))
     .join('\n');
-  const customCssBundle = minifyCss(customCssRaw);
+  const customCssBundle = minifyCss(readCssFiles(mainStyleFiles));
   const cssBundle = escapeInlineStyle(`${tailwindCss}\n${customCssBundle}`);
+  const darkCssBundle = escapeInlineStyle(minifyCss(readCssFiles(darkStyleFiles)));
 
   const jsBundleRaw = jsFiles
     .map((file) => fs.readFileSync(path.join(JS_DIR, file), 'utf8').replace(/\r\n/g, '\n').replace(/\n$/, ''))
@@ -634,20 +681,25 @@ export function buildIndexHtmlString() {
   const compactedTemplate = compactHtmlTemplate(template);
   const html = compactedTemplate
     .replace(STYLES_MARKER, () => cssBundle)
+    .replace(DARK_STYLES_MARKER, () => darkCssBundle)
     .replace(SCRIPT_MARKER, () => jsBundle);
 
   return { html, styleFiles, jsFiles, tailwindSizeKB: (Buffer.byteLength(tailwindCss, 'utf8') / 1024).toFixed(1) };
 }
 
-function copyDirRecursive(srcDir, destDir, excludedNames = null) {
+function copyDirRecursive(srcDir, destDir, excludedNames = null, allowedSubdirFiles = null) {
   fs.mkdirSync(destDir, { recursive: true });
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
     if (excludedNames && excludedNames.has(entry.name)) continue;
     const srcPath = path.join(srcDir, entry.name);
     const destPath = path.join(destDir, entry.name);
     if (entry.isDirectory()) {
-      copyDirRecursive(srcPath, destPath, excludedNames);
+      const childAllowSet = allowedSubdirFiles && allowedSubdirFiles[entry.name] ? allowedSubdirFiles[entry.name] : null;
+      copyDirRecursive(srcPath, destPath, excludedNames, childAllowSet ? { __files: childAllowSet } : null);
     } else if (entry.isFile()) {
+      if (allowedSubdirFiles && allowedSubdirFiles.__files && !allowedSubdirFiles.__files.has(entry.name)) {
+        continue;
+      }
       fs.copyFileSync(srcPath, destPath);
     }
   }
@@ -671,7 +723,12 @@ export function buildDist() {
     const destPath = path.join(DIST_DIR, dir);
     if (fs.existsSync(srcPath)) {
       fs.rmSync(destPath, { recursive: true, force: true });
-      copyDirRecursive(srcPath, destPath, dir === 'assets' ? EXCLUDED_ASSET_FILES : null);
+      copyDirRecursive(
+        srcPath,
+        destPath,
+        dir === 'assets' ? EXCLUDED_ASSET_FILES : null,
+        dir === 'assets' ? { fonts: USED_FONT_FILES } : null
+      );
     }
   }
 

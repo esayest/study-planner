@@ -7,7 +7,12 @@ const CORS = {
 };
 
 const DEFAULT_AI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai';
-const DEFAULT_AI_MODELS = 'gemini-2.5-flash,gemini-2.5-flash-lite';
+const ALLOWED_AI_MODELS = [
+  'gemini-helium',
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+] as const;
+const DEFAULT_AI_MODELS = ALLOWED_AI_MODELS.join(',');
 const DEFAULT_REASONING_EFFORT = 'medium';
 const UPSTREAM_TIMEOUT_MS = 95000;
 
@@ -895,6 +900,46 @@ async function callOpenAiCompatibleModel({
   }
 }
 
+function parseModelsList(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+}
+
+function parseReasoningEffort(raw: string, fallback: string | null): string | null {
+  const clean = raw.trim().toLowerCase();
+  if (!clean) return fallback;
+  if (['minimal', 'low', 'medium', 'high'].includes(clean)) return clean;
+  if (clean === 'off' || clean === 'none') return null;
+  return fallback;
+}
+
+function resolveModelsForRequest(configuredModelsRaw: string): string[] {
+  const configured = parseModelsList(configuredModelsRaw);
+  const matchedByCanonical = new Map<string, string>();
+  let detectedPrefix = '';
+
+  for (const entry of configured) {
+    const slashIdx = entry.lastIndexOf('/');
+    const prefix = slashIdx >= 0 ? entry.slice(0, slashIdx + 1) : '';
+    const bare = (slashIdx >= 0 ? entry.slice(slashIdx + 1) : entry).toLowerCase();
+    const canonical = ALLOWED_AI_MODELS.find((m) => m === bare);
+    if (canonical && !matchedByCanonical.has(canonical)) {
+      matchedByCanonical.set(canonical, `${prefix}${canonical}`);
+      if (prefix && !detectedPrefix) detectedPrefix = prefix;
+    }
+  }
+
+  return ALLOWED_AI_MODELS.map((canonical) => (
+    matchedByCanonical.get(canonical) || `${detectedPrefix}${canonical}`
+  ));
+}
+
+function resolveReasoningEffortForRequest(configuredEffortRaw: string): string | null {
+  return parseReasoningEffort(configuredEffortRaw, DEFAULT_REASONING_EFFORT);
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return jsonResp({ error: 'Method not allowed' }, 405);
@@ -960,29 +1005,24 @@ Deno.serve(async (req: Request) => {
       secrets.ai_base_url ||
       DEFAULT_AI_BASE_URL
     ).trim();
-    const modelsList = (
+    const isReportOnly = input.constraints.reportOnly;
+    const configuredModelsRaw = (
       Deno.env.get('AI_MODEL') ||
       Deno.env.get('ai_model') ||
       secrets.ai_model ||
-      DEFAULT_AI_MODELS
-    )
-      .split(',')
-      .map((m) => m.trim())
-      .filter(Boolean);
-    if (modelsList.length === 0) modelsList.push('gemini-2.5-flash');
+      ''
+    ).trim();
+    const modelsList = resolveModelsForRequest(configuredModelsRaw);
 
-    const rawEffort = (
+    const configuredEffortRaw = (
       Deno.env.get('AI_REASONING_EFFORT') ||
       Deno.env.get('ai_reasoning_effort') ||
       secrets.ai_reasoning_effort ||
-      DEFAULT_REASONING_EFFORT
-    ).trim().toLowerCase();
-    const configuredEffort = ['minimal', 'low', 'medium', 'high'].includes(rawEffort)
-      ? rawEffort
-      : (rawEffort === 'off' || rawEffort === 'none' ? null : DEFAULT_REASONING_EFFORT);
+      ''
+    ).trim();
+    const configuredEffort = resolveReasoningEffortForRequest(configuredEffortRaw);
 
     const currentWeekAnalysis = analyzeCurrentWeek(input.planner);
-    const isReportOnly = input.constraints.reportOnly;
     const systemPrompt = isReportOnly ? buildReportOnlySystemPrompt() : buildSystemPrompt(input);
     const userPrompt = isReportOnly
       ? JSON.stringify({

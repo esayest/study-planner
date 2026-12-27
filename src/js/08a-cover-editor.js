@@ -25,7 +25,7 @@
           <div class="grid grid-cols-2 gap-2.5">
             <button 
               type="button" 
-              class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 transition-all cursor-pointer text-center ${currentTheme === 'navy' ? 'border-indigo-600 bg-indigo-50/70 shadow-sm ring-2 ring-indigo-500/20' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
+              class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 cursor-pointer text-center ${currentTheme === 'navy' ? 'border-indigo-600 bg-indigo-50/70 shadow-sm ring-2 ring-indigo-500/20' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
               data-theme="navy"
             >
               <div class="flex items-center gap-1.5 mb-2">
@@ -38,7 +38,7 @@
 
             <button 
               type="button" 
-              class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 transition-all cursor-pointer text-center ${currentTheme === 'pink' ? 'border-pink-600 bg-pink-50/70 shadow-sm ring-2 ring-pink-500/20' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
+              class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 cursor-pointer text-center ${currentTheme === 'pink' ? 'border-pink-600 bg-pink-50/70 shadow-sm ring-2 ring-pink-500/20' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
               data-theme="pink"
             >
               <div class="flex items-center gap-1.5 mb-2">
@@ -51,7 +51,7 @@
 
             <button 
               type="button" 
-              class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 transition-all cursor-pointer text-center ${currentTheme === 'autumn' ? 'border-[#b45309] bg-[#fdf5e6] shadow-sm ring-2 ring-[#d97706]/25' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
+              class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 cursor-pointer text-center ${currentTheme === 'autumn' ? 'border-[#b45309] bg-[#fdf5e6] shadow-sm ring-2 ring-[#d97706]/25' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
               data-theme="autumn"
             >
               <div class="flex items-center gap-1.5 mb-2">
@@ -64,7 +64,7 @@
 
             <button 
               type="button" 
-              class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 transition-all cursor-pointer text-center ${currentTheme === 'winter' ? 'border-[#2b4c6f] bg-[#eef5fb] shadow-sm ring-2 ring-[#3b72a6]/25' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
+              class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 cursor-pointer text-center ${currentTheme === 'winter' ? 'border-[#2b4c6f] bg-[#eef5fb] shadow-sm ring-2 ring-[#3b72a6]/25' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
               data-theme="winter"
             >
               <div class="flex items-center gap-1.5 mb-2">
@@ -106,7 +106,7 @@
           </div>
 
           ${showCoverQuote ? `
-            <div class="rounded-xl border-[1.5px] ${quoteAccent.composerBorder} bg-white shadow-xs ${quoteAccent.composerFocus} transition-all overflow-hidden">
+            <div class="rounded-xl border-[1.5px] ${quoteAccent.composerBorder} bg-white shadow-xs ${quoteAccent.composerFocus} transition-colors overflow-hidden">
               <div class="relative pr-4 pl-3 pt-2.5 pb-2">
                 <span class="absolute right-2 top-3 bottom-2.5 w-[3px] rounded-full ${quoteAccent.bar}" aria-hidden="true"></span>
                 <textarea
@@ -232,8 +232,9 @@
         checkCls: 'theme-picker-check absolute top-1.5 left-1.5 text-[#2b4c6f] font-bold text-xs',
       },
     };
-    const baseThemeBtnCls = 'theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 transition-all cursor-pointer text-center';
+    const baseThemeBtnCls = 'theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 cursor-pointer text-center';
     const inactiveThemeBtnCls = 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50';
+    let themePreviewRafId = null;
 
     themeButtons.forEach(btn => {
       btn.addEventListener('click', () => {
@@ -259,7 +260,20 @@
               oldCheck.remove();
             }
           });
-          renderPreviewPages();
+          previewIsDirty = true;
+          if (typeof requestAnimationFrame === 'function') {
+            if (themePreviewRafId !== null && typeof cancelAnimationFrame === 'function') {
+              cancelAnimationFrame(themePreviewRafId);
+            }
+            themePreviewRafId = requestAnimationFrame(() => {
+              themePreviewRafId = null;
+              if (previewIsDirty) {
+                renderPreviewPages();
+              }
+            });
+          } else {
+            renderPreviewPages();
+          }
         }
       });
     });

@@ -49,6 +49,7 @@
       document.body.classList.toggle('auth-light', isLocked && isLight);
     }
     if (document.documentElement && document.documentElement.classList) {
+      document.documentElement.classList.toggle('auth-locked', isLocked);
       document.documentElement.classList.toggle('auth-locked-light', isLocked && isLight);
     }
     if (metaThemeColor && typeof metaThemeColor.setAttribute === 'function') {
@@ -69,6 +70,15 @@
     }
     if (document.body && document.body.classList) {
       document.body.classList.toggle('editor-dark', next);
+    }
+    const darkStylesEl = typeof document.getElementById === 'function' ? document.getElementById('editor-dark-mode-styles') : null;
+    if (darkStylesEl) {
+      darkStylesEl.disabled = !next;
+      if (typeof darkStylesEl.setAttribute === 'function') {
+        darkStylesEl.setAttribute('media', next ? 'screen' : 'not all');
+      } else {
+        darkStylesEl.media = next ? 'screen' : 'not all';
+      }
     }
     syncThemeSurfaceClasses(next);
 
@@ -250,11 +260,13 @@
   }
 
   function getMobileFieldUndoAction(field) {
-    const panel = document.getElementById('editor-content-panel');
-    if (!field || !panel?.contains(field) || field.disabled || field.readOnly) return null;
-    if (isHighlightEditableElement(field) && field.getAttribute('contenteditable') !== 'true') return null;
-    const history = isHighlightEditableElement(field) ? highlightFieldHistory.get(field) : textInputHistory.get(field);
+    if (!field || field.disabled || field.readOnly) return null;
+    const isHl = isHighlightEditableElement(field);
+    if (isHl && field.getAttribute('contenteditable') !== 'true') return null;
+    const history = isHl ? highlightFieldHistory.get(field) : textInputHistory.get(field);
     if (!history || history.isComposing || history.undoStack.length === 0) return null;
+    const panel = document.getElementById('editor-content-panel');
+    if (!panel?.contains(field)) return null;
     return { type: 'field', field };
   }
 
@@ -298,7 +310,10 @@
     }
     if (!isMobileLayout()) return;
     const button = document.getElementById('btn-mobile-undo');
-    if (button) button.disabled = !getMobileUndoAction();
+    if (button) {
+      const nextDisabled = !getMobileUndoAction();
+      if (button.disabled !== nextDisabled) button.disabled = nextDisabled;
+    }
   }
 
   function handleMobileUndo() {

@@ -417,21 +417,23 @@
   function enforceHighlightEditableMaxLength(el, preSerializedRaw) {
     if (!isHighlightEditableElement(el)) return preSerializedRaw !== undefined ? preSerializedRaw : '';
     const raw = preSerializedRaw !== undefined ? preSerializedRaw : serializeHighlightEditorElement(el);
-    const info = getInputMaxLengthInfo(el);
-    if (!info || !Number.isFinite(info.maxLen)) return raw;
-    if (raw.length <= info.maxLen) return raw;
+    const rawMax = el.getAttribute('data-maxlength') || el.getAttribute('maxlength');
+    if (!rawMax) return raw;
+    const maxLen = parseInt(rawMax, 10);
+    if (!Number.isFinite(maxLen) || maxLen <= 0 || raw.length <= maxLen) return raw;
 
     const visibleLen = getVisibleTextLength(raw);
-    if (visibleLen <= info.maxLen) return raw;
+    if (visibleLen <= maxLen) return raw;
 
+    const label = el.getAttribute('data-maxlength-label') || el.getAttribute('aria-label') || 'این فیلد';
     const offsets = getEditableSelectionOffsets(el, raw);
-    const truncated = truncateHighlightedText(raw, info.maxLen);
+    const truncated = truncateHighlightedText(raw, maxLen);
     const singleLine = el.getAttribute('data-single-line') === 'true';
     clearActiveInputSerializedCache(el);
     el.innerHTML = renderEditorHighlightedHtml(truncated, { singleLine });
-    const nextPos = Math.min(info.maxLen, offsets.start);
+    const nextPos = Math.min(maxLen, offsets.start);
     setEditableSelectionOffsets(el, nextPos, nextPos);
-    showFieldLengthToast(info.label, info.maxLen, false, el);
+    showFieldLengthToast(label, maxLen, false, el);
     return truncated;
   }
 
@@ -440,16 +442,22 @@
     highlightSystemInitialized = true;
 
     ensureHighlightToolbarElement();
+    let hasNonCollapsedHighlightSelection = false;
 
     document.addEventListener('selectionchange', () => {
       const sel = typeof window !== 'undefined' && window.getSelection ? window.getSelection() : null;
       if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+        hasNonCollapsedHighlightSelection = false;
         const isToolbarVisible = Boolean(highlightToolbarEl && !highlightToolbarEl.classList.contains('hidden'));
         if (isToolbarVisible || highlightToolbarContext || highlightSelectionTimer) {
           hideHighlightToolbar();
         }
         return;
       }
+      hasNonCollapsedHighlightSelection = Boolean(
+        findHighlightEditableForNode(sel.anchorNode) || findHighlightEditableForNode(sel.focusNode)
+      );
+      if (!hasNonCollapsedHighlightSelection) return;
       scheduleHighlightToolbarUpdate(isMobileLayout() ? 140 : 25);
     });
 
@@ -502,13 +510,15 @@
     let highlightScrollRaf = null;
     let highlightScrollSettleTimer = null;
     const syncToolbarOnScrollOrResize = () => {
-      if (!isHighlightToolbarVisible && !highlightToolbarContext && !highlightSelectionTimer) {
-        const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
-        if (!activeEl || !findHighlightEditableForNode(activeEl)) return;
+      if (!isHighlightToolbarVisible && !highlightToolbarContext && !highlightSelectionTimer && !hasNonCollapsedHighlightSelection) {
+        return;
       }
       const sel = window.getSelection ? window.getSelection() : null;
       const hasSel = Boolean(sel && sel.rangeCount > 0 && !sel.isCollapsed);
-      if (!hasSel && !isHighlightToolbarVisible) return;
+      if (!hasSel) {
+        hasNonCollapsedHighlightSelection = false;
+        if (!isHighlightToolbarVisible) return;
+      }
 
       if (highlightScrollRaf === null && typeof window.requestAnimationFrame === 'function') {
         highlightScrollRaf = window.requestAnimationFrame(() => {
@@ -771,6 +781,7 @@
       setTimeout(() => {
         const active = document.activeElement;
         if (!findHighlightEditableForNode(active)) {
+          hasNonCollapsedHighlightSelection = false;
           hideHighlightToolbar();
         }
       }, 120);

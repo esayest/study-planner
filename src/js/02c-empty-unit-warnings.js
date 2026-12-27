@@ -928,6 +928,7 @@
     const topicStr = item.topic ? String(item.topic) : '';
     const testsStr = item.tests ? String(item.tests) : '';
     if (!topicStr && !testsStr) return null;
+    if (!mayContainEmptyUnitSubject(topicStr, testsStr)) return null;
 
     const cacheKey = topicStr + '\u0000' + testsStr;
     if (emptyUnitWarningCache.has(cacheKey)) {

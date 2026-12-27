@@ -232,6 +232,7 @@
       return false;
     }
 
+    document.documentElement.classList.remove('auth-locked');
     document.body.classList.remove('auth-locked');
     document.body.classList.remove('auth-light');
     const overlay = document.getElementById('auth-login-overlay');
@@ -268,6 +269,7 @@
       if (typeof el._closeModal === 'function') el._closeModal(true);
       else el.remove();
     });
+    document.documentElement.classList.add('auth-locked');
     document.body.classList.add('auth-locked');
     document.body.classList.remove('mobile-view-editor', 'mobile-view-preview');
     const overlay = document.getElementById('auth-login-overlay');

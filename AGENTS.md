@@ -19,20 +19,20 @@
 - `scripts/tests/03-empty-units-rest.test.mjs` — Empty-unit detector & live UI sync, legacy Yalda migration, Rest parts
 - `scripts/tests/04-report-themes.test.mjs` — Planner test badges, seasonal themes (winter), report grade toggles, app-wide dark/light theme sync & flat dark-mode CSS checks
 - `scripts/tests/05-cloud-sync-auth.test.mjs` — Optimistic-locked sync, keepalive, conflicts, logout fallback, SW push deep links
-- `scripts/tests/06-perf-server.test.mjs` — `serve.mjs` security, CSS checks, build compactor, direct patch caches, prefetch & SW preload
+- `scripts/tests/06-perf-server.test.mjs` — `serve.mjs` security/gzip/caching, isolated dark CSS & zero `:has()` checks, build minifier/compactor, direct patch & single-page overflow fast paths, modal/PDF caches, prefetch & SW install dedup/preload
 - `scripts/tests/07-batch-pdf-share.test.mjs` — Multi-plan batch PDF export engine & messaging share modal
 - `scripts/tests/07-planner-ai.test.mjs` — Admin AI next-week planner, PII stripping, Page 4 completion, dynamic layout, phone autofocus guard, 1-click Undo
 
 ## Source File Map (`src/`)
-- `src/template.html` — HTML shell, `<head>`, modals, and `/* @INJECT_STYLES */` / `/* @INJECT_APP_SCRIPT */` markers
+- `src/template.html` — HTML shell, `<head>`, modals, and `/* @INJECT_STYLES */` / `/* @INJECT_DARK_STYLES */` / `/* @INJECT_APP_SCRIPT */` markers
 - `tailwind.config.cjs` & `src/tailwind.css` — Build-time Tailwind CSS configuration and entry directives (compiled and minified into `/* @INJECT_STYLES */` by `scripts/build.mjs`)
 - `src/styles/01-fonts-typography.css` — `@font-face` (Dana & Peyda) and typography weight adjustments
 - `src/styles/02-a4-preview.css` — `.a4-page` (297mm×210mm) and 4-page print preview styling
 - `src/styles/03a-editor-desktop.css` — Report/planner editor tables, CSS equal-height editor row stretching, cover quote/doodle & desktop UI styles
-- `src/styles/03b-editor-mobile.css` — Responsive mobile/tablet media queries, PC fullscreen rules, keyboard-open layout, compact mobile Undo/copy/rest bars
+- `src/styles/03b-editor-mobile.css` — Responsive mobile/tablet media queries, PC fullscreen rules, keyboard-open layout, compact mobile Undo/copy/rest bars, and mobile header light/dark segmented toggle
 - `src/styles/04-print-auth.css` — `@page` / `@media print` A4 rules and login overlay light/dark themes
 - `src/styles/05-highlight-marker.css` — Theme-synced text highlight marker styling, `.hl-editable` fields, and floating marker toolbar
-- `src/styles/06-editor-dark-mode.css` — Screen-only editor & in-app modals dark mode (flat styling matching light mode) and mobile header light/dark segmented toggle
+- `src/styles/06-editor-dark-mode.css` — Screen-only editor & in-app modals dark mode (flat styling matching light mode), injected into isolated `#editor-dark-mode-styles` and disabled in light mode
 - `src/js/01-viewport-utils.js` — Mobile viewport/keyboard height, `APP_VERSION`, Persian digits, Jalali dates, `sanitizeHtml`, `showToast`, input limits
 - `src/js/01b1-highlight-markup.js` — Text highlight markup (`[[hl]]...[[/hl]]`) parsing, stripping, slicing, and editor/preview HTML renderers
 - `src/js/01b2-highlight-dom.js` — `contenteditable` DOM serialization, selection offset measurement/restoration, range highlight application

@@ -2,10 +2,10 @@
  * Service Worker for Study Planner PWA
  * آکادمی دکتر شهروز فروتن کیا
  * طراح و توسعه‌دهنده: محمد شکیبا (Mohammad Shakiba)
- * نسخه: 3.0.1
+ * نسخه: 3.0.2
  */
 
-const CACHE_NAME = 'study-planner-pwa-v3.0.1';
+const CACHE_NAME = 'study-planner-pwa-v3.0.2';
 
 // Critical offline shell assets
 const CORE_ASSETS = [
@@ -70,7 +70,20 @@ function getAppCache() {
 self.addEventListener('install', (event) => {
   event.waitUntil(
     getAppCache().then(async (cache) => {
-      await Promise.all(CORE_ASSETS.map((asset) => fetchAndCacheClean(cache, asset)));
+      // Fetch HTML shell once and cache under both './' and './index.html' to halve install download size
+      const otherCoreAssets = CORE_ASSETS.filter((asset) => asset !== './' && asset !== './index.html');
+      await Promise.all([
+        (async () => {
+          const res = await fetch(new Request('./index.html', { cache: 'reload' }));
+          if (!res || !res.ok) throw new Error('Failed to fetch ./index.html (' + (res ? res.status : 'no response') + ')');
+          const cleanRes = await cleanRedirectedResponse(res);
+          await Promise.all([
+            cache.put('./', cleanRes.clone()),
+            cache.put('./index.html', cleanRes),
+          ]);
+        })(),
+        ...otherCoreAssets.map((asset) => fetchAndCacheClean(cache, asset)),
+      ]);
       await self.skipWaiting();
     })
   );

@@ -666,13 +666,16 @@
         }
       };
 
-      restoreInner();
-      if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(() => {
-          scrollTarget.scrollTop = prevPanelScrollTop;
-          scrollTarget.scrollLeft = prevPanelScrollLeft;
-          restoreInner();
-        });
+      const hasScrollToRestore = prevPanelScrollTop !== 0 || prevPanelScrollLeft !== 0 || innerScrolls.length > 0;
+      if (hasScrollToRestore) {
+        restoreInner();
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => {
+            scrollTarget.scrollTop = prevPanelScrollTop;
+            scrollTarget.scrollLeft = prevPanelScrollLeft;
+            restoreInner();
+          });
+        }
       }
     } else if (scrollTarget !== panel) {
       scrollTarget.scrollTop = 0;
