@@ -58,6 +58,7 @@
     const restMsg = getPlannerRestMessage(appState.planner);
     const restModeActive = Boolean(isRestMode);
     const showDesktopRestChip = isSpecialPartEnabledInToolbar('rest');
+    const showPlannerAiChip = typeof isPlannerAiEnabled === 'function' && isPlannerAiEnabled();
     const hasClipboard = Boolean(partClipboard && Array.isArray(partClipboard.items) && partClipboard.items.length > 0);
     const dayColWidth = 92;
     const partColWidth = 172;
@@ -164,7 +165,16 @@
                 <span>تبدیل پارت آخر به روتین شبانه</span>
               </span>
             </label>
-            <div class="hidden lg:inline-flex items-center gap-1.5 shrink-0">
+            <div class="inline-flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                id="btn-planner-ai-next-week"
+                class="${showPlannerAiChip ? 'inline-flex' : 'hidden'} items-center gap-1.5 px-2.5 py-1 rounded-lg border border-indigo-200/90 bg-indigo-50/80 text-indigo-900 hover:bg-indigo-100/80 hover:border-indigo-300 transition cursor-pointer select-none shrink-0 text-[11px] font-bold leading-none active:scale-95 shadow-2xs"
+                title="تولید پیش‌نویس برنامه هفته بعد با هوش مصنوعی (آزمایشی)"
+              >
+                ${typeof renderPlannerAiIconSvg === 'function' ? renderPlannerAiIconSvg('w-3.5 h-3.5 shrink-0') : ''}
+                <span class="whitespace-nowrap">هفته بعد با AI</span>
+              </button>
               ${showDesktopRestChip ? `
                 <button
                   type="button"

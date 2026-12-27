@@ -639,3 +639,78 @@
       startIsoDate: start ? start.isoDate : null,
     };
   }
+
+  function incrementWeeksPassed(rawWeeks) {
+    if (rawWeeks === null || rawWeeks === undefined) return '';
+    const str = String(rawWeeks).trim();
+    if (!str) return '';
+    const matches = Array.from(str.matchAll(/[0-9\u06F0-\u06F9\u0660-\u0669]+/g));
+    if (matches.length === 0) return str;
+    const last = matches[matches.length - 1];
+    const token = last[0];
+    const parsed = parseInt(toLatinDigits(token), 10);
+    if (!Number.isFinite(parsed) || parsed < 0) return str;
+    const nextNum = parsed + 1;
+    const usePersianDigits = /[\u06F0-\u06F9\u0660-\u0669]/.test(token);
+    const formatted = usePersianDigits ? toPersianDigits(nextNum) : String(nextNum);
+    return str.slice(0, last.index) + formatted + str.slice(last.index + token.length);
+  }
+
+  function advanceJalaliTimeframe(timeframeStr, dayCount = 7, { academicYear = '', referenceDate = new Date() } = {}) {
+    const raw = typeof timeframeStr === 'string' ? timeframeStr.trim() : '';
+    if (!raw) return null;
+    const parsedEnd = parseTimeframeEndDate(raw, { academicYear, referenceDate });
+    if (!parsedEnd) return null;
+
+    const endJdn = j2d(parsedEnd.jy, parsedEnd.jm, parsedEnd.jd);
+    if (endJdn === null) return null;
+
+    const safeDays = Math.max(1, Math.min(14, parseInt(dayCount, 10) || 7));
+    const nextStart = d2j(endJdn + 1);
+    const nextEnd = d2j(endJdn + safeDays);
+    if (!nextStart || !nextEnd) return null;
+
+    const normalized = normalizeTimeframeInput(raw);
+    const hasMonthName = new RegExp(`(?:${JALALI_MONTH_REGEX_ALTERNATIVES})`).test(normalized);
+    const hasExplicitYear = /\b1[345]\d{2}\b/.test(normalized);
+    const crossesYear = nextStart.jy !== nextEnd.jy;
+    const includeYear = hasExplicitYear || crossesYear;
+    const usePersianDigits = !/[0-9]/.test(raw) || /[\u06F0-\u06F9]/.test(raw);
+
+    let nextTimeframe = '';
+    if (hasMonthName) {
+      const startMonth = JALALI_MONTH_NAMES[nextStart.jm] || '';
+      const endMonth = JALALI_MONTH_NAMES[nextEnd.jm] || '';
+      const fmtDay = (n) => (usePersianDigits ? toPersianDigits(n) : String(n));
+      const fmtYear = (y) => (usePersianDigits ? toPersianDigits(y) : String(y));
+      const startLabel = includeYear
+        ? `${fmtDay(nextStart.jd)} ${startMonth} ${fmtYear(nextStart.jy)}`
+        : `${fmtDay(nextStart.jd)} ${startMonth}`;
+      const endLabel = includeYear
+        ? `${fmtDay(nextEnd.jd)} ${endMonth} ${fmtYear(nextEnd.jy)}`
+        : `${fmtDay(nextEnd.jd)} ${endMonth}`;
+      nextTimeframe = safeDays === 1 ? startLabel : `${startLabel} تا ${endLabel}`;
+    } else {
+      const sepMatch = raw.match(/[\/\-]/);
+      const sep = sepMatch ? sepMatch[0] : '/';
+      const fmtPart = (n) => {
+        const padded = String(n).padStart(2, '0');
+        return usePersianDigits ? toPersianDigits(padded) : padded;
+      };
+      const fmtNumDate = (d) => {
+        const yr = usePersianDigits ? toPersianDigits(d.jy) : String(d.jy);
+        return includeYear
+          ? `${yr}${sep}${fmtPart(d.jm)}${sep}${fmtPart(d.jd)}`
+          : `${fmtPart(d.jm)}${sep}${fmtPart(d.jd)}`;
+      };
+      nextTimeframe = safeDays === 1 ? fmtNumDate(nextStart) : `${fmtNumDate(nextStart)} تا ${fmtNumDate(nextEnd)}`;
+    }
+
+    return {
+      timeframe: nextTimeframe,
+      start: nextStart,
+      end: nextEnd,
+      startIsoDate: jalaliToIsoDate(nextStart.jy, nextStart.jm, nextStart.jd),
+      endIsoDate: jalaliToIsoDate(nextEnd.jy, nextEnd.jm, nextEnd.jd),
+    };
+  }

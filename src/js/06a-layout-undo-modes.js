@@ -89,16 +89,20 @@
     if (pcMoon && pcMoon.classList) pcMoon.classList.toggle('hidden', next);
     if (pcSun && pcSun.classList) pcSun.classList.toggle('hidden', !next);
 
-    const mobileBtn = document.getElementById('mobile-menu-editor-dark-mode');
-    if (mobileBtn) {
-      mobileBtn.setAttribute('aria-checked', next ? 'true' : 'false');
+    const mobileThemeGroup = document.getElementById('mobile-menu-editor-dark-mode');
+    const mobileLightBtn = document.getElementById('mobile-menu-theme-light');
+    const mobileDarkBtn = document.getElementById('mobile-menu-theme-dark');
+    if (mobileThemeGroup && mobileThemeGroup.classList) {
+      mobileThemeGroup.classList.toggle('is-dark', next);
     }
-    const mobileMoon = document.getElementById('mobile-icon-editor-theme-moon');
-    const mobileSun = document.getElementById('mobile-icon-editor-theme-sun');
-    const mobileSwitch = document.getElementById('mobile-dark-mode-switch');
-    if (mobileMoon && mobileMoon.classList) mobileMoon.classList.toggle('hidden', next);
-    if (mobileSun && mobileSun.classList) mobileSun.classList.toggle('hidden', !next);
-    if (mobileSwitch && mobileSwitch.classList) mobileSwitch.classList.toggle('is-checked', next);
+    if (mobileLightBtn) {
+      mobileLightBtn.setAttribute('aria-checked', next ? 'false' : 'true');
+      if (mobileLightBtn.classList) mobileLightBtn.classList.toggle('is-selected', !next);
+    }
+    if (mobileDarkBtn) {
+      mobileDarkBtn.setAttribute('aria-checked', next ? 'true' : 'false');
+      if (mobileDarkBtn.classList) mobileDarkBtn.classList.toggle('is-selected', next);
+    }
   }
 
   function setEditorDarkMode(enabled, { persist = true } = {}) {
@@ -260,7 +264,10 @@
     const focusedField = findHighlightEditableForNode(document.activeElement) || document.activeElement;
     const focusedHistory = highlightFieldHistory.get(focusedField) || textInputHistory.get(focusedField);
     if (focusedHistory?.isComposing) return null;
-    if (activeTab === 'planner' && (lastPlannerUndoAction?.type === 'clear' || lastPlannerUndoAction?.type === 'rest-remove')) {
+    if (
+      (activeTab === 'planner' && (lastPlannerUndoAction?.type === 'clear' || lastPlannerUndoAction?.type === 'rest-remove' || lastPlannerUndoAction?.type === 'ai-generate' || lastPlannerUndoAction?.type === 'ai-report-only')) ||
+      (activeTab === 'report' && lastPlannerUndoAction?.type === 'ai-report-only')
+    ) {
       return { type: 'clear' };
     }
     const focusedAction = getMobileFieldUndoAction(focusedField);

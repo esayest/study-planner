@@ -5,17 +5,21 @@
       ? FIELDS_OF_STUDY
       : [currentField, ...FIELDS_OF_STUDY];
 
+    const fieldLabelCls = 'dossier-field-label block font-bold text-indigo-900 mb-1';
+    const fieldInputCls = 'student-field w-full p-2.5 rounded-xl border border-indigo-200 bg-indigo-50/45 hover:border-indigo-300 hover:bg-indigo-50/70 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25 focus:outline-none text-indigo-950 placeholder:text-slate-400 transition';
+    const heroFieldInputCls = 'student-field w-full p-2.5 rounded-xl border border-indigo-300 bg-indigo-50/70 hover:border-indigo-400 focus:bg-white focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/25 focus:outline-none text-indigo-950 placeholder:text-slate-400 transition font-bold';
+
     return `
       <div class="space-y-4 editor-form-constrained">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
           <div class="md:col-span-2">
-            <label class="block font-bold text-sky-900 mb-1">نام و نام خانوادگی دانش‌آموز <span class="text-rose-500">*</span>:</label>
-            <input type="text" data-prop="fullName" maxlength="${FIELD_MAX_LENGTHS.student.fullName}" data-maxlength-label="${FIELD_LENGTH_LABELS.fullName}" value="${sanitizeHtml(getStudentFullName(s))}" placeholder="مثال: علیرضا محمدی" class="student-field w-full p-2.5 rounded-xl border border-sky-200 focus:ring-2 focus:ring-sky-500 focus:outline-none bg-sky-50/20 font-bold" />
+            <label for="dossier-full-name-input" class="${fieldLabelCls}">نام و نام خانوادگی دانش‌آموز <span class="text-rose-500">*</span>:</label>
+            <input type="text" id="dossier-full-name-input" data-prop="fullName" maxlength="${FIELD_MAX_LENGTHS.student.fullName}" data-maxlength-label="${FIELD_LENGTH_LABELS.fullName}" value="${sanitizeHtml(getStudentFullName(s))}" placeholder="مثال: علیرضا محمدی" class="${heroFieldInputCls}" />
           </div>
 
           <div>
-            <label class="block font-bold text-emerald-900 mb-1">رشته تحصیلی <span class="text-rose-500">*</span>:</label>
-            <select data-prop="fieldOfStudy" class="student-field w-full p-2.5 rounded-xl border border-emerald-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-emerald-50/20 font-bold">
+            <label for="dossier-field-of-study-select" class="${fieldLabelCls}">رشته تحصیلی <span class="text-rose-500">*</span>:</label>
+            <select id="dossier-field-of-study-select" data-prop="fieldOfStudy" class="${fieldInputCls} font-bold">
               <option value="" ${!currentField ? 'selected' : ''}>انتخاب رشته تحصیلی...</option>
               ${fieldOptions.map(field => `
                 <option value="${sanitizeHtml(field)}" ${currentField === field ? 'selected' : ''}>${sanitizeHtml(toPersianDigits(field))}</option>
@@ -24,38 +28,38 @@
           </div>
 
           <div>
-            <label class="block font-bold text-purple-900 mb-1">نام مدرسه:</label>
-            <input type="text" data-prop="schoolName" maxlength="${FIELD_MAX_LENGTHS.student.schoolName}" data-maxlength-label="${FIELD_LENGTH_LABELS.schoolName}" value="${sanitizeHtml(s.schoolName)}" placeholder="مثال: دبیرستان علامه حلی / نمونه دولتی" class="student-field w-full p-2.5 rounded-xl border border-purple-200 focus:ring-2 focus:ring-purple-500 focus:outline-none bg-purple-50/20" />
+            <label for="dossier-school-name-input" class="${fieldLabelCls}">نام مدرسه:</label>
+            <input type="text" id="dossier-school-name-input" data-prop="schoolName" maxlength="${FIELD_MAX_LENGTHS.student.schoolName}" data-maxlength-label="${FIELD_LENGTH_LABELS.schoolName}" value="${sanitizeHtml(s.schoolName)}" placeholder="مثال: دبیرستان علامه حلی / نمونه دولتی" class="${fieldInputCls}" />
           </div>
 
           <div>
-            <label class="block font-bold text-orange-900 mb-1">هفته:</label>
-            <input type="text" inputmode="numeric" data-prop="weeksPassed" maxlength="${FIELD_MAX_LENGTHS.student.weeksPassed}" data-maxlength-label="${FIELD_LENGTH_LABELS.weeksPassed}" value="${sanitizeHtml(s.weeksPassed)}" placeholder="مثال: ۱ (نمایش: هفته اول)" class="student-field w-full p-2.5 rounded-xl border border-orange-200 focus:ring-2 focus:ring-orange-500 focus:outline-none bg-orange-50/20 font-bold" />
+            <label for="dossier-weeks-passed-input" class="${fieldLabelCls}">هفته:</label>
+            <input type="text" id="dossier-weeks-passed-input" inputmode="numeric" data-prop="weeksPassed" maxlength="${FIELD_MAX_LENGTHS.student.weeksPassed}" data-maxlength-label="${FIELD_LENGTH_LABELS.weeksPassed}" value="${sanitizeHtml(s.weeksPassed)}" placeholder="مثال: ۱ (نمایش: هفته اول)" class="${fieldInputCls} font-bold" />
           </div>
 
           <div>
-            <label class="block font-bold text-cyan-900 mb-1">شماره تماس:</label>
-            <input type="tel" data-prop="phone" dir="ltr" maxlength="${FIELD_MAX_LENGTHS.student.phone}" data-maxlength-label="${FIELD_LENGTH_LABELS.phone}" value="${sanitizeHtml(s.phone)}" placeholder="مثال: ۰۹۱۲۳۴۵۶۷۸۹" class="student-field w-full p-2.5 rounded-xl border border-cyan-200 focus:ring-2 focus:ring-cyan-500 focus:outline-none bg-cyan-50/20 font-bold text-left" />
+            <label for="dossier-phone-input" class="${fieldLabelCls}">شماره تماس:</label>
+            <input type="tel" id="dossier-phone-input" data-prop="phone" dir="ltr" maxlength="${FIELD_MAX_LENGTHS.student.phone}" data-maxlength-label="${FIELD_LENGTH_LABELS.phone}" value="${sanitizeHtml(s.phone)}" placeholder="مثال: ۰۹۱۲۳۴۵۶۷۸۹" class="${fieldInputCls} font-bold text-left" />
           </div>
 
           <div>
-            <label class="block font-bold text-indigo-900 mb-1">مشاور ناظر <span class="text-rose-500">*</span>:</label>
-            <input type="text" data-prop="supervisorCounselor" maxlength="${FIELD_MAX_LENGTHS.student.supervisorCounselor}" data-maxlength-label="${FIELD_LENGTH_LABELS.supervisorCounselor}" value="${sanitizeHtml(s.supervisorCounselor || '')}" placeholder="مثال: دکتر شهروز فروتن کیا" class="student-field w-full p-2.5 rounded-xl border border-indigo-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none font-medium text-indigo-950 bg-indigo-50/20" />
+            <label for="dossier-supervisor-counselor-input" class="${fieldLabelCls}">مشاور ناظر <span class="text-rose-500">*</span>:</label>
+            <input type="text" id="dossier-supervisor-counselor-input" data-prop="supervisorCounselor" maxlength="${FIELD_MAX_LENGTHS.student.supervisorCounselor}" data-maxlength-label="${FIELD_LENGTH_LABELS.supervisorCounselor}" value="${sanitizeHtml(s.supervisorCounselor || '')}" placeholder="مثال: دکتر شهروز فروتن کیا" class="${fieldInputCls} font-medium" />
           </div>
 
           <div>
-            <label class="block font-bold text-amber-900 mb-1">مشاور <span class="text-rose-500">*</span>:</label>
-            <input type="text" data-prop="counselorName" maxlength="${FIELD_MAX_LENGTHS.student.counselorName}" data-maxlength-label="${FIELD_LENGTH_LABELS.counselorName}" value="${sanitizeHtml(s.counselorName)}" placeholder="مثال: دکتر فروتن کیا" class="student-field w-full p-2.5 rounded-xl border border-amber-200 focus:ring-2 focus:ring-amber-500 focus:outline-none font-medium text-amber-950 bg-amber-50/20" />
+            <label for="dossier-counselor-name-input" class="${fieldLabelCls}">مشاور <span class="text-rose-500">*</span>:</label>
+            <input type="text" id="dossier-counselor-name-input" data-prop="counselorName" maxlength="${FIELD_MAX_LENGTHS.student.counselorName}" data-maxlength-label="${FIELD_LENGTH_LABELS.counselorName}" value="${sanitizeHtml(s.counselorName)}" placeholder="مثال: دکتر فروتن کیا" class="${fieldInputCls} font-medium" />
           </div>
 
           <div>
-            <label class="block font-bold text-rose-900 mb-1">آزمون‌های آزمایشی:</label>
-            <input type="text" data-prop="exams" maxlength="${FIELD_MAX_LENGTHS.student.exams}" data-maxlength-label="${FIELD_LENGTH_LABELS.exams}" value="${sanitizeHtml(s.exams)}" placeholder="مثال: قلم‌چی، ماز، سنجش" class="student-field w-full p-2.5 rounded-xl border border-rose-200 focus:ring-2 focus:ring-rose-500 focus:outline-none bg-rose-50/20" />
+            <label for="dossier-exams-input" class="${fieldLabelCls}">آزمون‌های آزمایشی:</label>
+            <input type="text" id="dossier-exams-input" data-prop="exams" maxlength="${FIELD_MAX_LENGTHS.student.exams}" data-maxlength-label="${FIELD_LENGTH_LABELS.exams}" value="${sanitizeHtml(s.exams)}" placeholder="مثال: قلم‌چی، ماز، سنجش" class="${fieldInputCls}" />
           </div>
 
           <div>
-            <label class="block font-bold text-fuchsia-900 mb-1">بازه زمانی:</label>
-            <input type="text" data-prop="timeframe" maxlength="${FIELD_MAX_LENGTHS.student.timeframe}" data-maxlength-label="${FIELD_LENGTH_LABELS.timeframe}" value="${sanitizeHtml(s.timeframe)}" placeholder="مثال: ۱۵ آبان تا ۲۰ آبان" class="student-field w-full p-2.5 rounded-xl border border-fuchsia-200 focus:ring-2 focus:ring-fuchsia-500 focus:outline-none font-medium text-fuchsia-950 bg-fuchsia-50/20" />
+            <label for="dossier-timeframe-input" class="${fieldLabelCls}">بازه زمانی:</label>
+            <input type="text" id="dossier-timeframe-input" data-prop="timeframe" maxlength="${FIELD_MAX_LENGTHS.student.timeframe}" data-maxlength-label="${FIELD_LENGTH_LABELS.timeframe}" value="${sanitizeHtml(s.timeframe)}" placeholder="مثال: ۱۵ آبان تا ۲۰ آبان" class="${fieldInputCls} font-medium" />
             <div id="dossier-timeframe-reminder-hint" class="hidden mt-1 text-[10.5px] font-semibold flex items-center gap-1.5 leading-snug"></div>
           </div>
 

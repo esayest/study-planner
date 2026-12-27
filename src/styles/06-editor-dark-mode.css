@@ -1,43 +1,100 @@
 /* Editor & in-app modals dark mode (screen-only; print preview & login overlay stay untouched) */
 
-.editor-theme-switch-track {
+/* Mobile header menu horizontal Light / Dark sliding pill toggle */
+.editor-theme-segmented {
   position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  padding: 3px;
+  border-radius: 9999px;
+  background-color: #020617;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow: inset 0 1px 2px rgba(2, 6, 23, 0.6);
+  box-sizing: border-box;
+}
+
+.editor-theme-segmented-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  right: 3px;
+  width: calc(50% - 3px);
+  border-radius: 9999px;
+  background-color: #f1f5f9;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(241, 245, 249, 0.15) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 8px -1px rgba(2, 6, 23, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  box-sizing: border-box;
+  pointer-events: none;
+  transform: translateX(0);
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.editor-theme-segmented.is-dark .editor-theme-segmented-thumb {
+  transform: translateX(-100%);
+  background-color: #463dd4;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 100%);
+  border-color: rgba(165, 180, 252, 0.5);
+  box-shadow: 0 2px 10px -2px rgba(79, 70, 229, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.editor-theme-segment {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
-  width: 2.125rem;
-  height: 1.25rem;
-  padding: 2px;
+  justify-content: center;
+  gap: 0.375rem;
+  min-width: 0;
+  min-height: 2.125rem;
+  padding: 0.375rem 0.625rem;
   border-radius: 9999px;
-  background-color: #28354c;
-  border: 1px solid rgba(148, 163, 184, 0.26);
-  flex-shrink: 0;
-  box-sizing: border-box;
-  transition: background-color 160ms ease, border-color 160ms ease;
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 160ms ease;
 }
 
-.editor-theme-switch-track.is-checked {
-  background-color: #5452e6;
-  border-color: rgba(165, 180, 252, 0.55);
+.editor-theme-segment:hover:not(.is-selected) {
+  color: #e2e8f0;
 }
 
-.editor-theme-switch-knob {
-  display: block;
-  width: 0.875rem;
-  height: 0.875rem;
-  border-radius: 9999px;
-  background-color: #f8fafc;
-  box-shadow: 0 1px 2px rgba(2, 6, 23, 0.45);
-  transform: translateX(0);
-  transition: transform 160ms ease;
+.editor-theme-segment-icon {
+  transition: color 160ms ease;
 }
 
-.editor-theme-switch-track.is-checked .editor-theme-switch-knob {
-  transform: translateX(0.875rem);
+.editor-theme-segment-light.is-selected {
+  color: #0f172a;
+}
+
+.editor-theme-segment-light.is-selected .editor-theme-segment-icon {
+  color: #d97706;
+}
+
+.editor-theme-segment-dark.is-selected {
+  color: #f8fafc;
+}
+
+.editor-theme-segment-dark.is-selected .editor-theme-segment-icon {
+  color: #fde68a;
+}
+
+.editor-theme-segment:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: -2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .editor-theme-switch-track,
-  .editor-theme-switch-knob {
+  .editor-theme-segmented-thumb,
+  .editor-theme-segment,
+  .editor-theme-segment-icon {
     transition: none;
   }
 }
@@ -1152,141 +1209,55 @@
     border-color: rgba(251, 113, 133, 0.50) !important;
   }
 
-  /* Page 3: Student Dossier editor — color-coded yet gentle, with silky per-hue focus halos */
-  body.editor-dark:not(.is-printing) #editor-content-panel label.text-sky-900 { color: #7dd3fc; }
-  body.editor-dark:not(.is-printing) #editor-content-panel label.text-emerald-900 { color: #6ee7b7; }
-  body.editor-dark:not(.is-printing) #editor-content-panel label.text-purple-900 { color: #d8b4fe; }
-  body.editor-dark:not(.is-printing) #editor-content-panel label.text-orange-900 { color: #fdba74; }
-  body.editor-dark:not(.is-printing) #editor-content-panel label.text-cyan-900 { color: #67e8f9; }
-  body.editor-dark:not(.is-printing) #editor-content-panel label.text-indigo-900 { color: #a5b4fc; }
-  body.editor-dark:not(.is-printing) #editor-content-panel label.text-amber-900 { color: #fcd34d; }
-  body.editor-dark:not(.is-printing) #editor-content-panel label.text-rose-900 { color: #fda4af; }
-  body.editor-dark:not(.is-printing) #editor-content-panel label.text-fuchsia-900 { color: #f0abfc; }
-
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field {
-    background-color: var(--dm-bg-surface);
-    border-color: var(--dm-border-default);
-    color: var(--dm-text-strong);
+  /* Page 3: Student Dossier editor — cohesive luminous indigo inputs; semantic color reserved for notes & status */
+  body.editor-dark:not(.is-printing) #editor-content-panel label.dossier-field-label {
+    color: #a5b4fc;
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="fullName"] {
-    background-color: rgba(56, 189, 248, 0.065);
-    border-color: rgba(56, 189, 248, 0.23);
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="fullName"]:hover {
-    border-color: rgba(56, 189, 248, 0.38);
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="fullName"]:focus {
-    background-color: rgba(56, 189, 248, 0.09);
-    border-color: rgba(56, 189, 248, 0.65);
-    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.17);
+  body.editor-dark:not(.is-printing) #editor-content-panel label.dossier-field-label .text-rose-500 {
+    color: #fb7185;
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="fieldOfStudy"] {
-    background-color: rgba(52, 211, 153, 0.065);
-    border-color: rgba(52, 211, 153, 0.23);
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="fieldOfStudy"]:hover {
-    border-color: rgba(52, 211, 153, 0.38);
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="fieldOfStudy"]:focus {
-    background-color: rgba(52, 211, 153, 0.09);
-    border-color: rgba(52, 211, 153, 0.65);
-    box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.17);
+  body.editor-dark:not(.is-printing) #editor-content-panel input.student-field,
+  body.editor-dark:not(.is-printing) #editor-content-panel select.student-field {
+    background-color: rgba(99, 102, 241, 0.09);
+    border-color: rgba(129, 140, 248, 0.30);
+    color: #eef2ff;
+    box-shadow: inset 0 1px 0 rgba(199, 210, 254, 0.05);
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="schoolName"] {
-    background-color: rgba(192, 132, 252, 0.065);
-    border-color: rgba(192, 132, 252, 0.23);
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="schoolName"]:hover {
-    border-color: rgba(192, 132, 252, 0.38);
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="schoolName"]:focus {
-    background-color: rgba(192, 132, 252, 0.09);
-    border-color: rgba(192, 132, 252, 0.65);
-    box-shadow: 0 0 0 3px rgba(192, 132, 252, 0.17);
+  body.editor-dark:not(.is-printing) #editor-content-panel input.student-field::placeholder {
+    color: rgba(165, 180, 252, 0.45);
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="weeksPassed"] {
-    background-color: rgba(251, 146, 60, 0.065);
-    border-color: rgba(251, 146, 60, 0.23);
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="weeksPassed"]:hover {
-    border-color: rgba(251, 146, 60, 0.38);
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="weeksPassed"]:focus {
-    background-color: rgba(251, 146, 60, 0.09);
-    border-color: rgba(251, 146, 60, 0.65);
-    box-shadow: 0 0 0 3px rgba(251, 146, 60, 0.17);
+  body.editor-dark:not(.is-printing) #editor-content-panel input.student-field:hover,
+  body.editor-dark:not(.is-printing) #editor-content-panel select.student-field:hover {
+    background-color: rgba(99, 102, 241, 0.13);
+    border-color: rgba(129, 140, 248, 0.48);
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="phone"] {
-    background-color: rgba(34, 211, 238, 0.065);
-    border-color: rgba(34, 211, 238, 0.23);
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="phone"]:hover {
-    border-color: rgba(34, 211, 238, 0.38);
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="phone"]:focus {
-    background-color: rgba(34, 211, 238, 0.09);
-    border-color: rgba(34, 211, 238, 0.65);
-    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.17);
+  body.editor-dark:not(.is-printing) #editor-content-panel input.student-field:focus,
+  body.editor-dark:not(.is-printing) #editor-content-panel select.student-field:focus {
+    background-color: rgba(79, 70, 229, 0.16);
+    border-color: rgba(165, 180, 252, 0.78);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.24);
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="supervisorCounselor"] {
-    background-color: rgba(129, 140, 248, 0.075);
-    border-color: rgba(129, 140, 248, 0.24);
-    color: #e0e7ff;
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="supervisorCounselor"]:hover {
-    border-color: rgba(129, 140, 248, 0.40);
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="supervisorCounselor"]:focus {
-    background-color: rgba(129, 140, 248, 0.10);
-    border-color: rgba(129, 140, 248, 0.66);
-    box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.18);
+  body.editor-dark:not(.is-printing) #editor-content-panel input.student-field[data-prop="fullName"] {
+    background-color: rgba(99, 102, 241, 0.14);
+    border-color: rgba(129, 140, 248, 0.42);
+    color: #f8fafc;
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="counselorName"] {
-    background-color: rgba(251, 191, 36, 0.065);
-    border-color: rgba(251, 191, 36, 0.23);
-    color: #fef3c7;
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="counselorName"]:hover {
-    border-color: rgba(251, 191, 36, 0.38);
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="counselorName"]:focus {
-    background-color: rgba(251, 191, 36, 0.095);
-    border-color: rgba(251, 191, 36, 0.64);
-    box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.17);
+  body.editor-dark:not(.is-printing) #editor-content-panel input.student-field[data-prop="fullName"]:hover {
+    background-color: rgba(99, 102, 241, 0.18);
+    border-color: rgba(165, 180, 252, 0.58);
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="exams"] {
-    background-color: rgba(251, 113, 133, 0.065);
-    border-color: rgba(251, 113, 133, 0.23);
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="exams"]:hover {
-    border-color: rgba(251, 113, 133, 0.38);
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="exams"]:focus {
-    background-color: rgba(251, 113, 133, 0.095);
-    border-color: rgba(251, 113, 133, 0.65);
-    box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.17);
-  }
-
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="timeframe"] {
-    background-color: rgba(232, 121, 249, 0.065);
-    border-color: rgba(232, 121, 249, 0.23);
-    color: #fae8ff;
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="timeframe"]:hover {
-    border-color: rgba(232, 121, 249, 0.38);
-  }
-  body.editor-dark:not(.is-printing) #editor-content-panel .student-field[data-prop="timeframe"]:focus {
-    background-color: rgba(232, 121, 249, 0.095);
-    border-color: rgba(232, 121, 249, 0.64);
-    box-shadow: 0 0 0 3px rgba(232, 121, 249, 0.17);
+  body.editor-dark:not(.is-printing) #editor-content-panel input.student-field[data-prop="fullName"]:focus {
+    background-color: rgba(79, 70, 229, 0.20);
+    border-color: rgba(165, 180, 252, 0.85);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.28);
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel #dossier-timeframe-reminder-hint.text-emerald-700 {
@@ -2396,5 +2367,132 @@
   body.editor-dark:not(.is-printing) #btn-batch-pdf-close-x:hover {
     background-color: rgba(148, 163, 184, 0.22);
     color: #ffffff;
+  }
+
+  /* Admin AI Next-Week Chip & Modal */
+  body.editor-dark:not(.is-printing) #btn-planner-ai-next-week {
+    background-color: rgba(99, 102, 241, 0.16);
+    border-color: rgba(129, 140, 248, 0.34);
+    color: #c7d2fe;
+  }
+
+  body.editor-dark:not(.is-printing) #btn-planner-ai-next-week:hover {
+    background-color: rgba(99, 102, 241, 0.25);
+    border-color: rgba(165, 180, 252, 0.48);
+    color: #eef2ff;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card {
+    background-color: var(--dm-bg-base);
+    border-color: rgba(148, 163, 184, 0.18);
+    box-shadow: var(--dm-modal-shadow);
+    color: var(--dm-text-primary);
+    color-scheme: dark;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .border-slate-200,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .border-slate-200\/90,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .border-slate-200\/80,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .border-slate-200\/70,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-meta-divider {
+    border-color: var(--dm-border-hairline);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+    border-color: var(--dm-border-hairline);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-meta-strip,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-summary-box,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-preview-day-head {
+    background-color: var(--dm-bg-surface);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-options-card,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-preview-day,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-report-box,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-blueprint-details {
+    background-color: rgba(21, 31, 50, 0.6);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-option-row:hover {
+    background-color: rgba(148, 163, 184, 0.06);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-header-icon {
+    color: #a5b4fc;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-beta-tag,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-model-chip {
+    background-color: rgba(148, 163, 184, 0.14);
+    border-color: var(--dm-border-hairline);
+    color: var(--dm-text-secondary);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-close-btn:hover,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-secondary-btn:hover {
+    background-color: var(--dm-bg-control-hover);
+    color: var(--dm-text-strong);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-secondary-btn {
+    background-color: var(--dm-bg-control);
+    border-color: var(--dm-border-subtle);
+    color: var(--dm-text-secondary);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-slate-900,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-slate-800 {
+    color: var(--dm-text-strong);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-slate-700,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-slate-600 {
+    color: var(--dm-text-secondary);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-slate-500,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-slate-400 {
+    color: var(--dm-text-muted);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card textarea {
+    background-color: var(--dm-bg-input);
+    border-color: var(--dm-border-subtle);
+    color: var(--dm-text-strong);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card textarea:focus {
+    border-color: rgba(129, 140, 248, 0.65);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-switch-track {
+    background-color: #334155;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-switch input:checked + .planner-ai-switch-track {
+    background-color: #6366f1;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-warning-box {
+    background-color: rgba(245, 158, 11, 0.12);
+    border-color: rgba(251, 191, 36, 0.28);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-amber-900,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-amber-900\/90,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-amber-800\/90 {
+    color: #fde68a;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-error-box {
+    background-color: rgba(244, 63, 94, 0.14);
+    border-color: rgba(251, 113, 133, 0.3);
+    color: #fecdd3;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-teal-700 {
+    color: #5eead4;
   }
 }

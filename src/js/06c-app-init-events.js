@@ -103,6 +103,7 @@
   function bindGlobalEvents() {
     initHighlightSystem();
     bindSystemThemeListeners();
+    syncEditorDarkModeUI(editorDarkMode);
     document.getElementById('btn-new-plan')?.addEventListener('click', handleNewPlan);
     document.getElementById('btn-editor-dark-mode')?.addEventListener('click', toggleEditorDarkMode);
     document.getElementById('btn-logout')?.addEventListener('click', handleLogout);
@@ -166,6 +167,16 @@
       setMobileHeaderMenuOpen(!isOpen);
     });
     document.getElementById('mobile-header-menu-panel')?.addEventListener('click', (e) => {
+      const themeBtn = e.target && typeof e.target.closest === 'function'
+        ? e.target.closest('[data-mobile-theme-mode]')
+        : null;
+      if (themeBtn) {
+        const mode = themeBtn.getAttribute('data-mobile-theme-mode');
+        if (mode === 'dark' || mode === 'light') {
+          setEditorDarkMode(mode === 'dark');
+        }
+        return;
+      }
       const actionBtn = e.target && typeof e.target.closest === 'function'
         ? e.target.closest('[data-mobile-menu-action]')
         : null;
@@ -534,7 +545,8 @@
         if (!isUndoShortcut && !isEscapeKey) return;
 
         if (isUndoShortcut) {
-          if (activeTab !== 'planner' || !lastPlannerUndoAction || isCopyMode || isMultiSelectMode || isRestMode) {
+          const canUndoReportOnly = activeTab === 'report' && lastPlannerUndoAction?.type === 'ai-report-only';
+          if ((activeTab !== 'planner' && !canUndoReportOnly) || !lastPlannerUndoAction || isCopyMode || isMultiSelectMode || isRestMode) {
             return;
           }
           const activeEl = document.activeElement;
@@ -545,7 +557,7 @@
           const hasOpenModal = Boolean(
             (adminModalEl && !adminModalEl.classList.contains('hidden')) ||
             (studentsModalEl && !studentsModalEl.classList.contains('hidden')) ||
-            document.querySelector('#app-confirm-modal-overlay, #admin-reset-pass-modal-overlay, #sync-conflict-modal-overlay, #batch-pdf-modal-overlay')
+            document.querySelector('#app-confirm-modal-overlay, #admin-reset-pass-modal-overlay, #sync-conflict-modal-overlay, #batch-pdf-modal-overlay, #planner-ai-modal-overlay')
           );
           if (!hasOpenModal) {
             e.preventDefault();

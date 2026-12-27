@@ -1,0 +1,1466 @@
+  // Admin-only AI Next-Week Planner (single open week only, PII-stripped)
+  const PLANNER_AI_EDGE_FUNCTION = 'generate-next-plan';
+  const PLANNER_AI_MAX_INSTRUCTION_LEN = 1000;
+  let plannerAiAbortController = null;
+  let plannerAiModalState = null;
+
+  function isPlannerAiEnabled() {
+    return Boolean(currentUserProfile && currentUserProfile.role === 'admin');
+  }
+
+  function renderPlannerAiIconSvg(className = 'w-3.5 h-3.5 shrink-0') {
+    return `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 3v3M20.5 4.5h-3M5 17v3M6.5 18.5h-3"/></svg>`;
+  }
+
+  function updatePlannerAiControls() {
+    if (typeof document === 'undefined') return;
+    const btn = document.getElementById('btn-planner-ai-next-week');
+    if (!btn) return;
+    const enabled = isPlannerAiEnabled();
+    btn.classList.toggle('hidden', !enabled);
+    btn.classList.toggle('inline-flex', enabled);
+  }
+
+  function collectSanitizedReportContext(state) {
+    const report = state && state.report;
+    if (!report || typeof report !== 'object') return null;
+
+    const progressEntries = [];
+    const streamCfg = typeof getActiveStreamConfig === 'function' ? getActiveStreamConfig(state) : null;
+    if (streamCfg && streamCfg.progressKey && report[streamCfg.progressKey]) {
+      const matrix = report[streamCfg.progressKey];
+      const gradeKeys = typeof getEnabledStreamGradeKeys === 'function'
+        ? getEnabledStreamGradeKeys(streamCfg.key, state).slice()
+        : (Array.isArray(streamCfg.gradeKeys) ? streamCfg.gradeKeys.slice() : []);
+      if (streamCfg.allowFarhangian && report.showFarhangian !== false && streamCfg.subjectsMap && streamCfg.subjectsMap.farhangian) {
+        gradeKeys.push('farhangian');
+      }
+      gradeKeys.forEach((gradeKey) => {
+        const subjects = (streamCfg.subjectsMap && streamCfg.subjectsMap[gradeKey]) || [];
+        const gradeMatrix = matrix[gradeKey] || {};
+        const gradeTitle = (streamCfg.grades && streamCfg.grades[gradeKey] && streamCfg.grades[gradeKey].title) || gradeKey;
+        subjects.forEach((subj) => {
+          const entry = (gradeMatrix[subj.id] && typeof gradeMatrix[subj.id] === 'object') ? gradeMatrix[subj.id] : {};
+          progressEntries.push({
+            gradeKey,
+            gradeTitle,
+            subjectId: subj.id,
+            subject: subj.name,
+            status: stripHighlightMarkup(String(entry.status || '')).trim().slice(0, 120),
+            r1: stripHighlightMarkup(String(entry.r1 || '')).trim().slice(0, 80),
+            r2: stripHighlightMarkup(String(entry.r2 || '')).trim().slice(0, 80),
+            r3: stripHighlightMarkup(String(entry.r3 || '')).trim().slice(0, 80),
+          });
+        });
+      });
+    }
+
+    const books = Array.isArray(report.books)
+      ? report.books
+          .map((b) => ({
+            id: String((b && b.id) || '').trim().slice(0, 60),
+            name: stripHighlightMarkup(String((b && b.name) || '')).trim().slice(0, 120),
+            topicsCovered: stripHighlightMarkup(String((b && b.topicsCovered) || '')).trim().slice(0, 180),
+            notes: stripHighlightMarkup(String((b && b.notes) || '')).trim().slice(0, 200),
+          }))
+          .filter((b) => b.name || b.topicsCovered || b.notes)
+          .slice(0, 15)
+      : [];
+
+    const videoClasses = Array.isArray(report.videoClasses)
+      ? report.videoClasses
+          .map((vc) => ({
+            id: String((vc && vc.id) || '').trim().slice(0, 60),
+            subject: stripHighlightMarkup(String((vc && vc.subject) || '')).trim().slice(0, 100),
+            source: stripHighlightMarkup(String((vc && vc.source) || '')).trim().slice(0, 120),
+            progress: stripHighlightMarkup(String((vc && vc.progress) || '')).trim().slice(0, 180),
+          }))
+          .filter((vc) => vc.subject || vc.source || vc.progress)
+          .slice(0, 15)
+      : [];
+
+    if (progressEntries.length === 0 && books.length === 0 && videoClasses.length === 0) {
+      return null;
+    }
+
+    return {
+      streamKey: streamCfg ? streamCfg.key : '',
+      progress: progressEntries.slice(0, 60),
+      books,
+      videoClasses,
+    };
+  }
+
+  // Builds a strictly PII-free payload from ONLY the currently open week's state.
+  function buildAiNextPlanPayload(state, options = {}) {
+    const src = state || appState;
+    if (!src || !src.planner) {
+      throw new Error('وضعیت برنامه برای ارسال به هوش مصنوعی در دسترس نیست.');
+    }
+
+    const planner = src.planner;
+    const student = src.student || {};
+    const meta = src.meta || {};
+    const rowCount = Math.max(3, Math.min(11, parseInt(planner.rowCount, 10) || 6));
+    const dayCount = Math.max(2, Math.min(14, parseInt(planner.dayCount, 10) || 7));
+    const startDay = planner.startDay || 'sat';
+    const hasNightRoutine = Boolean(planner.hasNightRoutine);
+    const orderedDays = getOrderedDays(startDay, dayCount);
+    const hiddenDays = Array.isArray(planner.hiddenDays)
+      ? planner.hiddenDays.filter((k) => typeof k === 'string' && orderedDays.some((d) => d.key === k))
+      : [];
+    const hiddenSet = new Set(hiddenDays);
+    const preserveRestParts = options.preserveRestParts !== false;
+    const reportOnly = Boolean(options.reportOnly);
+    const includeReportContext = reportOnly ? true : options.includeReportContext !== false;
+    const advanceMetadata = reportOnly ? false : options.advanceMetadata !== false;
+
+    const sanitizedBlocks = [];
+    for (let r = 0; r < rowCount; r++) {
+      const srcRow = (Array.isArray(planner.blocks) && planner.blocks[r]) || {};
+      const rowOut = {};
+      for (let d = 0; d < orderedDays.length; d++) {
+        const dayKey = orderedDays[d].key;
+        const cell = srcRow[dayKey] || {};
+        if (hiddenSet.has(dayKey)) {
+          rowOut[dayKey] = { topic: '', tests: '', hidden: true };
+        } else if (isPlannerCellRest(cell)) {
+          rowOut[dayKey] = { topic: '', tests: '', rest: true };
+        } else {
+          rowOut[dayKey] = {
+            topic: stripHighlightMarkup(String(cell.topic || '')).trim().slice(0, FIELD_MAX_LENGTHS.planner.topic),
+            tests: stripHighlightMarkup(String(cell.tests || '')).trim().slice(0, FIELD_MAX_LENGTHS.planner.tests),
+          };
+        }
+      }
+      sanitizedBlocks.push(rowOut);
+    }
+
+    const currentWeeksPassed = String(student.weeksPassed || '').trim();
+    const currentTimeframe = String(student.timeframe || '').trim();
+    const academicYear = String(meta.academicYear || '').trim();
+    const nextWeeksPassed = typeof incrementWeeksPassed === 'function'
+      ? incrementWeeksPassed(currentWeeksPassed)
+      : '';
+    const nextTimeframeInfo = typeof advanceJalaliTimeframe === 'function'
+      ? advanceJalaliTimeframe(currentTimeframe, dayCount, { academicYear })
+      : null;
+
+    const reportCtx = includeReportContext ? collectSanitizedReportContext(src) : null;
+
+    const payload = {
+      profile: {
+        fieldOfStudy: String(student.fieldOfStudy || '').trim().slice(0, 80),
+        exams: String(student.exams || '').trim().slice(0, 160),
+        weeksPassed: currentWeeksPassed.slice(0, 40),
+        timeframe: currentTimeframe.slice(0, 80),
+        academicYear: academicYear.slice(0, 40),
+        extraNotes: stripHighlightMarkup(String(student.extraNotes || '')).trim().slice(0, 600),
+        counselorPrivateNotes: stripHighlightMarkup(String(student.counselorPrivateNotes || '')).trim().slice(0, 800),
+      },
+      planner: {
+        rowCount,
+        dayCount,
+        startDay,
+        hasNightRoutine,
+        orderedDays: orderedDays.map((d) => ({
+          key: d.key,
+          label: d.label,
+          cycle: d.cycle || 1,
+        })),
+        hiddenDays,
+        blocks: sanitizedBlocks,
+      },
+      constraints: {
+        topicMaxLength: FIELD_MAX_LENGTHS.planner.topic,
+        testsMaxLength: FIELD_MAX_LENGTHS.planner.tests,
+        preserveRestParts,
+        advanceMetadata,
+        reportOnly,
+        advanceReportProgress: Boolean((includeReportContext || reportOnly) && reportCtx),
+        nextWeeksPassed,
+        nextTimeframe: nextTimeframeInfo ? nextTimeframeInfo.timeframe : '',
+      },
+      instruction: String(options.instruction || '').trim().slice(0, PLANNER_AI_MAX_INSTRUCTION_LEN),
+    };
+
+    if (reportCtx) {
+      payload.report = reportCtx;
+    }
+
+    return payload;
+  }
+
+  function countCurrentWeekFilledParts(state) {
+    const src = state || appState;
+    if (!src || !src.planner || !Array.isArray(src.planner.blocks)) return 0;
+    const rowCount = Math.max(3, Math.min(11, parseInt(src.planner.rowCount, 10) || 6));
+    const orderedDays = getOrderedDays(src.planner.startDay || 'sat', src.planner.dayCount || 7);
+    const hiddenSet = new Set(Array.isArray(src.planner.hiddenDays) ? src.planner.hiddenDays : []);
+    let count = 0;
+    for (let r = 0; r < rowCount; r++) {
+      const row = src.planner.blocks[r];
+      if (!row) continue;
+      for (let d = 0; d < orderedDays.length; d++) {
+        const dayKey = orderedDays[d].key;
+        if (hiddenSet.has(dayKey)) continue;
+        const cell = row[dayKey];
+        if (!cell || isPlannerCellRest(cell)) continue;
+        if (stripHighlightMarkup(String(cell.topic || '')).trim() || stripHighlightMarkup(String(cell.tests || '')).trim()) {
+          count++;
+        }
+      }
+    }
+    return count;
+  }
+
+  function normalizeAiReportUpdates(rawUpdates, state) {
+    const empty = { progressKey: '', progress: [], books: [], videoClasses: [], totalCount: 0 };
+    if (!rawUpdates || typeof rawUpdates !== 'object' || !state || !state.report) return empty;
+
+    const report = state.report;
+    const streamCfg = typeof getActiveStreamConfig === 'function' ? getActiveStreamConfig(state) : null;
+    const progressKey = (streamCfg && streamCfg.progressKey) || '';
+    const matrix = (progressKey && report[progressKey]) || null;
+
+    const progressList = [];
+    if (streamCfg && matrix && Array.isArray(rawUpdates.progress)) {
+      const seenProg = new Set();
+      rawUpdates.progress.slice(0, 30).forEach((item) => {
+        if (!item || typeof item !== 'object') return;
+        const gradeKey = String(item.gradeKey || '').trim();
+        const subjectId = String(item.subjectId || '').trim();
+        if (!gradeKey || !subjectId) return;
+        const uniq = `${gradeKey}:${subjectId}`;
+        if (seenProg.has(uniq)) return;
+
+        const subjects = (streamCfg.subjectsMap && streamCfg.subjectsMap[gradeKey]) || [];
+        const subjMeta = subjects.find((s) => s.id === subjectId);
+        if (!subjMeta || !matrix[gradeKey] || !matrix[gradeKey][subjectId]) return;
+
+        const curr = matrix[gradeKey][subjectId];
+        const nextFields = {};
+        let hasChange = false;
+        ['status', 'r1', 'r2', 'r3'].forEach((field) => {
+          if (typeof item[field] !== 'string') return;
+          const clean = stripHighlightMarkup(item[field]).replace(/\r\n?/g, ' ').trim().slice(0, 140);
+          if (!clean) return;
+          const prevVal = String(curr[field] || '').trim();
+          if (clean !== prevVal) {
+            nextFields[field] = clean;
+            hasChange = true;
+          }
+        });
+
+        if (!hasChange) return;
+        seenProg.add(uniq);
+        progressList.push({
+          gradeKey,
+          gradeTitle: (streamCfg.grades && streamCfg.grades[gradeKey] && streamCfg.grades[gradeKey].title) || gradeKey,
+          subjectId,
+          subjectName: subjMeta.name,
+          fields: nextFields,
+        });
+      });
+    }
+
+    const booksList = [];
+    if (Array.isArray(report.books) && Array.isArray(rawUpdates.books)) {
+      const seenBooks = new Set();
+      rawUpdates.books.slice(0, 15).forEach((item) => {
+        if (!item || typeof item !== 'object') return;
+        const id = String(item.id || '').trim();
+        if (!id || seenBooks.has(id)) return;
+        const target = report.books.find((b) => b && b.id === id);
+        if (!target) return;
+
+        const nextTopics = typeof item.topicsCovered === 'string'
+          ? stripHighlightMarkup(item.topicsCovered).replace(/\r\n?/g, ' ').trim().slice(0, 220)
+          : '';
+        const nextNotes = typeof item.notes === 'string'
+          ? stripHighlightMarkup(item.notes).replace(/\r\n?/g, ' ').trim().slice(0, 240)
+          : '';
+        const topicsChanged = Boolean(nextTopics && nextTopics !== String(target.topicsCovered || '').trim());
+        const notesChanged = Boolean(nextNotes && nextNotes !== String(target.notes || '').trim());
+        if (!topicsChanged && !notesChanged) return;
+
+        seenBooks.add(id);
+        booksList.push({
+          id,
+          name: String(target.name || 'منبع').trim(),
+          topicsCovered: topicsChanged ? nextTopics : null,
+          notes: notesChanged ? nextNotes : null,
+        });
+      });
+    }
+
+    const videoList = [];
+    if (Array.isArray(report.videoClasses) && Array.isArray(rawUpdates.videoClasses)) {
+      const seenVids = new Set();
+      const maxProg = (FIELD_MAX_LENGTHS && FIELD_MAX_LENGTHS.report && FIELD_MAX_LENGTHS.report.videoClassProgress) || 600;
+      rawUpdates.videoClasses.slice(0, 15).forEach((item) => {
+        if (!item || typeof item !== 'object') return;
+        const id = String(item.id || '').trim();
+        if (!id || seenVids.has(id)) return;
+        const target = report.videoClasses.find((v) => v && v.id === id);
+        if (!target) return;
+
+        const nextProgress = typeof item.progress === 'string'
+          ? stripHighlightMarkup(item.progress).replace(/\r\n?/g, ' ').trim().slice(0, maxProg)
+          : '';
+        if (!nextProgress || nextProgress === String(target.progress || '').trim()) return;
+
+        seenVids.add(id);
+        videoList.push({
+          id,
+          label: [target.subject, target.source].filter(Boolean).join(' — ') || 'کلاس ویدیویی',
+          progress: nextProgress,
+        });
+      });
+    }
+
+    return {
+      progressKey,
+      progress: progressList,
+      books: booksList,
+      videoClasses: videoList,
+      totalCount: progressList.length + booksList.length + videoList.length,
+    };
+  }
+
+  function normalizeAiPlanDraft(rawResponse, state, options = {}) {
+    const src = state || appState;
+    if (!src || !src.planner) {
+      throw new Error('وضعیت برنامه در دسترس نیست.');
+    }
+    const reportOnly = Boolean(options.reportOnly || (rawResponse && rawResponse.reportOnly));
+    const rawSummary = Array.isArray(rawResponse && rawResponse.summary)
+      ? rawResponse.summary
+      : (typeof (rawResponse && rawResponse.summary) === 'string' ? [rawResponse.summary] : []);
+    const summary = rawSummary
+      .map((item) => stripHighlightMarkup(String(item || '')).trim().slice(0, 240))
+      .filter(Boolean)
+      .slice(0, 5);
+
+    if (reportOnly) {
+      const reportUpdates = normalizeAiReportUpdates(rawResponse && rawResponse.reportUpdates, src);
+      if (reportUpdates.totalCount === 0) {
+        throw new Error('تغییر جدیدی برای ثبت در صفحه ۴ تشخیص داده نشد؛ در صورت نیاز توضیح بیشتری وارد کنید.');
+      }
+      return {
+        reportOnly: true,
+        blocks: [],
+        summary,
+        blueprint: [],
+        reportUpdates,
+        model: String((rawResponse && rawResponse.model) || '').trim(),
+        warnings: [],
+        filledCount: 0,
+        changedCount: 0,
+        orderedDays: [],
+        rowCount: 0,
+        hasNightRoutine: Boolean(src.planner.hasNightRoutine),
+        hiddenDays: [],
+        advanceMetadata: false,
+        preserveRestParts: true,
+        nextWeeksPassed: String((src.student && src.student.weeksPassed) || '').trim(),
+        nextTimeframe: String((src.student && src.student.timeframe) || '').trim(),
+      };
+    }
+
+    const rawBlocks = Array.isArray(rawResponse && rawResponse.blocks)
+      ? rawResponse.blocks
+      : (rawResponse && rawResponse.plan && Array.isArray(rawResponse.plan.blocks) ? rawResponse.plan.blocks : null);
+
+    if (!rawBlocks || rawBlocks.length === 0) {
+      throw new Error('پاسخ هوش مصنوعی ساختار معتبر جدول برنامه را نداشت.');
+    }
+
+    const planner = src.planner;
+    const student = src.student || {};
+    const meta = src.meta || {};
+    const prevRowCount = Math.max(3, Math.min(11, parseInt(planner.rowCount, 10) || 6));
+    const prevDayCount = Math.max(2, Math.min(14, parseInt(planner.dayCount, 10) || 7));
+    const prevStartDay = planner.startDay || 'sat';
+    const prevHasNightRoutine = Boolean(planner.hasNightRoutine);
+    const prevHiddenDays = Array.isArray(planner.hiddenDays) ? planner.hiddenDays.slice() : [];
+
+    const rawSettings = (rawResponse && rawResponse.plannerSettings && typeof rawResponse.plannerSettings === 'object')
+      ? rawResponse.plannerSettings
+      : null;
+    const rowCount = rawSettings
+      ? Math.max(3, Math.min(11, parseInt(rawSettings.rowCount, 10) || prevRowCount))
+      : prevRowCount;
+    const dayCount = rawSettings
+      ? Math.max(2, Math.min(14, parseInt(rawSettings.dayCount, 10) || prevDayCount))
+      : prevDayCount;
+    const candidateStartDay = rawSettings && typeof rawSettings.startDay === 'string'
+      ? rawSettings.startDay.trim().toLowerCase()
+      : '';
+    const startDay = (candidateStartDay && DAYS_OF_WEEK.some((d) => d.key === candidateStartDay))
+      ? candidateStartDay
+      : prevStartDay;
+    const hasNightRoutine = (rawSettings && typeof rawSettings.hasNightRoutine === 'boolean')
+      ? rawSettings.hasNightRoutine
+      : prevHasNightRoutine;
+    const orderedDays = getOrderedDays(startDay, dayCount);
+    const validOrderedKeys = new Set(orderedDays.map((d) => d.key));
+
+    let nextHiddenDays = prevHiddenDays.filter((k) => validOrderedKeys.has(k));
+    if (rawSettings && Array.isArray(rawSettings.hiddenDays)) {
+      nextHiddenDays = Array.from(
+        new Set(
+          rawSettings.hiddenDays
+            .map((k) => String(k || '').trim().toLowerCase().replace(/^([a-z]{3})_w2$/, '$1_2'))
+            .filter((k) => validOrderedKeys.has(k))
+        )
+      );
+    }
+    if (nextHiddenDays.length >= orderedDays.length) {
+      nextHiddenDays = nextHiddenDays.slice(0, Math.max(0, orderedDays.length - 1));
+    }
+    const hiddenSet = new Set(nextHiddenDays);
+
+    const prevHiddenSig = prevHiddenDays.filter((k) => validOrderedKeys.has(k)).slice().sort().join(',');
+    const nextHiddenSig = nextHiddenDays.slice().sort().join(',');
+    const layoutChanged = Boolean(
+      rowCount !== prevRowCount ||
+      dayCount !== prevDayCount ||
+      startDay !== prevStartDay ||
+      hasNightRoutine !== prevHasNightRoutine ||
+      nextHiddenSig !== prevHiddenSig
+    );
+
+    const layoutChanges = [];
+    if (dayCount !== prevDayCount) {
+      layoutChanges.push(`تعداد روز: ${toPersianDigits(prevDayCount)} ← ${toPersianDigits(dayCount)}`);
+    }
+    if (rowCount !== prevRowCount) {
+      layoutChanges.push(`تعداد پارت: ${toPersianDigits(prevRowCount)} ← ${toPersianDigits(rowCount)}`);
+    }
+    if (startDay !== prevStartDay) {
+      const prevStartLabel = (DAYS_OF_WEEK.find((d) => d.key === prevStartDay) || {}).label || prevStartDay;
+      const nextStartLabel = (DAYS_OF_WEEK.find((d) => d.key === startDay) || {}).label || startDay;
+      layoutChanges.push(`روز شروع: ${prevStartLabel} ← ${nextStartLabel}`);
+    }
+    if (hasNightRoutine !== prevHasNightRoutine) {
+      layoutChanges.push(hasNightRoutine ? 'روتین شبانه: فعال شد' : 'روتین شبانه: غیرفعال شد');
+    }
+    if (nextHiddenSig !== prevHiddenSig) {
+      if (nextHiddenDays.length === 0) {
+        layoutChanges.push('روزهای تعطیل: همگی فعال شدند');
+      } else {
+        const labels = nextHiddenDays.map((k) => {
+          const found = orderedDays.find((d) => d.key === k);
+          return found ? found.label : k;
+        });
+        layoutChanges.push(`روز تعطیل: ${labels.join('، ')}`);
+      }
+    }
+
+    const preserveRestParts = options.preserveRestParts !== false;
+    const advanceMetadata = options.advanceMetadata !== false;
+    const includeReportContext = options.includeReportContext !== false;
+    const topicMax = FIELD_MAX_LENGTHS.planner.topic;
+    const testsMax = FIELD_MAX_LENGTHS.planner.tests;
+
+    const normalizedBlocks = [];
+    const warnings = [];
+    let filledCount = 0;
+    let changedCount = 0;
+
+    for (let r = 0; r < rowCount; r++) {
+      const currentRow = (Array.isArray(planner.blocks) && planner.blocks[r]) || {};
+      const aiRow = (rawBlocks[r] && typeof rawBlocks[r] === 'object') ? rawBlocks[r] : {};
+      const nextRow = {};
+
+      for (let d = 0; d < orderedDays.length; d++) {
+        const dayObj = orderedDays[d];
+        const dayKey = dayObj.key;
+        const currCell = currentRow[dayKey] || { topic: '', tests: '' };
+        const currRest = isPlannerCellRest(currCell);
+        const currTopic = String(currCell.topic || '');
+        const currTests = String(currCell.tests || '');
+
+        if (hiddenSet.has(dayKey)) {
+          nextRow[dayKey] = currRest
+            ? { topic: currTopic, tests: currTests, rest: true }
+            : { topic: currTopic, tests: currTests };
+          continue;
+        }
+
+        if (preserveRestParts && !layoutChanged && currRest) {
+          nextRow[dayKey] = { topic: currTopic, tests: currTests, rest: true };
+          continue;
+        }
+
+        const aiCell = (aiRow[dayKey] && typeof aiRow[dayKey] === 'object') ? aiRow[dayKey] : {};
+        const nextRest = Boolean(aiCell.rest === true);
+        const rawTopic = stripHighlightMarkup(String(aiCell.topic ?? '')).replace(/\r\n?/g, '\n').trim();
+        const rawTests = stripHighlightMarkup(String(aiCell.tests ?? '')).replace(/\r\n?/g, '\n').trim();
+        const nextTopic = nextRest ? '' : rawTopic.slice(0, topicMax);
+        const nextTests = nextRest ? '' : rawTests.slice(0, testsMax);
+
+        const cellOut = nextRest
+          ? { topic: '', tests: '', rest: true }
+          : { topic: nextTopic, tests: nextTests };
+        nextRow[dayKey] = cellOut;
+
+        if (!nextRest && (nextTopic || nextTests)) {
+          filledCount++;
+          const warning = typeof getPlannerCellEmptyUnitWarning === 'function'
+            ? getPlannerCellEmptyUnitWarning(cellOut)
+            : null;
+          if (warning) {
+            warnings.push({
+              dayKey,
+              dayLabel: dayObj.label,
+              rowIndex: r,
+              partLabel: (hasNightRoutine && r === rowCount - 1) ? 'روتین شبانه' : ('پارت ' + toPersianDigits(r + 1)),
+              message: warning.message,
+            });
+          }
+        }
+
+        if (nextTopic !== currTopic || nextTests !== currTests || nextRest !== currRest) {
+          changedCount++;
+        }
+      }
+
+      normalizedBlocks.push(nextRow);
+    }
+
+    if (filledCount === 0 && changedCount === 0) {
+      throw new Error('هوش مصنوعی هیچ پارت جدیدی تولید نکرد؛ لطفاً توضیح بیشتری وارد کنید و دوباره تلاش کنید.');
+    }
+
+    const rawBlueprint = Array.isArray(rawResponse && rawResponse.planBlueprint)
+      ? rawResponse.planBlueprint
+      : [];
+    const blueprint = rawBlueprint
+      .filter((item) => item && typeof item === 'object')
+      .map((item) => ({
+        subject: stripHighlightMarkup(String(item.subject || '')).trim().slice(0, 60),
+        lastWeekEnd: stripHighlightMarkup(String(item.lastWeekEnd || '')).trim().slice(0, 120),
+        nextWeekGoal: stripHighlightMarkup(String(item.nextWeekGoal || '')).trim().slice(0, 160),
+        targetParts: Math.max(0, Math.min(50, parseInt(item.targetParts, 10) || 0)),
+      }))
+      .filter((item) => item.subject && item.nextWeekGoal)
+      .slice(0, 16);
+
+    const reportUpdates = includeReportContext
+      ? normalizeAiReportUpdates(rawResponse && rawResponse.reportUpdates, src)
+      : { progressKey: '', progress: [], books: [], videoClasses: [], totalCount: 0 };
+
+    const nextWeeksPassed = advanceMetadata && typeof incrementWeeksPassed === 'function'
+      ? incrementWeeksPassed(student.weeksPassed)
+      : String(student.weeksPassed || '').trim();
+    const nextTimeframeObj = advanceMetadata && typeof advanceJalaliTimeframe === 'function'
+      ? advanceJalaliTimeframe(student.timeframe, dayCount, { academicYear: meta.academicYear || '' })
+      : null;
+    const nextTimeframe = nextTimeframeObj ? nextTimeframeObj.timeframe : String(student.timeframe || '').trim();
+
+    return {
+      reportOnly: false,
+      plannerSettings: {
+        dayCount,
+        rowCount,
+        startDay,
+        hasNightRoutine,
+        hiddenDays: nextHiddenDays,
+      },
+      layoutChanged,
+      layoutChanges,
+      blocks: normalizedBlocks,
+      summary,
+      blueprint,
+      reportUpdates,
+      model: String((rawResponse && rawResponse.model) || '').trim(),
+      warnings,
+      filledCount,
+      changedCount,
+      orderedDays,
+      rowCount,
+      dayCount,
+      startDay,
+      hasNightRoutine,
+      hiddenDays: nextHiddenDays,
+      advanceMetadata,
+      preserveRestParts,
+      nextWeeksPassed,
+      nextTimeframe,
+    };
+  }
+
+  function applyAiNextPlanDraft(draft, options = {}) {
+    if (!draft || !appState || !appState.planner) {
+      return false;
+    }
+    const isReportOnly = Boolean(draft.reportOnly);
+    if (!isReportOnly && !Array.isArray(draft.blocks)) {
+      return false;
+    }
+
+    if (isCopyMode || isMultiSelectMode) {
+      resetPlannerCopying(true);
+    }
+    if (isRestMode && typeof exitRestMode === 'function') {
+      exitRestMode({ skipVisualUpdate: true });
+    }
+    if (typeof hideHighlightToolbar === 'function') {
+      hideHighlightToolbar();
+    }
+
+    const prevRowCount = appState.planner.rowCount || 6;
+    const prevDayCount = appState.planner.dayCount || 7;
+    const prevStartDay = appState.planner.startDay || 'sat';
+    const prevHasNightRoutine = Boolean(appState.planner.hasNightRoutine);
+    const prevHiddenDays = Array.isArray(appState.planner.hiddenDays) ? appState.planner.hiddenDays.slice() : [];
+    const hasLayoutUpdate = Boolean(!isReportOnly && draft.layoutChanged && draft.plannerSettings);
+
+    let prevPlannerSnapshot = null;
+    if (hasLayoutUpdate) {
+      prevPlannerSnapshot = {
+        rowCount: prevRowCount,
+        dayCount: prevDayCount,
+        startDay: prevStartDay,
+        hasNightRoutine: prevHasNightRoutine,
+        hiddenDays: prevHiddenDays,
+        blocks: Array.isArray(appState.planner.blocks)
+          ? appState.planner.blocks.map((row) => {
+              const copy = createEmptyBlock();
+              ALL_PLANNER_DAY_KEYS.forEach((k) => {
+                const c = row && row[k];
+                if (c && typeof c === 'object') {
+                  copy[k] = c.rest === true
+                    ? { topic: c.topic || '', tests: c.tests || '', rest: true }
+                    : { topic: c.topic || '', tests: c.tests || '' };
+                }
+              });
+              return copy;
+            })
+          : [],
+      };
+
+      const ps = draft.plannerSettings;
+      appState.planner.rowCount = Math.max(3, Math.min(11, parseInt(ps.rowCount, 10) || prevRowCount));
+      appState.planner.dayCount = Math.max(2, Math.min(14, parseInt(ps.dayCount, 10) || prevDayCount));
+      appState.planner.startDay = DAYS_OF_WEEK.some((d) => d.key === ps.startDay) ? ps.startDay : prevStartDay;
+      appState.planner.hasNightRoutine = Boolean(ps.hasNightRoutine);
+      appState.planner.hiddenDays = Array.isArray(ps.hiddenDays) ? ps.hiddenDays.slice() : [];
+      if (typeof ensureAtLeastOneVisibleDay === 'function') {
+        ensureAtLeastOneVisibleDay(appState.planner);
+      }
+      if (!Array.isArray(appState.planner.blocks)) {
+        appState.planner.blocks = [];
+      }
+      while (appState.planner.blocks.length < appState.planner.rowCount) {
+        appState.planner.blocks.push(createEmptyBlock());
+      }
+      appState.planner.blocks.forEach((b) => {
+        ALL_PLANNER_DAY_KEYS.forEach((k) => {
+          if (!b[k]) b[k] = { topic: '', tests: '' };
+        });
+      });
+    }
+
+    const rowCount = appState.planner.rowCount || 6;
+    const orderedDays = getOrderedDays(appState.planner.startDay || 'sat', appState.planner.dayCount || 7);
+    const applyRows = isReportOnly ? 0 : Math.min(rowCount, draft.blocks.length);
+    const previousCells = [];
+    const touchedDays = new Set();
+
+    for (let r = 0; r < applyRows; r++) {
+      if (!appState.planner.blocks[r]) {
+        appState.planner.blocks[r] = createEmptyBlock();
+      }
+      const targetRow = appState.planner.blocks[r];
+      const draftRow = draft.blocks[r] || {};
+
+      for (let d = 0; d < orderedDays.length; d++) {
+        const dayKey = orderedDays[d].key;
+        if (!Object.prototype.hasOwnProperty.call(draftRow, dayKey)) continue;
+        const currCell = targetRow[dayKey] || { topic: '', tests: '' };
+        const nextCell = draftRow[dayKey] || { topic: '', tests: '' };
+        const prevTopic = currCell.topic || '';
+        const prevTests = currCell.tests || '';
+        const prevRest = isPlannerCellRest(currCell);
+        const nextTopic = nextCell.topic || '';
+        const nextTests = nextCell.tests || '';
+        const nextRest = Boolean(nextCell.rest === true);
+
+        if (prevTopic === nextTopic && prevTests === nextTests && prevRest === nextRest) {
+          continue;
+        }
+
+        previousCells.push({
+          destRow: r,
+          destDayKey: dayKey,
+          prevTopic,
+          prevTests,
+          prevRest,
+        });
+        targetRow[dayKey] = nextRest
+          ? { topic: nextTopic, tests: nextTests, rest: true }
+          : { topic: nextTopic, tests: nextTests };
+        touchedDays.add(dayKey);
+      }
+    }
+
+    const shouldAdvanceMeta = isReportOnly
+      ? false
+      : (options.advanceMetadata !== undefined ? Boolean(options.advanceMetadata) : Boolean(draft.advanceMetadata));
+    let prevStudentMeta = null;
+    let studentMetaChanged = false;
+
+    if (shouldAdvanceMeta && appState.student) {
+      const prevWeeks = String(appState.student.weeksPassed || '');
+      const prevTimeframe = String(appState.student.timeframe || '');
+      const nextWeeks = typeof draft.nextWeeksPassed === 'string' ? draft.nextWeeksPassed : prevWeeks;
+      const nextTimeframe = typeof draft.nextTimeframe === 'string' ? draft.nextTimeframe : prevTimeframe;
+      const weeksChanged = Boolean(nextWeeks && nextWeeks !== prevWeeks);
+      const timeframeChanged = Boolean(nextTimeframe && nextTimeframe !== prevTimeframe);
+
+      if (weeksChanged || timeframeChanged) {
+        prevStudentMeta = {
+          hasWeeksPassed: weeksChanged,
+          weeksPassed: prevWeeks,
+          hasTimeframe: timeframeChanged,
+          timeframe: prevTimeframe,
+        };
+        if (weeksChanged) appState.student.weeksPassed = nextWeeks;
+        if (timeframeChanged) appState.student.timeframe = nextTimeframe;
+        studentMetaChanged = true;
+      }
+    }
+
+    const shouldApplyReport = options.applyReportUpdates !== false;
+    let prevReportPatch = null;
+    let reportChanged = false;
+    const ru = draft.reportUpdates;
+
+    if (shouldApplyReport && ru && ru.totalCount > 0 && appState.report) {
+      const savedProgress = [];
+      const savedBooks = [];
+      const savedVideos = [];
+
+      if (ru.progressKey && appState.report[ru.progressKey] && Array.isArray(ru.progress)) {
+        const matrix = appState.report[ru.progressKey];
+        ru.progress.forEach((item) => {
+          const target = matrix[item.gradeKey] && matrix[item.gradeKey][item.subjectId];
+          if (!target) return;
+          savedProgress.push({
+            gradeKey: item.gradeKey,
+            subjectId: item.subjectId,
+            prev: {
+              status: target.status || '',
+              r1: target.r1 || '',
+              r2: target.r2 || '',
+              r3: target.r3 || '',
+            },
+          });
+          Object.keys(item.fields).forEach((k) => {
+            target[k] = item.fields[k];
+          });
+          reportChanged = true;
+        });
+      }
+
+      if (Array.isArray(appState.report.books) && Array.isArray(ru.books)) {
+        ru.books.forEach((item) => {
+          const target = appState.report.books.find((b) => b && b.id === item.id);
+          if (!target) return;
+          savedBooks.push({
+            id: item.id,
+            hasTopicsCovered: item.topicsCovered !== null,
+            prevTopicsCovered: target.topicsCovered || '',
+            hasNotes: item.notes !== null,
+            prevNotes: target.notes || '',
+          });
+          if (item.topicsCovered !== null) target.topicsCovered = item.topicsCovered;
+          if (item.notes !== null) target.notes = item.notes;
+          reportChanged = true;
+        });
+      }
+
+      if (Array.isArray(appState.report.videoClasses) && Array.isArray(ru.videoClasses)) {
+        ru.videoClasses.forEach((item) => {
+          const target = appState.report.videoClasses.find((v) => v && v.id === item.id);
+          if (!target) return;
+          savedVideos.push({
+            id: item.id,
+            prevProgress: target.progress || '',
+          });
+          target.progress = item.progress;
+          reportChanged = true;
+        });
+      }
+
+      if (reportChanged) {
+        prevReportPatch = {
+          progressKey: ru.progressKey,
+          progress: savedProgress,
+          books: savedBooks,
+          videoClasses: savedVideos,
+        };
+      }
+    }
+
+    if (previousCells.length === 0 && !hasLayoutUpdate && !studentMetaChanged && !reportChanged) {
+      showToast('تغییری برای اعمال در برنامه وجود نداشت.', 'info');
+      return false;
+    }
+
+    if (previousCells.length > 0 || hasLayoutUpdate) {
+      lastPlannerUndoAction = {
+        type: 'ai-generate',
+        cells: previousCells,
+        pastedCount: previousCells.length || (draft.filledCount || 0),
+        prevPlannerSnapshot,
+        prevStudentMeta,
+        prevReportPatch,
+        timestamp: Date.now(),
+      };
+    } else if (reportChanged && prevReportPatch) {
+      lastPlannerUndoAction = {
+        type: 'ai-report-only',
+        cells: [],
+        pastedCount: (ru && ru.totalCount) || 0,
+        prevPlannerSnapshot: null,
+        prevStudentMeta: null,
+        prevReportPatch,
+        timestamp: Date.now(),
+      };
+    } else {
+      lastPlannerUndoAction = null;
+    }
+
+    if (hasLayoutUpdate) {
+      cachedMeasuredHeights = {};
+      resetPlannerBudgets();
+      try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
+    } else if (touchedDays.size > 0) {
+      touchedDays.forEach((dayKey) => {
+        if (cachedMeasuredHeights[rowCount]) {
+          delete cachedMeasuredHeights[rowCount][dayKey];
+        }
+      });
+      resetPlannerBudgets();
+    }
+
+    if (typeof document !== 'undefined') {
+      if (activeTab === 'planner' && (previousCells.length > 0 || hasLayoutUpdate)) {
+        if (hasLayoutUpdate && typeof renderEditorPanel === 'function') {
+          renderEditorPanel();
+        } else if (typeof refreshPlannerEditorPreservingScroll === 'function') {
+          refreshPlannerEditorPreservingScroll();
+        } else if (typeof renderEditorPanel === 'function') {
+          renderEditorPanel();
+        }
+      } else if (activeTab === 'report' && reportChanged && typeof renderEditorPanel === 'function') {
+        renderEditorPanel();
+      }
+      if (studentMetaChanged) {
+        const weeksInput = document.querySelector('[data-prop="weeksPassed"]');
+        if (weeksInput && 'value' in weeksInput) weeksInput.value = appState.student.weeksPassed || '';
+        const timeframeInput = document.querySelector('[data-prop="timeframe"]');
+        if (timeframeInput && 'value' in timeframeInput) timeframeInput.value = appState.student.timeframe || '';
+      }
+      if ((previousCells.length > 0 || hasLayoutUpdate) && typeof updateDesktopRestSetupChip === 'function') {
+        updateDesktopRestSetupChip();
+      }
+      if (typeof updateClipboardBar === 'function') {
+        updateClipboardBar();
+      }
+      if ((previousCells.length > 0 || hasLayoutUpdate) && typeof syncPlannerDayRowHeights === 'function') {
+        syncPlannerDayRowHeights();
+      }
+    }
+
+    if (previousCells.length > 0 || hasLayoutUpdate) {
+      patchPreviewPage('planner');
+    }
+    if (studentMetaChanged) {
+      patchPreviewPage('cover');
+      patchPreviewPage('student');
+      if (typeof updateActiveStudentBarUI === 'function') {
+        updateActiveStudentBarUI();
+      }
+    }
+    if (reportChanged) {
+      patchPreviewPage('report');
+    }
+    debouncedSaveToLocalStorage(appState);
+    if (!options.silent) {
+      showToast(
+        isReportOnly
+          ? 'گزارش پیشرفت صفحه ۴ با هوش مصنوعی تکمیل شد. برای بازگشت روی «بازگردانی (Undo)» کلیک کنید.'
+          : 'برنامه هفته بعد با هوش مصنوعی اعمال شد. برای بازگشت روی «بازگردانی (Undo)» کلیک کنید.',
+        'success'
+      );
+    }
+    return true;
+  }
+
+  async function requestAiNextPlan(payload, { signal } = {}) {
+    if (!isPlannerAiEnabled()) {
+      throw new Error('این قابلیت فعلاً فقط برای مدیر سامانه فعال است.');
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new Error('اتصال اینترنت برقرار نیست؛ برای ساخت برنامه با هوش مصنوعی باید آنلاین باشید.');
+    }
+    const sb = initSupabaseClient();
+    if (!sb || !currentAuthSession) {
+      throw new Error('نشست کاربری فعال نیست؛ لطفاً ابتدا وارد سامانه شوید.');
+    }
+    const { data: sessionRes, error: sessionErr } = await sb.auth.getSession();
+    const token = sessionRes && sessionRes.session && sessionRes.session.access_token;
+    if (sessionErr || !token) {
+      throw new Error('نشست کاربری منقضی شده است؛ لطفاً مجدداً وارد شوید.');
+    }
+
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/${PLANNER_AI_EDGE_FUNCTION}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_PUBLISHABLE_KEY,
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+      signal,
+    });
+
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const serverMsg = typeof json.error === 'string' ? json.error.trim() : '';
+      if (res.status === 401) throw new Error(serverMsg || 'نشست کاربری معتبر نیست؛ لطفاً مجدداً وارد شوید.');
+      if (res.status === 403) throw new Error(serverMsg || 'دسترسی به این قابلیت فقط برای مدیر سامانه مجاز است.');
+      if (res.status === 429) throw new Error(serverMsg || 'محدودیت سهمیه رایگان هوش مصنوعی تکمیل شده است؛ لطفاً کمی بعد دوباره تلاش کنید.');
+      throw new Error(serverMsg || `خطا در ارتباط با سرویس هوش مصنوعی (HTTP ${res.status})`);
+    }
+    return json;
+  }
+
+  function closePlannerAiModal() {
+    if (plannerAiAbortController) {
+      try { plannerAiAbortController.abort(); } catch (e) {}
+      plannerAiAbortController = null;
+    }
+    plannerAiModalState = null;
+    if (typeof document === 'undefined') return;
+    document.querySelectorAll('#planner-ai-modal-overlay').forEach((el) => {
+      if (typeof el._closeModal === 'function') {
+        el._closeModal();
+      } else {
+        el.remove();
+      }
+    });
+  }
+
+  function renderAiDraftPreviewDaysHtml(draft) {
+    if (!draft || !Array.isArray(draft.orderedDays)) return '';
+    const hiddenSet = new Set(draft.hiddenDays || []);
+    return draft.orderedDays.map((day) => {
+      if (hiddenSet.has(day.key)) {
+        return `<div class="planner-ai-preview-day rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5 flex items-center justify-between gap-2"><span class="text-[11.5px] font-bold text-slate-500">${sanitizeHtml(day.label)}</span><span class="text-[10.5px] text-slate-400">روز تعطیل</span></div>`;
+      }
+      const rowsHtml = [];
+      for (let r = 0; r < draft.rowCount; r++) {
+        const cell = draft.blocks[r] && draft.blocks[r][day.key];
+        if (!cell) continue;
+        const partTitle = (draft.hasNightRoutine && r === draft.rowCount - 1)
+          ? 'شبانه'
+          : ('پارت ' + toPersianDigits(r + 1));
+        if (cell.rest === true) {
+          rowsHtml.push(`<div class="planner-ai-preview-row py-1.5 px-3.5 flex items-baseline gap-2.5 text-[11px]"><span class="text-[10px] font-bold text-slate-400 w-12 shrink-0">${partTitle}</span><span class="text-teal-700 font-semibold">پارت استراحت</span></div>`);
+        } else if (cell.topic || cell.tests) {
+          const topicStr = sanitizeHtml(toPersianDigits(cell.topic || '—'));
+          const testsStr = cell.tests ? `<span class="text-slate-500 font-normal"> — ${sanitizeHtml(toPersianDigits(cell.tests))}</span>` : '';
+          rowsHtml.push(`<div class="planner-ai-preview-row py-1.5 px-3.5 flex items-baseline gap-2.5 text-[11px] leading-relaxed"><span class="text-[10px] font-bold text-slate-400 w-12 shrink-0">${partTitle}</span><div class="min-w-0 flex-1"><span class="font-semibold text-slate-800">${topicStr}</span>${testsStr}</div></div>`);
+        }
+      }
+      return `<div class="planner-ai-preview-day rounded-xl border border-slate-200/90 bg-white overflow-hidden"><div class="planner-ai-preview-day-head px-3.5 py-2 bg-slate-50/80 border-b border-slate-200/70 flex items-center justify-between gap-2"><span class="text-[11.5px] font-bold text-slate-800">${sanitizeHtml(day.label)}</span><span class="text-[10px] font-medium text-slate-400">${toPersianDigits(rowsHtml.length)} پارت</span></div>${rowsHtml.length > 0 ? `<div class="divide-y divide-slate-100">${rowsHtml.join('')}</div>` : '<div class="px-3.5 py-2 text-[10.5px] text-slate-400">بدون برنامه</div>'}</div>`;
+    }).join('');
+  }
+
+  function renderAiReportUpdatesPreviewHtml(reportUpdates, applyChecked, { hideToggle = false } = {}) {
+    if (!reportUpdates || reportUpdates.totalCount === 0) return '';
+    const fieldLabels = { status: 'وضعیت', r1: 'مرور ۱', r2: 'مرور ۲', r3: 'مرور ۳' };
+    const lines = [];
+    reportUpdates.progress.forEach((p) => {
+      const desc = Object.keys(p.fields)
+        .map((k) => `${fieldLabels[k] || k}: ${toPersianDigits(p.fields[k])}`)
+        .join(' • ');
+      lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed"><strong class="text-slate-800">${sanitizeHtml(p.subjectName)}</strong> — ${sanitizeHtml(desc)}</li>`);
+    });
+    reportUpdates.books.forEach((b) => {
+      const parts = [];
+      if (b.topicsCovered) parts.push(`مباحث: ${toPersianDigits(b.topicsCovered)}`);
+      if (b.notes) parts.push(`یادداشت: ${toPersianDigits(b.notes)}`);
+      lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed"><strong class="text-slate-800">${sanitizeHtml(b.name)}</strong> — ${sanitizeHtml(parts.join(' • '))}</li>`);
+    });
+    reportUpdates.videoClasses.forEach((v) => {
+      lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed"><strong class="text-slate-800">${sanitizeHtml(v.label)}</strong> — ${sanitizeHtml(toPersianDigits(v.progress))}</li>`);
+    });
+
+    return `
+      <div class="planner-ai-report-box rounded-xl border border-slate-200/80 bg-white overflow-hidden">
+        <label ${hideToggle ? '' : 'for="planner-ai-apply-report"'} class="planner-ai-preview-day-head px-3.5 py-2 bg-slate-50/80 border-b border-slate-200/70 flex items-center justify-between gap-3 ${hideToggle ? '' : 'cursor-pointer'} select-none">
+          <div class="min-w-0">
+            <span class="text-[11px] font-bold text-slate-800 block">ثبت پیشرفت هفته گذشته در صفحه ۴ (${toPersianDigits(reportUpdates.totalCount)} مورد)</span>
+            <span class="text-[10px] text-slate-400">فقط مباحث تکمیل‌شده هفته گذشته (بدون تغییر در برنامه هفته بعد)</span>
+          </div>
+          ${hideToggle ? '' : `
+            <span class="planner-ai-switch shrink-0">
+              <input type="checkbox" id="planner-ai-apply-report" ${applyChecked ? 'checked' : ''} />
+              <span class="planner-ai-switch-track" aria-hidden="true"><span class="planner-ai-switch-thumb"></span></span>
+            </span>
+          `}
+        </label>
+        <ul id="planner-ai-report-list" class="list-disc pr-6 pl-3.5 py-2.5 space-y-1 transition-opacity ${applyChecked ? '' : 'opacity-45'}">${lines.join('')}</ul>
+      </div>
+    `;
+  }
+
+  function renderAiBlueprintDetailsHtml(blueprint) {
+    if (!Array.isArray(blueprint) || blueprint.length === 0) return '';
+    return `
+      <details class="planner-ai-blueprint-details rounded-xl border border-slate-200/80 bg-white overflow-hidden">
+        <summary class="px-3.5 py-2 text-[11px] font-bold text-slate-700 cursor-pointer select-none flex items-center justify-between gap-2 hover:bg-slate-50/70 transition-colors">
+          <span>منطق پیشروی دروس (${toPersianDigits(blueprint.length)} درس)</span>
+          <span class="text-[10px] font-medium text-slate-400">مشاهده</span>
+        </summary>
+        <div class="divide-y divide-slate-100 border-t border-slate-200/70">
+          ${blueprint.map((b) => `
+            <div class="px-3.5 py-2 text-[11px] space-y-0.5 leading-relaxed">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-slate-800">${sanitizeHtml(toPersianDigits(b.subject))}</span>
+                ${b.targetParts > 0 ? `<span class="text-[10px] font-medium text-slate-400">${toPersianDigits(b.targetParts)} پارت</span>` : ''}
+              </div>
+              <div class="text-slate-600">${sanitizeHtml(toPersianDigits(b.nextWeekGoal))}</div>
+            </div>
+          `).join('')}
+        </div>
+      </details>
+    `;
+  }
+
+  function renderAiToggleRowHtml({ id, label, checked, disabled, rowId = '' }) {
+    return `
+      <label ${rowId ? `id="${rowId}"` : ''} for="${id}" class="planner-ai-option-row flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer select-none transition-all hover:bg-slate-50/80 ${disabled ? 'opacity-50 pointer-events-none' : ''}">
+        <span class="text-[11.5px] font-medium text-slate-700 leading-snug">${label}</span>
+        <span class="planner-ai-switch shrink-0">
+          <input type="checkbox" id="${id}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} />
+          <span class="planner-ai-switch-track" aria-hidden="true"><span class="planner-ai-switch-thumb"></span></span>
+        </span>
+      </label>
+    `;
+  }
+
+  function openPlannerAiModal() {
+    if (typeof document === 'undefined') return false;
+    if (!isPlannerAiEnabled()) {
+      showToast('این قابلیت فعلاً فقط برای مدیر سامانه فعال است.', 'warning');
+      return false;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      showToast('اتصال اینترنت برقرار نیست؛ برای استفاده از هوش مصنوعی آنلاین شوید.', 'warning');
+      return false;
+    }
+    if (isCopyMode || isMultiSelectMode) {
+      resetPlannerCopying(true);
+    }
+    if (isRestMode && typeof exitRestMode === 'function') {
+      exitRestMode();
+    }
+    if (typeof hideHighlightToolbar === 'function') {
+      hideHighlightToolbar();
+    }
+
+    closePlannerAiModal();
+
+    const student = (appState && appState.student) || {};
+    const planner = (appState && appState.planner) || {};
+    const meta = (appState && appState.meta) || {};
+    const dayCount = Math.max(2, Math.min(14, parseInt(planner.dayCount, 10) || 7));
+    const currentWeeks = String(student.weeksPassed || '').trim();
+    const nextWeeks = typeof incrementWeeksPassed === 'function' ? incrementWeeksPassed(currentWeeks) : '';
+    const currentTimeframe = String(student.timeframe || '').trim();
+    const nextTfObj = typeof advanceJalaliTimeframe === 'function'
+      ? advanceJalaliTimeframe(currentTimeframe, dayCount, { academicYear: meta.academicYear || '' })
+      : null;
+    const filledNow = countCurrentWeekFilledParts(appState);
+
+    plannerAiModalState = {
+      step: 'form',
+      loading: false,
+      error: '',
+      instruction: '',
+      reportOnly: false,
+      advanceMetadata: true,
+      preserveRestParts: true,
+      includeReportContext: true,
+      applyReportUpdates: true,
+      draft: null,
+      currentWeeks,
+      nextWeeks,
+      currentTimeframe,
+      nextTimeframe: nextTfObj ? nextTfObj.timeframe : '',
+      fieldOfStudy: String(student.fieldOfStudy || '').trim(),
+      filledNow,
+      dayCount,
+      rowCount: Math.max(3, Math.min(11, parseInt(planner.rowCount, 10) || 6)),
+    };
+
+    const overlay = document.createElement('div');
+    overlay.id = 'planner-ai-modal-overlay';
+    overlay.className = 'no-print fixed inset-0 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center z-[92] p-3 sm:p-4';
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closePlannerAiModal();
+      }
+    };
+
+    const cleanupModal = () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      overlay._closeModal = null;
+      overlay.remove();
+    };
+    overlay._closeModal = cleanupModal;
+
+    const card = document.createElement('div');
+    card.id = 'planner-ai-modal-card';
+    card.setAttribute('dir', 'rtl');
+    card.className = 'bg-white rounded-2xl border border-slate-200/90 shadow-2xl max-w-xl w-full max-h-[88vh] p-5 sm:p-6 text-right flex flex-col gap-4 animate-scale-up';
+    overlay.appendChild(card);
+
+    let hasRenderedOnce = false;
+    const renderModal = () => {
+      const st = plannerAiModalState;
+      if (!st) return;
+
+      const isReview = st.step === 'review' && Boolean(st.draft);
+      const isReviewReportOnly = Boolean(isReview && st.draft && st.draft.reportOnly);
+      if (hasRenderedOnce) {
+        card.classList.remove('animate-scale-up');
+      }
+      hasRenderedOnce = true;
+      card.classList.toggle('max-w-2xl', isReview && !isReviewReportOnly);
+      card.classList.toggle('max-w-xl', !isReview || isReviewReportOnly);
+      const weekTransitionText = st.currentWeeks && st.nextWeeks && st.nextWeeks !== st.currentWeeks
+        ? `هفته ${toPersianDigits(st.currentWeeks)} ← هفته ${toPersianDigits(st.nextWeeks)}`
+        : (st.currentWeeks ? `هفته ${toPersianDigits(st.currentWeeks)}` : 'هفته جدید');
+      const tfTransitionText = st.currentTimeframe && st.nextTimeframe
+        ? `${toPersianDigits(st.currentTimeframe)} ← ${toPersianDigits(st.nextTimeframe)}`
+        : (st.currentTimeframe ? toPersianDigits(st.currentTimeframe) : '');
+      const subtitleParts = [
+        st.fieldOfStudy || '',
+        `${toPersianDigits(st.dayCount)} روز، ${toPersianDigits(st.rowCount)} پارت`,
+      ].filter(Boolean);
+
+      const headerHtml = `
+        <div class="flex items-start justify-between gap-3 pb-3.5 border-b border-slate-200/80 shrink-0">
+          <div class="min-w-0 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="planner-ai-header-icon text-indigo-600 inline-flex items-center shrink-0">${renderPlannerAiIconSvg('w-4 h-4')}</span>
+              <h3 class="font-peyda text-sm sm:text-[15px] font-bold text-slate-900 leading-snug">برنامه هفته بعد با هوش مصنوعی</h3>
+              <span class="planner-ai-beta-tag text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">آزمایشی</span>
+            </div>
+            <p class="text-[11px] text-slate-500 truncate">${sanitizeHtml(subtitleParts.join(' • '))}</p>
+          </div>
+          <button type="button" id="btn-planner-ai-close-x" class="planner-ai-close-btn w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-lg leading-none flex items-center justify-center cursor-pointer transition shrink-0" aria-label="بستن">&times;</button>
+        </div>
+      `;
+
+      const errorHtml = st.error
+        ? `<div class="planner-ai-error-box rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-2.5 text-[11.5px] font-medium text-rose-700 leading-relaxed">${sanitizeHtml(st.error)}</div>`
+        : '';
+
+      let bodyHtml = '';
+      let footerHtml = '';
+
+      if (isReview) {
+        const draft = st.draft;
+        const warningsHtml = draft.warnings.length > 0
+          ? `<div class="planner-ai-warning-box rounded-xl border border-amber-200/90 bg-amber-50/70 px-3.5 py-2.5 space-y-1.5"><div class="flex items-center gap-1.5 text-[11px] font-bold text-amber-900"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86l-7.5 13A1.75 1.75 0 004.31 19.5h15.38a1.75 1.75 0 001.52-2.64l-7.5-13a1.75 1.75 0 00-3.42 0z"/></svg><span>هشدار دروس حذفی یا آزاد (${toPersianDigits(draft.warnings.length)} مورد)</span></div><ul class="list-disc pr-4 space-y-0.5 text-[10.5px] text-amber-900/90">${draft.warnings.slice(0, 4).map((w) => `<li><strong>${sanitizeHtml(w.dayLabel)} (${sanitizeHtml(w.partLabel)}):</strong> ${sanitizeHtml(w.message)}</li>`).join('')}</ul></div>`
+          : '';
+        const summaryHtml = draft.summary.length > 0
+          ? `<div class="planner-ai-summary-box rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-3 space-y-2"><div class="flex items-center justify-between gap-2"><span class="text-[11px] font-bold text-slate-800">خلاصه تغییرات پیشنهادی</span>${draft.model ? `<span class="planner-ai-model-chip text-[10px] font-mono px-2 py-0.5 rounded-md bg-white text-slate-600 border border-slate-200/80" dir="ltr">${sanitizeHtml(draft.model)}</span>` : ''}</div><ul class="list-disc pr-4 space-y-1 text-[11.5px] text-slate-600 leading-relaxed">${draft.summary.map((s) => `<li>${sanitizeHtml(toPersianDigits(s))}</li>`).join('')}</ul></div>`
+          : '';
+        const reviewTfText = st.currentTimeframe && draft.nextTimeframe
+          ? `${toPersianDigits(st.currentTimeframe)} ← ${toPersianDigits(draft.nextTimeframe)}`
+          : tfTransitionText;
+        const reviewMetaItems = isReviewReportOnly
+          ? []
+          : [
+              st.advanceMetadata && draft.nextWeeksPassed ? weekTransitionText : '',
+              st.advanceMetadata && draft.nextTimeframe && reviewTfText ? reviewTfText : '',
+            ].filter(Boolean);
+        const layoutChangesHtml = (!isReviewReportOnly && Array.isArray(draft.layoutChanges) && draft.layoutChanges.length > 0)
+          ? `<div class="planner-ai-summary-box rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 flex items-center gap-2 flex-wrap text-[11px]"><span class="font-bold text-slate-800 shrink-0">تغییر ساختار جدول:</span><span class="text-slate-600">${sanitizeHtml(draft.layoutChanges.join(' • '))}</span></div>`
+          : '';
+
+        bodyHtml = `
+          <div class="space-y-3.5 overflow-y-auto custom-scrollbar flex-1 min-h-0 pl-0.5">
+            ${errorHtml}
+            ${reviewMetaItems.length > 0 ? `<div class="text-[11px] font-semibold text-slate-600 flex items-center gap-2 flex-wrap">${reviewMetaItems.map((t, i) => `${i > 0 ? '<span class="text-slate-300">•</span>' : ''}<span>${sanitizeHtml(t)}</span>`).join('')}</div>` : ''}
+            ${layoutChangesHtml}
+            ${summaryHtml}
+            ${isReviewReportOnly ? '' : renderAiBlueprintDetailsHtml(draft.blueprint)}
+            ${renderAiReportUpdatesPreviewHtml(draft.reportUpdates, isReviewReportOnly ? true : st.applyReportUpdates, { hideToggle: isReviewReportOnly })}
+            ${warningsHtml}
+            ${isReviewReportOnly ? '' : `
+              <div class="space-y-2">
+                <div class="text-[11px] font-bold text-slate-700">پیش‌نمایش برنامه جدید</div>
+                <div class="space-y-2">${renderAiDraftPreviewDaysHtml(draft)}</div>
+              </div>
+            `}
+          </div>
+        `;
+
+        footerHtml = `
+          <div class="flex items-center justify-between gap-2 pt-3.5 border-t border-slate-200/80 shrink-0 flex-wrap">
+            <button type="button" id="btn-planner-ai-back" class="planner-ai-secondary-btn px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer active:scale-95">اصلاح و تولید مجدد</button>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-planner-ai-cancel" class="planner-ai-secondary-btn px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-semibold transition cursor-pointer active:scale-95">انصراف</button>
+              <button type="button" id="btn-planner-ai-apply" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer active:scale-95 inline-flex items-center gap-1.5"><span>${isReviewReportOnly ? 'اعمال در صفحه ۴' : 'اعمال در برنامه'}</span></button>
+            </div>
+          </div>
+        `;
+      } else {
+        const isReportOnly = Boolean(st.reportOnly);
+        const hasTfTransition = Boolean(st.currentTimeframe && st.nextTimeframe);
+        const tfDisplayHtml = hasTfTransition
+          ? `<span class="whitespace-nowrap text-slate-500 font-semibold">${sanitizeHtml(toPersianDigits(st.currentTimeframe))}</span><span class="planner-ai-next-part text-slate-400 shrink-0 ${isReportOnly ? 'hidden' : ''}" aria-hidden="true">←</span><span class="planner-ai-next-part whitespace-nowrap text-slate-900 font-bold ${isReportOnly ? 'hidden' : ''}">${sanitizeHtml(toPersianDigits(st.nextTimeframe))}</span>`
+          : `<span class="text-slate-800 font-bold">${sanitizeHtml(toPersianDigits(st.currentTimeframe))}</span>`;
+        const hasWeekTransition = Boolean(st.currentWeeks && st.nextWeeks && st.nextWeeks !== st.currentWeeks);
+        const weekDisplayHtml = hasWeekTransition
+          ? `<span class="whitespace-nowrap text-slate-500 font-semibold">هفته ${toPersianDigits(st.currentWeeks)}</span><span class="planner-ai-next-part text-slate-400 shrink-0 ${isReportOnly ? 'hidden' : ''}" aria-hidden="true">←</span><span class="planner-ai-next-part whitespace-nowrap text-slate-900 font-bold ${isReportOnly ? 'hidden' : ''}">هفته ${toPersianDigits(st.nextWeeks)}</span>`
+          : `<span class="whitespace-nowrap text-slate-800 font-bold">${sanitizeHtml(weekTransitionText)}</span>`;
+
+        const metaStripHtml = `
+          <div class="planner-ai-meta-strip rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-0">
+            <div class="shrink-0 ${st.currentTimeframe ? 'sm:pl-4' : ''}">
+              <div class="text-[10px] font-medium text-slate-400 mb-1">شماره هفته</div>
+              <div class="text-xs flex items-center gap-1.5 flex-wrap leading-snug">${weekDisplayHtml}</div>
+            </div>
+            ${st.currentTimeframe ? `
+              <div class="planner-ai-meta-divider min-w-0 flex-1 pt-2 border-t border-slate-200/70 sm:pt-0 sm:border-t-0 sm:border-r sm:border-slate-200/80 sm:pr-4">
+                <div class="text-[10px] font-medium text-slate-400 mb-1">بازه زمانی</div>
+                <div class="text-xs flex items-center gap-1.5 flex-wrap leading-snug">${tfDisplayHtml}</div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+
+        const instrPlaceholderNormal = 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، فنون جلسه ۲ تکرار شود، جمعه تعطیل باشد...';
+        const instrPlaceholderReportOnly = 'مثلاً: فنون جلسه ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، اقتصاد درس ۱ مرور شد...';
+
+        bodyHtml = `
+          <div class="space-y-3.5 overflow-y-auto custom-scrollbar flex-1 min-h-0 pl-0.5">
+            ${errorHtml}
+            ${metaStripHtml}
+            ${st.filledNow === 0 ? '<div class="text-[11px] text-amber-800/90 font-medium px-0.5">برنامه هفته فعلی خالی است؛ برای نتیجه دقیق‌تر، مباحث مورد نظر را پایین بنویسید.</div>' : ''}
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label id="planner-ai-instruction-label" for="planner-ai-instruction" class="text-[11.5px] font-bold text-slate-800">${isReportOnly ? 'نکات تکمیل صفحه ۴' : 'نکات و تغییرات هفته بعد'}</label>
+                <span class="text-[10px] font-medium text-slate-400">اختیاری</span>
+              </div>
+              <textarea id="planner-ai-instruction" rows="3" maxlength="${PLANNER_AI_MAX_INSTRUCTION_LEN}" ${st.loading ? 'disabled' : ''} placeholder="${isReportOnly ? instrPlaceholderReportOnly : instrPlaceholderNormal}" class="w-full rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 text-xs text-slate-800 leading-6 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 focus:outline-none resize-none transition disabled:opacity-60">${sanitizeHtml(st.instruction)}</textarea>
+            </div>
+
+            <div class="planner-ai-options-card rounded-xl border border-slate-200/80 bg-white divide-y divide-slate-100 overflow-hidden">
+              ${renderAiToggleRowHtml({
+                rowId: 'planner-ai-row-report-only',
+                id: 'planner-ai-opt-report-only',
+                label: 'فقط تکمیل صفحه ۴ (بدون تغییر برنامه هفتگی)',
+                checked: isReportOnly,
+                disabled: st.loading,
+              })}
+              ${renderAiToggleRowHtml({
+                rowId: 'planner-ai-row-advance',
+                id: 'planner-ai-opt-advance',
+                label: 'افزایش خودکار شماره هفته و بازه زمانی',
+                checked: st.advanceMetadata,
+                disabled: st.loading || isReportOnly,
+              })}
+              ${renderAiToggleRowHtml({
+                rowId: 'planner-ai-row-rest',
+                id: 'planner-ai-opt-rest',
+                label: 'حفظ پارت‌های استراحت و روزهای تعطیل فعلی',
+                checked: st.preserveRestParts,
+                disabled: st.loading || isReportOnly,
+              })}
+              ${renderAiToggleRowHtml({
+                rowId: 'planner-ai-row-report',
+                id: 'planner-ai-opt-report',
+                label: 'پیشروی جدول پیشرفت و منابع (صفحه ۴)',
+                checked: isReportOnly ? true : st.includeReportContext,
+                disabled: st.loading || isReportOnly,
+              })}
+            </div>
+          </div>
+        `;
+
+        footerHtml = `
+          <div class="flex items-center justify-end gap-2 pt-3.5 border-t border-slate-200/80 shrink-0">
+            <button type="button" id="btn-planner-ai-cancel" class="planner-ai-secondary-btn px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-semibold transition cursor-pointer active:scale-95">${st.loading ? 'لغو درخواست' : 'انصراف'}</button>
+            <button type="button" id="btn-planner-ai-generate" ${st.loading ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70 text-white text-xs font-bold shadow-xs transition cursor-pointer active:scale-95 inline-flex items-center gap-1.5">
+              ${st.loading
+                ? `<svg class="w-3.5 h-3.5 animate-spin shrink-0" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.3"/><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span>${isReportOnly ? 'در حال تکمیل صفحه ۴...' : 'در حال طراحی هفته بعد...'}</span>`
+                : `${renderPlannerAiIconSvg('w-3.5 h-3.5 shrink-0')}<span id="planner-ai-generate-label">${isReportOnly ? 'تکمیل صفحه ۴ با هوش مصنوعی' : 'تولید پیش‌نویس هفته بعد'}</span>`}
+            </button>
+          </div>
+        `;
+      }
+
+      card.innerHTML = `${headerHtml}${bodyHtml}${footerHtml}`;
+
+      card.querySelector('#btn-planner-ai-close-x')?.addEventListener('click', () => closePlannerAiModal());
+      card.querySelector('#btn-planner-ai-cancel')?.addEventListener('click', () => closePlannerAiModal());
+
+      const instrEl = card.querySelector('#planner-ai-instruction');
+      if (instrEl) {
+        instrEl.addEventListener('input', (e) => {
+          if (plannerAiModalState) plannerAiModalState.instruction = e.target.value;
+        });
+      }
+      const syncReportOnlyUiInPlace = (reportOnly) => {
+        card.querySelectorAll('.planner-ai-next-part').forEach((el) => {
+          el.classList.toggle('hidden', reportOnly);
+        });
+        [
+          ['#planner-ai-row-advance', '#planner-ai-opt-advance'],
+          ['#planner-ai-row-rest', '#planner-ai-opt-rest'],
+          ['#planner-ai-row-report', '#planner-ai-opt-report'],
+        ].forEach(([rowSel, inpSel]) => {
+          const rowEl = card.querySelector(rowSel);
+          const inpEl = card.querySelector(inpSel);
+          if (rowEl) {
+            rowEl.classList.toggle('opacity-50', reportOnly);
+            rowEl.classList.toggle('pointer-events-none', reportOnly);
+          }
+          if (inpEl) {
+            inpEl.disabled = reportOnly;
+            if (inpSel === '#planner-ai-opt-report') {
+              inpEl.checked = reportOnly ? true : Boolean(plannerAiModalState && plannerAiModalState.includeReportContext);
+            }
+          }
+        });
+        const labelEl = card.querySelector('#planner-ai-instruction-label');
+        if (labelEl) labelEl.textContent = reportOnly ? 'نکات تکمیل صفحه ۴' : 'نکات و تغییرات هفته بعد';
+        if (instrEl) {
+          instrEl.placeholder = reportOnly
+            ? 'مثلاً: فنون جلسه ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، اقتصاد درس ۱ مرور شد...'
+            : 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، فنون جلسه ۲ تکرار شود، جمعه تعطیل باشد...';
+        }
+        const genLabel = card.querySelector('#planner-ai-generate-label');
+        if (genLabel) genLabel.textContent = reportOnly ? 'تکمیل صفحه ۴ با هوش مصنوعی' : 'تولید پیش‌نویس هفته بعد';
+      };
+
+      card.querySelector('#planner-ai-opt-report-only')?.addEventListener('change', (e) => {
+        if (!plannerAiModalState) return;
+        const checked = Boolean(e.target.checked);
+        plannerAiModalState.reportOnly = checked;
+        syncReportOnlyUiInPlace(checked);
+      });
+      card.querySelector('#planner-ai-opt-advance')?.addEventListener('change', (e) => {
+        if (plannerAiModalState) plannerAiModalState.advanceMetadata = Boolean(e.target.checked);
+      });
+      card.querySelector('#planner-ai-opt-rest')?.addEventListener('change', (e) => {
+        if (plannerAiModalState) plannerAiModalState.preserveRestParts = Boolean(e.target.checked);
+      });
+      card.querySelector('#planner-ai-opt-report')?.addEventListener('change', (e) => {
+        if (plannerAiModalState) plannerAiModalState.includeReportContext = Boolean(e.target.checked);
+      });
+      card.querySelector('#planner-ai-apply-report')?.addEventListener('change', (e) => {
+        if (!plannerAiModalState) return;
+        const checked = Boolean(e.target.checked);
+        plannerAiModalState.applyReportUpdates = checked;
+        const listEl = card.querySelector('#planner-ai-report-list');
+        if (listEl) listEl.classList.toggle('opacity-45', !checked);
+      });
+
+      card.querySelector('#btn-planner-ai-generate')?.addEventListener('click', async () => {
+        if (!plannerAiModalState || plannerAiModalState.loading) return;
+        plannerAiModalState.loading = true;
+        plannerAiModalState.error = '';
+        renderModal();
+
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        plannerAiAbortController = controller;
+
+        try {
+          const isReportOnly = Boolean(plannerAiModalState.reportOnly);
+          const payload = buildAiNextPlanPayload(appState, {
+            instruction: plannerAiModalState.instruction,
+            reportOnly: isReportOnly,
+            advanceMetadata: isReportOnly ? false : plannerAiModalState.advanceMetadata,
+            preserveRestParts: isReportOnly ? true : plannerAiModalState.preserveRestParts,
+            includeReportContext: isReportOnly ? true : plannerAiModalState.includeReportContext,
+          });
+          const rawRes = await requestAiNextPlan(payload, { signal: controller ? controller.signal : undefined });
+          if (!plannerAiModalState) return;
+          const draft = normalizeAiPlanDraft(rawRes, appState, {
+            reportOnly: isReportOnly,
+            advanceMetadata: isReportOnly ? false : plannerAiModalState.advanceMetadata,
+            preserveRestParts: isReportOnly ? true : plannerAiModalState.preserveRestParts,
+            includeReportContext: isReportOnly ? true : plannerAiModalState.includeReportContext,
+          });
+          plannerAiModalState.draft = draft;
+          plannerAiModalState.applyReportUpdates = isReportOnly
+            ? true
+            : Boolean(plannerAiModalState.includeReportContext && draft.reportUpdates && draft.reportUpdates.totalCount > 0);
+          plannerAiModalState.step = 'review';
+          plannerAiModalState.loading = false;
+          renderModal();
+        } catch (err) {
+          if (!plannerAiModalState) return;
+          if (err && err.name === 'AbortError') return;
+          plannerAiModalState.loading = false;
+          plannerAiModalState.error = (err && err.message) ? err.message : 'خطای غیرمنتظره در تولید برنامه.';
+          renderModal();
+        } finally {
+          if (plannerAiAbortController === controller) {
+            plannerAiAbortController = null;
+          }
+        }
+      });
+
+      overlay.querySelector('#btn-planner-ai-back')?.addEventListener('click', () => {
+        if (!plannerAiModalState) return;
+        plannerAiModalState.step = 'form';
+        plannerAiModalState.error = '';
+        renderModal();
+      });
+
+      overlay.querySelector('#btn-planner-ai-apply')?.addEventListener('click', () => {
+        if (!plannerAiModalState || !plannerAiModalState.draft) return;
+        const draftToApply = plannerAiModalState.draft;
+        const advanceMeta = plannerAiModalState.advanceMetadata;
+        const applyReport = plannerAiModalState.applyReportUpdates;
+        closePlannerAiModal();
+        applyAiNextPlanDraft(draftToApply, {
+          advanceMetadata: advanceMeta,
+          applyReportUpdates: applyReport,
+        });
+      });
+    };
+
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) {
+        closePlannerAiModal();
+      }
+    });
+
+    document.addEventListener('keydown', handleKeyDown);
+    document.body.appendChild(overlay);
+    renderModal();
+    setTimeout(() => {
+      overlay.querySelector('#planner-ai-instruction')?.focus();
+    }, 30);
+    return true;
+  }

@@ -8,17 +8,27 @@
     }
   }
 
+  function hasPlannerUndoAction(action = lastPlannerUndoAction) {
+    if (!action) return false;
+    if (Array.isArray(action.cells) && action.cells.length > 0) return true;
+    if (action.prevPlannerSnapshot) return true;
+    if (action.type === 'ai-report-only' && action.prevReportPatch) return true;
+    return false;
+  }
+
   function undoPlannerAction() {
-    if (!lastPlannerUndoAction || !Array.isArray(lastPlannerUndoAction.cells) || lastPlannerUndoAction.cells.length === 0) {
+    if (!hasPlannerUndoAction(lastPlannerUndoAction)) {
       showToast('عملیات اخیری برای بازگردانی وجود ندارد.', 'info');
       return false;
     }
 
     const action = lastPlannerUndoAction;
     lastPlannerUndoAction = null;
+    const actionCells = Array.isArray(action.cells) ? action.cells : [];
     const touchedDays = new Set();
     let lastRestoredInput = null;
     let anySpecialChanged = false;
+    let layoutRestored = false;
     const specialChangedCoords = [];
     const restoreInput = (input, value) => {
       if (!input) return;
@@ -32,7 +42,31 @@
       lastRestoredInput = input;
     };
 
-    action.cells.forEach(item => {
+    if (action.prevPlannerSnapshot && appState && appState.planner) {
+      const snap = action.prevPlannerSnapshot;
+      appState.planner.rowCount = snap.rowCount;
+      appState.planner.dayCount = snap.dayCount;
+      appState.planner.startDay = snap.startDay;
+      appState.planner.hasNightRoutine = Boolean(snap.hasNightRoutine);
+      appState.planner.hiddenDays = Array.isArray(snap.hiddenDays) ? snap.hiddenDays.slice() : [];
+      appState.planner.blocks = Array.isArray(snap.blocks)
+        ? snap.blocks.map((row) => {
+            const copy = createEmptyBlock();
+            ALL_PLANNER_DAY_KEYS.forEach((k) => {
+              const c = row && row[k];
+              if (c && typeof c === 'object') {
+                copy[k] = c.rest === true
+                  ? { topic: c.topic || '', tests: c.tests || '', rest: true }
+                  : { topic: c.topic || '', tests: c.tests || '' };
+              }
+            });
+            return copy;
+          })
+        : [];
+      cachedMeasuredHeights = {};
+      layoutRestored = true;
+    } else {
+      actionCells.forEach(item => {
       const { destRow, destDayKey, prevTopic, prevTests, prevRest } = item;
       if (!appState.planner.blocks[destRow]) {
         appState.planner.blocks[destRow] = createEmptyBlock();
@@ -65,28 +99,105 @@
         restoreInput(testsInp, prevTests || '');
         syncPlannerCardEmptyUnitWarning(destDayKey, destRow);
       }
-    });
+      });
+    }
 
     if (lastRestoredInput) {
       registerActiveInput(lastRestoredInput);
     }
 
-    touchedDays.forEach(dayKey => {
-      if (cachedMeasuredHeights[appState.planner.rowCount]) {
-        delete cachedMeasuredHeights[appState.planner.rowCount][dayKey];
-      }
-    });
+    if (!layoutRestored) {
+      touchedDays.forEach(dayKey => {
+        if (cachedMeasuredHeights[appState.planner.rowCount]) {
+          delete cachedMeasuredHeights[appState.planner.rowCount][dayKey];
+        }
+      });
+    }
 
-    if (anySpecialChanged) {
+    if (layoutRestored) {
+      if (typeof document !== 'undefined' && activeTab === 'planner' && typeof renderEditorPanel === 'function') {
+        renderEditorPanel();
+      }
+      updateDesktopRestSetupChip();
+    } else if (anySpecialChanged) {
       if (!patchPlannerEditorCardsInPlace(specialChangedCoords)) {
         refreshPlannerEditorPreservingScroll();
       }
       updateDesktopRestSetupChip();
     }
+    let studentMetaRestored = false;
+    if (action.prevStudentMeta && appState && appState.student) {
+      if (action.prevStudentMeta.hasWeeksPassed) {
+        appState.student.weeksPassed = action.prevStudentMeta.weeksPassed;
+        studentMetaRestored = true;
+      }
+      if (action.prevStudentMeta.hasTimeframe) {
+        appState.student.timeframe = action.prevStudentMeta.timeframe;
+        studentMetaRestored = true;
+      }
+      if (studentMetaRestored && typeof document !== 'undefined') {
+        const weeksInput = document.querySelector('[data-prop="weeksPassed"]');
+        if (weeksInput && 'value' in weeksInput) weeksInput.value = appState.student.weeksPassed || '';
+        const timeframeInput = document.querySelector('[data-prop="timeframe"]');
+        if (timeframeInput && 'value' in timeframeInput) timeframeInput.value = appState.student.timeframe || '';
+      }
+    }
+    let reportMetaRestored = false;
+    if (action.prevReportPatch && appState && appState.report) {
+      const rp = action.prevReportPatch;
+      if (rp.progressKey && Array.isArray(rp.progress) && appState.report[rp.progressKey]) {
+        const matrix = appState.report[rp.progressKey];
+        rp.progress.forEach((entry) => {
+          if (matrix[entry.gradeKey] && matrix[entry.gradeKey][entry.subjectId]) {
+            matrix[entry.gradeKey][entry.subjectId] = {
+              status: entry.prev.status || '',
+              r1: entry.prev.r1 || '',
+              r2: entry.prev.r2 || '',
+              r3: entry.prev.r3 || '',
+            };
+            reportMetaRestored = true;
+          }
+        });
+      }
+      if (Array.isArray(rp.books) && Array.isArray(appState.report.books)) {
+        rp.books.forEach((item) => {
+          const target = appState.report.books.find((b) => b && b.id === item.id);
+          if (target) {
+            if (item.hasTopicsCovered) target.topicsCovered = item.prevTopicsCovered || '';
+            if (item.hasNotes) target.notes = item.prevNotes || '';
+            reportMetaRestored = true;
+          }
+        });
+      }
+      if (Array.isArray(rp.videoClasses) && Array.isArray(appState.report.videoClasses)) {
+        rp.videoClasses.forEach((item) => {
+          const target = appState.report.videoClasses.find((v) => v && v.id === item.id);
+          if (target) {
+            target.progress = item.prevProgress || '';
+            reportMetaRestored = true;
+          }
+        });
+      }
+    }
     updateClipboardBar();
-    resetPlannerBudgets();
-    syncPlannerDayRowHeights();
-    patchPreviewPage('planner');
+    if (layoutRestored || actionCells.length > 0) {
+      resetPlannerBudgets();
+      syncPlannerDayRowHeights();
+      patchPreviewPage('planner');
+    }
+    if (studentMetaRestored) {
+      patchPreviewPage('cover');
+      patchPreviewPage('student');
+      if (typeof updateActiveStudentBarUI === 'function') {
+        updateActiveStudentBarUI();
+      }
+    }
+    if (reportMetaRestored) {
+      patchPreviewPage('report');
+      if (activeTab === 'report' && typeof renderEditorPanel === 'function') {
+        renderEditorPanel();
+      }
+    }
     debouncedSaveToLocalStorage(appState);
     return true;
   }
@@ -313,16 +424,26 @@
       `;
     }
 
-    if (!isCopyMode && lastPlannerUndoAction?.cells?.length > 0) {
+    if (!isCopyMode && hasPlannerUndoAction(lastPlannerUndoAction)) {
       const isClear = lastPlannerUndoAction.type === 'clear';
       const isRestRemove = lastPlannerUndoAction.type === 'rest-remove';
-      const count = lastPlannerUndoAction.pastedCount || lastPlannerUndoAction.cells.length;
-      const message = isRestRemove
-        ? '✓ پارت استراحت حذف شد.'
-        : (isClear
-            ? `✓ ${toPersianDigits(count)} پارت پاک‌سازی شد.`
-            : `✓ ${toPersianDigits(count)} پارت با موفقیت جای‌گذاری شد.`);
-      const undoTitle = (isClear || isRestRemove) ? 'بازگردانی محتوای پاک‌شده (Undo / Ctrl+Z)' : 'بازگردانی محتوای کپی‌شده (Undo / Ctrl+Z)';
+      const isAiGenerate = lastPlannerUndoAction.type === 'ai-generate';
+      const isAiReportOnly = lastPlannerUndoAction.type === 'ai-report-only';
+      const count = lastPlannerUndoAction.pastedCount || (lastPlannerUndoAction.cells ? lastPlannerUndoAction.cells.length : 0);
+      const message = isAiReportOnly
+        ? '✓ گزارش پیشرفت صفحه ۴ با هوش مصنوعی تکمیل شد.'
+        : (isAiGenerate
+            ? '✓ برنامه هفته بعد با هوش مصنوعی تکمیل شد.'
+            : (isRestRemove
+                ? '✓ پارت استراحت حذف شد.'
+                : (isClear
+                    ? `✓ ${toPersianDigits(count)} پارت پاک‌سازی شد.`
+                    : `✓ ${toPersianDigits(count)} پارت با موفقیت جای‌گذاری شد.`)));
+      const undoTitle = isAiReportOnly
+        ? 'بازگردانی تغییرات صفحه ۴ قبل از هوش مصنوعی (Undo / Ctrl+Z)'
+        : (isAiGenerate
+            ? 'بازگردانی برنامه قبل از هوش مصنوعی (Undo / Ctrl+Z)'
+            : ((isClear || isRestRemove) ? 'بازگردانی محتوای پاک‌شده (Undo / Ctrl+Z)' : 'بازگردانی محتوای کپی‌شده (Undo / Ctrl+Z)'));
       return `
         <div id="planner-clipboard-bar" class="w-full bg-emerald-50/90 border border-emerald-200/90 text-emerald-950 px-2.5 sm:px-3 py-1.5 rounded-xl shadow-2xs hidden lg:flex items-center justify-between gap-1.5 sm:gap-3 animate-fade-in mb-2 select-none" dir="rtl">
           <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">

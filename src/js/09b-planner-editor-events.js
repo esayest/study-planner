@@ -509,6 +509,15 @@
       });
     }
 
+    const plannerAiBtn = document.getElementById('btn-planner-ai-next-week');
+    if (plannerAiBtn) {
+      plannerAiBtn.addEventListener('click', () => {
+        if (typeof openPlannerAiModal === 'function') {
+          openPlannerAiModal();
+        }
+      });
+    }
+
     // Real browsers use delegated tableContainer listeners; bind directly only in headless test mocks
     if (!tableContainer || typeof tableContainer.querySelector !== 'function' || !tableContainer.querySelector('.planner-input-topic, .planner-input-tests')) {
       bindPlannerCardInputs(document);

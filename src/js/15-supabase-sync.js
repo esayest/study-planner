@@ -176,6 +176,9 @@
     if (typeof updateMobileRestControls === 'function') {
       updateMobileRestControls();
     }
+    if (typeof updatePlannerAiControls === 'function') {
+      updatePlannerAiControls();
+    }
   }
 
   function updateActiveStudentBarUI() {

@@ -282,8 +282,13 @@ export const tests = [
     assert.ok(pcDarkIdx > 0 && pcLogoutIdx > pcDarkIdx, 'PC dark mode button must appear beside (right before) #btn-logout');
     assert.ok(!navTabsMatch[0].includes('btn-editor-dark-mode'), 'Editor nav tabs must not include a duplicate fullscreen dark mode button');
     const mobileDarkIdx = mobilePanelMatch[0].indexOf('id="mobile-menu-editor-dark-mode"');
+    const mobileLightOptIdx = mobilePanelMatch[0].indexOf('id="mobile-menu-theme-light"');
+    const mobileDarkOptIdx = mobilePanelMatch[0].indexOf('id="mobile-menu-theme-dark"');
     const mobileExportIdx = mobilePanelMatch[0].indexOf('data-mobile-menu-action="btn-export-json"');
-    assert.ok(mobileDarkIdx > 0 && mobileExportIdx > mobileDarkIdx, 'Mobile dark mode toggle must sit at top of #mobile-header-menu-panel');
+    assert.ok(
+      mobileDarkIdx > 0 && mobileLightOptIdx > mobileDarkIdx && mobileDarkOptIdx > mobileLightOptIdx && mobileExportIdx > mobileDarkOptIdx,
+      'Mobile two-piece light/dark toggle must sit at top of #mobile-header-menu-panel'
+    );
 
     // 2. CSS safety: screen-only, print-guarded, no :has(), no .a4-page, login override properly guarded
     const darkCss = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', '06-editor-dark-mode.css'), 'utf8');
@@ -397,13 +402,13 @@ export const tests = [
 
     const mobilePanel = ensureElement('mobile-header-menu-panel');
     const mobileMenuBtn = ensureElement('btn-mobile-header-menu');
-    const mobileDarkBtn = ensureElement('mobile-menu-editor-dark-mode');
-    mobileDarkBtn.setAttribute('data-mobile-menu-action', 'btn-editor-dark-mode');
-    mobileDarkBtn.closest = (sel) => (sel === '[data-mobile-menu-action]' ? mobileDarkBtn : null);
-    const mobileMoon = ensureElement('mobile-icon-editor-theme-moon');
-    const mobileSun = ensureElement('mobile-icon-editor-theme-sun');
-    mobileSun.classList.add('hidden');
-    const mobileSwitch = ensureElement('mobile-dark-mode-switch');
+    const mobileThemeGroup = ensureElement('mobile-menu-editor-dark-mode');
+    const mobileLightBtn = ensureElement('mobile-menu-theme-light');
+    mobileLightBtn.setAttribute('data-mobile-theme-mode', 'light');
+    mobileLightBtn.closest = (sel) => (sel === '[data-mobile-theme-mode]' ? mobileLightBtn : null);
+    const mobileDarkBtn = ensureElement('mobile-menu-theme-dark');
+    mobileDarkBtn.setAttribute('data-mobile-theme-mode', 'dark');
+    mobileDarkBtn.closest = (sel) => (sel === '[data-mobile-theme-mode]' ? mobileDarkBtn : null);
 
     sandbox.undoTest.bindGlobalEvents();
     app.setState(app.getSampleState());
@@ -414,9 +419,14 @@ export const tests = [
     assert.equal(app.isEditorDarkMode(), false);
     assert.equal(sandbox.document.body.classList.contains('editor-dark'), false);
     assert.equal(sandbox.document.documentElement.getAttribute('data-editor-theme'), 'light');
+    assert.equal(mobileThemeGroup.classList.contains('is-dark'), false);
+    assert.equal(mobileLightBtn.getAttribute('aria-checked'), 'true');
+    assert.equal(mobileLightBtn.classList.contains('is-selected'), true);
+    assert.equal(mobileDarkBtn.getAttribute('aria-checked'), 'false');
+    assert.equal(mobileDarkBtn.classList.contains('is-selected'), false);
     assert.equal(storage.has('forootan_kia_editor_dark_mode'), false);
 
-    // PC toggle -> dark (updates both main app and login overlay)
+    // PC toggle -> dark (updates both main app, login overlay, and mobile segmented toggle)
     pcBtn.click();
     assert.equal(app.isEditorDarkMode(), true);
     assert.equal(sandbox.document.body.classList.contains('editor-dark'), true);
@@ -426,30 +436,70 @@ export const tests = [
     assert.equal(pcBtn.getAttribute('aria-pressed'), 'true');
     assert.equal(pcMoon.classList.contains('hidden'), true);
     assert.equal(pcSun.classList.contains('hidden'), false);
+    assert.equal(mobileThemeGroup.classList.contains('is-dark'), true);
+    assert.equal(mobileLightBtn.getAttribute('aria-checked'), 'false');
+    assert.equal(mobileLightBtn.classList.contains('is-selected'), false);
     assert.equal(mobileDarkBtn.getAttribute('aria-checked'), 'true');
-    assert.equal(mobileMoon.classList.contains('hidden'), true);
-    assert.equal(mobileSun.classList.contains('hidden'), false);
-    assert.equal(mobileSwitch.classList.contains('is-checked'), true);
+    assert.equal(mobileDarkBtn.classList.contains('is-selected'), true);
     assert.equal(storage.get('forootan_kia_editor_dark_mode'), 'dark');
 
     // Does not leak into appState or alter A4 preview HTML
     assert.equal(JSON.stringify(app.getState()), stateBefore);
     assert.equal(ctx.getPreviewHtml(), previewBefore);
 
-    // Mobile extra menu tap -> toggles back to light and closes menu
+    // Mobile two-piece toggle: tapping already-selected Dark keeps dark selected & leaves menu open
     mobilePanel.classList.remove('hidden');
     mobileMenuBtn.setAttribute('aria-expanded', 'true');
-    const mobClickEv = new Event('click');
-    Object.defineProperty(mobClickEv, 'target', { value: mobileDarkBtn, configurable: true });
-    mobilePanel.dispatchEvent(mobClickEv);
-    assert.equal(mobilePanel.classList.contains('hidden'), true, 'Tapping dark mode in mobile menu must close the menu');
+    const mobDarkAgainEv = new Event('click');
+    Object.defineProperty(mobDarkAgainEv, 'target', { value: mobileDarkBtn, configurable: true });
+    mobilePanel.dispatchEvent(mobDarkAgainEv);
+    assert.equal(mobilePanel.classList.contains('hidden'), false, 'Choosing a theme segment in mobile menu keeps menu open so selection is visible');
+    assert.equal(app.isEditorDarkMode(), true, 'Tapping Dark while already Dark must stay Dark');
+    assert.equal(mobileThemeGroup.classList.contains('is-dark'), true);
+    assert.equal(mobileDarkBtn.classList.contains('is-selected'), true);
+    assert.equal(mobileLightBtn.classList.contains('is-selected'), false);
+
+    // Tapping Light selects Light and switches theme immediately
+    const mobLightEv = new Event('click');
+    Object.defineProperty(mobLightEv, 'target', { value: mobileLightBtn, configurable: true });
+    mobilePanel.dispatchEvent(mobLightEv);
+    assert.equal(mobilePanel.classList.contains('hidden'), false);
     assert.equal(app.isEditorDarkMode(), false);
     assert.equal(sandbox.document.body.classList.contains('editor-dark'), false);
     assert.equal(loginOverlay.classList.contains('auth-light'), true);
-    assert.equal(mobileSwitch.classList.contains('is-checked'), false);
+    assert.equal(mobileThemeGroup.classList.contains('is-dark'), false);
+    assert.equal(mobileLightBtn.getAttribute('aria-checked'), 'true');
+    assert.equal(mobileLightBtn.classList.contains('is-selected'), true);
+    assert.equal(mobileDarkBtn.getAttribute('aria-checked'), 'false');
+    assert.equal(mobileDarkBtn.classList.contains('is-selected'), false);
     assert.equal(storage.get('forootan_kia_editor_dark_mode'), 'light');
 
-    // Cross-tab storage event sync works even while auth-locked (updates login overlay & theme-color too)
+    // Tapping Dark selects Dark again
+    const mobDarkEv = new Event('click');
+    Object.defineProperty(mobDarkEv, 'target', { value: mobileDarkBtn, configurable: true });
+    mobilePanel.dispatchEvent(mobDarkEv);
+    assert.equal(app.isEditorDarkMode(), true);
+    assert.equal(sandbox.document.body.classList.contains('editor-dark'), true);
+    assert.equal(loginOverlay.classList.contains('auth-light'), false);
+    assert.equal(mobileThemeGroup.classList.contains('is-dark'), true);
+    assert.equal(mobileDarkBtn.getAttribute('aria-checked'), 'true');
+    assert.equal(mobileDarkBtn.classList.contains('is-selected'), true);
+    assert.equal(mobileLightBtn.getAttribute('aria-checked'), 'false');
+    assert.equal(mobileLightBtn.classList.contains('is-selected'), false);
+    assert.equal(storage.get('forootan_kia_editor_dark_mode'), 'dark');
+
+    // Tapping Light again switches back to Light, and non-theme menu items still close the menu
+    mobilePanel.dispatchEvent(mobLightEv);
+    assert.equal(app.isEditorDarkMode(), false);
+    const mobileExportBtn = ensureElement('mobile-menu-export-json-test');
+    mobileExportBtn.setAttribute('data-mobile-menu-action', 'btn-nonexistent-test-action');
+    mobileExportBtn.closest = (sel) => (sel === '[data-mobile-menu-action]' ? mobileExportBtn : null);
+    const mobActionEv = new Event('click');
+    Object.defineProperty(mobActionEv, 'target', { value: mobileExportBtn, configurable: true });
+    mobilePanel.dispatchEvent(mobActionEv);
+    assert.equal(mobilePanel.classList.contains('hidden'), true, 'Tapping regular mobile menu items must still close the menu');
+
+    // Cross-tab storage event sync works even while auth-locked (updates login overlay, theme-color, and segmented toggle)
     sandbox.document.body.classList.add('auth-locked');
     for (const fn of windowListeners.get('storage') || []) {
       fn({ key: 'forootan_kia_editor_dark_mode', newValue: 'dark' });
@@ -457,6 +507,8 @@ export const tests = [
     assert.equal(app.isEditorDarkMode(), true);
     assert.equal(sandbox.document.body.classList.contains('editor-dark'), true);
     assert.equal(loginOverlay.classList.contains('auth-light'), false);
+    assert.equal(mobileDarkBtn.classList.contains('is-selected'), true);
+    assert.equal(mobileLightBtn.classList.contains('is-selected'), false);
     assert.equal(ctx.metaThemeColor.getAttribute('content'), '#0f172a');
 
     for (const fn of windowListeners.get('storage') || []) {
@@ -465,6 +517,8 @@ export const tests = [
     assert.equal(app.isEditorDarkMode(), false);
     assert.equal(sandbox.document.body.classList.contains('editor-dark'), false);
     assert.equal(loginOverlay.classList.contains('auth-light'), true);
+    assert.equal(mobileLightBtn.classList.contains('is-selected'), true);
+    assert.equal(mobileDarkBtn.classList.contains('is-selected'), false);
     assert.equal(ctx.metaThemeColor.getAttribute('content'), '#f1f5f9');
 
     // Removing saved override or clearing storage falls back to current device/browser preference
