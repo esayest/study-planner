@@ -77,10 +77,18 @@ function extractAppBundleCode(compiledHtml = null) {
   return cachedBundleCode;
 }
 
-export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, html = null, exposeUndoForTest = false, exposeCloudSyncForTest = false } = {}) {
+export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, html = null, exposeUndoForTest = false, exposeCloudSyncForTest = false, prefersDark = null, initialStorage = null, initialAuthLocked = false } = {}) {
   const storage = new Map();
+  if (initialStorage && typeof initialStorage === 'object') {
+    for (const [k, v] of Object.entries(initialStorage)) {
+      if (v !== null && v !== undefined) storage.set(k, String(v));
+    }
+  }
   const session = new Map();
   const elements = new Map();
+  let systemPrefersDark = Boolean(prefersDark);
+  const darkMediaListeners = new Set();
+  const lightMediaListeners = new Set();
 
   const ensureElement = (id) => {
     if (!elements.has(id)) elements.set(id, createFakeElement(id));
@@ -103,6 +111,36 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
   const dossierCounter = ensureElement('dossier-notes-counter');
   const counselorCounter = ensureElement('dossier-counselor-notes-counter');
   const versionBadge = ensureElement('app-version-badge');
+  const metaThemeColor = createFakeElement('meta-theme-color');
+  metaThemeColor.setAttribute('name', 'theme-color');
+  metaThemeColor.setAttribute('content', '#f1f5f9');
+  const docBody = createFakeElement('body');
+  if (initialAuthLocked) docBody.classList.add('auth-locked');
+
+  const createMockMatchMedia = () => (query) => {
+    const q = String(query || '');
+    const isDarkQuery = q.includes('prefers-color-scheme: dark');
+    const isLightQuery = q.includes('prefers-color-scheme: light');
+    const targetSet = isDarkQuery ? darkMediaListeners : (isLightQuery ? lightMediaListeners : new Set());
+    return {
+      media: q,
+      get matches() {
+        if (isDarkQuery) return systemPrefersDark;
+        if (isLightQuery) return !systemPrefersDark;
+        return false;
+      },
+      addEventListener: (type, fn) => { if (type === 'change' && typeof fn === 'function') targetSet.add(fn); },
+      removeEventListener: (type, fn) => { if (type === 'change') targetSet.delete(fn); },
+      addListener: (fn) => { if (typeof fn === 'function') targetSet.add(fn); },
+      removeListener: (fn) => targetSet.delete(fn),
+    };
+  };
+
+  const setSystemPrefersDark = (nextDark) => {
+    systemPrefersDark = Boolean(nextDark);
+    for (const fn of Array.from(darkMediaListeners)) fn({ matches: systemPrefersDark });
+    for (const fn of Array.from(lightMediaListeners)) fn({ matches: !systemPrefersDark });
+  };
 
   const sandbox = {
     console, setTimeout, clearTimeout, setInterval, clearInterval, Event,
@@ -110,15 +148,16 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
     requestAnimationFrame: (fn) => { fn(); return 0; },
     cancelAnimationFrame: noop,
     window: null,
+    matchMedia: prefersDark === null ? undefined : createMockMatchMedia(),
     document: {
       readyState: 'loading',
       title: 'Test Study Planner',
       documentElement: createFakeElement('html'),
-      body: createFakeElement('body'),
+      body: docBody,
       head: createFakeElement('head'),
       activeElement: null,
       getElementById: (id) => (elements.has(id) ? elements.get(id) : null),
-      querySelector: () => null,
+      querySelector: (sel) => (sel === 'meta[name="theme-color"]' ? metaThemeColor : null),
       querySelectorAll: () => [],
       createElement: () => createFakeElement(),
       addEventListener: noop,
@@ -172,6 +211,8 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
         updateMobileRestControls,
         renderPlannerEditorHtml,
         setPlannerStartDay,
+        syncAuthColorScheme,
+        bindSystemThemeListeners,
       };
     `;
     }
@@ -252,6 +293,8 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
     dossierCounter,
     counselorCounter,
     versionBadge,
+    metaThemeColor,
+    setSystemPrefersDark,
   };
 }
 

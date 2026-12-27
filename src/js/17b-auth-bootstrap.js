@@ -205,26 +205,7 @@
 
   function syncAuthColorScheme() {
     try {
-      const isClientLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
-      const overlay = document.getElementById('auth-login-overlay');
-      const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-      const isLocked = document.body.classList.contains('auth-locked');
-
-      if (overlay) {
-        overlay.classList.toggle('auth-light', !!isClientLight);
-      }
-      if (isLocked) {
-        document.body.classList.toggle('auth-light', !!isClientLight);
-      } else {
-        document.body.classList.remove('auth-light');
-      }
-      if (document.documentElement) {
-        document.documentElement.classList.toggle('auth-locked-light', isLocked && !!isClientLight);
-      }
-
-      if (metaThemeColor) {
-        metaThemeColor.setAttribute('content', (isLocked && isClientLight) ? '#f1f5f9' : '#0f172a');
-      }
+      syncThemeSurfaceClasses(editorDarkMode);
     } catch (e) {
       console.warn('[Auth Theme]', e);
     }
@@ -485,17 +466,11 @@
       });
     }
 
-    try {
-      if (window.matchMedia) {
-        const schemeQuery = window.matchMedia('(prefers-color-scheme: light)');
-        if (schemeQuery.addEventListener) {
-          schemeQuery.addEventListener('change', syncAuthColorScheme);
-        } else if (schemeQuery.addListener) {
-          schemeQuery.addListener(syncAuthColorScheme);
-        }
-      }
-    } catch (e) {}
-    syncAuthColorScheme();
+    bindSystemThemeListeners();
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('storage', handleThemeStorageEvent);
+    }
+    syncEditorDarkModeUI(editorDarkMode);
 
     const sb = initSupabaseClient();
     if (sb && sb.auth) {

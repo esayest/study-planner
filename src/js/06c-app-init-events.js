@@ -102,6 +102,7 @@
 
   function bindGlobalEvents() {
     initHighlightSystem();
+    bindSystemThemeListeners();
     document.getElementById('btn-new-plan')?.addEventListener('click', handleNewPlan);
     document.getElementById('btn-editor-dark-mode')?.addEventListener('click', toggleEditorDarkMode);
     document.getElementById('btn-logout')?.addEventListener('click', handleLogout);
@@ -344,10 +345,7 @@
 
       // Cross-tab localStorage sync
       window.addEventListener('storage', (e) => {
-        if (e.key === STORAGE_KEY_EDITOR_DARK_MODE || e.key === null) {
-          setEditorDarkMode(e.key === null ? readSavedEditorDarkMode() : e.newValue === 'dark', { persist: false });
-          if (e.key === STORAGE_KEY_EDITOR_DARK_MODE) return;
-        }
+        if (handleThemeStorageEvent(e)) return;
         if (!currentAuthSession || (typeof document !== 'undefined' && document.body && document.body.classList.contains('auth-locked'))) {
           return;
         }

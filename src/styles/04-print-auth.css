@@ -351,14 +351,16 @@ body.auth-locked #mobile-header-menu-panel {
 
   background-color: var(--auth-overlay-bg) !important;
   background-image: var(--auth-overlay-image) !important;
+  color-scheme: dark;
 }
 
 @media (prefers-color-scheme: light) {
-  html:has(body.auth-locked),
-  body.auth-locked {
+  html:not([data-editor-theme="dark"]):has(body.auth-locked),
+  html:not([data-editor-theme="dark"]) body.auth-locked {
     background-color: #f1f5f9 !important;
   }
-  #auth-login-overlay {
+  html:not([data-editor-theme="dark"]) #auth-login-overlay {
+    color-scheme: light;
     --auth-overlay-bg: #f1f5f9;
     --auth-overlay-image:
       radial-gradient(at 10% 10%, rgba(219, 234, 254, 0.7) 0px, transparent 55%),
@@ -405,10 +407,17 @@ body.auth-locked #mobile-header-menu-panel {
 }
 
 html.auth-locked-light,
+html[data-editor-theme="light"] body.auth-locked,
 body.auth-locked.auth-light {
   background-color: #f1f5f9 !important;
 }
+html[data-editor-theme="dark"]:not(.is-printing):has(body.auth-locked),
+body.editor-dark.auth-locked:not(.is-printing) {
+  background-color: #020617 !important;
+}
+html[data-editor-theme="light"] #auth-login-overlay,
 #auth-login-overlay.auth-light {
+  color-scheme: light;
   --auth-overlay-bg: #f1f5f9;
   --auth-overlay-image:
     radial-gradient(at 10% 10%, rgba(219, 234, 254, 0.7) 0px, transparent 55%),

@@ -4,11 +4,55 @@
   let pcEditorFullscreen = false;
   let editorDarkMode = false;
 
-  function readSavedEditorDarkMode() {
+  function getSystemPrefersDark() {
     try {
-      return typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEY_EDITOR_DARK_MODE) === 'dark';
-    } catch (e) {
-      return false;
+      if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+        const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+        if (darkQuery && darkQuery.matches) return true;
+        const lightQuery = window.matchMedia('(prefers-color-scheme: light)');
+        if (lightQuery && lightQuery.matches) return false;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function readSavedThemePreference() {
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      const val = localStorage.getItem(STORAGE_KEY_EDITOR_DARK_MODE);
+      if (val === 'dark' || val === 'light') return val;
+    } catch (e) {}
+    return null;
+  }
+
+  function readSavedEditorDarkMode() {
+    const saved = readSavedThemePreference();
+    if (saved === 'dark') return true;
+    if (saved === 'light') return false;
+    return getSystemPrefersDark();
+  }
+
+  function syncThemeSurfaceClasses(enabled = editorDarkMode) {
+    if (typeof document === 'undefined') return;
+    const isDark = Boolean(enabled);
+    const isLight = !isDark;
+    const isLocked = Boolean(document.body && document.body.classList && document.body.classList.contains('auth-locked'));
+    const overlay = document.getElementById('auth-login-overlay');
+    const metaThemeColor = typeof document.querySelector === 'function'
+      ? document.querySelector('meta[name="theme-color"]')
+      : null;
+
+    if (overlay && overlay.classList) {
+      overlay.classList.toggle('auth-light', isLight);
+    }
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle('auth-light', isLocked && isLight);
+    }
+    if (document.documentElement && document.documentElement.classList) {
+      document.documentElement.classList.toggle('auth-locked-light', isLocked && isLight);
+    }
+    if (metaThemeColor && typeof metaThemeColor.setAttribute === 'function') {
+      metaThemeColor.setAttribute('content', (isLocked && isLight) ? '#f1f5f9' : '#0f172a');
     }
   }
 
@@ -26,6 +70,7 @@
     if (document.body && document.body.classList) {
       document.body.classList.toggle('editor-dark', next);
     }
+    syncThemeSurfaceClasses(next);
 
     const pcBtn = document.getElementById('btn-editor-dark-mode');
     if (pcBtn) {
@@ -78,7 +123,43 @@
     return editorDarkMode;
   }
 
-  // Apply saved preference immediately (default bright) to prevent a bright flash on reload
+  function handleSystemColorSchemeChange() {
+    if (readSavedThemePreference() !== null) return;
+    setEditorDarkMode(getSystemPrefersDark(), { persist: false });
+  }
+
+  function handleThemeStorageEvent(e) {
+    if (!e || (e.key !== STORAGE_KEY_EDITOR_DARK_MODE && e.key !== null)) return false;
+    const nextDark = e.key === null
+      ? readSavedEditorDarkMode()
+      : (e.newValue === 'dark' ? true : (e.newValue === 'light' ? false : getSystemPrefersDark()));
+    setEditorDarkMode(nextDark, { persist: false });
+    return e.key === STORAGE_KEY_EDITOR_DARK_MODE;
+  }
+
+  let boundDarkMediaQuery = null;
+  function bindSystemThemeListeners() {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    try {
+      const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      if (!darkQuery) return;
+      if (boundDarkMediaQuery) {
+        if (typeof boundDarkMediaQuery.removeEventListener === 'function') {
+          boundDarkMediaQuery.removeEventListener('change', handleSystemColorSchemeChange);
+        } else if (typeof boundDarkMediaQuery.removeListener === 'function') {
+          boundDarkMediaQuery.removeListener(handleSystemColorSchemeChange);
+        }
+      }
+      boundDarkMediaQuery = darkQuery;
+      if (typeof darkQuery.addEventListener === 'function') {
+        darkQuery.addEventListener('change', handleSystemColorSchemeChange);
+      } else if (typeof darkQuery.addListener === 'function') {
+        darkQuery.addListener(handleSystemColorSchemeChange);
+      }
+    } catch (e) {}
+  }
+
+  // Apply saved preference or device/browser color scheme immediately to avoid theme flash
   setEditorDarkMode(readSavedEditorDarkMode(), { persist: false });
   let pendingFullscreenPreviewTab = null;
   let currentZoom = 0.68;

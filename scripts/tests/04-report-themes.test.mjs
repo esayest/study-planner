@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { ROOT_DIR, createAppTestContext, createFakeElement, getAttr } from './harness.mjs';
 
@@ -269,12 +270,13 @@ export const tests = [
     assert.ok(tizPreview.includes('data-grade="tahlili"'));
     app.cancelPendingSave();
   }],
-  ['editor dark mode defaults to bright, toggles via PC & mobile controls, persists, syncs across tabs, and stays isolated from A4 print & appState', (html) => {
-    // 1. Template placement: PC button directly before logout in header (not in nav tabs); mobile switch at top of extra menu
+  ['app-wide theme follows device/browser light or dark mode, overrides both login and main app from menu, persists, syncs across tabs, and stays isolated from A4 print & appState', (html) => {
+    // 1. Template placement & light-first outer chrome + pre-paint theme bootstrap script
     const headerMatch = html.match(/<header id="app-header"[\s\S]*?<\/header>/);
     const navTabsMatch = html.match(/<div id="editor-nav-tabs"[\s\S]*?<\/div>\s*<div id="editor-scroll-body"/);
     const mobilePanelMatch = html.match(/<div id="mobile-header-menu-panel"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>\s*<\/div>\s*<\/header>/);
-    assert.ok(headerMatch && navTabsMatch && mobilePanelMatch, 'Expected header, editor nav tabs, and mobile menu panel in compiled HTML');
+    const bootstrapMatch = html.match(/<script id="theme-bootstrap">([\s\S]*?)<\/script>/);
+    assert.ok(headerMatch && navTabsMatch && mobilePanelMatch && bootstrapMatch, 'Expected header, editor nav tabs, mobile menu panel, and #theme-bootstrap script in compiled HTML');
     const pcDarkIdx = headerMatch[0].indexOf('id="btn-editor-dark-mode"');
     const pcLogoutIdx = headerMatch[0].indexOf('id="btn-logout"');
     assert.ok(pcDarkIdx > 0 && pcLogoutIdx > pcDarkIdx, 'PC dark mode button must appear beside (right before) #btn-logout');
@@ -283,16 +285,102 @@ export const tests = [
     const mobileExportIdx = mobilePanelMatch[0].indexOf('data-mobile-menu-action="btn-export-json"');
     assert.ok(mobileDarkIdx > 0 && mobileExportIdx > mobileDarkIdx, 'Mobile dark mode toggle must sit at top of #mobile-header-menu-panel');
 
-    // 2. CSS safety: screen-only, print-guarded, no :has()
+    // 2. CSS safety: screen-only, print-guarded, no :has(), no .a4-page, login override properly guarded
     const darkCss = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', '06-editor-dark-mode.css'), 'utf8');
+    const authCss = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', '04-print-auth.css'), 'utf8');
     assert.ok(!darkCss.includes(':has('), '06-editor-dark-mode.css must not use :has()');
     assert.ok(darkCss.includes('@media screen'), '06-editor-dark-mode.css must scope dark overrides to @media screen');
     assert.ok(darkCss.includes(':not(.is-printing)'), '06-editor-dark-mode.css must guard against .is-printing');
     assert.ok(!darkCss.includes('.a4-page'), '06-editor-dark-mode.css must never alter .a4-page print preview styles');
     assert.ok(!darkCss.includes('#auth-login-overlay'), '06-editor-dark-mode.css must not override #auth-login-overlay');
+    assert.ok(authCss.includes('html:not([data-editor-theme="dark"]) #auth-login-overlay'), '04-print-auth.css must guard prefers-color-scheme: light against explicit dark choice');
+    assert.ok(authCss.includes('html[data-editor-theme="light"] #auth-login-overlay'), '04-print-auth.css must apply light login styling whenever explicit theme is light');
 
-    // 3. Runtime behavior: fresh context starts bright, toggles via PC button & mobile menu, persists, syncs across tabs
-    const ctx = createAppTestContext({ html, innerWidth: 1280, innerHeight: 800, exposeUndoForTest: true });
+    // 3. Pre-paint #theme-bootstrap handles all combinations of system theme & saved user override
+    const runBootstrap = ({ saved, systemDark }) => {
+      const rootEl = createFakeElement('html');
+      const metaEl = createFakeElement('meta');
+      const bootSandbox = {
+        localStorage: { getItem: (k) => (k === 'forootan_kia_editor_dark_mode' ? saved : null) },
+        matchMedia: (q) => ({ matches: q.includes('dark') ? systemDark : !systemDark }),
+        document: {
+          documentElement: rootEl,
+          querySelector: (sel) => (sel === 'meta[name="theme-color"]' ? metaEl : null),
+        },
+      };
+      bootSandbox.window = bootSandbox;
+      vm.runInNewContext(bootstrapMatch[1], bootSandbox);
+      return {
+        isDark: rootEl.classList.contains('editor-dark'),
+        isLockedLight: rootEl.classList.contains('auth-locked-light'),
+        attr: rootEl.getAttribute('data-editor-theme'),
+        themeColor: metaEl.getAttribute('content'),
+      };
+    };
+    assert.deepEqual(runBootstrap({ saved: null, systemDark: true }), { isDark: true, isLockedLight: false, attr: 'dark', themeColor: '#0f172a' });
+    assert.deepEqual(runBootstrap({ saved: null, systemDark: false }), { isDark: false, isLockedLight: true, attr: 'light', themeColor: '#f1f5f9' });
+    assert.deepEqual(runBootstrap({ saved: 'dark', systemDark: false }), { isDark: true, isLockedLight: false, attr: 'dark', themeColor: '#0f172a' });
+    assert.deepEqual(runBootstrap({ saved: 'light', systemDark: true }), { isDark: false, isLockedLight: true, attr: 'light', themeColor: '#f1f5f9' });
+
+    // 4. Device/browser DARK mode defaults BOTH login page and main app to dark without writing localStorage
+    const darkSysCtx = createAppTestContext({ html, prefersDark: true, initialAuthLocked: true, exposeUndoForTest: true });
+    const darkLoginOverlay = darkSysCtx.ensureElement('auth-login-overlay');
+    darkSysCtx.sandbox.undoTest.bindGlobalEvents();
+    darkSysCtx.sandbox.undoTest.syncAuthColorScheme();
+    assert.equal(darkSysCtx.app.isEditorDarkMode(), true);
+    assert.equal(darkSysCtx.sandbox.document.body.classList.contains('editor-dark'), true);
+    assert.equal(darkSysCtx.sandbox.document.documentElement.getAttribute('data-editor-theme'), 'dark');
+    assert.equal(darkLoginOverlay.classList.contains('auth-light'), false, 'Login page must be dark when device is in dark mode');
+    assert.equal(darkSysCtx.sandbox.document.documentElement.classList.contains('auth-locked-light'), false);
+    assert.equal(darkSysCtx.metaThemeColor.getAttribute('content'), '#0f172a');
+    assert.equal(darkSysCtx.storage.has('forootan_kia_editor_dark_mode'), false, 'Auto system detection must not lock localStorage');
+
+    // Live OS theme change switches BOTH login and main app when user has not overridden from menu
+    darkSysCtx.setSystemPrefersDark(false);
+    assert.equal(darkSysCtx.app.isEditorDarkMode(), false);
+    assert.equal(darkSysCtx.sandbox.document.body.classList.contains('editor-dark'), false);
+    assert.equal(darkLoginOverlay.classList.contains('auth-light'), true, 'Live OS switch to light must make login light');
+    assert.equal(darkSysCtx.sandbox.document.documentElement.classList.contains('auth-locked-light'), true);
+    assert.equal(darkSysCtx.metaThemeColor.getAttribute('content'), '#f1f5f9');
+
+    darkSysCtx.setSystemPrefersDark(true);
+    assert.equal(darkSysCtx.app.isEditorDarkMode(), true);
+    assert.equal(darkLoginOverlay.classList.contains('auth-light'), false, 'Live OS switch back to dark must make login dark');
+    assert.equal(darkSysCtx.metaThemeColor.getAttribute('content'), '#0f172a');
+
+    // Unlocking keeps OG #0f172a header theme-color; toggling to light overrides system dark on BOTH main app & login
+    darkSysCtx.sandbox.document.body.classList.remove('auth-locked');
+    darkSysCtx.sandbox.undoTest.syncAuthColorScheme();
+    assert.equal(darkSysCtx.metaThemeColor.getAttribute('content'), '#0f172a');
+    darkSysCtx.app.toggleEditorDarkMode();
+    assert.equal(darkSysCtx.app.isEditorDarkMode(), false);
+    assert.equal(darkSysCtx.storage.get('forootan_kia_editor_dark_mode'), 'light');
+    assert.equal(darkLoginOverlay.classList.contains('auth-light'), true, 'Choosing light in menu must also make login light even on dark OS');
+    assert.equal(darkSysCtx.metaThemeColor.getAttribute('content'), '#0f172a');
+    // Subsequent OS theme changes must respect user's manual menu choice
+    darkSysCtx.setSystemPrefersDark(false);
+    darkSysCtx.setSystemPrefersDark(true);
+    assert.equal(darkSysCtx.app.isEditorDarkMode(), false, 'Saved user light choice must not be overwritten by OS theme changes');
+    assert.equal(darkLoginOverlay.classList.contains('auth-light'), true);
+    darkSysCtx.app.cancelPendingSave();
+
+    // Persisted menu choices survive reload against opposite OS themes
+    const savedDarkOnLightOs = createAppTestContext({ html, prefersDark: false, initialAuthLocked: true, initialStorage: { forootan_kia_editor_dark_mode: 'dark' }, exposeUndoForTest: true });
+    const savedDarkOverlay = savedDarkOnLightOs.ensureElement('auth-login-overlay');
+    savedDarkOnLightOs.sandbox.undoTest.syncAuthColorScheme();
+    assert.equal(savedDarkOnLightOs.app.isEditorDarkMode(), true);
+    assert.equal(savedDarkOverlay.classList.contains('auth-light'), false, 'Saved dark setting must keep login dark even on light OS');
+    savedDarkOnLightOs.app.cancelPendingSave();
+
+    const savedLightOnDarkOs = createAppTestContext({ html, prefersDark: true, initialAuthLocked: true, initialStorage: { forootan_kia_editor_dark_mode: 'light' }, exposeUndoForTest: true });
+    const savedLightOverlay = savedLightOnDarkOs.ensureElement('auth-login-overlay');
+    savedLightOnDarkOs.sandbox.undoTest.syncAuthColorScheme();
+    assert.equal(savedLightOnDarkOs.app.isEditorDarkMode(), false);
+    assert.equal(savedLightOverlay.classList.contains('auth-light'), true, 'Saved light setting must keep login light even on dark OS');
+    savedLightOnDarkOs.app.cancelPendingSave();
+
+    // 5. Interactive PC & mobile controls, A4 isolation, and cross-tab storage sync (light OS context)
+    const ctx = createAppTestContext({ html, innerWidth: 1280, innerHeight: 800, prefersDark: false, exposeUndoForTest: true });
     const { app, sandbox, storage, ensureElement } = ctx;
     const windowListeners = new Map();
     sandbox.addEventListener = (type, fn) => {
@@ -300,6 +388,7 @@ export const tests = [
       windowListeners.get(type).push(fn);
     };
 
+    const loginOverlay = ensureElement('auth-login-overlay');
     const pcBtn = ensureElement('btn-editor-dark-mode');
     pcBtn.click = () => pcBtn.dispatchEvent(new Event('click'));
     const pcMoon = ensureElement('icon-editor-theme-moon');
@@ -321,18 +410,19 @@ export const tests = [
     const stateBefore = JSON.stringify(app.getState());
     const previewBefore = ctx.getPreviewHtml();
 
-    // Default bright
+    // Default bright on light OS
     assert.equal(app.isEditorDarkMode(), false);
     assert.equal(sandbox.document.body.classList.contains('editor-dark'), false);
     assert.equal(sandbox.document.documentElement.getAttribute('data-editor-theme'), 'light');
     assert.equal(storage.has('forootan_kia_editor_dark_mode'), false);
 
-    // PC toggle -> dark
+    // PC toggle -> dark (updates both main app and login overlay)
     pcBtn.click();
     assert.equal(app.isEditorDarkMode(), true);
     assert.equal(sandbox.document.body.classList.contains('editor-dark'), true);
     assert.equal(sandbox.document.documentElement.classList.contains('editor-dark'), true);
     assert.equal(sandbox.document.documentElement.getAttribute('data-editor-theme'), 'dark');
+    assert.equal(loginOverlay.classList.contains('auth-light'), false);
     assert.equal(pcBtn.getAttribute('aria-pressed'), 'true');
     assert.equal(pcMoon.classList.contains('hidden'), true);
     assert.equal(pcSun.classList.contains('hidden'), false);
@@ -355,34 +445,40 @@ export const tests = [
     assert.equal(mobilePanel.classList.contains('hidden'), true, 'Tapping dark mode in mobile menu must close the menu');
     assert.equal(app.isEditorDarkMode(), false);
     assert.equal(sandbox.document.body.classList.contains('editor-dark'), false);
+    assert.equal(loginOverlay.classList.contains('auth-light'), true);
     assert.equal(mobileSwitch.classList.contains('is-checked'), false);
     assert.equal(storage.get('forootan_kia_editor_dark_mode'), 'light');
 
-    // Cross-tab storage event sync works even while auth-locked
+    // Cross-tab storage event sync works even while auth-locked (updates login overlay & theme-color too)
     sandbox.document.body.classList.add('auth-locked');
     for (const fn of windowListeners.get('storage') || []) {
       fn({ key: 'forootan_kia_editor_dark_mode', newValue: 'dark' });
     }
     assert.equal(app.isEditorDarkMode(), true);
     assert.equal(sandbox.document.body.classList.contains('editor-dark'), true);
+    assert.equal(loginOverlay.classList.contains('auth-light'), false);
+    assert.equal(ctx.metaThemeColor.getAttribute('content'), '#0f172a');
 
     for (const fn of windowListeners.get('storage') || []) {
       fn({ key: 'forootan_kia_editor_dark_mode', newValue: 'light' });
     }
     assert.equal(app.isEditorDarkMode(), false);
     assert.equal(sandbox.document.body.classList.contains('editor-dark'), false);
+    assert.equal(loginOverlay.classList.contains('auth-light'), true);
+    assert.equal(ctx.metaThemeColor.getAttribute('content'), '#f1f5f9');
 
-    // Persisted localStorage restores dark mode via storage-clear/reload check, and unknown values fall back to bright
-    storage.set('forootan_kia_editor_dark_mode', 'dark');
+    // Removing saved override or clearing storage falls back to current device/browser preference
+    ctx.setSystemPrefersDark(true);
     for (const fn of windowListeners.get('storage') || []) {
-      fn({ key: null, newValue: null });
+      fn({ key: 'forootan_kia_editor_dark_mode', newValue: null });
     }
-    assert.equal(app.isEditorDarkMode(), true);
+    assert.equal(app.isEditorDarkMode(), true, 'Removing saved preference must fall back to current OS dark mode');
     storage.set('forootan_kia_editor_dark_mode', 'unexpected');
+    ctx.setSystemPrefersDark(false);
     for (const fn of windowListeners.get('storage') || []) {
       fn({ key: null, newValue: null });
     }
-    assert.equal(app.isEditorDarkMode(), false);
+    assert.equal(app.isEditorDarkMode(), false, 'Unknown storage value must fall back to current OS light mode');
     app.cancelPendingSave();
   }],
 ];
