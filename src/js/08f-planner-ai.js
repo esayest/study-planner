@@ -1057,6 +1057,16 @@
     `;
   }
 
+  function shouldAutoFocusPlannerAiInstruction() {
+    if (typeof isMobileLayout === 'function' && isMobileLayout()) return false;
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        if (window.matchMedia('(pointer: coarse)').matches) return false;
+      } catch (e) {}
+    }
+    return true;
+  }
+
   function openPlannerAiModal() {
     if (typeof document === 'undefined') return false;
     if (!isPlannerAiEnabled()) {
@@ -1075,6 +1085,10 @@
     }
     if (typeof hideHighlightToolbar === 'function') {
       hideHighlightToolbar();
+    }
+    const autoFocusInstruction = shouldAutoFocusPlannerAiInstruction();
+    if (!autoFocusInstruction && document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
     }
 
     closePlannerAiModal();
@@ -1459,8 +1473,10 @@
     document.addEventListener('keydown', handleKeyDown);
     document.body.appendChild(overlay);
     renderModal();
-    setTimeout(() => {
-      overlay.querySelector('#planner-ai-instruction')?.focus();
-    }, 30);
+    if (autoFocusInstruction) {
+      setTimeout(() => {
+        overlay.querySelector('#planner-ai-instruction')?.focus();
+      }, 30);
+    }
     return true;
   }

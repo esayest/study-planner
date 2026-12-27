@@ -298,6 +298,8 @@ export const tests = [
     assert.ok(darkCss.includes(':not(.is-printing)'), '06-editor-dark-mode.css must guard against .is-printing');
     assert.ok(!darkCss.includes('.a4-page'), '06-editor-dark-mode.css must never alter .a4-page print preview styles');
     assert.ok(!darkCss.includes('#auth-login-overlay'), '06-editor-dark-mode.css must not override #auth-login-overlay');
+    assert.ok(!darkCss.includes('inset 0 1px 0'), '06-editor-dark-mode.css must not add glossy top-bevel inset highlights absent in light mode');
+    assert.ok(!/box-shadow:\s*0\s+[2346]px\s+1[0246]px\s+-[23468]px/i.test(darkCss), '06-editor-dark-mode.css must not add dark-only colored glow shadows to buttons or cards');
     assert.ok(authCss.includes('html:not([data-editor-theme="dark"]) #auth-login-overlay'), '04-print-auth.css must guard prefers-color-scheme: light against explicit dark choice');
     assert.ok(authCss.includes('html[data-editor-theme="light"] #auth-login-overlay'), '04-print-auth.css must apply light login styling whenever explicit theme is light');
 

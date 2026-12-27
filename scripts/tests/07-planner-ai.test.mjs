@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { ROOT_DIR, createAppTestContext, createUndoTestContext } from './harness.mjs';
+import { ROOT_DIR, createAppTestContext, createFakeElement, createUndoTestContext } from './harness.mjs';
 
 export const tests = [
   ['Jalali week and timeframe advancement handles month, year, numeric, and empty cases', (html) => {
@@ -417,5 +417,65 @@ export const tests = [
     assert.match(src, /AI_MODEL/);
     assert.match(src, /AI_REASONING_EFFORT/);
     assert.match(src, /generativelanguage\.googleapis\.com\/v1beta\/openai/);
+  }],
+
+  ['AI modal does not auto-focus instruction textarea on phones or touch devices, but still focuses on desktop', (html) => {
+    const runOpenModalCase = ({ innerWidth, coarsePointer = false }) => {
+      const { app, sandbox } = createAppTestContext({
+        html,
+        innerWidth,
+        innerHeight: 844,
+        exposeUndoForTest: true,
+      });
+      sandbox.undoTest.setUserProfile({ id: 'u1', username: 'admin1', role: 'admin' });
+      app.setState(app.getSampleState());
+
+      sandbox.matchMedia = (query) => ({
+        media: String(query || ''),
+        matches: String(query || '').includes('pointer: coarse') ? coarsePointer : false,
+      });
+
+      const pendingTimers = [];
+      sandbox.setTimeout = (fn) => {
+        pendingTimers.push(fn);
+        return pendingTimers.length;
+      };
+
+      let focusCount = 0;
+      const instructionEl = createFakeElement('planner-ai-instruction');
+      instructionEl.focus = () => { focusCount++; };
+
+      let blurCount = 0;
+      const previousActiveEl = createFakeElement('prev-input');
+      previousActiveEl.blur = () => { blurCount++; };
+      sandbox.document.activeElement = previousActiveEl;
+
+      let createdOverlay = null;
+      sandbox.document.createElement = () => {
+        const el = createFakeElement();
+        if (!createdOverlay) {
+          createdOverlay = el;
+          el.querySelector = (sel) => (sel === '#planner-ai-instruction' ? instructionEl : null);
+        }
+        return el;
+      };
+      sandbox.document.querySelectorAll = (sel) => (sel === '#planner-ai-modal-overlay' && createdOverlay ? [createdOverlay] : []);
+
+      assert.equal(app.openPlannerAiModal(), true);
+      for (const fn of pendingTimers.splice(0)) fn();
+      app.closePlannerAiModal();
+      app.cancelPendingSave();
+      return { focusCount, blurCount };
+    };
+
+    // Phone viewport: must NOT focus textarea (no default soft keyboard), and blurs previous active field
+    assert.deepEqual(runOpenModalCase({ innerWidth: 390, coarsePointer: true }), { focusCount: 0, blurCount: 1 });
+    assert.deepEqual(runOpenModalCase({ innerWidth: 768, coarsePointer: false }), { focusCount: 0, blurCount: 1 });
+
+    // Wide touch device (e.g. tablet / landscape phone with coarse pointer): must NOT auto-focus textarea
+    assert.deepEqual(runOpenModalCase({ innerWidth: 1280, coarsePointer: true }), { focusCount: 0, blurCount: 1 });
+
+    // Desktop with fine pointer: still focuses instruction textarea for fast typing
+    assert.deepEqual(runOpenModalCase({ innerWidth: 1280, coarsePointer: false }), { focusCount: 1, blurCount: 0 });
   }],
 ];

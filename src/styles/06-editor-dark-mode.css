@@ -10,7 +10,6 @@
   border-radius: 9999px;
   background-color: #020617;
   border: 1px solid rgba(148, 163, 184, 0.18);
-  box-shadow: inset 0 1px 2px rgba(2, 6, 23, 0.6);
   box-sizing: border-box;
 }
 
@@ -22,9 +21,8 @@
   width: calc(50% - 3px);
   border-radius: 9999px;
   background-color: #f1f5f9;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(241, 245, 249, 0.15) 100%);
   border: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 2px 8px -1px rgba(2, 6, 23, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  box-shadow: 0 1px 2px rgba(2, 6, 23, 0.35);
   box-sizing: border-box;
   pointer-events: none;
   transform: translateX(0);
@@ -33,10 +31,9 @@
 
 .editor-theme-segmented.is-dark .editor-theme-segmented-thumb {
   transform: translateX(-100%);
-  background-color: #463dd4;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 100%);
-  border-color: rgba(165, 180, 252, 0.5);
-  box-shadow: 0 2px 10px -2px rgba(79, 70, 229, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  background-color: #4f46e5;
+  border-color: rgba(165, 180, 252, 0.4);
+  box-shadow: 0 1px 2px rgba(2, 6, 23, 0.35);
 }
 
 .editor-theme-segment {
@@ -126,7 +123,7 @@
     --dm-text-secondary: #bccae0;
     --dm-text-muted: #8496b0;
     --dm-text-placeholder: #5f718c;
-    --dm-modal-shadow: 0 24px 52px -12px rgba(2, 6, 23, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --dm-modal-shadow: 0 25px 50px -12px rgba(2, 6, 23, 0.55);
   }
 
   /* Smooth seam between top header and dark editor */
@@ -163,33 +160,37 @@
     color: var(--dm-text-strong);
   }
 
-  /* Active editor nav tabs: jewel-toned vibrancy without raw light-mode glare */
+  /* Active editor nav tabs: clean flat fills matching light mode */
   body.editor-dark:not(.is-printing) #editor-nav-tabs .editor-tab-btn.bg-blue-600 {
-    background-image: linear-gradient(180deg, #3b7be8 0%, #2a62cb 100%);
-    border-color: rgba(147, 197, 253, 0.28);
+    background-color: #2f6bd8;
+    background-image: none;
+    border-color: transparent;
     color: #f8fafc;
-    box-shadow: 0 4px 12px -4px rgba(59, 130, 246, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #editor-nav-tabs .editor-tab-btn.bg-purple-600 {
-    background-image: linear-gradient(180deg, #8b5cf6 0%, #7240de 100%);
-    border-color: rgba(216, 180, 254, 0.28);
+    background-color: #7c48e5;
+    background-image: none;
+    border-color: transparent;
     color: #faf5ff;
-    box-shadow: 0 4px 12px -4px rgba(139, 92, 246, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #editor-nav-tabs .editor-tab-btn.bg-emerald-600 {
-    background-image: linear-gradient(180deg, #10b981 0%, #0d9468 100%);
-    border-color: rgba(110, 231, 183, 0.28);
+    background-color: #0e9f6e;
+    background-image: none;
+    border-color: transparent;
     color: #ecfdf5;
-    box-shadow: 0 4px 12px -4px rgba(16, 185, 129, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #editor-nav-tabs .editor-tab-btn.bg-amber-500 {
-    background-image: linear-gradient(180deg, #ebb340 0%, #d49422 100%);
-    border-color: rgba(254, 240, 138, 0.34);
+    background-color: #e0a02c;
+    background-image: none;
+    border-color: transparent;
     color: #1c1304;
-    box-shadow: 0 4px 12px -4px rgba(245, 158, 11, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #editor-fullscreen-divider {
@@ -232,14 +233,12 @@
   }
 
   body.editor-dark:not(.is-printing) #btn-save-student-cloud {
-    background-color: #5452e6;
-    border: 1px solid rgba(165, 180, 252, 0.24);
-    box-shadow: 0 2px 8px -2px rgba(79, 70, 229, 0.42);
+    background-color: #4f46e5;
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #btn-save-student-cloud:hover {
     background-color: #6366f1;
-    border-color: rgba(199, 210, 254, 0.36);
   }
 
   body.editor-dark:not(.is-printing) #btn-switch-student {
@@ -365,7 +364,7 @@
     background-color: var(--dm-bg-surface);
     border-width: 1.5px;
     border-color: var(--dm-border-subtle);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn:hover {
@@ -378,10 +377,10 @@
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="navy"].shadow-sm {
-    background-color: rgba(79, 70, 229, 0.17);
-    background-image: linear-gradient(180deg, rgba(99, 102, 241, 0.20) 0%, rgba(67, 56, 202, 0.10) 100%);
+    background-color: rgba(79, 70, 229, 0.16);
+    background-image: none;
     border-color: rgba(129, 140, 248, 0.62);
-    box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.13), 0 6px 16px -8px rgba(99, 102, 241, 0.45);
+    box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.20);
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="navy"] .theme-picker-check {
@@ -390,9 +389,9 @@
 
   body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="pink"].shadow-sm {
     background-color: rgba(219, 39, 119, 0.16);
-    background-image: linear-gradient(180deg, rgba(236, 72, 153, 0.19) 0%, rgba(190, 24, 93, 0.09) 100%);
+    background-image: none;
     border-color: rgba(244, 114, 182, 0.60);
-    box-shadow: 0 0 0 3px rgba(244, 114, 182, 0.13), 0 6px 16px -8px rgba(236, 72, 153, 0.42);
+    box-shadow: 0 0 0 2px rgba(244, 114, 182, 0.20);
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="pink"] .theme-picker-check {
@@ -401,9 +400,9 @@
 
   body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="autumn"].shadow-sm {
     background-color: rgba(217, 119, 6, 0.15);
-    background-image: linear-gradient(180deg, rgba(245, 158, 11, 0.18) 0%, rgba(180, 83, 9, 0.09) 100%);
+    background-image: none;
     border-color: rgba(251, 191, 36, 0.56);
-    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.13), 0 6px 16px -8px rgba(217, 119, 6, 0.38);
+    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.20);
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="autumn"] .theme-picker-check {
@@ -412,9 +411,9 @@
 
   body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="winter"].shadow-sm {
     background-color: rgba(14, 165, 233, 0.15);
-    background-image: linear-gradient(180deg, rgba(56, 189, 248, 0.18) 0%, rgba(2, 132, 199, 0.09) 100%);
+    background-image: none;
     border-color: rgba(56, 189, 248, 0.60);
-    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.13), 0 6px 16px -8px rgba(14, 165, 233, 0.40);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.20);
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="winter"] .theme-picker-check {
@@ -450,12 +449,12 @@
   body.editor-dark:not(.is-printing) #editor-content-panel .border-indigo-200\/90.bg-white.shadow-xs {
     background-color: var(--dm-bg-surface);
     border-color: rgba(129, 140, 248, 0.26);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel .border-indigo-200\/90.bg-white.shadow-xs:focus-within {
     border-color: rgba(129, 140, 248, 0.56);
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16);
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.20);
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel .border-indigo-200\/90.bg-white.shadow-xs .bg-indigo-500\/80 {
@@ -506,14 +505,14 @@
   body.editor-dark:not(.is-printing) #cover-academic-year-input:focus {
     background-color: var(--dm-bg-input-focus);
     border-color: rgba(129, 140, 248, 0.62);
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18);
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.22);
   }
 
   /* Page 2: Weekly Planner setup bar & clipboard/undo/rest bars */
   body.editor-dark:not(.is-printing) #editor-panel-wrapper .planner-setup-bar {
     background-color: var(--dm-bg-surface);
     border-color: var(--dm-border-subtle);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #editor-panel-wrapper .planner-setup-bar label {
@@ -537,7 +536,7 @@
 
   body.editor-dark:not(.is-printing) #editor-panel-wrapper .planner-setting-select:focus {
     border-color: rgba(129, 140, 248, 0.62) !important;
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18) !important;
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.22) !important;
   }
 
   body.editor-dark:not(.is-printing) #editor-panel-wrapper .planner-night-toggle-chip {
@@ -587,9 +586,10 @@
   }
 
   body.editor-dark:not(.is-printing) #btn-desktop-rest-mode.bg-teal-700 {
-    background-image: linear-gradient(180deg, #14948a 0%, #0f766e 100%);
-    border-color: rgba(94, 234, 212, 0.42);
-    box-shadow: 0 3px 10px -3px rgba(20, 184, 166, 0.45);
+    background-color: #0f766e;
+    background-image: none;
+    border-color: rgba(94, 234, 212, 0.36);
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #planner-clipboard-bar.text-indigo-950 {
@@ -660,12 +660,15 @@
   }
 
   body.editor-dark:not(.is-printing) #planner-clipboard-bar #btn-clipboard-undo {
-    background-image: linear-gradient(180deg, #ebb340 0%, #d49422 100%);
+    background-color: #e0a02c;
+    background-image: none;
     color: #1c1304;
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #planner-clipboard-bar #btn-clipboard-undo:hover {
-    background-image: linear-gradient(180deg, #f3c155 0%, #e0a02c 100%);
+    background-color: #ebb340;
+    background-image: none;
   }
 
   body.editor-dark:not(.is-printing) #planner-clipboard-bar.text-teal-950 {
@@ -717,14 +720,14 @@
   body.editor-dark:not(.is-printing) #desktop-rest-title-input:focus,
   body.editor-dark:not(.is-printing) #desktop-rest-subtitle-input:focus {
     border-color: rgba(94, 234, 212, 0.62);
-    box-shadow: 0 0 0 2.5px rgba(45, 212, 191, 0.18);
+    box-shadow: 0 0 0 1.5px rgba(45, 212, 191, 0.22);
   }
 
   /* Page 2: Weekly Planner grid, twilight header & luminous day tints */
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll {
     background-color: var(--dm-bg-base);
     border-color: var(--dm-border-subtle);
-    box-shadow: 0 8px 24px -10px rgba(2, 6, 23, 0.48);
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll thead tr {
@@ -795,10 +798,10 @@
     background-color: rgba(15, 23, 42, 0.56);
   }
 
-  /* Refined jewel-toned day badges inside dark planner editor */
+  /* Clean flat day badges inside dark planner editor */
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll .day-badge-pill {
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 3px 10px -4px rgba(2, 6, 23, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+    border: 1px solid transparent;
+    box-shadow: none !important;
   }
 
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll .day-badge-pill.bg-blue-600 {
@@ -888,11 +891,11 @@
     color: var(--dm-text-muted);
   }
 
-  /* Planner cards: clean soft tinted borders with proper per-day hover lift */
+  /* Planner cards: clean soft tinted borders matching light mode flatness */
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card {
     background-color: rgba(21, 31, 50, 0.90);
     border-color: var(--dm-border-subtle);
-    box-shadow: 0 2px 8px -4px rgba(2, 6, 23, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.025);
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card[data-day^="sat"] {
@@ -960,7 +963,7 @@
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.border-indigo-300 {
     background-color: rgba(67, 56, 202, 0.19);
     border-color: rgba(129, 140, 248, 0.34);
-    box-shadow: inset 0 1px 0 rgba(199, 210, 254, 0.08), 0 2px 8px -4px rgba(2, 6, 23, 0.45);
+    box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.16);
   }
 
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.border-indigo-300:hover {
@@ -968,19 +971,19 @@
     border-color: rgba(165, 180, 252, 0.48);
   }
 
-  /* Selected card in copy mode (unified ring, replaces stacked border-2 + ring-2 glare) */
+  /* Selected card in copy mode (crisp ring matching light mode, without blurred glow) */
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.border-indigo-600 {
     background-color: rgba(79, 70, 229, 0.24);
     border-width: 1.5px;
     border-color: rgba(129, 140, 248, 0.78);
-    box-shadow: 0 0 0 2.5px rgba(129, 140, 248, 0.22), 0 4px 14px -6px rgba(79, 70, 229, 0.5);
+    box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.22);
   }
 
   /* Rest card */
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-rest {
     background: linear-gradient(145deg, #11282a 0%, #10232b 58%, #16242a 100%);
     border-color: rgba(45, 212, 191, 0.36);
-    box-shadow: 0 3px 10px -4px rgba(2, 6, 23, 0.48), inset 0 1px 0 rgba(153, 246, 228, 0.06);
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-rest:hover {
@@ -1145,7 +1148,7 @@
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-input-topic.hl-editable:focus {
     background-color: var(--dm-bg-input-focus);
     border-color: rgba(129, 140, 248, 0.65) !important;
-    box-shadow: 0 0 0 2.5px rgba(99, 102, 241, 0.22) !important;
+    box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.45) !important;
   }
 
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-input-tests {
@@ -1163,7 +1166,7 @@
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-input-tests.hl-editable:focus {
     background-color: rgba(245, 158, 11, 0.13);
     border-color: rgba(251, 191, 36, 0.62) !important;
-    box-shadow: 0 0 0 2.5px rgba(245, 158, 11, 0.20) !important;
+    box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.45) !important;
   }
 
   /* Hidden / holiday day row */
@@ -1223,7 +1226,7 @@
     background-color: rgba(99, 102, 241, 0.09);
     border-color: rgba(129, 140, 248, 0.30);
     color: #eef2ff;
-    box-shadow: inset 0 1px 0 rgba(199, 210, 254, 0.05);
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel input.student-field::placeholder {
@@ -1240,7 +1243,7 @@
   body.editor-dark:not(.is-printing) #editor-content-panel select.student-field:focus {
     background-color: rgba(79, 70, 229, 0.16);
     border-color: rgba(165, 180, 252, 0.78);
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.24);
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel input.student-field[data-prop="fullName"] {
@@ -1257,7 +1260,7 @@
   body.editor-dark:not(.is-printing) #editor-content-panel input.student-field[data-prop="fullName"]:focus {
     background-color: rgba(79, 70, 229, 0.20);
     border-color: rgba(165, 180, 252, 0.85);
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.28);
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel #dossier-timeframe-reminder-hint.text-emerald-700 {
@@ -1278,8 +1281,8 @@
 
   body.editor-dark:not(.is-printing) #editor-content-panel .dossier-note-section-card.bg-indigo-50\/35 {
     background-color: rgba(99, 102, 241, 0.09);
-    background-image: linear-gradient(180deg, rgba(99, 102, 241, 0.11) 0%, rgba(49, 46, 129, 0.07) 100%);
     border-color: rgba(129, 140, 248, 0.24);
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel .dossier-note-section-card.bg-indigo-50\/35 .bg-indigo-600 {
@@ -1320,13 +1323,13 @@
   body.editor-dark:not(.is-printing) #editor-content-panel #dossier-extra-notes-textarea.hl-editable:focus {
     background-color: var(--dm-bg-input-focus);
     border-color: rgba(129, 140, 248, 0.62) !important;
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.20) !important;
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.24) !important;
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel .dossier-note-section-card.bg-amber-50\/45 {
     background-color: rgba(245, 158, 11, 0.08);
-    background-image: linear-gradient(180deg, rgba(245, 158, 11, 0.10) 0%, rgba(180, 83, 9, 0.06) 100%);
     border-color: rgba(251, 191, 36, 0.23);
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel #dossier-counselor-notes-label {
@@ -1363,7 +1366,7 @@
   body.editor-dark:not(.is-printing) #editor-content-panel #dossier-counselor-notes-textarea.hl-editable:focus {
     background-color: var(--dm-bg-input-focus);
     border-color: rgba(251, 191, 36, 0.58) !important;
-    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18) !important;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22) !important;
   }
 
   /* Page 4: Study Report editor */
@@ -1371,7 +1374,7 @@
   body.editor-dark:not(.is-printing) #report-editor-root > .bg-slate-50\/90 {
     background-color: var(--dm-bg-surface);
     border-color: var(--dm-border-subtle);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #report-editor-root .report-grade-tabs {
@@ -1389,18 +1392,21 @@
   }
 
   body.editor-dark:not(.is-printing) #report-editor-root .report-grade-tabs button.bg-indigo-600 {
-    background-image: linear-gradient(180deg, #5d5bf0 0%, #4b48d6 100%);
-    box-shadow: 0 3px 10px -4px rgba(99, 102, 241, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    background-color: #4f46e5;
+    background-image: none;
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #report-editor-root .report-grade-tabs button.bg-emerald-600 {
-    background-image: linear-gradient(180deg, #10b981 0%, #0d9468 100%);
-    box-shadow: 0 3px 10px -4px rgba(16, 185, 129, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    background-color: #0e9f6e;
+    background-image: none;
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #report-editor-root .report-grade-tabs button.bg-purple-700 {
-    background-image: linear-gradient(180deg, #8b5cf6 0%, #7240de 100%);
-    box-shadow: 0 3px 10px -4px rgba(139, 92, 246, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    background-color: #7c48e5;
+    background-image: none;
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #report-editor-root .report-toggles-divider {
@@ -1468,12 +1474,11 @@
   body.editor-dark:not(.is-printing) #report-editor-root .report-stream-table-card {
     background-color: #121c30;
     border-color: var(--dm-border-subtle);
-    box-shadow: 0 8px 24px -12px rgba(2, 6, 23, 0.5);
+    box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #report-editor-root .report-stream-table-card > .bg-indigo-950 {
     background-color: #17233d;
-    background-image: linear-gradient(to left, #1b2848 0%, #152038 100%);
     border-bottom-color: rgba(129, 140, 248, 0.18);
   }
 
@@ -1540,7 +1545,7 @@
   body.editor-dark:not(.is-printing) #report-editor-root .tizhooshan-progress-input.hl-editable:focus {
     background-color: var(--dm-bg-input-focus);
     border-color: rgba(129, 140, 248, 0.68) !important;
-    box-shadow: 0 0 0 2.5px rgba(99, 102, 241, 0.22) !important;
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.24) !important;
   }
 
   /* Video classes & general books cards */
@@ -1604,7 +1609,7 @@
   body.editor-dark:not(.is-printing) #report-editor-root .report-input-field.hl-editable:focus {
     background-color: var(--dm-bg-input-focus);
     border-color: rgba(129, 140, 248, 0.64) !important;
-    box-shadow: 0 0 0 2.5px rgba(99, 102, 241, 0.20) !important;
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.24) !important;
   }
 
   body.editor-dark:not(.is-printing) #report-editor-root .btn-remove-video-class,
@@ -1712,13 +1717,13 @@
   body.editor-dark:not(.is-printing) #students-counselor-filter:focus {
     background-color: var(--dm-bg-input-focus);
     border-color: rgba(129, 140, 248, 0.58);
-    box-shadow: 0 0 0 2.5px rgba(99, 102, 241, 0.18);
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.20);
   }
 
   body.editor-dark:not(.is-printing) #admin-counselors-search-input:focus {
     background-color: var(--dm-bg-input-focus);
     border-color: rgba(192, 132, 252, 0.58);
-    box-shadow: 0 0 0 2.5px rgba(168, 85, 247, 0.18);
+    box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.20);
   }
 
   body.editor-dark:not(.is-printing) #students-counselor-filter option,
@@ -1874,7 +1879,7 @@
   body.editor-dark:not(.is-printing) #admin-create-counselor-panel select:focus {
     background-color: var(--dm-bg-input-focus);
     border-color: rgba(192, 132, 252, 0.58);
-    box-shadow: 0 0 0 2.5px rgba(168, 85, 247, 0.18);
+    box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.20);
   }
 
   body.editor-dark:not(.is-printing) #admin-counselors-list > div.border-purple-300 {
@@ -1979,7 +1984,7 @@
   body.editor-dark:not(.is-printing) #admin-reset-pass-input:focus {
     background-color: var(--dm-bg-input-focus);
     border-color: rgba(251, 191, 36, 0.58);
-    box-shadow: 0 0 0 2.5px rgba(245, 158, 11, 0.18);
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.20);
   }
 
   body.editor-dark:not(.is-printing) #admin-reset-pass-err {

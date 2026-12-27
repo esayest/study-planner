@@ -17,9 +17,11 @@
 - `scripts/tests/01-core-state.test.mjs` — Version bump, schema migration, validation, dossier isolation, Jalali dates, Safari compat
 - `scripts/tests/02-planner-undo.test.mjs` — Mobile/desktop Undo, planner clipboard, copy controls, bidi arrow navigation
 - `scripts/tests/03-empty-units-rest.test.mjs` — Empty-unit detector & live UI sync, legacy Yalda migration, Rest parts
-- `scripts/tests/04-report-themes.test.mjs` — Planner test badges, seasonal themes (winter), report grade toggles
+- `scripts/tests/04-report-themes.test.mjs` — Planner test badges, seasonal themes (winter), report grade toggles, app-wide dark/light theme sync & flat dark-mode CSS checks
 - `scripts/tests/05-cloud-sync-auth.test.mjs` — Optimistic-locked sync, keepalive, conflicts, logout fallback, SW push deep links
 - `scripts/tests/06-perf-server.test.mjs` — `serve.mjs` security, CSS checks, build compactor, direct patch caches, prefetch & SW preload
+- `scripts/tests/07-batch-pdf-share.test.mjs` — Multi-plan batch PDF export engine & messaging share modal
+- `scripts/tests/07-planner-ai.test.mjs` — Admin AI next-week planner, PII stripping, Page 4 completion, dynamic layout, phone autofocus guard, 1-click Undo
 
 ## Source File Map (`src/`)
 - `src/template.html` — HTML shell, `<head>`, modals, and `/* @INJECT_STYLES */` / `/* @INJECT_APP_SCRIPT */` markers
@@ -30,14 +32,15 @@
 - `src/styles/03b-editor-mobile.css` — Responsive mobile/tablet media queries, PC fullscreen rules, keyboard-open layout, compact mobile Undo/copy/rest bars
 - `src/styles/04-print-auth.css` — `@page` / `@media print` A4 rules and login overlay light/dark themes
 - `src/styles/05-highlight-marker.css` — Theme-synced text highlight marker styling, `.hl-editable` fields, and floating marker toolbar
+- `src/styles/06-editor-dark-mode.css` — Screen-only editor & in-app modals dark mode (flat styling matching light mode) and mobile header light/dark segmented toggle
 - `src/js/01-viewport-utils.js` — Mobile viewport/keyboard height, `APP_VERSION`, Persian digits, Jalali dates, `sanitizeHtml`, `showToast`, input limits
 - `src/js/01b1-highlight-markup.js` — Text highlight markup (`[[hl]]...[[/hl]]`) parsing, stripping, slicing, and editor/preview HTML renderers
 - `src/js/01b2-highlight-dom.js` — `contenteditable` DOM serialization, selection offset measurement/restoration, range highlight application
 - `src/js/01b3-highlight-history.js` — Per-field Undo/Redo history stacks for highlightable fields and native text inputs
 - `src/js/01b4-highlight-toolbar.js` — Floating marker toolbar UI/positioning, clean paste/drop/copy/cut, `Ctrl+Shift+H` & global highlight events
-- `src/js/01c-jalali-dates.js` — Zero-dependency Jalali↔Gregorian converter (`jalaliToIsoDate`, `gregorianToJalali`) and smart Persian timeframe end-date parser (`parseTimeframeEndDate`)
+- `src/js/01c-jalali-dates.js` — Zero-dependency Jalali↔Gregorian converter (`jalaliToIsoDate`, `gregorianToJalali`), smart Persian timeframe end-date parser (`parseTimeframeEndDate`), and week/timeframe advancement (`incrementWeeksPassed`, `advanceJalaliTimeframe`)
 - `src/js/02-subjects.js` — Subject lists (Humanities, Tajrobi, Riyazi, Tizhooshan, Maaref, Farhangian), stream configs, ordered days
-- `src/js/02a-themes.js` — Day/theme palettes (`DAY_THEMES`, `AUTUMN_DAY_THEMES`, `getThemeConfig`), `createEmptyBlock`
+- `src/js/02a-themes.js` — Day/theme palettes (`DAY_THEMES`, `AUTUMN_DAY_THEMES`, `WINTER_DAY_THEMES`, `getThemeConfig`), `createEmptyBlock`
 - `src/js/02b-cover-doodles.js` — Field-specific SVG cover doodle patterns (`renderCoverDoodleLayerHtml`, `getCoverDoodleInfo`)
 - `src/js/02c-empty-unit-warnings.js` — Empty/optional textbook unit detector (`EMPTY_BOOK_UNITS`, `detectEmptyPlannerUnits`, `getPlannerCellEmptyUnitWarning`) for Page 2 planner warnings
 - `src/js/02e-rest-part.js` — Rest planner part presets, shared special-parts registry (`SPECIAL_PLANNER_PARTS`), segment merger (`getPlannerDaySegments`), inline SVG artwork, and A4 preview banner renderer (`renderPlannerRestPreviewBannerHtml`)
@@ -45,15 +48,16 @@
 - `src/js/03b-sample-state.js` — Sample Persian plan payload (`getSampleState`)
 - `src/js/04-storage-tracking.js` — Active student tracking (`activeStudentId`, `activeStudentUpdatedAt`), `localStorage`, debounced save, dirty-flag persistence caching, conditional `flushPendingSave`, serialized keepalive sync & JWT expiry check
 - `src/js/05-validation-mutations.js` — `validateState`, planner row/day/nightRoutine mutations, books & video classes mutations
-- `src/js/06a-layout-undo-modes.js` — UI mode state, copy/rest history back, mobile Undo routing, zoom auto-fit, horizontal scroll hints, PC fullscreen & mobile view
+- `src/js/06a-layout-undo-modes.js` — UI mode state, app-wide dark/light theme sync (`isEditorDarkMode`, `toggleEditorDarkMode`, `syncAuthColorScheme`), copy/rest history back, mobile Undo routing, zoom auto-fit, horizontal scroll hints, PC fullscreen & mobile view
 - `src/js/06b-state-normalize.js` — `normalizeProgressMatrix`, `normalizeState`, `sanitizeMeasuredHeightsCache`, corrupt backup recovery modal
 - `src/js/06c-app-init-events.js` — `initApp`, `bindGlobalEvents` (`Ctrl+S`, `Ctrl+P`, `Ctrl+Z`, cross-tab sync, mobile back gesture)
 - `src/js/07-zoom-tabs-render.js` — Zoom & pinch-to-zoom, tab switching, `renderAll`, `renderEditorPanel`
 - `src/js/08a-cover-editor.js` — Page 1 Cover editor (`renderCoverEditorHtml`, quote controls, `bindCoverEditorEvents`)
 - `src/js/08b-planner-clipboard.js` — Page 2 part keys, surgical card patching, copy/paste, part/day/column selection
 - `src/js/08c-planner-selection-ui.js` — Planner card warning/selection visuals, input lock states, day/column/card header slot renderers
-- `src/js/08d-planner-clear-undo.js` — Unified paste/clear Undo (`undoPlannerAction`), desktop/mobile Undo & copy bars, `clearPlannerCells`, day/column clears, holiday toggle
+- `src/js/08d-planner-clear-undo.js` — Unified paste/clear/rest-remove/AI Undo (`undoPlannerAction`), desktop/mobile Undo & copy bars, `clearPlannerCells`, day/column clears, holiday toggle
 - `src/js/08e-planner-rest-ui.js` — Rest mode UI, desktop/mobile rest controls, rest message editor, cell rest toggle/removal
+- `src/js/08f-planner-ai.js` — Admin-only AI next-week planner & Page 4 completion modal (PII-stripped payload, dynamic layout, 1-click Undo, skips textarea autofocus on phones/coarse-pointer devices)
 - `src/js/09a-planner-editor-render.js` — Page 2 Weekly Planner editor HTML rendering & field input handlers
 - `src/js/09b-planner-editor-events.js` — Page 2 delegated click/input events, spreadsheet keyboard nav (`Tab`, bidi-aware arrows, `Ctrl+Enter`), planner settings controls
 - `src/js/09c-confirm-modal.js` — Reusable confirmation modal (`showConfirmModal`, `renderModalBody`)
@@ -63,20 +67,22 @@
 - `src/js/11b-overflow-student-report.js` — Student dossier & report page budgets, `checkAndFixStudentDomOverflow`, `checkAndFixReportDomOverflow`, `checkAndFixAllDomOverflow`
 - `src/js/11c-preview-direct-patch.js` — Preview DOM caches, coalesced notes patch, `runPendingDirectOverflowChecks`, surgical direct cell patchers (`patchPlannerPreviewCellDirect`, `patchReportPreviewCellDirect`, `patchTableRowCellByIdDirect`)
 - `src/js/11d-preview-render.js` — `patchPreviewPage`, throttled `requestPagePatch`, `renderPreviewPages`
-- `src/js/12a-preview-cover.js` — A4 preview renderer for Page 1 Cover (navy, pink, autumn, quote & doodles)
+- `src/js/12a-preview-cover.js` — A4 preview renderer for Page 1 Cover (navy, pink, autumn, winter, quote & doodles)
 - `src/js/12b-preview-planner.js` — A4 preview renderer & row height estimation / pagination for Page 2 Weekly Planner
 - `src/js/12c-preview-student.js` — A4 preview renderer & note splitting / pagination for Page 3 Student Dossier
 - `src/js/13-preview-report.js` — A4 preview renderers for Report greedy pagination, Farhangian, and Video Classes
 - `src/js/14a-export-import.js` — Logout/new/sample actions, JSON export/import & key sanitization
 - `src/js/14b-print-pwa.js` — A4 Print engine (`handlePrintPdf`), `window.StudyPlannerApp` exports, PWA (`initPWA`)
+- `src/js/14c-batch-pdf-engine.js` — Offscreen multi-plan A4 batch PDF generation engine
 - `src/js/15-supabase-sync.js` — Supabase client, switchable auth storage, conflict modal (`showSyncConflictModal` / `closeSyncConflictModal` with deferral), optimistic-locked `flushCloudSync`
 - `src/js/16-students-crud.js` — Profile load, students modal, `openStudentById`, `createNewCloudStudent`, `syncImportedJsonWithServer`, `deleteCloudStudent`
 - `src/js/16b-push-notifications.js` — PWA Web Push (`VAPID_PUBLIC_KEY`), automatic opt-in pop-up (with 3-day snooze / suppress), silent re-subscription when granted, `push_subscriptions` sync, logout cleanup, notification click deep links
+- `src/js/16c-students-batch-share.js` — Students modal multi-plan batch selection & batch PDF download/Web Share modal
 - `src/js/17a-admin-counselors.js` — Admin counselors modal, `saveCurrentPlanAsStudent`, `bindCloudAndModalEvents`
 - `src/js/17b-auth-bootstrap.js` — `startApplication`, `loadWorkspaceForCurrentUser`, `initAuthSystem`, bootstrap
 
 ## Data Shapes (`appState` & Supabase)
-- **`appState.meta`**: `{ id, schemaVersion, updatedAt, academicYear, theme ('navy'|'pink'|'autumn'), showCoverDoodles, showCoverQuote, coverQuote, coverQuoteAuthor }`
+- **`appState.meta`**: `{ id, schemaVersion, updatedAt, academicYear, theme ('navy'|'pink'|'autumn'|'winter'), showCoverDoodles, showCoverQuote, coverQuote, coverQuoteAuthor }`
 - **`appState.student`**: `{ fullName, firstName, lastName, schoolName, exams, phone, supervisorCounselor, counselorName, fieldOfStudy, weeksPassed, timeframe, extraNotes, counselorPrivateNotes }`
 - **`appState.planner`**: `{ rowCount (3–11), startDay ('sat'..), dayCount (2–14), hasNightRoutine, hiddenDays: string[], blocks: Array<{ [dayKey]: { topic, tests } }> }`
 - **`appState.report`**: `{ showFarhangian, showVideoClasses, showGrade10, showGrade11, showGrade12, videoClasses: Array<{ id, subject, source, progress }>, books: Array<{ id, name, topicsCovered, notes }>, humanitiesProgress, maarefProgress, tajrobiProgress, riyaziProgress, tizhooshanProgress }`
@@ -86,6 +92,7 @@
 - **Supabase `push_subscriptions` & `push_notification_logs` tables**: Per-counselor Web Push device subscriptions (with RLS) and per-`(counselor, student, plan_end_date, slot)` deduplication logs (`morning` / `afternoon`).
 - **Edge Functions**:
   - `POST /functions/v1/manage-counselors` (admin counselor CRUD).
+  - `POST /functions/v1/generate-next-plan` (`supabase/functions/generate-next-plan/index.ts`) — admin-only AI next-week planner & Page 4 completion (PII-free single-week input, no `students` table access).
   - `POST /functions/v1/send-plan-reminders` — Web Push reminder dispatcher on Supabase (invoked automatically by Supabase `pg_cron` + `pg_net` at 09:00 & 15:00 `Asia/Tehran` via `private.trigger_plan_reminders`, with optional manual trigger in `.github/workflows/plan-reminders.yml` and authenticated `{ action: 'test' }` self-test).
 
 ## Conventions & Version Bumps
