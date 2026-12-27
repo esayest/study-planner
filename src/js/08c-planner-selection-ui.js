@@ -21,9 +21,10 @@
     return ('planner-editor-card ' + baseDefault + ' rounded-xl p-2 flex flex-col gap-1.5 transition shadow-sm hover:border-indigo-300').trim();
   }
 
-  function buildPartCardHeaderKey(specialType, isSelected, hasAnySelected, warningSig) {
+  function buildPartCardHeaderKey(specialType, isSelected, hasAnySelected, warningSig, isCrossPaste = false) {
     if (isRestMode) return specialType === 'rest' ? 'R1' : 'R0';
     if (isCopyMode) {
+      if (isCrossPaste) return 'CP';
       if (isSelected) return 'C1';
       return hasAnySelected ? 'C0P1' : 'C0P0';
     }
@@ -96,7 +97,8 @@
     if (updateHeader) {
       const slot = card.querySelector('.planner-card-header-slot');
       if (slot) {
-        const headerKey = buildPartCardHeaderKey(specialType, isSelected, hasAnySelected, sigStr);
+        const isCrossPaste = Boolean(isCopyMode && isCrossStudentPasteMode());
+        const headerKey = buildPartCardHeaderKey(specialType, isSelected, hasAnySelected, sigStr, isCrossPaste);
         if (slot._lastHeaderKey !== headerKey) {
           const isNight = Boolean(hasNight && partIdx === rowCount - 1);
           const nextHtml = renderPartCardHeaderHtml(dayKey, partIdx, isNight, isSelected, isCopyMode, selectedCount, warning, specialType);
@@ -262,6 +264,9 @@
     }
 
     if (isCopy) {
+      if (isCrossStudentPasteMode()) {
+        return `<div class="flex items-center justify-center pb-0.5 min-h-[28px] w-full"><button type="button" class="btn-paste-part w-full h-7 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700/80 text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer shadow-2xs" data-day="${dayKey}" data-row="${r}" title="جای‌گذاری در این پارت"><svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#sp-ico-paste"/></svg><span>جای‌گذاری</span></button></div>`;
+      }
       if (isSel) {
         return `<div class="flex items-center justify-center pb-0.5 min-h-[28px]"><button type="button" class="btn-toggle-part-tick w-full h-7 px-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer shadow-2xs" data-day="${dayKey}" data-row="${r}" title="لغو انتخاب این پارت"><svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#sp-ico-check"/></svg><span>انتخاب شد</span></button></div>`;
       }
@@ -287,29 +292,43 @@
   }
 
   function renderDayActionsSlotHtml(dayKey, dayLabel, allDaySelected) {
-    const isSel = Boolean(allDaySelected);
+    const isCrossPaste = Boolean(isCopyMode && isCrossStudentPasteMode());
+    const isSel = Boolean(allDaySelected) && !isCrossPaste;
     const hiddenDays = Array.isArray(appState && appState.planner && appState.planner.hiddenDays)
       ? appState.planner.hiddenDays
       : [];
     const isHidden = hiddenDays.includes(dayKey);
-    const copyCls = isSel
-      ? 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-700 shadow-xs'
-      : 'bg-white hover:bg-indigo-600 hover:text-white text-slate-500 border-slate-300';
+    const copyCls = isCrossPaste
+      ? 'bg-slate-100 text-slate-400 border-slate-200 opacity-50 cursor-not-allowed pointer-events-none'
+      : (isSel
+          ? 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-700 shadow-xs cursor-pointer'
+          : 'bg-white hover:bg-indigo-600 hover:text-white text-slate-500 border-slate-300 cursor-pointer');
+    const copyDisabledAttr = isCrossPaste ? 'disabled ' : '';
+    const copyTitle = isCrossPaste
+      ? 'در حالت جای‌گذاری از برنامه دانش‌آموز دیگر غیرفعال است'
+      : `کپی / انتخاب کل روز ${dayLabel}`;
     const hideCls = isHidden
       ? 'bg-slate-200 hover:bg-slate-300 text-slate-700 border-slate-400'
       : 'bg-white hover:bg-slate-100 text-slate-600 border-slate-300';
     const eyeIcon = isHidden
       ? '<svg class="w-3.5 h-3.5 shrink-0 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#sp-ico-eye-off"/></svg>'
       : '<svg class="w-3.5 h-3.5 shrink-0 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#sp-ico-eye"/></svg>';
-    return `<div class="flex flex-col items-center gap-1 w-full px-1"><button type="button" class="btn-copy-day-row btn-toggle-select-day w-full py-0.5 px-1.5 rounded-md border text-[10px] font-bold text-center inline-flex items-center justify-center shadow-2xs transition active:scale-95 cursor-pointer ${copyCls}" data-day="${dayKey}" data-day-label="${dayLabel}" title="کپی / انتخاب کل روز ${dayLabel}">${isSel ? '✓ کپی روز' : 'کپی روز'}</button><button type="button" class="btn-clear-day w-full py-0.5 px-1.5 rounded-md bg-white hover:bg-rose-600 hover:text-white text-slate-500 border border-slate-300 text-[10px] font-bold text-center inline-flex items-center justify-center shadow-2xs transition active:scale-95 cursor-pointer" data-day="${dayKey}" data-day-label="${dayLabel}" title="پاک‌سازی کامل روز ${dayLabel}">پاکسازی</button><button type="button" class="btn-toggle-hide-day w-full py-0.5 px-1.5 rounded-md border text-[10px] font-bold text-center inline-flex items-center justify-center gap-1 shadow-2xs transition active:scale-95 cursor-pointer ${hideCls}" data-day="${dayKey}" data-day-label="${dayLabel}" title="${isHidden ? 'روز تعطیل است (مخفی در پیش‌نمایش). برای نمایش مجدد کلیک کنید' : 'مخفی‌سازی روز ' + dayLabel + ' در پیش‌نمایش PDF (روز تعطیل)'}" aria-label="${isHidden ? 'نمایش مجدد روز ' + dayLabel : 'مخفی‌سازی روز ' + dayLabel}">${eyeIcon}<span class="text-[9.5px] leading-none">${isHidden ? 'روز تعطیل' : 'نمایش'}</span></button></div>`;
+    return `<div class="flex flex-col items-center gap-1 w-full px-1"><button type="button" ${copyDisabledAttr}class="btn-copy-day-row btn-toggle-select-day w-full py-0.5 px-1.5 rounded-md border text-[10px] font-bold text-center inline-flex items-center justify-center shadow-2xs transition active:scale-95 ${copyCls}" data-day="${dayKey}" data-day-label="${dayLabel}" title="${copyTitle}">${isSel ? '✓ کپی روز' : 'کپی روز'}</button><button type="button" class="btn-clear-day w-full py-0.5 px-1.5 rounded-md bg-white hover:bg-rose-600 hover:text-white text-slate-500 border border-slate-300 text-[10px] font-bold text-center inline-flex items-center justify-center shadow-2xs transition active:scale-95 cursor-pointer" data-day="${dayKey}" data-day-label="${dayLabel}" title="پاک‌سازی کامل روز ${dayLabel}">پاکسازی</button><button type="button" class="btn-toggle-hide-day w-full py-0.5 px-1.5 rounded-md border text-[10px] font-bold text-center inline-flex items-center justify-center gap-1 shadow-2xs transition active:scale-95 cursor-pointer ${hideCls}" data-day="${dayKey}" data-day-label="${dayLabel}" title="${isHidden ? 'روز تعطیل است (مخفی در پیش‌نمایش). برای نمایش مجدد کلیک کنید' : 'مخفی‌سازی روز ' + dayLabel + ' در پیش‌نمایش PDF (روز تعطیل)'}" aria-label="${isHidden ? 'نمایش مجدد روز ' + dayLabel : 'مخفی‌سازی روز ' + dayLabel}">${eyeIcon}<span class="text-[9.5px] leading-none">${isHidden ? 'روز تعطیل' : 'نمایش'}</span></button></div>`;
   }
 
   function renderColActionsSlotHtml(partIdx, partTitle, allColSelected) {
-    const isSel = Boolean(allColSelected);
-    const copyCls = isSel
-      ? 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-400 shadow-xs'
-      : 'bg-white/10 hover:bg-white/20 text-white/90 hover:text-white border-white/20';
-    return `<button type="button" class="btn-copy-part-col btn-toggle-part-col-copy px-2 py-0.5 rounded text-[10px] font-bold transition cursor-pointer shrink-0 active:scale-95 border ${copyCls}" data-row="${partIdx}" data-part-title="${partTitle}" title="کپی / انتخاب کل ستون ${partTitle} در تمام روزها">${isSel ? '✓ کپی پارت' : 'کپی پارت'}</button><button type="button" class="btn-clear-column px-1.5 py-0.5 rounded bg-white/10 hover:bg-rose-600 text-white/80 hover:text-white border border-white/20 hover:border-rose-500 text-[10px] font-bold transition cursor-pointer shrink-0 active:scale-95" data-row="${partIdx}" data-part-title="${partTitle}" title="پاک‌سازی کامل ستون ${partTitle} در تمام روزها">پاکسازی</button>`;
+    const isCrossPaste = Boolean(isCopyMode && isCrossStudentPasteMode());
+    const isSel = Boolean(allColSelected) && !isCrossPaste;
+    const copyCls = isCrossPaste
+      ? 'bg-white/5 text-white/40 border-white/10 opacity-50 cursor-not-allowed pointer-events-none'
+      : (isSel
+          ? 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-400 shadow-xs cursor-pointer'
+          : 'bg-white/10 hover:bg-white/20 text-white/90 hover:text-white border-white/20 cursor-pointer');
+    const copyDisabledAttr = isCrossPaste ? 'disabled ' : '';
+    const copyTitle = isCrossPaste
+      ? 'در حالت جای‌گذاری از برنامه دانش‌آموز دیگر غیرفعال است'
+      : `کپی / انتخاب کل ستون ${partTitle} در تمام روزها`;
+    return `<button type="button" ${copyDisabledAttr}class="btn-copy-part-col btn-toggle-part-col-copy px-2 py-0.5 rounded text-[10px] font-bold transition shrink-0 active:scale-95 border ${copyCls}" data-row="${partIdx}" data-part-title="${partTitle}" title="${copyTitle}">${isSel ? '✓ کپی پارت' : 'کپی پارت'}</button><button type="button" class="btn-clear-column px-1.5 py-0.5 rounded bg-white/10 hover:bg-rose-600 text-white/80 hover:text-white border border-white/20 hover:border-rose-500 text-[10px] font-bold transition cursor-pointer shrink-0 active:scale-95" data-row="${partIdx}" data-part-title="${partTitle}" title="پاک‌سازی کامل ستون ${partTitle} در تمام روزها">پاکسازی</button>`;
   }
 
   function updateAllCardHeaders(cards = null) {
@@ -320,19 +339,20 @@
     const hasAnySelected = selectedCount > 0;
     const cardList = cards || document.querySelectorAll('.planner-editor-card');
 
+    const isCrossPaste = Boolean(isCopyMode && isCrossStudentPasteMode());
     for (let i = 0; i < cardList.length; i++) {
       const card = cardList[i];
       const dayKey = card.getAttribute('data-day');
       const r = parseInt(card.getAttribute('data-row'), 10);
       const isNight = Boolean(hasNight && r === rowCount - 1);
-      const isSelected = isCopyMode && selectedParts.has(makePartKey(dayKey, r));
+      const isSelected = isCopyMode && !isCrossPaste && selectedParts.has(makePartKey(dayKey, r));
       const cellItem = appState.planner.blocks?.[r]?.[dayKey];
       const specialType = getPlannerCellSpecialType(cellItem);
       const warning = specialType ? null : getPlannerCellEmptyUnitWarning(cellItem);
       const sigStr = warning ? warning.signature : '';
       const slot = card.querySelector('.planner-card-header-slot');
       if (slot) {
-        const headerKey = buildPartCardHeaderKey(specialType, isSelected, hasAnySelected, sigStr);
+        const headerKey = buildPartCardHeaderKey(specialType, isSelected, hasAnySelected, sigStr, isCrossPaste);
         if (slot._lastHeaderKey !== headerKey) {
           const nextHtml = renderPartCardHeaderHtml(dayKey, r, isNight, isSelected, isCopyMode, selectedCount, warning, specialType);
           if (slot._lastRenderedHtml !== nextHtml) {
@@ -348,15 +368,16 @@
   function syncSingleDayActionSlot(slot, rowCount, hiddenDays) {
     const dayKey = slot.getAttribute('data-day');
     const dayLabel = slot.getAttribute('data-day-label') || getDayLabel(dayKey) || dayKey;
+    const isCrossPaste = Boolean(isCopyMode && isCrossStudentPasteMode());
     let count = 0;
-    if (isCopyMode) {
+    if (isCopyMode && !isCrossPaste) {
       for (let r = 0; r < rowCount; r++) {
         if (selectedParts.has(makePartKey(dayKey, r))) count++;
       }
     }
-    const allSelected = isCopyMode && count === rowCount;
+    const allSelected = isCopyMode && !isCrossPaste && count === rowCount;
     const isHidden = hiddenDays.includes(dayKey);
-    const stateKey = (allSelected ? '1' : '0') + '|' + (isHidden ? '1' : '0');
+    const stateKey = (allSelected ? '1' : '0') + '|' + (isHidden ? '1' : '0') + '|' + (isCrossPaste ? '1' : '0');
     if (slot._lastDaySlotKey === stateKey) return;
     const nextHtml = renderDayActionsSlotHtml(dayKey, dayLabel, allSelected);
     if (slot._lastRenderedHtml !== nextHtml) {
@@ -379,14 +400,15 @@
   function syncSingleColActionSlot(slot, orderedDays) {
     const r = parseInt(slot.getAttribute('data-row'), 10);
     const title = slot.getAttribute('data-part-title') || ('پارت ' + toPersianDigits(r + 1));
+    const isCrossPaste = Boolean(isCopyMode && isCrossStudentPasteMode());
     let count = 0;
-    if (isCopyMode) {
+    if (isCopyMode && !isCrossPaste) {
       for (let d = 0; d < orderedDays.length; d++) {
         if (selectedParts.has(makePartKey(orderedDays[d].key, r))) count++;
       }
     }
-    const allSelected = isCopyMode && count === orderedDays.length;
-    const stateKey = allSelected ? '1' : '0';
+    const allSelected = isCopyMode && !isCrossPaste && count === orderedDays.length;
+    const stateKey = (allSelected ? '1' : '0') + '|' + (isCrossPaste ? '1' : '0');
     if (slot._lastColSlotKey === stateKey) return;
     const nextHtml = renderColActionsSlotHtml(r, title, allSelected);
     if (slot._lastRenderedHtml !== nextHtml) {

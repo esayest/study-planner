@@ -36,7 +36,7 @@
       resetPlannerBudgets();
       resetStudentBudgets();
       resetReportBudgets();
-      resetPlannerCopying();
+      resetPlannerCopying(false, { preserveCrossStudent: true });
       if (!deferInitialRender) {
         renderEditorPanel();
         renderPreviewPages();
@@ -479,7 +479,7 @@
           if (typeof exitRestMode === 'function') {
             exitRestMode({ skipVisualUpdate: true });
           }
-          resetPlannerCopying();
+          resetPlannerCopying(false, { preserveCrossStudent: true });
           resetPlannerBudgets();
           resetStudentBudgets();
           resetReportBudgets();
@@ -490,6 +490,9 @@
           // Source tab handles syncing its own edit; prevent duplicate keepalive here
           if (pendingCloudSync) {
             lastKeepaliveEditVersion = localEditVersion;
+          }
+          if (isCrossStudentPasteMode() && activeTab === 'planner') {
+            enterCopyMode({ crossStudent: true });
           }
           renderEditorPanel(true);
           renderPreviewPages();

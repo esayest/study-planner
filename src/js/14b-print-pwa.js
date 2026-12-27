@@ -461,7 +461,21 @@
       pasteSinglePartToSelected: (d, r) => pasteSinglePartToSelected(d, r),
       pasteToSelectedParts: (d, r) => pasteToSelectedParts(d, r),
       getDayLabel: (k) => getDayLabel(k),
-      getPartClipboard: () => ({ count: selectedParts.size, items: getSelectedPartsPayload() }),
+      getPartClipboard: () => (isCrossStudentPasteMode()
+        ? {
+            count: partClipboard.items.length,
+            items: getCrossStudentClipboardPayload(),
+            crossStudent: true,
+            sourceStudentId: partClipboard.sourceStudentId || null,
+            sourceStudentName: partClipboard.sourceStudentName || ''
+          }
+        : { count: selectedParts.size, items: getSelectedPartsPayload(), crossStudent: false }),
+      isCrossStudentPasteMode: () => isCrossStudentPasteMode(),
+      getCrossStudentClipboard: () => (isCrossStudentPasteMode()
+        ? { ...partClipboard, items: getCrossStudentClipboardPayload() }
+        : null),
+      snapshotSelectionForCrossStudentPaste: () => snapshotSelectionToCrossStudentClipboard(),
+      clearCrossStudentClipboard: () => clearCrossStudentClipboard(),
       isCopyMode: () => isCopyMode,
       hasPushedCopyHistory: () => hasPushedCopyHistory,
       resetPlannerCopying: () => resetPlannerCopying(),

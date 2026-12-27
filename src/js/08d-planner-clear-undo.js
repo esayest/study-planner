@@ -110,6 +110,16 @@
         resetPlannerCopying();
       });
     }
+    const btnTransferStudent = bar.querySelector('#btn-clipboard-copy-to-student, #btn-clipboard-switch-student');
+    if (btnTransferStudent) {
+      btnTransferStudent.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof openStudentsModal === 'function') {
+          openStudentsModal();
+        }
+      });
+    }
     const btnUndo = bar.querySelector('#btn-clipboard-undo');
     if (btnUndo) {
       btnUndo.addEventListener('click', (e) => {
@@ -236,6 +246,42 @@
       `;
     }
 
+    if (isCopyMode && isCrossStudentPasteMode()) {
+      const count = partClipboard.items.length;
+      const sourceName = sanitizeHtml(partClipboard.sourceStudentName || 'دانش‌آموز بدون نام');
+      return `
+        <div id="planner-clipboard-bar" class="w-full bg-emerald-50/95 border border-emerald-300/90 text-emerald-950 px-2.5 sm:px-3 py-1.5 rounded-xl shadow-2xs hidden lg:flex items-center justify-between gap-2 sm:gap-3 animate-fade-in mb-2 select-none" dir="rtl">
+          <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-600 animate-pulse shrink-0"></span>
+            <span id="clipboard-selected-counter" class="text-[10.5px] sm:text-xs font-bold text-emerald-950 truncate">${toPersianDigits(count)} پارت از «${sourceName}» آماده جای‌گذاری</span>
+            <span class="text-[11px] text-emerald-700/85 font-medium hidden xl:inline truncate">(روی «جای‌گذاری» در پارت مقصد کلیک کنید)</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              id="btn-clipboard-switch-student"
+              class="h-6 px-2 sm:px-2.5 rounded-lg bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] sm:text-[11px] font-bold inline-flex items-center gap-1 transition active:scale-95 cursor-pointer shadow-2xs shrink-0"
+              title="انتخاب دانش‌آموز مقصد دیگر"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              <span class="whitespace-nowrap">تغییر دانش‌آموز</span>
+            </button>
+            <button
+              type="button"
+              id="btn-clipboard-close"
+              class="h-6 px-2 sm:px-2.5 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-300/80 hover:border-rose-300 text-xs font-bold inline-flex items-center gap-1 sm:gap-1.5 transition active:scale-95 cursor-pointer shadow-2xs shrink-0"
+              title="لغو کپی و بازگشت به ویرایش (Esc)"
+              aria-label="لغو کپی"
+            >
+              <span class="text-xs font-bold leading-none">✕</span>
+              <span class="text-[10px] sm:text-[11px]">لغو کپی</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
     if (isCopyMode && selectedParts.size > 0) {
       const count = selectedParts.size;
       return `
@@ -243,19 +289,30 @@
           <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-indigo-600 animate-pulse shrink-0"></span>
             <span id="clipboard-selected-counter" class="text-[10.5px] sm:text-xs font-bold text-indigo-950 whitespace-nowrap">${toPersianDigits(count)} پارت انتخاب شده</span>
-            <span class="text-[11px] text-indigo-600/80 font-medium hidden sm:inline truncate">(روی «جای‌گذاری» در پارت مقصد کلیک کنید)</span>
+            <span class="text-[11px] text-indigo-600/80 font-medium hidden xl:inline truncate">(روی «جای‌گذاری» در پارت مقصد کلیک کنید)</span>
           </div>
 
-          <button 
-            type="button" 
-            id="btn-clipboard-close" 
-            class="h-6 px-2 sm:px-2.5 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-300/80 hover:border-rose-300 text-xs font-bold inline-flex items-center gap-1 sm:gap-1.5 transition active:scale-95 cursor-pointer shadow-2xs shrink-0" 
-            title="لغو کپی و بازگشت به ویرایش (Esc)"
-            aria-label="لغو کپی"
-          >
-            <span class="text-xs font-bold leading-none">✕</span>
-            <span class="text-[10px] sm:text-[11px]">لغو کپی</span>
-          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              id="btn-clipboard-copy-to-student"
+              class="h-6 px-2 sm:px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-700 text-[10px] sm:text-[11px] font-bold inline-flex items-center gap-1 transition active:scale-95 cursor-pointer shadow-2xs shrink-0"
+              title="انتخاب دانش‌آموز دیگر برای جای‌گذاری این پارت‌ها"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              <span class="whitespace-nowrap">کپی به دانش‌آموز دیگر</span>
+            </button>
+            <button 
+              type="button" 
+              id="btn-clipboard-close" 
+              class="h-6 px-2 sm:px-2.5 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-300/80 hover:border-rose-300 text-xs font-bold inline-flex items-center gap-1 sm:gap-1.5 transition active:scale-95 cursor-pointer shadow-2xs shrink-0" 
+              title="لغو کپی و بازگشت به ویرایش (Esc)"
+              aria-label="لغو کپی"
+            >
+              <span class="text-xs font-bold leading-none">✕</span>
+              <span class="text-[10px] sm:text-[11px]">لغو کپی</span>
+            </button>
+          </div>
         </div>
       `;
     }
@@ -315,19 +372,46 @@
       controls.className = 'items-center';
       controls.innerHTML = `
         <span id="mobile-copy-selected-count" role="status" aria-live="polite"></span>
+        <button type="button" id="btn-mobile-copy-to-student" title="کپی به دانش‌آموز دیگر" aria-label="کپی به دانش‌آموز دیگر">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span id="mobile-copy-transfer-label">دانش‌آموز دیگر</span>
+        </button>
         <button type="button" id="btn-mobile-cancel-copy" title="لغو کپی" aria-label="لغو کپی">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M7 7l10 10M7 17L17 7"></path></svg>
         </button>
       `;
+      const transferButton = controls.querySelector('#btn-mobile-copy-to-student');
+      transferButton?.addEventListener('click', () => {
+        if (typeof openStudentsModal === 'function') {
+          openStudentsModal();
+        }
+      });
       const cancelButton = controls.querySelector('#btn-mobile-cancel-copy');
       cancelButton?.addEventListener('click', () => resetPlannerCopying());
       actions.appendChild(controls);
     }
-    const copying = activeTab === 'planner' && (isCopyMode || isMultiSelectMode);
+    const isCrossPaste = isCrossStudentPasteMode();
+    const copying = activeTab === 'planner' && (isCopyMode || isMultiSelectMode || isCrossPaste);
     bar.setAttribute('data-copy-mode', String(copying));
+    bar.setAttribute('data-cross-paste', String(Boolean(copying && isCrossPaste)));
     const counter = controls.querySelector('#mobile-copy-selected-count');
-    const label = `${toPersianDigits(selectedParts.size)} پارت انتخاب شده`;
+    const label = isCrossPaste
+      ? `${toPersianDigits(partClipboard.items.length)} پارت از ${partClipboard.sourceStudentName || 'دانش‌آموز'}`
+      : `${toPersianDigits(selectedParts.size)} پارت انتخاب شده`;
     if (counter && counter.textContent !== label) counter.textContent = label;
+    const transferBtn = controls.querySelector('#btn-mobile-copy-to-student');
+    const transferLabel = controls.querySelector('#mobile-copy-transfer-label');
+    if (transferBtn) {
+      const nextTitle = isCrossPaste ? 'تغییر دانش‌آموز مقصد' : 'کپی به دانش‌آموز دیگر';
+      if (transferBtn.getAttribute('title') !== nextTitle) {
+        transferBtn.setAttribute('title', nextTitle);
+        transferBtn.setAttribute('aria-label', nextTitle);
+      }
+    }
+    if (transferLabel) {
+      const nextText = isCrossPaste ? 'تغییر دانش‌آموز' : 'دانش‌آموز دیگر';
+      if (transferLabel.textContent !== nextText) transferLabel.textContent = nextText;
+    }
   }
 
   function updateClipboardBar() {
@@ -403,7 +487,7 @@
       cells: previousCells,
       timestamp: Date.now()
     };
-    if (isCopyMode || isMultiSelectMode) {
+    if (!isCrossStudentPasteMode() && (isCopyMode || isMultiSelectMode)) {
       resetPlannerCopying(true);
     } else {
       updateClipboardBar();
@@ -471,17 +555,18 @@
     const slot = document.querySelector('.planner-day-actions-slot[data-day="' + dayKey + '"]');
     if (slot) {
       const rowCount = appState.planner.rowCount || 6;
+      const isCrossPaste = Boolean(isCopyMode && isCrossStudentPasteMode());
       let count = 0;
-      if (isCopyMode) {
+      if (isCopyMode && !isCrossPaste) {
         for (let r = 0; r < rowCount; r++) {
           if (selectedParts.has(makePartKey(dayKey, r))) count++;
         }
       }
-      const allSelected = isCopyMode && count === rowCount;
+      const allSelected = isCopyMode && !isCrossPaste && count === rowCount;
       const nextHtml = renderDayActionsSlotHtml(dayKey, formattedDayLabel, allSelected);
       slot.innerHTML = nextHtml;
       slot._lastRenderedHtml = nextHtml;
-      slot._lastDaySlotKey = (allSelected ? '1' : '0') + '|' + (isNowHidden ? '1' : '0');
+      slot._lastDaySlotKey = (allSelected ? '1' : '0') + '|' + (isNowHidden ? '1' : '0') + '|' + (isCrossPaste ? '1' : '0');
     }
 
     resetPlannerBudgets();
@@ -494,12 +579,15 @@
     clearPlannerCells(orderedDays.map(d => ({ dayKey: d.key, r: partIdx })));
   }
 
-  function resetPlannerCopying(keepUndo) {
+  function resetPlannerCopying(keepUndo = false, options = {}) {
+    const preserveCrossStudent = Boolean(options && options.preserveCrossStudent);
     isCopyMode = false;
     isMultiSelectMode = false;
     selectedParts.clear();
     lastSelectedCoord = null;
-    partClipboard = null;
+    if (!preserveCrossStudent) {
+      clearCrossStudentClipboard();
+    }
     if (!keepUndo) {
       lastPlannerUndoAction = null;
     }

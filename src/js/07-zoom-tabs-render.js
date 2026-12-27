@@ -465,7 +465,14 @@
       exitRestMode({ skipVisualUpdate: true });
     }
     if (tabName !== 'planner' && (isCopyMode || isMultiSelectMode)) {
-      resetPlannerCopying();
+      if (isCrossStudentPasteMode()) {
+        pauseCrossStudentPasteModeForTabSwitch();
+      } else {
+        resetPlannerCopying();
+      }
+    }
+    if (tabName === 'planner' && isCrossStudentPasteMode()) {
+      enterCopyMode({ crossStudent: true });
     }
     renderEditorPanel();
 
@@ -559,7 +566,11 @@
     if (typeof exitRestMode === 'function') {
       exitRestMode({ skipVisualUpdate: true });
     }
-    resetPlannerCopying();
+    const preserveCrossStudent = Boolean(options && options.preserveCrossStudentClipboard);
+    resetPlannerCopying(false, { preserveCrossStudent });
+    if (preserveCrossStudent && isCrossStudentPasteMode() && activeTab === 'planner') {
+      enterCopyMode({ crossStudent: true });
+    }
     renderEditorPanel();
     renderPreviewPages();
     if (!options || !options.skipLocalSave) {
@@ -632,6 +643,9 @@
     mobileUndoFields.clear();
     lastTrackedMobileUndoField = null;
     updateMobileUndoButton();
+    if (typeof updateMobileCopyControls === 'function') {
+      updateMobileCopyControls();
+    }
     if (typeof updateMobileRestControls === 'function') {
       updateMobileRestControls();
     }

@@ -115,13 +115,14 @@
     }
   }
 
-  function enterCopyMode() {
+  function enterCopyMode(options = {}) {
+    const isCrossStudent = Boolean(options && options.crossStudent);
     if (isRestMode && typeof exitRestMode === 'function') {
       exitRestMode({ skipVisualUpdate: true });
     }
     if (!isCopyMode) {
       isCopyMode = true;
-      isMultiSelectMode = true;
+      isMultiSelectMode = !isCrossStudent;
       if (typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
         if (pendingProgrammaticBacks === 0) {
           try {
@@ -132,6 +133,8 @@
           hasPushedCopyHistory = false;
         }
       }
+    } else {
+      isMultiSelectMode = !isCrossStudent;
     }
   }
   let selectedParts = new Set();

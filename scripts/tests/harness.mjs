@@ -167,6 +167,7 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
         getHighlightHistory: el => highlightFieldHistory.get(el),
         setHighlightSelection: (el, start, end) => { highlightToolbarContext = { el, start, end }; },
         setActiveTab: tab => { activeTab = tab; },
+        getActiveTab: () => activeTab,
         setUserProfile: profile => { currentUserProfile = profile; updateHeaderAccountUI(); },
         updateMobileRestControls,
         renderPlannerEditorHtml,

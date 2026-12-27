@@ -2,6 +2,169 @@
     return dayKey + ':' + r;
   }
 
+  function isCrossStudentPasteMode() {
+    return Boolean(partClipboard && Array.isArray(partClipboard.items) && partClipboard.items.length > 0);
+  }
+
+  function getCurrentStudentDisplayNameForCopy() {
+    const liveName = appState && appState.student && typeof getStudentFullName === 'function'
+      ? getStudentFullName(appState.student).trim()
+      : '';
+    if (liveName) return liveName;
+    if (typeof getActiveStudentOriginalName === 'function') {
+      const orig = String(getActiveStudentOriginalName() || '').trim();
+      if (orig) return orig;
+    }
+    return 'دانش‌آموز بدون نام';
+  }
+
+  function sanitizeCrossStudentClipboardData(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    if (raw.version !== 1 || !Array.isArray(raw.items) || raw.items.length === 0) return null;
+    const maxItems = 14 * 11;
+    const maxTopic = (typeof FIELD_MAX_LENGTHS !== 'undefined' && FIELD_MAX_LENGTHS?.planner?.topic) || 400;
+    const maxTests = (typeof FIELD_MAX_LENGTHS !== 'undefined' && FIELD_MAX_LENGTHS?.planner?.tests) || 200;
+    const cleanItems = [];
+    const seenOffsets = new Set();
+
+    for (let i = 0; i < raw.items.length && cleanItems.length < maxItems; i++) {
+      const entry = raw.items[i];
+      if (!entry || typeof entry !== 'object') continue;
+      const dayOffset = parseInt(entry.dayOffset, 10);
+      const rowOffset = parseInt(entry.rowOffset, 10);
+      if (!Number.isInteger(dayOffset) || dayOffset < 0 || dayOffset >= 14) continue;
+      if (!Number.isInteger(rowOffset) || rowOffset < 0 || rowOffset >= 11) continue;
+      const offsetKey = `${dayOffset}:${rowOffset}`;
+      if (seenOffsets.has(offsetKey)) continue;
+      seenOffsets.add(offsetKey);
+      const rest = Boolean(entry.rest);
+      let topic = rest ? '' : String(entry.topic || '');
+      let tests = rest ? '' : String(entry.tests || '');
+      if (!rest && typeof truncateHighlightedText === 'function') {
+        topic = truncateHighlightedText(topic, maxTopic);
+        tests = truncateHighlightedText(tests, maxTests);
+      } else if (!rest) {
+        topic = topic.slice(0, maxTopic);
+        tests = tests.slice(0, maxTests);
+      }
+      cleanItems.push({ dayOffset, rowOffset, topic, tests, rest });
+    }
+    if (cleanItems.length === 0) return null;
+    const sourceStudentName = String(raw.sourceStudentName || '').trim().slice(0, 120) || 'دانش‌آموز بدون نام';
+    const sourceStudentId = raw.sourceStudentId ? String(raw.sourceStudentId) : null;
+    const createdAt = Number.isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : Date.now();
+    return {
+      version: 1,
+      sourceStudentId,
+      sourceStudentName,
+      items: cleanItems,
+      createdAt
+    };
+  }
+
+  function persistCrossStudentClipboard(clipboard) {
+    if (typeof sessionStorage === 'undefined' || typeof getPlannerClipboardStorageKey !== 'function') return;
+    const key = getPlannerClipboardStorageKey();
+    if (!key) return;
+    try {
+      if (clipboard && Array.isArray(clipboard.items) && clipboard.items.length > 0) {
+        sessionStorage.setItem(key, JSON.stringify(clipboard));
+      } else {
+        sessionStorage.removeItem(key);
+      }
+    } catch (e) {}
+  }
+
+  function clearCrossStudentClipboard(uidOverride = null) {
+    partClipboard = null;
+    if (typeof sessionStorage !== 'undefined' && typeof getPlannerClipboardStorageKey === 'function') {
+      try {
+        const key = getPlannerClipboardStorageKey(uidOverride);
+        if (key) sessionStorage.removeItem(key);
+        if (uidOverride !== null) {
+          const fallbackKey = getPlannerClipboardStorageKey('');
+          if (fallbackKey && fallbackKey !== key) sessionStorage.removeItem(fallbackKey);
+        }
+      } catch (e) {}
+    }
+    if (typeof updateStudentsModalCopyBanner === 'function') {
+      updateStudentsModalCopyBanner();
+    }
+  }
+
+  function restoreCrossStudentClipboardFromSession() {
+    if (typeof sessionStorage === 'undefined' || typeof getPlannerClipboardStorageKey !== 'function') return null;
+    const key = getPlannerClipboardStorageKey();
+    if (!key) return null;
+    try {
+      const rawStr = sessionStorage.getItem(key);
+      if (!rawStr) return null;
+      const parsed = JSON.parse(rawStr);
+      const clean = sanitizeCrossStudentClipboardData(parsed);
+      if (!clean) {
+        sessionStorage.removeItem(key);
+        partClipboard = null;
+        return null;
+      }
+      partClipboard = clean;
+      return clean;
+    } catch (e) {
+      try { sessionStorage.removeItem(key); } catch (e2) {}
+      partClipboard = null;
+      return null;
+    }
+  }
+
+  function snapshotSelectionToCrossStudentClipboard() {
+    if (selectedParts.size === 0) return null;
+    const rawItems = getSelectedPartsPayload();
+    if (rawItems.length === 0) return null;
+    const items = rawItems.map(item => ({
+      dayOffset: item.dayOffset,
+      rowOffset: item.rowOffset,
+      topic: item.rest ? '' : (item.topic || ''),
+      tests: item.rest ? '' : (item.tests || ''),
+      rest: Boolean(item.rest)
+    }));
+    const snapshot = sanitizeCrossStudentClipboardData({
+      version: 1,
+      sourceStudentId: (typeof activeStudentId !== 'undefined' && activeStudentId) ? activeStudentId : null,
+      sourceStudentName: getCurrentStudentDisplayNameForCopy(),
+      items,
+      createdAt: Date.now()
+    });
+    if (!snapshot) return null;
+    partClipboard = snapshot;
+    persistCrossStudentClipboard(snapshot);
+    return snapshot;
+  }
+
+  function getCrossStudentClipboardPayload() {
+    if (!isCrossStudentPasteMode()) return [];
+    return partClipboard.items.map(item => ({
+      dayOffset: item.dayOffset,
+      rowOffset: item.rowOffset,
+      topic: item.rest ? '' : (item.topic || ''),
+      tests: item.rest ? '' : (item.tests || ''),
+      rest: Boolean(item.rest)
+    }));
+  }
+
+  function pauseCrossStudentPasteModeForTabSwitch() {
+    isCopyMode = false;
+    isMultiSelectMode = false;
+    if (hasPushedCopyHistory) {
+      hasPushedCopyHistory = false;
+      silentHistoryBack();
+    }
+    if (typeof updateMobileCopyControls === 'function') {
+      updateMobileCopyControls();
+    }
+    if (typeof updateMobileUndoButton === 'function') {
+      updateMobileUndoButton();
+    }
+  }
+
   function parsePartKey(key) {
     const parts = String(key).split(':');
     return {
@@ -162,6 +325,7 @@
   }
 
   function startCopySinglePart(dayKey, partIdx) {
+    clearCrossStudentClipboard();
     enterCopyMode();
     selectedParts.clear();
     const initKey = makePartKey(dayKey, partIdx);
@@ -186,6 +350,7 @@
   const copySinglePart = startCopySinglePart;
 
   function copySelectedParts(keys) {
+    clearCrossStudentClipboard();
     if (Array.isArray(keys) && keys.length > 0) {
       selectedParts.clear();
       keys.forEach(k => selectedParts.add(k));
@@ -200,12 +365,13 @@
   }
 
   function pasteSelectedPartsAt(targetDayKey, targetPartIdx) {
-    if (selectedParts.size === 0) {
+    const isCrossStudent = isCrossStudentPasteMode();
+    if (!isCrossStudent && selectedParts.size === 0) {
       showToast('ابتدا حداقل یک پارت را برای کپی انتخاب کنید.', 'warning');
       return;
     }
 
-    const payload = getSelectedPartsPayload();
+    const payload = isCrossStudent ? getCrossStudentClipboardPayload() : getSelectedPartsPayload();
     if (payload.length === 0) return;
 
     const rowCount = appState.planner.rowCount;
@@ -301,6 +467,11 @@
       }
     });
 
+    if (isCrossStudent && pastedCount === 0) {
+      showToast('هیچ پارتی جای‌گذاری نشد؛ تمامی پارت‌های انتخابی خارج از محدوده جدول قرار می‌گیرند.', 'warning');
+      return;
+    }
+
     if (pastedCount > 0) {
       lastPlannerUndoAction = {
         type: 'paste',
@@ -340,6 +511,7 @@
   const pasteSinglePartToSelected = pasteSelectedPartsAt;
 
   function togglePartSelection(dayKey, partIdx, isShift) {
+    if (isCrossStudentPasteMode()) return;
     if (!isCopyMode) {
       startCopySinglePart(dayKey, partIdx);
       return;
@@ -395,6 +567,7 @@
   }
 
   function toggleDaySelection(dayKey) {
+    if (isCrossStudentPasteMode()) return;
     const rowCount = appState.planner.rowCount;
     const orderedDays = getOrderedDays(appState.planner.startDay, appState.planner.dayCount);
     const dayIdx = orderedDays.findIndex(d => d.key === dayKey);
@@ -440,6 +613,7 @@
   }
 
   function togglePartColumnSelection(partIdx) {
+    if (isCrossStudentPasteMode()) return;
     const orderedDays = getOrderedDays(appState.planner.startDay, appState.planner.dayCount);
 
     let allSelected = true;

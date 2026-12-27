@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createFakeElement, createUndoTestContext, noop } from './harness.mjs';
+import { createAppTestContext, createFakeElement, createUndoTestContext, noop } from './harness.mjs';
 
 export const tests = [
   ['mobile Undo matches focused Ctrl+Z and reaches earlier text fields', (html) => {
@@ -526,6 +526,256 @@ export const tests = [
     assert.equal(blurCount, 1, 'Entering copy mode must blur focused planner input');
     assert.equal(makeShiftMouseDown().defaultPrevented, true, 'Shift+Click must be prevented in copy mode');
     app.resetPlannerCopying();
+    app.cancelPendingSave();
+  }],
+  ['cross-student planner copy preserves highlights & rest parts, survives resize/tabs, restores Undo, and keeps target rest message', async (html) => {
+    const ctx = createAppTestContext({ html, innerWidth: 1280, exposeUndoForTest: true, exposeCloudSyncForTest: true });
+    const { app, sandbox, ensureElement } = ctx;
+    const undo = sandbox.undoTest;
+    const sync = sandbox.cloudSyncTest;
+
+    const modal = ensureElement('students-manager-modal');
+    modal.classList.add('hidden');
+    const banner = ensureElement('students-modal-copy-banner');
+    banner.classList.add('hidden');
+    const bannerText = ensureElement('students-modal-copy-banner-text');
+    const mobileBar = ensureElement('mobile-view-toggle-bar');
+    mobileBar.firstElementChild = createFakeElement();
+    const mobileControls = ensureElement('mobile-copy-controls');
+    const mobileCounter = ensureElement('mobile-copy-selected-count');
+    const mobileTransferBtn = ensureElement('btn-mobile-copy-to-student');
+    const mobileTransferLabel = ensureElement('mobile-copy-transfer-label');
+    mobileControls.querySelector = (sel) => ({
+      '#mobile-copy-selected-count': mobileCounter,
+      '#btn-mobile-copy-to-student': mobileTransferBtn,
+      '#mobile-copy-transfer-label': mobileTransferLabel,
+    }[sel] || null);
+
+    // Prepare Student A (source) and Student B (destination)
+    const stateA = app.getInitialState();
+    stateA.student.fullName = 'علی محمدی';
+    stateA.planner.rowCount = 6;
+    stateA.planner.restTitle = 'استراحت علی';
+    stateA.planner.restSubtitle = 'زیرعنوان علی';
+    stateA.planner.blocks[0].sat = { topic: '[[hl]]فیزیک فصل ۱[[/hl]]', tests: '۳۰ تست' };
+    stateA.planner.blocks[1].sat = { topic: 'متن مخفی قبلی علی', tests: '۱۰ تست مخفی', rest: true };
+
+    const stateB = app.getInitialState();
+    stateB.student.fullName = 'رضا کریمی';
+    stateB.planner.rowCount = 4;
+    stateB.planner.restTitle = 'استراحت رضا';
+    stateB.planner.restSubtitle = 'زیرعنوان رضا';
+    stateB.planner.blocks[1].sun = { topic: 'ادبیات قبلی رضا', tests: '۲۰ تست قبلی' };
+    stateB.planner.blocks[2].sun = { topic: 'عربی قبلی رضا', tests: '۱۵ تست قبلی' };
+
+    const dbRows = new Map([
+      ['stu-a', { id: 'stu-a', counselor_id: 'counselor-1', full_name: 'علی محمدی', field_of_study: '', weeks_passed: '', school_name: '', plan_data: structuredClone(stateA), updated_at: '2026-12-20T08:00:00.000Z' }],
+      ['stu-b', { id: 'stu-b', counselor_id: 'counselor-1', full_name: 'رضا کریمی', field_of_study: '', weeks_passed: '', school_name: '', plan_data: structuredClone(stateB), updated_at: '2026-12-20T09:00:00.000Z' }],
+    ]);
+
+    const mockSupabase = {
+      from(table) {
+        assert.equal(table, 'students');
+        const filters = {};
+        const builder = {
+          select() { return builder; },
+          order() { return Promise.resolve({ data: Array.from(dbRows.values()), error: null }); },
+          eq(col, val) { filters[col] = val; return builder; },
+          async single() {
+            const row = dbRows.get(filters.id) || null;
+            return { data: row ? structuredClone(row) : null, error: row ? null : new Error('not found') };
+          },
+        };
+        return builder;
+      },
+    };
+
+    sync.setMockClient(mockSupabase);
+    sync.setAuthSession({ access_token: 'tok-1', user: { id: 'counselor-1' } });
+    sync.setUserProfile({ id: 'counselor-1', username: 'c1', display_name: 'مشاور ۱', role: 'counselor' });
+    sync.setStudentsListCache(Array.from(dbRows.values()));
+
+    // Load Student A and select 2 parts (normal highlighted + rest part)
+    app.setState(stateA);
+    sync.setActiveStudentTracking('stu-a', 'counselor-1', 'علی محمدی', '2026-12-20T08:00:00.000Z');
+    app.switchTab('planner');
+    app.copySinglePart('sat', 0);
+    app.togglePartSelection('sat', 1, false);
+    assert.equal(app.isCopyMode(), true);
+    assert.equal(app.isCrossStudentPasteMode(), false);
+    assert.match(undo.renderPlannerClipboardBarHtml(), /btn-clipboard-copy-to-student/);
+    assert.match(undo.renderPlannerClipboardBarHtml(), /کپی به دانش‌آموز دیگر/);
+
+    // Opening Students modal shows transfer banner with source student name & count
+    sync.openStudentsModal();
+    assert.equal(banner.classList.contains('hidden'), false, 'Students modal must display copy transfer banner');
+    assert.match(bannerText.textContent, /۲ پارت از «علی محمدی» آماده کپی/);
+
+    // Re-opening Student A preserves Student A's local Copy Mode selection (does not switch to cross-student Paste-Only)
+    const reopenedA = await sync.openStudentById('stu-a', { silent: true });
+    assert.equal(reopenedA, true);
+    assert.equal(app.isCopyMode(), true);
+    assert.equal(app.isCrossStudentPasteMode(), false);
+    assert.deepEqual([...app.getSelectedParts()].sort(), ['sat:0', 'sat:1']);
+
+    // Switch to Student B -> jumps to planner tab in Paste-Only Mode
+    const openedB = await sync.openStudentById('stu-b', { silent: true });
+    assert.equal(openedB, true);
+    assert.equal(undo.getActiveTab(), 'planner');
+    assert.equal(app.isCrossStudentPasteMode(), true);
+    assert.equal(app.isCopyMode(), true);
+    assert.equal(app.isMultiSelectMode(), false);
+    assert.equal(mobileBar.getAttribute('data-copy-mode'), 'true');
+    assert.equal(mobileBar.getAttribute('data-cross-paste'), 'true');
+    assert.equal(mobileCounter.textContent, '۲ پارت از علی محمدی');
+    assert.equal(mobileTransferLabel.textContent, 'تغییر دانش‌آموز');
+
+    // Verify sessionStorage persistence & hidden pre-rest text stripping
+    const storedRaw = sandbox.sessionStorage.getItem('forootan_kia_planner_clipboard_counselor-1');
+    assert.ok(storedRaw, 'Cross-student clipboard must be persisted in user-scoped sessionStorage');
+    const stored = JSON.parse(storedRaw);
+    assert.equal(stored.sourceStudentName, 'علی محمدی');
+    assert.equal(stored.items.length, 2);
+    assert.equal(stored.items[1].rest, true);
+    assert.equal(stored.items[1].topic, '', 'Copied Rest part must not leak Student A hidden pre-rest topic');
+    assert.equal(stored.items[1].tests, '', 'Copied Rest part must not leak Student A hidden pre-rest tests');
+
+    // Paste-Only Mode UI: full-width Paste button, no Select checkbox, disabled day/col copy buttons, switch-student bar
+    const pasteOnlyHtml = ctx.getEditorHtml();
+    assert.ok(pasteOnlyHtml.includes('btn-paste-part'), 'Paste-Only Mode must render Paste buttons');
+    assert.equal(pasteOnlyHtml.includes('btn-toggle-part-tick'), false, 'Paste-Only Mode must not render Select checkboxes');
+    assert.ok(pasteOnlyHtml.includes('disabled class="btn-copy-day-row'), 'Day copy buttons must be disabled in Paste-Only Mode');
+    assert.ok(pasteOnlyHtml.includes('disabled class="btn-copy-part-col'), 'Column copy buttons must be disabled in Paste-Only Mode');
+    assert.match(undo.renderPlannerClipboardBarHtml(), /۲ پارت از «علی محمدی» آماده جای‌گذاری/);
+    assert.match(undo.renderPlannerClipboardBarHtml(), /btn-clipboard-switch-student/);
+
+    // Adjusting Student B's rowCount or switching tabs preserves the cross-student clipboard
+    app.getState().planner.rowCount = 5;
+    undo.renderPlannerEditorHtml();
+    assert.equal(app.isCrossStudentPasteMode(), true, 'Resizing Student B grid must preserve clipboard');
+    app.switchTab('student');
+    assert.equal(app.isCopyMode(), false, 'Paste-Only Mode pauses on non-planner tabs');
+    assert.equal(app.isCrossStudentPasteMode(), true, 'Clipboard survives tab switch');
+    app.switchTab('planner');
+    assert.equal(app.isCopyMode(), true, 'Paste-Only Mode resumes when returning to planner tab');
+
+    // Paste onto Student B at sun:1 -> overwrites sun:1 & sun:2, preserves Student B rest message, clears clipboard, supports Undo
+    app.pasteClipboardAt('sun', 1);
+    assert.equal(app.isCrossStudentPasteMode(), false, 'Clipboard must auto-clear after successful paste');
+    assert.equal(app.isCopyMode(), false);
+    assert.equal(sandbox.sessionStorage.getItem('forootan_kia_planner_clipboard_counselor-1'), null);
+    assert.equal(app.getState().planner.blocks[1].sun.topic, '[[hl]]فیزیک فصل ۱[[/hl]]');
+    assert.equal(app.getState().planner.blocks[1].sun.tests, '۳۰ تست');
+    assert.equal(app.getState().planner.blocks[2].sun.rest, true);
+    assert.equal(app.getState().planner.blocks[2].sun.topic, '');
+    assert.equal(app.getState().planner.restTitle, 'استراحت رضا', 'Target student must keep its own rest title');
+    assert.equal(app.getState().planner.restSubtitle, 'زیرعنوان رضا', 'Target student must keep its own rest subtitle');
+
+    // Undo restores Student B's original cells in one step
+    assert.equal(app.undoPlannerAction(), true);
+    assert.equal(app.getState().planner.blocks[1].sun.topic, 'ادبیات قبلی رضا');
+    assert.equal(app.getState().planner.blocks[1].sun.tests, '۲۰ تست قبلی');
+    assert.equal(app.getState().planner.blocks[2].sun.topic, 'عربی قبلی رضا');
+    assert.equal(Boolean(app.getState().planner.blocks[2].sun.rest), false);
+    app.cancelPendingSave();
+  }],
+  ['cross-student copy handles zero-fit edge paste, new-student creation, page refresh restore, and logout isolation', async (html) => {
+    const ctx = createAppTestContext({ html, innerWidth: 1280, exposeUndoForTest: true, exposeCloudSyncForTest: true });
+    const { app, sandbox } = ctx;
+    const undo = sandbox.undoTest;
+    const sync = sandbox.cloudSyncTest;
+
+    const stateA = app.getInitialState();
+    stateA.student.fullName = 'سارا احمدی';
+    stateA.planner.rowCount = 6;
+    stateA.planner.blocks[3].sat = { topic: 'ریاضی پارت ۴', tests: '۴۰ تست' };
+    stateA.planner.blocks[0].mon = { topic: 'شیمی دوشنبه', tests: '۲۵ تست' };
+
+    let insertedRow = null;
+    const mockSupabase = {
+      from(table) {
+        assert.equal(table, 'students');
+        let op = 'select';
+        let payload = null;
+        const builder = {
+          select() { return builder; },
+          order() { return Promise.resolve({ data: insertedRow ? [insertedRow] : [], error: null }); },
+          insert(p) { op = 'insert'; payload = p; return builder; },
+          update(p) { op = 'update'; payload = p; return builder; },
+          eq() { return builder; },
+          async maybeSingle() {
+            if (op === 'update' && insertedRow) {
+              insertedRow = { ...insertedRow, ...payload };
+            }
+            return { data: insertedRow ? structuredClone(insertedRow) : null, error: null };
+          },
+          async single() {
+            if (op === 'insert') {
+              insertedRow = {
+                id: 'stu-new-1',
+                counselor_id: 'counselor-1',
+                full_name: payload.full_name,
+                field_of_study: payload.field_of_study,
+                weeks_passed: payload.weeks_passed,
+                school_name: payload.school_name,
+                plan_data: structuredClone(payload.plan_data),
+                updated_at: '2026-12-20T10:00:00.000Z',
+              };
+              return { data: structuredClone(insertedRow), error: null };
+            }
+            return { data: insertedRow ? structuredClone(insertedRow) : null, error: null };
+          },
+        };
+        return builder;
+      },
+    };
+
+    sync.setMockClient(mockSupabase);
+    sync.setAuthSession({ access_token: 'tok-1', user: { id: 'counselor-1' } });
+    sync.setUserProfile({ id: 'counselor-1', username: 'c1', display_name: 'مشاور ۱', role: 'counselor' });
+
+    app.setState(stateA);
+    sync.setActiveStudentTracking('stu-sara', 'counselor-1', 'سارا احمدی', '2026-12-20T08:00:00.000Z');
+    app.switchTab('planner');
+    // Select non-contiguous diagonal parts: (sat,3) -> offset(0,3) and (mon,0) -> offset(2,0)
+    app.copySinglePart('sat', 3);
+    app.togglePartSelection('mon', 0, false);
+
+    // 1. Create a brand-new student while copying -> opens Tab 3 (student) with clipboard saved, resumes on Tab 2
+    const created = await sync.createNewCloudStudent({ fromCurrentState: false });
+    assert.ok(created);
+    assert.equal(undo.getActiveTab(), 'student', 'New student creation still opens student details tab first');
+    assert.equal(app.isCrossStudentPasteMode(), true, 'Cross-student clipboard must survive creating a new student');
+    assert.equal(app.isCopyMode(), false, 'Paste-Only Mode stays paused while filling student details on Tab 3');
+
+    app.switchTab('planner');
+    assert.equal(app.isCopyMode(), true, 'Switching to planner tab activates Paste-Only Mode');
+
+    // 2. Pasting at bottom-left edge (fri, rowCount-1) fits 0 diagonal items -> keeps clipboard intact instead of losing it
+    app.getState().planner.rowCount = 3;
+    app.pasteClipboardAt('fri', 2);
+    assert.equal(app.isCrossStudentPasteMode(), true, 'Zero-fit cross-student paste must preserve clipboard so user can pick another cell');
+    assert.equal(app.isCopyMode(), true);
+
+    // 3. Partial clip when 1 of 2 parts fits: at (thu, 0), offset(0,3) exceeds rowCount=3 while offset(2,0) exceeds dayCount=7 -> still 0; at (sat, 0) offset(2,0)=mon:0 fits while offset(0,3) clips
+    app.pasteClipboardAt('sat', 0);
+    assert.equal(app.getState().planner.blocks[0].mon.topic, 'شیمی دوشنبه');
+    assert.equal(app.isCrossStudentPasteMode(), false, 'Partial paste that wrote >=1 cell clears clipboard');
+
+    // 4. Simulate page refresh within same session -> restores user-scoped sessionStorage clipboard and opens planner tab
+    app.copySinglePart('mon', 0);
+    app.snapshotSelectionForCrossStudentPaste();
+    assert.ok(sandbox.sessionStorage.getItem('forootan_kia_planner_clipboard_counselor-1'));
+    app.switchTab('cover');
+    await sync.loadWorkspaceForCurrentUser();
+    assert.equal(undo.getActiveTab(), 'planner', 'Session refresh with active clipboard must open planner tab');
+    assert.equal(app.isCrossStudentPasteMode(), true, 'Session refresh must restore cross-student clipboard');
+    assert.equal(app.isCopyMode(), true);
+
+    // 5. Logout clears memory clipboard and user-scoped sessionStorage key
+    sync.resetWorkspaceOnSignOut();
+    assert.equal(app.isCrossStudentPasteMode(), false);
+    assert.equal(sandbox.sessionStorage.getItem('forootan_kia_planner_clipboard_counselor-1'), null);
     app.cancelPendingSave();
   }],
 ];

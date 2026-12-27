@@ -54,7 +54,7 @@
         const pasteBtn = e.target.closest('.btn-paste-part');
         if (pasteBtn) {
           e.stopPropagation();
-          if (pasteBtn.hasAttribute('disabled') || selectedParts.size === 0) {
+          if (pasteBtn.hasAttribute('disabled') || (!isCrossStudentPasteMode() && selectedParts.size === 0)) {
             showToast('ابتدا حداقل یک پارت را برای کپی انتخاب کنید.', 'warning');
             return;
           }
@@ -67,6 +67,7 @@
         const togglePartBtn = e.target.closest('.btn-toggle-part-tick, .btn-toggle-select-part');
         if (togglePartBtn) {
           e.stopPropagation();
+          if (isCrossStudentPasteMode()) return;
           const dayKey = togglePartBtn.getAttribute('data-day');
           const partIdx = parseInt(togglePartBtn.getAttribute('data-row'), 10);
           togglePartSelection(dayKey, partIdx, Boolean(e.shiftKey));
@@ -76,6 +77,7 @@
         const copyDayBtn = e.target.closest('.btn-copy-day-row, .btn-toggle-select-day');
         if (copyDayBtn) {
           e.stopPropagation();
+          if (copyDayBtn.disabled || isCrossStudentPasteMode()) return;
           const dayKey = copyDayBtn.getAttribute('data-day');
           toggleDaySelection(dayKey);
           return;
@@ -84,6 +86,7 @@
         const copyColBtn = e.target.closest('.btn-copy-part-col, .btn-toggle-part-col-copy');
         if (copyColBtn) {
           e.stopPropagation();
+          if (copyColBtn.disabled || isCrossStudentPasteMode()) return;
           const partIdx = parseInt(copyColBtn.getAttribute('data-row'), 10);
           togglePartColumnSelection(partIdx);
           return;
@@ -129,6 +132,9 @@
         }
 
         if (isCopyMode) {
+          if (isCrossStudentPasteMode()) {
+            return;
+          }
           const card = e.target.closest('.planner-editor-card');
           if (card) {
             e.preventDefault();

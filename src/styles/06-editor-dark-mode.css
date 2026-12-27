@@ -408,6 +408,31 @@
     color: #d1fae5;
   }
 
+  body.editor-dark:not(.is-printing) #planner-clipboard-bar .text-emerald-700\/85 {
+    color: #6ee7b7;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-clipboard-bar #btn-clipboard-switch-student {
+    background-color: #132f28;
+    border-color: rgba(52, 211, 153, 0.45);
+    color: #a7f3d0;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-clipboard-bar #btn-clipboard-switch-student:hover {
+    background-color: rgba(16, 185, 129, 0.28);
+    color: #ecfdf5;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-clipboard-bar #btn-clipboard-copy-to-student {
+    background-color: #4f46e5;
+    border-color: #6366f1;
+    color: #ffffff;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-clipboard-bar #btn-clipboard-copy-to-student:hover {
+    background-color: #6366f1;
+  }
+
   body.editor-dark:not(.is-printing) #planner-clipboard-bar #btn-dismiss-undo-bar {
     background-color: #1e293b;
     border-color: #475569;
@@ -520,6 +545,12 @@
     background-color: #4f46e5;
     border-color: #6366f1;
     color: #ffffff;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-editor-table-scroll .btn-copy-day-row:disabled {
+    background-color: #152036;
+    border-color: #26354f;
+    color: #64748b;
   }
 
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll .btn-clear-day:hover {
@@ -1174,6 +1205,24 @@
   body.editor-dark:not(.is-printing) #admin-counselors-modal .border-b.bg-white {
     background-color: #0f172a;
     border-bottom-color: #26354f;
+  }
+
+  body.editor-dark:not(.is-printing) #students-modal-copy-banner {
+    background-color: rgba(6, 78, 59, 0.42);
+    border-bottom-color: rgba(52, 211, 153, 0.35);
+    color: #d1fae5;
+  }
+
+  body.editor-dark:not(.is-printing) #btn-students-modal-cancel-copy {
+    background-color: #1e293b;
+    border-color: #475569;
+    color: #cbd5e1;
+  }
+
+  body.editor-dark:not(.is-printing) #btn-students-modal-cancel-copy:hover {
+    background-color: rgba(244, 63, 94, 0.22);
+    border-color: rgba(251, 113, 133, 0.5);
+    color: #fda4af;
   }
 
   body.editor-dark:not(.is-printing) #btn-refresh-students,

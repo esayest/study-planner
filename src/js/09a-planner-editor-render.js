@@ -40,7 +40,10 @@
   }
 
   function renderPlannerEditorHtml() {
-    if ((isCopyMode || isMultiSelectMode) && selectedParts.size === 0) {
+    if (isCrossStudentPasteMode()) {
+      isCopyMode = true;
+      isMultiSelectMode = false;
+    } else if ((isCopyMode || isMultiSelectMode) && selectedParts.size === 0) {
       isCopyMode = false;
       isMultiSelectMode = false;
       partClipboard = null;

@@ -344,6 +344,33 @@
     }).join(''));
   }
 
+  function updateStudentsModalCopyBanner() {
+    if (typeof document === 'undefined') return;
+    const banner = document.getElementById('students-modal-copy-banner');
+    const textEl = document.getElementById('students-modal-copy-banner-text');
+    if (!banner) return;
+    let count = 0;
+    let sourceName = '';
+    if (typeof isCrossStudentPasteMode === 'function' && isCrossStudentPasteMode()) {
+      count = partClipboard.items.length;
+      sourceName = partClipboard.sourceStudentName || 'دانش‌آموز بدون نام';
+    } else if (isCopyMode && selectedParts && selectedParts.size > 0) {
+      count = selectedParts.size;
+      sourceName = typeof getCurrentStudentDisplayNameForCopy === 'function'
+        ? getCurrentStudentDisplayNameForCopy()
+        : 'دانش‌آموز بدون نام';
+    }
+    if (count > 0) {
+      if (textEl) {
+        textEl.textContent = `${toPersianDigits(count)} پارت از «${sourceName}» آماده کپی — دانش‌آموز مقصد را انتخاب کنید`;
+      }
+      banner.classList.remove('hidden');
+    } else {
+      if (textEl) textEl.textContent = '';
+      banner.classList.add('hidden');
+    }
+  }
+
   function openStudentsModal() {
     if (typeof hideHighlightToolbar === 'function') {
       hideHighlightToolbar();
@@ -351,6 +378,7 @@
     const modal = document.getElementById('students-manager-modal');
     if (!modal) return;
     populateStudentsCounselorFilter();
+    updateStudentsModalCopyBanner();
     modal.classList.remove('hidden');
     renderStudentsModalList();
     fetchStudentsList();
@@ -467,23 +495,76 @@
         areNormalizedStatesEquivalent(appState, nextState)
       );
 
+      const prevStudentId = activeStudentId;
+      const isSameStudent = Boolean(prevStudentId && data.id === prevStudentId);
+      let preservedLocalSelectionKeys = null;
+      if (!isSameStudent && !isCrossStudentPasteMode() && isCopyMode && selectedParts.size > 0) {
+        snapshotSelectionToCrossStudentClipboard();
+      } else if (isSameStudent && !isCrossStudentPasteMode() && isCopyMode && selectedParts.size > 0) {
+        preservedLocalSelectionKeys = Array.from(selectedParts);
+      }
+
       cancelPendingSave();
       appState = nextState;
       setActiveStudentTracking(data.id, data.counselor_id, data.full_name, data.updated_at);
       setCloudDirtyFlag(false);
+      const hasCrossClipboard = isCrossStudentPasteMode();
       if (!canSkipRender) {
         cachedMeasuredHeights = {};
         resetPlannerBudgets();
         resetStudentBudgets();
         resetReportBudgets();
         try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
-        resetPlannerCopying();
-        renderAll();
+        if (hasCrossClipboard) {
+          if (isExplicitOpen && activeTab !== 'planner') {
+            activeTab = 'planner';
+            updateEditorTabButtons('planner');
+          }
+          if (isExplicitOpen && typeof isMobileLayout === 'function' && isMobileLayout() && mobileView === 'preview') {
+            setMobileView('editor');
+          }
+          resetPlannerCopying(false, { preserveCrossStudent: true });
+          renderAll({ preserveCrossStudentClipboard: true });
+        } else if (preservedLocalSelectionKeys && preservedLocalSelectionKeys.length > 0) {
+          resetPlannerCopying();
+          renderAll();
+          if (activeTab === 'planner' && appState && appState.planner) {
+            const orderedDays = getOrderedDays(appState.planner.startDay, appState.planner.dayCount);
+            const validDays = new Set(orderedDays.map(d => d.key));
+            const maxRow = appState.planner.rowCount || 6;
+            const validKeys = preservedLocalSelectionKeys.filter(k => {
+              const parsed = parsePartKey(k);
+              return validDays.has(parsed.dayKey) && parsed.r >= 0 && parsed.r < maxRow;
+            });
+            if (validKeys.length > 0) {
+              validKeys.forEach(k => selectedParts.add(k));
+              enterCopyMode();
+              updatePlannerInteractionModeVisuals();
+            }
+          }
+        } else {
+          resetPlannerCopying();
+          renderAll();
+        }
+      } else if (hasCrossClipboard && isExplicitOpen) {
+        if (activeTab !== 'planner') {
+          switchTab('planner');
+        } else {
+          enterCopyMode({ crossStudent: true });
+          updatePlannerInteractionModeVisuals();
+        }
+        if (typeof isMobileLayout === 'function' && isMobileLayout() && mobileView === 'preview') {
+          setMobileView('editor');
+        }
       }
       updateActiveStudentBarUI();
       closeStudentsModal();
       if (!silent) {
-        showToast(`پرونده «${data.full_name || 'دانش‌آموز'}» بارگذاری شد.`, 'success');
+        if (hasCrossClipboard && !isSameStudent) {
+          showToast(`پرونده «${data.full_name || 'دانش‌آموز'}» بارگذاری شد — ${toPersianDigits(partClipboard.items.length)} پارت آماده جای‌گذاری است.`, 'success');
+        } else {
+          showToast(`پرونده «${data.full_name || 'دانش‌آموز'}» بارگذاری شد.`, 'success');
+        }
       }
       return true;
     } catch (err) {
@@ -546,12 +627,15 @@
         cloudSyncFailed = false;
         studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
         const userEditedDuringSave = Boolean(fromCurrentState && localEditVersion !== createStartEditVersion);
+        if (!fromCurrentState && !isCrossStudentPasteMode() && isCopyMode && selectedParts.size > 0) {
+          snapshotSelectionToCrossStudentClipboard();
+        }
         if (!userEditedDuringSave) {
           cancelPendingSave();
           appState = normalizeState(data.plan_data);
           setActiveStudentTracking(data.id, data.counselor_id, data.full_name, data.updated_at);
           setCloudDirtyFlag(false);
-          renderAll();
+          renderAll({ preserveCrossStudentClipboard: isCrossStudentPasteMode() });
           if (!fromCurrentState) {
             switchTab('student');
           }
@@ -732,7 +816,7 @@
           setCloudDirtyFlag(false);
           appState = normalizeState(data.plan_data);
           saveCurrentToLocalStorage(appState);
-          renderAll();
+          renderAll({ preserveCrossStudentClipboard: isCrossStudentPasteMode() });
         } else {
           setCloudDirtyFlag(true);
           saveCurrentToLocalStorage(appState);

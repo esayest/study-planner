@@ -9,6 +9,10 @@
     if (saveStorageTimeout && appState && appState.student) {
       try { saveCurrentToLocalStorage(appState); } catch (e) {}
     }
+    const prevUid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : '';
+    if (typeof clearCrossStudentClipboard === 'function') {
+      clearCrossStudentClipboard(prevUid);
+    }
     currentAuthSession = null;
     currentUserProfile = null;
     activeStudentId = null;
@@ -87,6 +91,9 @@
     if (studentsModalList) {
       studentsModalList.innerHTML = '';
       studentsModalList._lastRenderedHtml = '';
+    }
+    if (typeof updateStudentsModalCopyBanner === 'function') {
+      updateStudentsModalCopyBanner();
     }
     ['btn-create-new-student', 'btn-save-current-as-student', 'btn-save-student-cloud'].forEach((id) => {
       const btn = document.getElementById(id);
@@ -340,13 +347,17 @@
           resetStudentBudgets();
           resetReportBudgets();
           try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
-          resetPlannerCopying();
+          if (!isCrossStudentPasteMode() && isCopyMode && selectedParts.size > 0) {
+            snapshotSelectionToCrossStudentClipboard();
+          }
+          const preserveCross = isCrossStudentPasteMode();
+          resetPlannerCopying(false, { preserveCrossStudent: preserveCross });
           appState = getInitialState();
           if (currentUserProfile && currentUserProfile.role === 'counselor' && appState.student) {
             appState.student.counselorName = currentUserProfile.display_name || '';
           }
           setActiveStudentTracking(null);
-          renderAll();
+          renderAll({ preserveCrossStudentClipboard: preserveCross });
           showToast('برنامه مطالعاتی جدید ایجاد شد.', 'info');
         } finally {
           if (authTransitionSeq === modalAuthSeq) {
@@ -403,10 +414,14 @@
           resetStudentBudgets();
           resetReportBudgets();
           try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
-          resetPlannerCopying();
+          if (!isCrossStudentPasteMode() && isCopyMode && selectedParts.size > 0) {
+            snapshotSelectionToCrossStudentClipboard();
+          }
+          const preserveCross = isCrossStudentPasteMode();
+          resetPlannerCopying(false, { preserveCrossStudent: preserveCross });
           appState = normalizeState(getSampleState());
           setActiveStudentTracking(null);
-          renderAll();
+          renderAll({ preserveCrossStudentClipboard: preserveCross });
           showToast('برنامه نمونه آزمایشی با موفقیت بارگذاری شد.', 'success');
         } finally {
           if (authTransitionSeq === modalAuthSeq) {
@@ -606,10 +621,14 @@
             resetStudentBudgets();
             resetReportBudgets();
             try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
-            resetPlannerCopying();
+            if (!isCrossStudentPasteMode() && isCopyMode && selectedParts.size > 0) {
+              snapshotSelectionToCrossStudentClipboard();
+            }
+            const preserveCross = isCrossStudentPasteMode();
+            resetPlannerCopying(false, { preserveCrossStudent: preserveCross });
             const truncations = [];
             appState = normalizeState(data, truncations);
-            renderAll();
+            renderAll({ preserveCrossStudentClipboard: preserveCross });
             saveCurrentToLocalStorage(appState);
             if (truncations.length > 0) {
               showToast(formatTruncationWarning(truncations, true), 'warning');

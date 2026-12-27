@@ -172,15 +172,64 @@
     box-shadow: none;
   }
   #mobile-copy-controls {
-    gap: 8px;
+    gap: 6px;
     padding-inline-start: 8px;
+    max-width: 100%;
+    min-width: 0;
   }
   #mobile-copy-selected-count {
     color: #e2e8f0;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 700;
-    line-height: 1.5;
+    line-height: 1.45;
     white-space: nowrap;
+    max-width: 10.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #btn-mobile-copy-to-student {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    flex-shrink: 0;
+    height: 2rem;
+    padding-inline: 0.65rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(129, 140, 248, 0.5);
+    background: linear-gradient(145deg, #4f46e5, #4338ca);
+    color: #eef2ff;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 160ms ease, border-color 160ms ease, transform 140ms ease;
+  }
+  #btn-mobile-copy-to-student > svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+  #btn-mobile-copy-to-student:active {
+    transform: scale(0.94);
+  }
+  #btn-mobile-copy-to-student:focus-visible {
+    outline: 2px solid #a5b4fc;
+    outline-offset: 2px;
+  }
+  #mobile-view-toggle-bar[data-copy-mode="true"][data-cross-paste="true"] > div {
+    border-color: rgba(52, 211, 153, 0.55);
+    background: rgba(6, 36, 30, 0.94);
+  }
+  #mobile-view-toggle-bar[data-copy-mode="true"][data-cross-paste="true"] #mobile-copy-selected-count {
+    color: #d1fae5;
+  }
+  #mobile-view-toggle-bar[data-copy-mode="true"][data-cross-paste="true"] #btn-mobile-copy-to-student {
+    border-color: rgba(52, 211, 153, 0.48);
+    background: rgba(5, 150, 105, 0.36);
+    color: #a7f3d0;
   }
   #mobile-special-divider,
   #btn-mobile-rest,
@@ -355,7 +404,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   #btn-mobile-undo,
-  #btn-mobile-cancel-copy {
+  #btn-mobile-cancel-copy,
+  #btn-mobile-copy-to-student {
     transition: none;
   }
 }

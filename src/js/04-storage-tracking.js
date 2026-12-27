@@ -8,6 +8,7 @@
   const STORAGE_KEY_ACTIVE_STUDENT_NAME_PREFIX = 'forootan_kia_active_student_name_';
   const STORAGE_KEY_ACTIVE_STUDENT_COUNSELOR_PREFIX = 'forootan_kia_active_student_counselor_';
   const STORAGE_KEY_ACTIVE_STUDENT_UPDATED_AT_PREFIX = 'forootan_kia_active_student_updated_at_';
+  const STORAGE_KEY_PLANNER_CLIPBOARD_PREFIX = 'forootan_kia_planner_clipboard_';
   let lastKeepaliveEditVersion = -1;
   let keepaliveInFlightVersion = -1;
   let inFlightCloudSyncVersion = -1;
@@ -154,6 +155,13 @@
   function getActiveStudentUpdatedAtStorageKey() {
     const uid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : '';
     return uid ? `${STORAGE_KEY_ACTIVE_STUDENT_UPDATED_AT_PREFIX}${uid}` : '';
+  }
+
+  function getPlannerClipboardStorageKey(uidOverride = null) {
+    const uid = uidOverride !== null
+      ? String(uidOverride || '')
+      : (currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : '');
+    return uid ? `${STORAGE_KEY_PLANNER_CLIPBOARD_PREFIX}${uid}` : `${STORAGE_KEY_PLANNER_CLIPBOARD_PREFIX}local`;
   }
 
   function persistActiveStudentUpdatedAt(updatedAt) {

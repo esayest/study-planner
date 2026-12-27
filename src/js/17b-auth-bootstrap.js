@@ -20,7 +20,14 @@
     if (typeof exitRestMode === 'function') {
       exitRestMode({ skipVisualUpdate: true });
     }
-    resetPlannerCopying();
+    resetPlannerCopying(false, { preserveCrossStudent: true });
+    const restoredCrossClipboard = typeof restoreCrossStudentClipboardFromSession === 'function'
+      ? restoreCrossStudentClipboardFromSession()
+      : null;
+    if (restoredCrossClipboard && activeTab !== 'planner') {
+      activeTab = 'planner';
+      updateEditorTabButtons('planner');
+    }
     studentsListCache = [];
 
     updateHeaderAccountUI();
@@ -70,7 +77,10 @@
     if (hadRealDraft && savedDraft) {
       const draftSchemaVersion = savedDraft.meta && savedDraft.meta.schemaVersion;
       appState = normalizeState(savedDraft);
-      renderAll({ skipLocalSave: draftSchemaVersion === CURRENT_SCHEMA_VERSION });
+      renderAll({
+        skipLocalSave: draftSchemaVersion === CURRENT_SCHEMA_VERSION,
+        preserveCrossStudentClipboard: isCrossStudentPasteMode(),
+      });
       workspaceRendered = true;
     }
     updateActiveStudentBarUI();
@@ -131,7 +141,7 @@
           if (currentUserProfile && currentUserProfile.role === 'counselor' && appState.student) {
             appState.student.counselorName = currentUserProfile.display_name || '';
           }
-          renderAll();
+          renderAll({ preserveCrossStudentClipboard: isCrossStudentPasteMode() });
           updateActiveStudentBarUI();
         }
         openStudentsModal();
@@ -187,7 +197,7 @@
             appState.student.counselorName = currentUserProfile.display_name || '';
           }
         }
-        renderAll();
+        renderAll({ preserveCrossStudentClipboard: isCrossStudentPasteMode() });
         updateActiveStudentBarUI();
       }
     }

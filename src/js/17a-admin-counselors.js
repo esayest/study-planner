@@ -314,6 +314,12 @@
 
     document.getElementById('btn-switch-student')?.addEventListener('click', openStudentsModal);
     document.getElementById('btn-close-students-modal')?.addEventListener('click', closeStudentsModal);
+    document.getElementById('btn-students-modal-cancel-copy')?.addEventListener('click', () => {
+      resetPlannerCopying();
+      if (typeof updateStudentsModalCopyBanner === 'function') {
+        updateStudentsModalCopyBanner();
+      }
+    });
     document.getElementById('btn-refresh-students')?.addEventListener('click', () => fetchStudentsList());
     document.getElementById('btn-create-new-student')?.addEventListener('click', () => {
       if (confirmDiscardUnsavedRenameIfNeeded(() => createNewCloudStudent({ fromCurrentState: false }))) return;
