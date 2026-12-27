@@ -509,7 +509,7 @@
         if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'p' || e.key === 'P' || e.code === 'KeyP')) {
           e.preventDefault();
           const hasBlockingModal = Boolean(
-            document.querySelector('#app-confirm-modal-overlay, #admin-reset-pass-modal-overlay, #sync-conflict-modal-overlay, #push-optin-popup-overlay')
+            document.querySelector('#app-confirm-modal-overlay, #admin-reset-pass-modal-overlay, #sync-conflict-modal-overlay, #push-optin-popup-overlay, #batch-pdf-modal-overlay')
           );
           if (!hasBlockingModal) {
             handlePrintPdf();
@@ -520,7 +520,7 @@
         if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 's' || e.key === 'S' || e.code === 'KeyS')) {
           e.preventDefault();
           const hasOpenModal = Boolean(
-            document.querySelector('#app-confirm-modal-overlay, #admin-reset-pass-modal-overlay, #sync-conflict-modal-overlay') ||
+            document.querySelector('#app-confirm-modal-overlay, #admin-reset-pass-modal-overlay, #sync-conflict-modal-overlay, #batch-pdf-modal-overlay') ||
             (document.getElementById('admin-counselors-modal') && !document.getElementById('admin-counselors-modal').classList.contains('hidden'))
           );
           if (!hasOpenModal) {
@@ -547,7 +547,7 @@
           const hasOpenModal = Boolean(
             (adminModalEl && !adminModalEl.classList.contains('hidden')) ||
             (studentsModalEl && !studentsModalEl.classList.contains('hidden')) ||
-            document.querySelector('#app-confirm-modal-overlay, #admin-reset-pass-modal-overlay, #sync-conflict-modal-overlay')
+            document.querySelector('#app-confirm-modal-overlay, #admin-reset-pass-modal-overlay, #sync-conflict-modal-overlay, #batch-pdf-modal-overlay')
           );
           if (!hasOpenModal) {
             e.preventDefault();
@@ -567,6 +567,14 @@
 
           if (document.querySelector('#app-confirm-modal-overlay, #admin-reset-pass-modal-overlay, #sync-conflict-modal-overlay')) return;
 
+          if (document.getElementById('batch-pdf-modal-overlay')) {
+            e.preventDefault();
+            if (typeof isBatchPdfGenerating !== 'undefined' && !isBatchPdfGenerating && typeof closeBatchPdfModal === 'function') {
+              closeBatchPdfModal();
+            }
+            return;
+          }
+
           const adminModalEl = document.getElementById('admin-counselors-modal');
           if (adminModalEl && !adminModalEl.classList.contains('hidden')) {
             e.preventDefault();
@@ -577,7 +585,11 @@
           const studentsModalEl = document.getElementById('students-manager-modal');
           if (studentsModalEl && !studentsModalEl.classList.contains('hidden')) {
             e.preventDefault();
-            closeStudentsModal();
+            if (typeof isStudentsBatchSelectMode !== 'undefined' && isStudentsBatchSelectMode && typeof setStudentsBatchSelectMode === 'function') {
+              setStudentsBatchSelectMode(false, { clearSelection: true });
+            } else {
+              closeStudentsModal();
+            }
             return;
           }
 

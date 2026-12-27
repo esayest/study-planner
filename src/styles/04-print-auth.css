@@ -35,6 +35,8 @@ body.is-printing #app-confirm-modal-overlay,
 body.is-printing #sync-conflict-modal-overlay,
 body.is-printing #push-optin-popup-overlay,
 body.is-printing #admin-reset-pass-modal-overlay,
+body.is-printing #batch-pdf-modal-overlay,
+body.is-printing #batch-pdf-render-stage,
 body.is-printing .no-print:not(#toast-container) {
   display: none !important;
 }
@@ -90,6 +92,8 @@ body.is-printing .a4-page {
   #sync-conflict-modal-overlay,
   #push-optin-popup-overlay,
   #admin-reset-pass-modal-overlay,
+  #batch-pdf-modal-overlay,
+  #batch-pdf-render-stage,
   .btn-remove-book,
   #file-input-json {
     display: none !important;
@@ -567,7 +571,8 @@ body.auth-locked.auth-light {
 }
 
 #students-manager-modal,
-#admin-counselors-modal {
+#admin-counselors-modal,
+#batch-pdf-modal-overlay {
   padding: max(0.875rem, env(safe-area-inset-top, 0.875rem)) 0.75rem max(1rem, env(safe-area-inset-bottom, 1rem)) 0.75rem !important;
   height: 100% !important;
   height: calc(var(--app-height, 100dvh) + var(--app-offset-top, 0px)) !important;
@@ -580,42 +585,48 @@ body.auth-locked.auth-light {
 
 @media (max-width: 1023px) {
   #students-manager-modal,
-  #admin-counselors-modal {
+  #admin-counselors-modal,
+  #batch-pdf-modal-overlay {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
   body.keyboard-open #students-manager-modal,
-  body.keyboard-open #admin-counselors-modal {
+  body.keyboard-open #admin-counselors-modal,
+  body.keyboard-open #batch-pdf-modal-overlay {
     padding-top: max(0.5rem, env(safe-area-inset-top, 0.5rem)) !important;
     padding-bottom: 0.5rem !important;
   }
   body.keyboard-open #students-manager-modal > .modal-sheet-card,
-  body.keyboard-open #admin-counselors-modal > .modal-sheet-card {
+  body.keyboard-open #admin-counselors-modal > .modal-sheet-card,
+  body.keyboard-open #batch-pdf-modal-overlay > .batch-pdf-modal-card {
     max-height: calc(var(--app-height, 100dvh) - 1rem) !important;
   }
 }
 
 #students-manager-modal > .modal-sheet-card,
-#admin-counselors-modal > .modal-sheet-card {
+#admin-counselors-modal > .modal-sheet-card,
+#batch-pdf-modal-overlay > .batch-pdf-modal-card {
   margin: auto !important;
   width: 100% !important;
   max-width: 26rem !important;
   height: auto !important;
-  max-height: min(72dvh, 460px, calc(var(--app-height, 100dvh) - 2rem)) !important;
+  max-height: min(76dvh, 520px, calc(var(--app-height, 100dvh) - 2rem)) !important;
   border-radius: 1.125rem !important;
   animation: scaleUp 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @media (min-width: 640px) {
   #students-manager-modal,
-  #admin-counselors-modal {
+  #admin-counselors-modal,
+  #batch-pdf-modal-overlay {
     padding: 1.5rem !important;
   }
 
   #students-manager-modal > .modal-sheet-card,
-  #admin-counselors-modal > .modal-sheet-card {
+  #admin-counselors-modal > .modal-sheet-card,
+  #batch-pdf-modal-overlay > .batch-pdf-modal-card {
     max-width: 32rem !important;
-    max-height: min(78vh, 540px, calc(var(--app-height, 100dvh) - 3rem)) !important;
+    max-height: min(80vh, 580px, calc(var(--app-height, 100dvh) - 3rem)) !important;
     border-radius: 1.25rem !important;
   }
 }

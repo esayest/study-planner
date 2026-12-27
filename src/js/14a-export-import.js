@@ -95,7 +95,10 @@
     if (typeof updateStudentsModalCopyBanner === 'function') {
       updateStudentsModalCopyBanner();
     }
-    ['btn-create-new-student', 'btn-save-current-as-student', 'btn-save-student-cloud'].forEach((id) => {
+    if (typeof resetStudentsBatchShareState === 'function') {
+      resetStudentsBatchShareState();
+    }
+    ['btn-create-new-student', 'btn-save-current-as-student', 'btn-save-student-cloud', 'btn-toggle-students-batch-mode'].forEach((id) => {
       const btn = document.getElementById(id);
       if (!btn) return;
       btn.disabled = false;

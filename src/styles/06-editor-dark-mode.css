@@ -1698,4 +1698,191 @@
   body.editor-dark:not(.is-printing) #btn-push-optin-never:hover {
     color: #e2e8f0;
   }
+
+  /* Students modal batch PDF selection & Batch PDF Share Modal */
+  body.editor-dark:not(.is-printing) #btn-toggle-students-batch-mode.bg-amber-50 {
+    background-color: rgba(217, 119, 6, 0.22);
+    border-color: rgba(251, 191, 36, 0.45);
+    color: #fde68a;
+  }
+
+  body.editor-dark:not(.is-printing) #btn-toggle-students-batch-mode.bg-amber-50:hover {
+    background-color: rgba(217, 119, 6, 0.36);
+  }
+
+  body.editor-dark:not(.is-printing) #students-batch-toolbar {
+    border-top-color: #26354f;
+  }
+
+  body.editor-dark:not(.is-printing) #btn-students-batch-select-all {
+    background-color: rgba(99, 102, 241, 0.22);
+    border-color: rgba(129, 140, 248, 0.42);
+    color: #c7d2fe;
+  }
+
+  body.editor-dark:not(.is-printing) #btn-students-batch-select-all:hover {
+    background-color: rgba(99, 102, 241, 0.34);
+  }
+
+  body.editor-dark:not(.is-printing) #btn-students-batch-clear,
+  body.editor-dark:not(.is-printing) #btn-students-batch-cancel {
+    background-color: #1e293b;
+    border-color: #334155;
+    color: #cbd5e1;
+  }
+
+  body.editor-dark:not(.is-printing) #btn-students-batch-clear:hover,
+  body.editor-dark:not(.is-printing) #btn-students-batch-cancel:hover {
+    background-color: #334155;
+    color: #f8fafc;
+  }
+
+  body.editor-dark:not(.is-printing) #students-batch-selected-label {
+    color: #cbd5e1;
+  }
+
+  body.editor-dark:not(.is-printing) #students-batch-footer {
+    background-color: #0f172a;
+    border-top-color: #26354f;
+  }
+
+  body.editor-dark:not(.is-printing) #students-batch-limit-hint {
+    background-color: rgba(120, 53, 15, 0.32);
+    border-color: rgba(251, 191, 36, 0.42);
+    color: #fde68a;
+  }
+
+  body.editor-dark:not(.is-printing) #students-modal-list > div.border-amber-400 {
+    background-color: rgba(180, 83, 9, 0.24);
+    border-color: rgba(251, 191, 36, 0.65);
+  }
+
+  body.editor-dark:not(.is-printing) #students-modal-list > div.border-rose-400 {
+    background-color: rgba(127, 29, 29, 0.34);
+    border-color: rgba(251, 113, 133, 0.6);
+  }
+
+  body.editor-dark:not(.is-printing) #students-modal-list .students-batch-checkbox.bg-white {
+    background-color: #0f172a;
+    border-color: #475569;
+  }
+
+  body.editor-dark:not(.is-printing) #students-modal-list .text-rose-700 {
+    color: #fda4af;
+  }
+
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .batch-pdf-modal-card {
+    background-color: #0f172a;
+    border-color: #334155;
+    color: #e2e8f0;
+    color-scheme: dark;
+  }
+
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .bg-slate-50\/90,
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .bg-slate-50\/80 {
+    background-color: #152036;
+    border-color: #26354f;
+  }
+
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .bg-emerald-50\/80 {
+    background-color: rgba(6, 78, 59, 0.42);
+    border-bottom-color: rgba(52, 211, 153, 0.32);
+  }
+
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .text-emerald-950 {
+    color: #d1fae5;
+  }
+
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .text-emerald-800 {
+    color: #6ee7b7;
+  }
+
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .bg-rose-50\/80,
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .bg-rose-50\/50 {
+    background-color: rgba(127, 29, 29, 0.36);
+    border-color: rgba(251, 113, 133, 0.38);
+  }
+
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .text-rose-950,
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .text-rose-800 {
+    color: #fecdd3;
+  }
+
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .bg-white {
+    background-color: #0f172a;
+    border-color: #26354f;
+  }
+
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .batch-pdf-file-row {
+    background-color: #162136;
+    border-color: #2a3a56;
+  }
+
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .text-slate-900 {
+    color: #f8fafc;
+  }
+
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .text-slate-700,
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .text-slate-600 {
+    color: #cbd5e1;
+  }
+
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .text-slate-500 {
+    color: #94a3b8;
+  }
+
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .bg-slate-200 {
+    background-color: #1e293b;
+  }
+
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .bg-amber-100 {
+    background-color: rgba(217, 119, 6, 0.25);
+    border-color: rgba(251, 191, 36, 0.4);
+    color: #fde68a;
+  }
+
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .text-indigo-700 {
+    color: #a5b4fc;
+  }
+
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay [data-batch-download-idx] {
+    background-color: #1e293b;
+    border-color: #334155;
+    color: #c7d2fe;
+  }
+
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay [data-batch-download-idx]:hover {
+    background-color: rgba(99, 102, 241, 0.28);
+    border-color: #818cf8;
+  }
+
+  body.editor-dark:not(.is-printing) #btn-batch-pdf-cancel-job,
+  body.editor-dark:not(.is-printing) #btn-batch-pdf-download-all.bg-slate-100,
+  body.editor-dark:not(.is-printing) #btn-batch-pdf-done {
+    background-color: #1e293b;
+    border-color: #334155;
+    color: #e2e8f0;
+  }
+
+  body.editor-dark:not(.is-printing) #btn-batch-pdf-cancel-job:hover {
+    background-color: rgba(225, 29, 72, 0.22);
+    border-color: rgba(251, 113, 133, 0.45);
+    color: #fecdd3;
+  }
+
+  body.editor-dark:not(.is-printing) #btn-batch-pdf-download-all.bg-slate-100:hover,
+  body.editor-dark:not(.is-printing) #btn-batch-pdf-done:hover {
+    background-color: #334155;
+    color: #ffffff;
+  }
+
+  body.editor-dark:not(.is-printing) #btn-batch-pdf-close-x {
+    background-color: rgba(30, 41, 59, 0.85);
+    color: #cbd5e1;
+  }
+
+  body.editor-dark:not(.is-printing) #btn-batch-pdf-close-x:hover {
+    background-color: #334155;
+    color: #ffffff;
+  }
 }

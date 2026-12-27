@@ -21,6 +21,7 @@
     return `${count}|${planner.hasNightRoutine ? 1 : 0}|${parts.join('\x01')}${restMeta}`;
   }
 
+  let activeOverflowRenderOverride = null;
   let isAdjustingPlannerDom = false;
   let measuredPlannerBodyBudget = 684;
   let lastMeasuredPlannerHeaderH = 0;
@@ -72,16 +73,20 @@
   function checkAndFixPlannerDomOverflow(pass = 0, accumulatedSplits = null, budgetOverride = null, skipZoom = false) {
     if (isAdjustingPlannerDom) return false;
     if (typeof document === 'undefined') return false;
-    const container = document.getElementById('pdf-pages-wrapper');
+    const ov = activeOverflowRenderOverride;
+    const targetState = (ov && ov.state) ? ov.state : appState;
+    const container = (ov && ov.container) ? ov.container : document.getElementById('pdf-pages-wrapper');
     if (!container || typeof container.querySelectorAll !== 'function') return false;
 
     const plannerPages = Array.from(container.querySelectorAll('.page-planner'));
     if (!plannerPages.length) return false;
 
     // Skip DOM measurement when preview panel is hidden (e.g. mobile editor view)
-    const previewWrapper = document.getElementById('preview-panel-wrapper');
-    if (previewWrapper && (previewWrapper.offsetParent === null || previewWrapper.style.display === 'none')) {
-      return false;
+    if (!ov) {
+      const previewWrapper = document.getElementById('preview-panel-wrapper');
+      if (previewWrapper && (previewWrapper.offsetParent === null || previewWrapper.style.display === 'none')) {
+        return false;
+      }
     }
     if (plannerPages[0].offsetHeight === 0) return false;
 
@@ -95,7 +100,7 @@
       }
     }
 
-    const rowCount = (appState.planner && appState.planner.rowCount) || 6;
+    const rowCount = (targetState.planner && targetState.planner.rowCount) || 6;
     if (!isPlainObject(cachedMeasuredHeights)) {
       cachedMeasuredHeights = {};
     }
@@ -125,7 +130,7 @@
         const minRowFloor = rowCount >= 10 ? 80 : 88;
         const domH = Math.max(minRowFloor, Math.ceil(rawOffsetH));
         if (dKey && domH > 0) {
-          const sig = getDayContentSignature(dKey, appState.planner);
+          const sig = getDayContentSignature(dKey, targetState.planner);
           const oldEntry = cachedMeasuredHeights[rowCount][dKey];
           const oldH = (isPlainObject(oldEntry) && typeof oldEntry.height === 'number' && Number.isFinite(oldEntry.height))
             ? oldEntry.height
@@ -205,19 +210,19 @@
     }
 
     if (anyMeasurementChanged || anyOverflowDetected || splitBeforeDays.size > 0 || canPullBackAnyDay) {
-      if (anyMeasurementChanged) {
+      if (anyMeasurementChanged && !(ov && ov.skipPersist)) {
         schedulePersistMeasuredHeights();
       }
 
-      const startDayKey = (appState.planner && appState.planner.startDay) || 'sat';
-      const dayCount = (appState.planner && appState.planner.dayCount) || 7;
+      const startDayKey = (targetState.planner && targetState.planner.startDay) || 'sat';
+      const dayCount = (targetState.planner && targetState.planner.dayCount) || 7;
       const orderedDays = getOrderedDays(startDayKey, dayCount);
-      const hiddenDays = Array.isArray(appState.planner && appState.planner.hiddenDays) ? appState.planner.hiddenDays : [];
+      const hiddenDays = Array.isArray(targetState.planner && targetState.planner.hiddenDays) ? targetState.planner.hiddenDays : [];
       const visibleDays = orderedDays.filter(d => !hiddenDays.includes(d.key));
       const daysToRender = visibleDays.length > 0 ? visibleDays : orderedDays;
       let partitions = partitionPlannerDays(
         daysToRender,
-        appState.planner,
+        targetState.planner,
         rowCount,
         splitBeforeDays.size > 0 ? splitBeforeDays : null,
         effectiveBodyBudget
@@ -252,7 +257,7 @@
         if (splitsChanged) {
           partitions = partitionPlannerDays(
             daysToRender,
-            appState.planner,
+            targetState.planner,
             rowCount,
             splitBeforeDays.size > 0 ? splitBeforeDays : null,
             effectiveBodyBudget
@@ -271,7 +276,7 @@
           const existingPages = Array.from(container.querySelectorAll('.page-planner'));
           if (existingPages.length > 0) {
             const newHtml = partitions.map((pageDays, pageIndex) => 
-              renderSinglePlannerPageHtml(pageDays, pageIndex, partitions.length, appState)
+              renderSinglePlannerPageHtml(pageDays, pageIndex, partitions.length, targetState)
             ).join('\n');
             const temp = document.createElement('div');
             temp.innerHTML = newHtml;
@@ -282,7 +287,7 @@
                 container.insertBefore(newPage, firstExisting);
               });
               existingPages.forEach(el => el.remove());
-              invalidatePreviewDomCache('planner');
+              if (!ov) invalidatePreviewDomCache('planner');
             }
           }
         } finally {
@@ -292,14 +297,14 @@
         if (pass < 8) {
           checkAndFixPlannerDomOverflow(pass + 1, splitBeforeDays, effectiveBodyBudget, true);
         }
-        verifiedOverflowSections.planner = true;
-        if (pass === 0 && !skipZoom) {
+        if (!ov) verifiedOverflowSections.planner = true;
+        if (pass === 0 && !skipZoom && !ov) {
           setZoom(currentZoom);
         }
         return true;
       }
     }
-    verifiedOverflowSections.planner = true;
+    if (!ov) verifiedOverflowSections.planner = true;
     return false;
   }
 

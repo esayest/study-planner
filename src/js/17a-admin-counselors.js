@@ -327,6 +327,31 @@
     });
     document.getElementById('btn-save-current-as-student')?.addEventListener('click', () => saveCurrentPlanAsStudent());
     document.getElementById('btn-save-student-cloud')?.addEventListener('click', () => saveCurrentPlanAsStudent());
+    document.getElementById('btn-toggle-students-batch-mode')?.addEventListener('click', () => {
+      if (typeof setStudentsBatchSelectMode === 'function') {
+        setStudentsBatchSelectMode(!isStudentsBatchSelectMode, { clearSelection: true });
+      }
+    });
+    document.getElementById('btn-students-batch-select-all')?.addEventListener('click', () => {
+      if (typeof toggleSelectAllVisibleBatchStudents === 'function') {
+        toggleSelectAllVisibleBatchStudents();
+      }
+    });
+    document.getElementById('btn-students-batch-clear')?.addEventListener('click', () => {
+      if (typeof clearBatchStudentSelection === 'function') {
+        clearBatchStudentSelection();
+      }
+    });
+    document.getElementById('btn-students-batch-export')?.addEventListener('click', () => {
+      if (typeof startBatchPdfExportFromSelection === 'function') {
+        startBatchPdfExportFromSelection();
+      }
+    });
+    document.getElementById('btn-students-batch-cancel')?.addEventListener('click', () => {
+      if (typeof setStudentsBatchSelectMode === 'function') {
+        setStudentsBatchSelectMode(false, { clearSelection: true });
+      }
+    });
     let studentsSearchRaf = null;
     document.getElementById('students-search-input')?.addEventListener('input', () => {
       if (typeof requestAnimationFrame === 'function') {
@@ -362,13 +387,31 @@
         return;
       }
       const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-student-action]') : null;
-      if (!btn) return;
-      const action = btn.getAttribute('data-student-action');
-      const sid = btn.getAttribute('data-student-id');
-      if (action === 'open') {
-        if (confirmDiscardUnsavedRenameIfNeeded(() => openStudentById(sid))) return;
-        openStudentById(sid);
-      } else if (action === 'delete') deleteCloudStudent(sid);
+      if (btn) {
+        const action = btn.getAttribute('data-student-action');
+        const sid = btn.getAttribute('data-student-id');
+        if (action === 'open' || action === 'fix-invalid') {
+          if (action === 'fix-invalid' && typeof setStudentsBatchSelectMode === 'function') {
+            setStudentsBatchSelectMode(false, { clearSelection: true, skipRender: true });
+          }
+          if (confirmDiscardUnsavedRenameIfNeeded(() => openStudentById(sid))) return;
+          openStudentById(sid);
+        } else if (action === 'delete') deleteCloudStudent(sid);
+        return;
+      }
+      const batchRow = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-student-batch-row]') : null;
+      if (batchRow && typeof toggleBatchStudentSelection === 'function') {
+        toggleBatchStudentSelection(batchRow.getAttribute('data-student-batch-row'));
+      }
+    });
+    document.getElementById('students-modal-list')?.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const batchRow = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-student-batch-row]') : null;
+      if (!batchRow || (e.target && e.target.closest && e.target.closest('button'))) return;
+      e.preventDefault();
+      if (typeof toggleBatchStudentSelection === 'function') {
+        toggleBatchStudentSelection(batchRow.getAttribute('data-student-batch-row'));
+      }
     });
 
     document.getElementById('btn-admin-counselors')?.addEventListener('click', openAdminCounselorsModal);

@@ -146,6 +146,9 @@
       }
       updateActiveStudentBarUI();
       populateStudentsCounselorFilter();
+      if (typeof pruneDeletedBatchSelections === 'function') {
+        pruneDeletedBatchSelections();
+      }
       return studentsListCache;
     } catch (err) {
       if (isCurrentFetchValid()) {
@@ -281,11 +284,17 @@
       return;
     }
 
-    const filtered = studentsListCache.filter(item => {
-      if (filterCounselorId && item.counselor_id !== filterCounselorId) return false;
-      if (!q) return true;
-      return getStudentSearchMeta(item).haystack.includes(q);
-    });
+    const filtered = typeof getFilteredStudentsForModal === 'function'
+      ? getFilteredStudentsForModal()
+      : studentsListCache.filter(item => {
+          if (filterCounselorId && item.counselor_id !== filterCounselorId) return false;
+          if (!q) return true;
+          return getStudentSearchMeta(item).haystack.includes(q);
+        });
+
+    if (typeof updateStudentsBatchSelectionUI === 'function') {
+      updateStudentsBatchSelectionUI();
+    }
 
     if (countBadge) {
       const hasFilter = Boolean(q || filterCounselorId);
@@ -313,20 +322,57 @@
       return;
     }
 
-    const actionsLocked = Boolean(isDeletingCloudStudent || isCreatingCloudStudent || isImportingJson);
+    const actionsLocked = Boolean(isDeletingCloudStudent || isCreatingCloudStudent || isImportingJson || (typeof isBatchPdfGenerating !== 'undefined' && isBatchPdfGenerating));
     const openLocked = Boolean(actionsLocked || isOpeningCloudStudent);
     const openDisabledAttr = openLocked ? 'disabled' : '';
     const openDisabledCls = openLocked ? ' opacity-60 pointer-events-none' : '';
     const delDisabledAttr = actionsLocked ? 'disabled' : '';
     const delDisabledCls = actionsLocked ? ' opacity-60 pointer-events-none' : '';
+    const batchMode = Boolean(typeof isStudentsBatchSelectMode !== 'undefined' && isStudentsBatchSelectMode);
 
     setListHtmlIfChanged(filtered.map(item => {
       const isCurrent = item.id === activeStudentId;
       const fullName = item.full_name || 'دانش‌آموز بدون نام';
+      const weekText = getStudentSearchMeta(item).weekText;
+
+      if (batchMode) {
+        const isSelected = typeof selectedBatchStudentIds !== 'undefined' && selectedBatchStudentIds.has(item.id);
+        const invalidInfo = typeof batchInvalidStudentErrors !== 'undefined' ? batchInvalidStudentErrors.get(item.id) : null;
+        const cardBorder = invalidInfo
+          ? 'border-rose-400 bg-rose-50/60 ring-1 ring-rose-400/30'
+          : (isSelected
+              ? 'border-amber-400 bg-amber-50/50 ring-1 ring-amber-400/30'
+              : 'border-slate-200/90 bg-white hover:border-amber-300');
+        const checkboxCls = isSelected
+          ? 'bg-amber-500 border-amber-600 text-white'
+          : 'bg-white border-slate-300 text-transparent';
+        const firstErr = invalidInfo && Array.isArray(invalidInfo.errors) && invalidInfo.errors[0]
+          ? invalidInfo.errors[0]
+          : '';
+
+        return `
+          <div data-student-batch-row="${sanitizeHtml(item.id)}" role="checkbox" aria-checked="${isSelected ? 'true' : 'false'}" tabindex="0" class="students-batch-row rounded-xl border ${cardBorder} px-2.5 py-2 transition cursor-pointer select-none space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0 flex-1 flex items-center gap-2">
+                <span class="students-batch-checkbox w-[18px] h-[18px] rounded-md border ${checkboxCls} flex items-center justify-center shrink-0 transition" aria-hidden="true">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
+                </span>
+                <div class="min-w-0 flex-1 flex items-center gap-1.5 flex-wrap">
+                  <strong class="text-xs sm:text-[13px] font-bold text-slate-900 truncate">${sanitizeHtml(fullName)}</strong>
+                  <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80 font-medium text-[10px] shrink-0">${sanitizeHtml(weekText)}</span>
+                  ${isCurrent ? '<span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-indigo-600 text-white font-bold shrink-0">فعال</span>' : ''}
+                </div>
+              </div>
+              ${invalidInfo ? `<button type="button" data-student-action="fix-invalid" data-student-id="${sanitizeHtml(item.id)}" class="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10.5px] font-bold transition cursor-pointer shrink-0 active:scale-95">اصلاح</button>` : ''}
+            </div>
+            ${firstErr ? `<div class="text-[10.5px] font-semibold text-rose-700 pr-6 leading-snug">${sanitizeHtml(firstErr)}</div>` : ''}
+          </div>
+        `;
+      }
+
       const cardBorder = isCurrent
         ? 'border-indigo-500 bg-indigo-50/40 ring-1 ring-indigo-500/20'
         : 'border-slate-200/90 bg-white hover:border-indigo-300';
-      const weekText = getStudentSearchMeta(item).weekText;
 
       return `
         <div class="rounded-xl border ${cardBorder} px-2.5 py-2 transition flex items-center justify-between gap-2">
@@ -380,6 +426,10 @@
   }
 
   function closeStudentsModal() {
+    if (typeof isBatchPdfGenerating !== 'undefined' && isBatchPdfGenerating) return;
+    if (typeof setStudentsBatchSelectMode === 'function' && typeof isStudentsBatchSelectMode !== 'undefined' && isStudentsBatchSelectMode) {
+      setStudentsBatchSelectMode(false, { clearSelection: true, skipRender: true });
+    }
     const modal = document.getElementById('students-manager-modal');
     if (modal) modal.classList.add('hidden');
   }
@@ -406,7 +456,7 @@
         btn.classList.toggle('pointer-events-none', isDisabled);
       });
     }
-    ['btn-create-new-student', 'btn-save-current-as-student', 'btn-save-student-cloud'].forEach((id) => {
+    ['btn-create-new-student', 'btn-save-current-as-student', 'btn-save-student-cloud', 'btn-toggle-students-batch-mode'].forEach((id) => {
       const btn = document.getElementById(id);
       if (btn) btn.disabled = isDisabled;
     });
@@ -913,6 +963,9 @@
             throw new Error('حذف پرونده در سرور تأیید نشد (ممکن است دسترسی کافی نداشته باشید یا پرونده قبلاً حذف شده باشد).');
           }
           studentsListCache = studentsListCache.filter(s => s.id !== studentId);
+          if (typeof pruneDeletedBatchSelections === 'function') {
+            pruneDeletedBatchSelections();
+          }
           if (activeStudentId === studentId) {
             cancelPendingSave();
             cloudSyncFailed = false;

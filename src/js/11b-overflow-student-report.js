@@ -27,25 +27,29 @@
   function checkAndFixStudentDomOverflow(pass = 0, shrunkPages = null, skipZoom = false) {
     if (isAdjustingStudentDom) return false;
     if (typeof document === 'undefined') return false;
-    const container = document.getElementById('pdf-pages-wrapper');
+    const ov = activeOverflowRenderOverride;
+    const targetState = (ov && ov.state) ? ov.state : appState;
+    const container = (ov && ov.container) ? ov.container : document.getElementById('pdf-pages-wrapper');
     if (!container || typeof container.querySelectorAll !== 'function') return false;
 
     const studentPages = Array.from(container.querySelectorAll('.page-student'));
     if (!studentPages.length) return false;
 
-    const previewWrapper = document.getElementById('preview-panel-wrapper');
-    if (previewWrapper && (previewWrapper.offsetParent === null || previewWrapper.style.display === 'none')) {
-      return false;
+    if (!ov) {
+      const previewWrapper = document.getElementById('preview-panel-wrapper');
+      if (previewWrapper && (previewWrapper.offsetParent === null || previewWrapper.style.display === 'none')) {
+        return false;
+      }
     }
     if (studentPages[0].offsetHeight === 0) return false;
 
     // Fast path: single non-overflowing student page needs no re-partition
     if (studentPages.length === 1 && studentPages[0].scrollHeight <= 797) {
-      verifiedOverflowSections.student = true;
+      if (!ov) verifiedOverflowSections.student = true;
       return false;
     }
 
-    const pages = partitionStudentNotes((appState.student && appState.student.extraNotes) || '', (pIdx) => getStudentPageBudget(pIdx));
+    const pages = partitionStudentNotes((targetState.student && targetState.student.extraNotes) || '', (pIdx) => getStudentPageBudget(pIdx));
     const shrunkSet = new Set(shrunkPages || []);
     let anyBudgetChanged = false;
 
@@ -116,7 +120,7 @@
       try {
         const existingPages = Array.from(container.querySelectorAll('.page-student'));
         if (existingPages.length > 0) {
-          const newHtml = renderStudentPreviewPage(appState);
+          const newHtml = renderStudentPreviewPage(targetState);
           const temp = document.createElement('div');
           temp.innerHTML = newHtml;
           const newPages = Array.from(temp.children);
@@ -126,7 +130,7 @@
               container.insertBefore(newPage, firstExisting);
             });
             existingPages.forEach(el => el.remove());
-            invalidatePreviewDomCache('student');
+            if (!ov) invalidatePreviewDomCache('student');
           }
         }
       } finally {
@@ -136,14 +140,16 @@
       if (pass < 8) {
         checkAndFixStudentDomOverflow(pass + 1, shrunkSet, true);
       }
-      verifiedOverflowSections.student = true;
-      if (pass === 0 && !skipZoom) {
-        setZoom(currentZoom);
+      if (!ov) {
+        verifiedOverflowSections.student = true;
+        if (pass === 0 && !skipZoom) {
+          setZoom(currentZoom);
+        }
+        updateDossierNotesCounter();
       }
-      updateDossierNotesCounter();
       return true;
     }
-    verifiedOverflowSections.student = true;
+    if (!ov) verifiedOverflowSections.student = true;
     return false;
   }
 
@@ -219,15 +225,19 @@
   function checkAndFixReportDomOverflow(pass = 0, skipZoom = false) {
     if (isAdjustingReportDom) return false;
     if (typeof document === 'undefined') return false;
-    const container = document.getElementById('pdf-pages-wrapper');
+    const ov = activeOverflowRenderOverride;
+    const targetState = (ov && ov.state) ? ov.state : appState;
+    const container = (ov && ov.container) ? ov.container : document.getElementById('pdf-pages-wrapper');
     if (!container || typeof container.querySelectorAll !== 'function') return false;
 
     const reportPages = Array.from(container.querySelectorAll('.page-report'));
     if (!reportPages.length) return false;
 
-    const previewWrapper = document.getElementById('preview-panel-wrapper');
-    if (previewWrapper && (previewWrapper.offsetParent === null || previewWrapper.style.display === 'none')) {
-      return false;
+    if (!ov) {
+      const previewWrapper = document.getElementById('preview-panel-wrapper');
+      if (previewWrapper && (previewWrapper.offsetParent === null || previewWrapper.style.display === 'none')) {
+        return false;
+      }
     }
     if (reportPages[0].offsetHeight === 0) return false;
 
@@ -240,19 +250,21 @@
       }
     }
     if (!hasAnyOverflowingPage) {
-      seedReportKnownRowHeights(reportPages);
-      verifiedOverflowSections.report = true;
+      if (!ov) {
+        seedReportKnownRowHeights(reportPages);
+        verifiedOverflowSections.report = true;
+      }
       return false;
     }
 
-    const streamPages = getActiveStreamReportPages(appState);
+    const streamPages = getActiveStreamReportPages(targetState);
     const isHum = Boolean(streamPages);
-    const renderedStreamPages = isHum ? buildStreamReportPagesWithVideoClasses(appState, streamPages) : null;
-    const generalPages = isHum ? null : partitionReportBooks((appState.report && appState.report.books) || [], generalReportBodyBudget);
+    const renderedStreamPages = isHum ? buildStreamReportPagesWithVideoClasses(targetState, streamPages) : null;
+    const generalPages = isHum ? null : partitionReportBooks((targetState.report && targetState.report.books) || [], generalReportBodyBudget);
     let anyBudgetChanged = false;
     let videoLayoutChanged = false;
 
-    if (isVideoClassesEnabled(appState)) {
+    if (isVideoClassesEnabled(targetState)) {
       const initialVideoBudget = videoClassesPageBudget;
       let targetVideoBudget = initialVideoBudget;
       reportPages.forEach((page, pageIdx) => {
@@ -355,7 +367,7 @@
       try {
         const existingPages = Array.from(container.querySelectorAll('.page-report'));
         if (existingPages.length > 0) {
-          const newHtml = renderReportPreviewPage(appState);
+          const newHtml = renderReportPreviewPage(targetState);
           const temp = document.createElement('div');
           temp.innerHTML = newHtml;
           const newPages = Array.from(temp.children);
@@ -365,7 +377,7 @@
               container.insertBefore(newPage, firstExisting);
             });
             existingPages.forEach(el => el.remove());
-            invalidatePreviewDomCache('report');
+            if (!ov) invalidatePreviewDomCache('report');
           }
         }
       } finally {
@@ -374,17 +386,21 @@
 
       if (pass < 6) {
         checkAndFixReportDomOverflow(pass + 1, true);
-      } else {
+      } else if (!ov) {
         seedReportKnownRowHeights(Array.from(container.querySelectorAll('.page-report')));
       }
-      verifiedOverflowSections.report = true;
-      if (pass === 0 && !skipZoom) {
-        setZoom(currentZoom);
+      if (!ov) {
+        verifiedOverflowSections.report = true;
+        if (pass === 0 && !skipZoom) {
+          setZoom(currentZoom);
+        }
       }
       return true;
     }
-    seedReportKnownRowHeights(reportPages);
-    verifiedOverflowSections.report = true;
+    if (!ov) {
+      seedReportKnownRowHeights(reportPages);
+      verifiedOverflowSections.report = true;
+    }
     return false;
   }
 

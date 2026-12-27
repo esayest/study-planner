@@ -1,11 +1,15 @@
-  function getSuggestedPdfTitle() {
-    const student = (appState && appState.student) || {};
+  function getSuggestedPdfTitleForState(state) {
+    const student = (state && state.student) || {};
     const studentName = getStudentFullName(student) || 'برنامه مطالعاتی';
     const rawWeek = (student.weeksPassed || '').trim();
     const latinWeek = toLatinDigits(rawWeek).replace(/[^0-9]/g, '').trim();
     const weekSuffix = latinWeek || rawWeek;
     const rawTitle = weekSuffix ? `${studentName} ${weekSuffix}` : studentName;
-    return rawTitle.replace(/[\\/:*?"<>|]/g, '').trim();
+    return rawTitle.replace(/[\\/:*?"<>|]/g, '').trim() || 'برنامه مطالعاتی';
+  }
+
+  function getSuggestedPdfTitle() {
+    return getSuggestedPdfTitleForState(appState);
   }
 
   function enterPrintLayoutState() {
@@ -531,7 +535,24 @@
       createNewStudent: (opts) => createNewCloudStudent(opts),
       openStudentById: (id, opts) => openStudentById(id, opts),
       flushCloudSync: (opts) => flushCloudSync(opts),
-      syncImportedJsonWithServer: (s, opts) => syncImportedJsonWithServer(s, opts)
+      syncImportedJsonWithServer: (s, opts) => syncImportedJsonWithServer(s, opts),
+      getSuggestedPdfTitleForState: (s) => getSuggestedPdfTitleForState(s),
+      createUniquePdfFilenames: (entries) => createUniquePdfFilenames(entries),
+      buildA4LandscapePdfBytes: (pages) => buildA4LandscapePdfBytes(pages),
+      renderPlanStateToPdfFile: (s, name, opts) => renderPlanStateToPdfFile(s, name, opts),
+      isStudentsBatchSelectMode: () => isStudentsBatchSelectMode,
+      setStudentsBatchSelectMode: (v, opts) => setStudentsBatchSelectMode(v, opts),
+      getSelectedBatchStudentIds: () => Array.from(selectedBatchStudentIds),
+      toggleBatchStudentSelection: (id) => toggleBatchStudentSelection(id),
+      toggleSelectAllVisibleBatchStudents: () => toggleSelectAllVisibleBatchStudents(),
+      clearBatchStudentSelection: () => clearBatchStudentSelection(),
+      collectAndValidateBatchPlans: (ids) => collectAndValidateBatchPlans(ids),
+      canSharePdfFiles: (files) => canSharePdfFiles(files),
+      shareGeneratedBatchPdfs: (items) => shareGeneratedBatchPdfs(items),
+      downloadGeneratedBatchPdfsSeparately: (items, opts) => downloadGeneratedBatchPdfsSeparately(items, opts),
+      startBatchPdfExportFromSelection: () => startBatchPdfExportFromSelection(),
+      closeBatchPdfModal: (opts) => closeBatchPdfModal(opts),
+      resetStudentsBatchShareState: () => resetStudentsBatchShareState(),
     };
   }
 
