@@ -419,8 +419,9 @@ export const tests = [
     assert.match(src, /AI_REASONING_EFFORT/);
     assert.match(src, /ALLOWED_AI_MODELS\s*=\s*\[\s*'gemini-helium',\s*'gemini-4-hydrogen',\s*'gemini-3\.8-flash',?\s*\]/);
     assert.equal(/gemini-2\.5-flash/.test(src), false, 'Edge Function must not reference disallowed Gemini 2.5 models');
-    assert.match(src, /DEFAULT_REASONING_EFFORT\s*=\s*'medium'/);
-    assert.equal(/DEFAULT_REPORT_REASONING_EFFORT/.test(src), false, 'reportOnly should share the same medium default reasoning effort');
+    assert.match(src, /DEFAULT_REASONING_EFFORT\s*=\s*'high'/);
+    assert.equal(/DEFAULT_REPORT_REASONING_EFFORT/.test(src), false, 'reportOnly should share the same high default reasoning effort');
+    assert.equal(/lowerEffortForFallback/.test(src), false, 'Fallback models must not downgrade reasoning effort below high');
     assert.match(src, /resolveModelsForRequest/);
     assert.match(src, /resolveReasoningEffortForRequest/);
     assert.match(src, /generativelanguage\.googleapis\.com\/v1beta\/openai/);
@@ -444,7 +445,7 @@ export const tests = [
       resolveReasoningEffortForRequest,
     } = evalHelpers(
       ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash'],
-      'medium',
+      'high',
     );
 
     const expectedModels = ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash'];
@@ -460,9 +461,10 @@ export const tests = [
       ['google/gemini-helium', 'google/gemini-4-hydrogen', 'google/gemini-3.8-flash'],
     );
 
-    // Reasoning effort: defaults to medium across all modes (including reportOnly)
-    assert.equal(resolveReasoningEffortForRequest(''), 'medium');
+    // Reasoning effort: defaults to high across all modes (including reportOnly)
+    assert.equal(resolveReasoningEffortForRequest(''), 'high');
     assert.equal(resolveReasoningEffortForRequest('high'), 'high');
+    assert.equal(resolveReasoningEffortForRequest('medium'), 'medium');
     assert.equal(resolveReasoningEffortForRequest('minimal'), 'minimal');
     assert.equal(resolveReasoningEffortForRequest('off'), null);
 
@@ -958,23 +960,60 @@ export const tests = [
       () => app.requestAiNextPlan(payload),
       /خطا در برقراری ارتباط با سرور هوش مصنوعی/,
     );
+
+    // 8. NDJSON continuation seamlessly resumes fallback model in a fresh Edge Function invocation
+    const sentBodies = [];
+    const continuationProgress = [];
+    sandbox.fetch = async (_url, init) => {
+      const parsedBody = JSON.parse(init.body);
+      sentBodies.push(parsedBody);
+      if (sentBodies.length === 1) {
+        return makeChunkedNdjsonResponse([
+          '{"type":"status","stage":"starting","model":"gemini-helium","attempt":1,"totalModels":3}\n',
+          '{"type":"continue","nextModelIndex":1,"stage":"fallback","model":"gemini-4-hydrogen","attempt":2,"totalModels":3}\n',
+        ]);
+      }
+      return makeChunkedNdjsonResponse([
+        '{"type":"status","stage":"fallback","model":"gemini-4-hydrogen","attempt":2,"totalModels":3}\n',
+        `${JSON.stringify({ type: 'result', status: 200, data: { blocks: sample.planner.blocks, summary: ['Continued OK'], model: 'gemini-4-hydrogen' } })}\n`,
+      ]);
+    };
+    const continuedRes = await app.requestAiNextPlan(payload, {
+      onProgress: (ev) => continuationProgress.push(ev),
+    });
+    assert.equal(sentBodies.length, 2);
+    assert.equal(sentBodies[0].constraints.allowContinuation, true);
+    assert.equal(sentBodies[0].constraints.startModelIndex, undefined);
+    assert.equal(sentBodies[1].constraints.allowContinuation, true);
+    assert.equal(sentBodies[1].constraints.startModelIndex, 1);
+    assert.equal(continuedRes.model, 'gemini-4-hydrogen');
+    assert.equal(continuationProgress.some((ev) => ev.type === 'continue' && ev.stage === 'fallback'), true);
+    // Original caller payload must not be mutated with transport fields
+    assert.equal('allowContinuation' in payload.constraints, false);
+    assert.equal('startModelIndex' in payload.constraints, false);
   }],
 
-  ['Edge Function implements NDJSON keep-alive streaming, upstream SSE, per-model timeout fallback, and effort/temperature compatibility', () => {
+  ['Edge Function implements NDJSON keep-alive streaming, high-effort timeouts, continuation handoff, and effort/temperature compatibility', () => {
     const fnPath = path.join(ROOT_DIR, 'supabase', 'functions', 'generate-next-plan', 'index.ts');
     const src = fs.readFileSync(fnPath, 'utf8');
 
-    assert.match(src, /TOTAL_REQUEST_BUDGET_MS/);
-    assert.match(src, /PRIMARY_FIRST_TOKEN_TIMEOUT_MS/);
-    assert.match(src, /STREAM_CHUNK_IDLE_TIMEOUT_MS/);
+    assert.match(src, /TOTAL_REQUEST_BUDGET_MS\s*=\s*138000/);
+    assert.match(src, /PRIMARY_FIRST_TOKEN_TIMEOUT_MS\s*=\s*95000/);
+    assert.match(src, /FALLBACK_FIRST_TOKEN_TIMEOUT_MS\s*=\s*85000/);
+    assert.match(src, /UPSTREAM_TIMEOUT_MS\s*=\s*125000/);
+    assert.match(src, /STREAM_CHUNK_IDLE_TIMEOUT_MS\s*=\s*30000/);
+    assert.match(src, /POST_FIRST_TOKEN_EXTENSION_MS\s*=\s*60000/);
+    assert.match(src, /CONTINUATION_MIN_BUDGET_MS\s*=\s*85000/);
+    assert.match(src, /PASS2_MIN_BUDGET_MS\s*=\s*45000/);
     assert.match(src, /CLIENT_HEARTBEAT_INTERVAL_MS/);
     assert.match(src, /MAX_STREAMED_CONTENT_CHARS/);
     assert.match(src, /application\/x-ndjson/);
     assert.match(src, /X-Accel-Buffering/);
     assert.match(src, /text\/event-stream/);
+    assert.match(src, /type:\s*'continue'/);
     assert.match(src, /shouldOmitTemperatureForModel/);
     assert.match(src, /normalizeEffortForModel/);
-    assert.match(src, /lowerEffortForFallback/);
+    assert.equal(/lowerEffortForFallback/.test(src), false, 'All three models must retain high reasoning effort on fallback');
     assert.match(src, /sleepAbortable/);
     assert.match(src, /runAiGeneration/);
 
@@ -989,28 +1028,406 @@ export const tests = [
     const {
       shouldOmitTemperatureForModel,
       normalizeEffortForModel,
-      lowerEffortForFallback,
       extractUpstreamErrorMessage,
-    } = new Function(`${compatJs}\nreturn { shouldOmitTemperatureForModel, normalizeEffortForModel, lowerEffortForFallback, extractUpstreamErrorMessage };`)();
+    } = new Function(`${compatJs}\nreturn { shouldOmitTemperatureForModel, normalizeEffortForModel, extractUpstreamErrorMessage };`)();
 
     assert.equal(shouldOmitTemperatureForModel('gemini-helium'), true);
     assert.equal(shouldOmitTemperatureForModel('google/gemini-4-hydrogen'), true);
     assert.equal(shouldOmitTemperatureForModel('gemini-3.8-flash'), true);
     assert.equal(shouldOmitTemperatureForModel('gpt-4o'), false);
 
+    assert.equal(normalizeEffortForModel('gemini-helium', 'high'), 'high');
+    assert.equal(normalizeEffortForModel('gemini-4-hydrogen', 'high'), 'high');
+    assert.equal(normalizeEffortForModel('gemini-3.8-flash', 'high'), 'high');
     assert.equal(normalizeEffortForModel('gemini-4-hydrogen', 'minimal'), 'low');
     assert.equal(normalizeEffortForModel('google/gemini-4-hydrogen', 'minimal'), 'low');
     assert.equal(normalizeEffortForModel('gemini-helium', 'minimal'), 'minimal');
     assert.equal(normalizeEffortForModel('gemini-helium', 'medium'), 'medium');
     assert.equal(normalizeEffortForModel('gemini-helium', null), null);
 
-    assert.equal(lowerEffortForFallback('medium'), 'low');
-    assert.equal(lowerEffortForFallback('high'), 'low');
-    assert.equal(lowerEffortForFallback('low'), 'low');
-    assert.equal(lowerEffortForFallback('minimal'), 'minimal');
-    assert.equal(lowerEffortForFallback(null), null);
-
     assert.equal(extractUpstreamErrorMessage('{"error":{"message":"Model overloaded"}}'), 'Model overloaded');
     assert.equal(extractUpstreamErrorMessage('<html><body><h1>524 A timeout occurred</h1></body></html>'), '524 A timeout occurred');
+  }],
+
+  ['AI in-place draft refinement builds PII-free payload, computes cell/report diffs, respects explicit rest edits, and supports Edge Function surgical prompts', (html) => {
+    const { app } = createAppTestContext({ html });
+    const sample = app.getSampleState();
+    sample.planner.blocks[0].sat = { topic: 'استراحت قبل', tests: '', rest: true };
+    sample.report.videoClasses = [{ id: 'vc1', subject: 'فنون', source: 'عطری', progress: 'جلسه ۱' }];
+    app.setState(sample);
+
+    const makeBlocks = (overrideFn) => Array.from({ length: 6 }, (_, r) => {
+      const row = {};
+      for (const dk of ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']) {
+        row[dk] = (r === 0 && dk === 'sat')
+          ? { topic: '', tests: '', rest: true }
+          : { topic: `درس ${dk} ${r + 1}`, tests: '۱۵ تست' };
+      }
+      if (overrideFn) overrideFn(row, r);
+      return row;
+    });
+
+    const draftV1 = app.normalizeAiPlanDraft(
+      {
+        blocks: makeBlocks(),
+        planBlueprint: [
+          { subject: 'فیزیک', lastWeekEnd: 'فصل ۱', nextWeekGoal: 'فصل ۲', targetParts: 4 },
+        ],
+        summary: ['پیش‌نویس اولیه آماده شد'],
+        reportUpdates: {
+          progress: [{ gradeKey: 'grade10', subjectId: 'fonoun', status: 'جلسه ۲ عطری' }],
+          books: [{ id: 'b1', topicsCovered: 'فصل ۱ تا ۳' }],
+          videoClasses: [{ id: 'vc1', progress: 'جلسه ۲' }],
+        },
+        model: 'gemini-helium',
+      },
+      sample,
+      { preserveRestParts: true, advanceMetadata: true, includeReportContext: true },
+    );
+
+    // Empty refinement instruction must throw
+    assert.throws(
+      () => app.buildAiRefinePlanPayload(sample, draftV1, '   '),
+      /تغییر مورد نظر/,
+    );
+
+    // Refinement payload strips PII and includes serialized draft + instruction
+    const refinePayload = app.buildAiRefinePlanPayload(
+      sample,
+      draftV1,
+      'فیزیک دوشنبه رو بیار سه‌شنبه، تست‌های زیست رو بکن ۳۰ تا — تماس 09123456789 یا ۰۹۱۶۰۱۷۴۸۱۲',
+      { instruction: 'نکته اولیه', advanceMetadata: true, preserveRestParts: true },
+    );
+    const serialized = JSON.stringify(refinePayload);
+    for (const forbidden of ['علیرضا', 'محمدی', '09160174812', '09123456789', '۰۹۱۶۰۱۷۴۸۱۲', 'شیخ انصاری']) {
+      assert.equal(serialized.includes(forbidden), false, `PII leaked into refine payload: ${forbidden}`);
+    }
+    assert.equal(refinePayload.instruction, 'نکته اولیه');
+    assert.match(refinePayload.refinement.instruction, /فیزیک دوشنبه رو بیار سه‌شنبه/);
+    assert.equal(refinePayload.refinement.draft.reportOnly, false);
+    assert.equal(refinePayload.refinement.draft.plannerSettings.dayCount, 7);
+    assert.equal(refinePayload.refinement.draft.plannerSettings.rowCount, 6);
+    assert.equal(refinePayload.refinement.draft.days.length, 7);
+    const satDraft = refinePayload.refinement.draft.days.find((d) => d.dayKey === 'sat');
+    assert.equal(satDraft.parts[0].rest, true);
+    assert.equal(refinePayload.refinement.draft.reportUpdates.progress[0].subjectId, 'fonoun');
+    assert.equal(refinePayload.refinement.draft.reportUpdates.books[0].id, 'b1');
+    assert.equal(refinePayload.refinement.draft.reportUpdates.videoClasses[0].id, 'vc1');
+
+    // Refinement normalization allows explicitly removing an original rest cell when requested
+    const draftV2 = app.normalizeAiPlanDraft(
+      {
+        blocks: makeBlocks((row, r) => {
+          if (r === 0) {
+            row.sat = { topic: 'فیزیک دهم', tests: '۲۰ تست' }; // explicitly replaced original rest cell
+            row.mon = { topic: 'ادبیات دهم', tests: '۱۵ تست' };
+            row.tue = { topic: 'فیزیک دهم', tests: '۳۰ تست' };
+          }
+        }),
+        summary: ['فیزیک به سه‌شنبه منتقل شد و استراحت شنبه برداشته شد'],
+        reportUpdates: {
+          progress: [{ gradeKey: 'grade10', subjectId: 'fonoun', status: 'جلسه ۳ عطری' }],
+          books: [], // removed b1 update
+          videoClasses: [{ id: 'vc1', progress: 'جلسه ۲' }], // unchanged
+        },
+        model: 'gemini-helium',
+      },
+      sample,
+      { preserveRestParts: true, advanceMetadata: true, includeReportContext: true, isRefinement: true },
+    );
+
+    assert.equal(draftV2.blocks[0].sat.rest, undefined);
+    assert.equal(draftV2.blocks[0].sat.topic, 'فیزیک دهم');
+
+    // Diff accurately identifies exact changed cells and Page 4 changes
+    const diff = app.computeAiDraftRefinementDiff(draftV1, draftV2);
+    assert.deepEqual(Array.from(diff.changedCellKeys).sort(), ['mon:0', 'sat:0', 'tue:0']);
+    assert.equal(diff.changedCellCount, 3);
+    assert.equal(diff.changedCountByDay.mon, 1);
+    assert.equal(diff.changedCountByDay.tue, 1);
+    assert.equal(diff.changedCountByDay.sat, 1);
+    assert.equal(diff.layoutChanged, false);
+    assert.deepEqual(Array.from(diff.changedReportProgressKeys), ['grade10:fonoun']);
+    assert.deepEqual(Array.from(diff.changedReportBookIds), []);
+    assert.deepEqual(Array.from(diff.changedReportVideoIds), []);
+    assert.equal(diff.removedReportCount, 1);
+    assert.equal(diff.changedReportCount, 2);
+
+    // Report-only refinement payload works cleanly
+    const reportV1 = app.normalizeAiPlanDraft(
+      {
+        reportOnly: true,
+        summary: ['صفحه ۴ آماده شد'],
+        reportUpdates: {
+          progress: [{ gradeKey: 'grade10', subjectId: 'fonoun', status: 'جلسه ۲' }],
+          books: [],
+          videoClasses: [],
+        },
+      },
+      sample,
+      { reportOnly: true },
+    );
+    const reportRefinePayload = app.buildAiRefinePlanPayload(sample, reportV1, 'فنون دهم رو بکن جلسه ۳', { reportOnly: true });
+    assert.equal(reportRefinePayload.constraints.reportOnly, true);
+    assert.equal(reportRefinePayload.refinement.draft.reportOnly, true);
+    assert.equal(reportRefinePayload.refinement.draft.days, undefined);
+    assert.equal(reportRefinePayload.refinement.draft.reportUpdates.progress[0].status, 'جلسه ۲');
+
+    // Verify Edge Function refinement prompt builders & payload shapes
+    const fnPath = path.join(ROOT_DIR, 'supabase', 'functions', 'generate-next-plan', 'index.ts');
+    const src = fs.readFileSync(fnPath, 'utf8');
+    assert.match(src, /function buildRefineSystemPrompt\(/);
+    assert.match(src, /function buildReportOnlyRefineSystemPrompt\(/);
+    assert.match(src, /input\.refinement\?\.draft\.plannerSettings/);
+
+    const sysFnStart = src.indexOf('function buildSystemPrompt(');
+    const sysFnEnd = src.indexOf('async function callOpenAiCompatibleModel(');
+    const promptBuildersJs = src
+      .slice(sysFnStart, sysFnEnd)
+      .replace(/:\s*ReturnType<[^>]+>/g, '')
+      .replace(/\):\s*(?:string|Record<string,\s*unknown>)\s*\{/g, ') {')
+      .replace(/const counselorNotesFields:\s*Record<string,\s*unknown>\s*=/g, 'const counselorNotesFields =');
+    const { buildRefineSystemPrompt, buildUserPromptPayload } = new Function(
+      `${promptBuildersJs}\nreturn { buildRefineSystemPrompt, buildUserPromptPayload };`,
+    )();
+
+    const mockRefineInput = {
+      profile: {
+        fieldOfStudy: 'ادبیات و علوم انسانی',
+        exams: 'قلم‌چی',
+        weeksPassed: '2',
+        timeframe: '۲۴ آبان تا ۳۰ آبان',
+        academicYear: '۱۴۰۵ - ۱۴۰۶',
+        extraNotes: '',
+        counselorPrivateNotes: '',
+      },
+      counselorPrivateNotes: '',
+      counselorHighlightedNotes: [],
+      planner: {
+        rowCount: 6,
+        dayCount: 7,
+        startDay: 'sat',
+        hasNightRoutine: true,
+        orderedDays: [{ key: 'sat', label: 'شنبه', cycle: 1 }],
+        hiddenDays: [],
+        blocks: [],
+      },
+      constraints: {
+        topicMaxLength: 500,
+        testsMaxLength: 200,
+        preserveRestParts: true,
+        reportOnly: false,
+        advanceReportProgress: true,
+        nextWeeksPassed: '3',
+        nextTimeframe: '۱ آذر تا ۷ آذر',
+      },
+      instruction: 'نکته اولیه',
+      report: { streamKey: 'humanities', progress: [], books: [], videoClasses: [] },
+      refinement: {
+        instruction: 'فیزیک دوشنبه رو بیار سه‌شنبه',
+        draft: {
+          reportOnly: false,
+          plannerSettings: { dayCount: 5, rowCount: 7, startDay: 'mon', hasNightRoutine: false, hiddenDays: ['fri'] },
+          days: [{ dayKey: 'mon', parts: [{ topic: 'فیزیک', tests: '۲۰ تست' }] }],
+          planBlueprint: [],
+          summary: ['پیش‌نویس ۱'],
+          reportUpdates: { progress: [], books: [], videoClasses: [] },
+        },
+      },
+    };
+
+    const refineSys = buildRefineSystemPrompt(mockRefineInput);
+    assert.match(refineSys, /حفظ عین‌به‌عین بخش‌های دست‌نخورده/);
+    assert.match(refineSys, /dayCount=5/);
+    assert.match(refineSys, /rowCount=7/);
+    assert.match(refineSys, /startDay="mon"/);
+
+    const refineUser = buildUserPromptPayload(mockRefineInput, { totalStudyPartsFilled: 10 });
+    assert.equal(refineUser.mode, 'refine_plan');
+    assert.equal(refineUser.refinementInstruction, 'فیزیک دوشنبه رو بیار سه‌شنبه');
+    assert.equal(refineUser.currentDraft.plannerSettings.dayCount, 5);
+    assert.equal(refineUser.originalInstruction, 'نکته اولیه');
+
+    const refineReportUser = buildUserPromptPayload(
+      { ...mockRefineInput, constraints: { ...mockRefineInput.constraints, reportOnly: true } },
+      { totalStudyPartsFilled: 10 },
+    );
+    assert.equal(refineReportUser.mode, 'refine_report_only');
+    assert.equal(refineReportUser.refinementInstruction, 'فیزیک دوشنبه رو بیار سه‌شنبه');
+    assert.ok(refineReportUser.currentDraft && refineReportUser.currentDraft.reportUpdates);
+  }],
+
+  ['AI Review modal supports in-place refinement, revision badges, revert to previous draft, and 1-click Undo after apply', async (html) => {
+    const { app, sandbox } = createAppTestContext({
+      html,
+      innerWidth: 390,
+      innerHeight: 844,
+      exposeUndoForTest: true,
+      exposeCloudSyncForTest: true,
+    });
+    const undo = sandbox.undoTest;
+    sandbox.undoTest.setUserProfile({ id: 'u1', username: 'admin1', role: 'admin' });
+    sandbox.cloudSyncTest.setMockClient({
+      auth: {
+        async getSession() {
+          return { data: { session: { access_token: 'admin-jwt' } }, error: null };
+        },
+      },
+    });
+    sandbox.cloudSyncTest.setAuthSession({ user: { id: 'u1' } });
+    sandbox.AbortController = AbortController;
+
+    const state = app.getSampleState();
+    app.setState(state);
+    undo.setActiveTab('planner');
+    const origMonTopic = state.planner.blocks[0].mon.topic;
+
+    const makeAiBlocks = (monTopic, tueTopic) => Array.from({ length: 6 }, (_, r) => {
+      const row = {};
+      for (const dk of ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']) {
+        if (r === 0 && dk === 'mon') row[dk] = { topic: monTopic, tests: '۲۰ تست' };
+        else if (r === 0 && dk === 'tue') row[dk] = { topic: tueTopic, tests: '۱۵ تست' };
+        else row[dk] = { topic: `مبحث ${dk} پ${r + 1}`, tests: '۱۰ تست' };
+      }
+      return row;
+    });
+
+    const sentRequests = [];
+    sandbox.fetch = async (_url, init) => {
+      const body = JSON.parse(init.body);
+      sentRequests.push(body);
+      if (!body.refinement) {
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => 'application/json' },
+          async json() {
+            return {
+              blocks: makeAiBlocks('فیزیک دهم', 'ادبیات دهم'),
+              summary: ['نسخه اولیه آماده شد'],
+              model: 'gemini-helium',
+            };
+          },
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => 'application/json' },
+        async json() {
+          return {
+            blocks: makeAiBlocks('ادبیات دهم', 'فیزیک دهم'),
+            summary: ['فیزیک از دوشنبه به سه‌شنبه منتقل شد'],
+            model: 'gemini-helium',
+          };
+        },
+      };
+    };
+
+    // Wire a lightweight interactive fake card that exposes querySelector for buttons & inputs on each render
+    const controls = {
+      generateBtn: null,
+      refineBtn: null,
+      refineInput: null,
+      revertBtn: null,
+      applyBtn: null,
+    };
+    const rebindControls = () => {
+      controls.generateBtn = createFakeElement('btn-planner-ai-generate');
+      controls.refineBtn = createFakeElement('btn-planner-ai-refine');
+      controls.refineInput = createFakeElement('planner-ai-refine-instruction');
+      controls.revertBtn = createFakeElement('btn-planner-ai-revert-draft');
+      controls.applyBtn = createFakeElement('btn-planner-ai-apply');
+    };
+    rebindControls();
+
+    let createdOverlay = null;
+    let createdCard = null;
+    let lastCardHtml = '';
+    sandbox.document.createElement = () => {
+      const el = createFakeElement();
+      if (!createdOverlay) {
+        createdOverlay = el;
+        el.querySelector = (sel) => {
+          if (sel === '#btn-planner-ai-apply') return controls.applyBtn;
+          return null;
+        };
+      } else if (!createdCard) {
+        createdCard = el;
+        Object.defineProperty(el, 'innerHTML', {
+          get() { return lastCardHtml; },
+          set(val) {
+            lastCardHtml = String(val || '');
+            rebindControls();
+          },
+        });
+        el.querySelector = (sel) => {
+          if (sel === '#btn-planner-ai-generate') return controls.generateBtn;
+          if (sel === '#btn-planner-ai-refine') return controls.refineBtn;
+          if (sel === '#planner-ai-refine-instruction') return controls.refineInput;
+          if (sel === '#btn-planner-ai-revert-draft') return controls.revertBtn;
+          return null;
+        };
+        el.querySelectorAll = () => [];
+      }
+      return el;
+    };
+    sandbox.document.querySelectorAll = (sel) => (sel === '#planner-ai-modal-overlay' && createdOverlay ? [createdOverlay] : []);
+
+    const flushMicrotasks = async () => {
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 10));
+    };
+
+    assert.equal(app.openPlannerAiModal(), true);
+
+    // 1. Generate v1 draft -> Review renders in-place refinement box
+    controls.generateBtn.dispatchEvent({ type: 'click', target: controls.generateBtn });
+    await flushMicrotasks();
+    assert.equal(sentRequests.length, 1);
+    assert.equal(sentRequests[0].refinement, undefined);
+    assert.match(lastCardHtml, /id="planner-ai-refine-instruction"/);
+    assert.match(lastCardHtml, /id="btn-planner-ai-refine"/);
+    assert.match(lastCardHtml, /اصلاح همین پیش‌نویس/);
+    assert.equal(lastCardHtml.includes('btn-planner-ai-revert-draft'), false, 'v1 should not show revert button yet');
+
+    // 2. Empty refinement click shows error without calling server
+    controls.refineBtn.dispatchEvent({ type: 'click', target: controls.refineBtn });
+    await flushMicrotasks();
+    assert.equal(sentRequests.length, 1);
+    assert.match(lastCardHtml, /تغییر مورد نظر/);
+
+    // 3. Submit surgical refinement -> sends refinement payload, renders v2 + diff badges + revert button
+    controls.refineInput.value = 'فیزیک دوشنبه رو بیار سه‌شنبه';
+    controls.refineInput.dispatchEvent({ type: 'input', target: controls.refineInput });
+    controls.refineBtn.dispatchEvent({ type: 'click', target: controls.refineBtn });
+    await flushMicrotasks();
+    assert.equal(sentRequests.length, 2);
+    assert.equal(sentRequests[1].refinement.instruction, 'فیزیک دوشنبه رو بیار سه‌شنبه');
+    assert.equal(sentRequests[1].refinement.draft.days.length, 7);
+    assert.match(lastCardHtml, /نسخه ۲/);
+    assert.match(lastCardHtml, /اصلاح‌شده/);
+    assert.match(lastCardHtml, /btn-planner-ai-revert-draft/);
+
+    // 4. Revert restores v1 cleanly
+    controls.revertBtn.dispatchEvent({ type: 'click', target: controls.revertBtn });
+    assert.equal(lastCardHtml.includes('نسخه ۲'), false);
+    assert.equal(lastCardHtml.includes('btn-planner-ai-revert-draft'), false);
+
+    // 5. Refine again and Apply -> appState gets refined cells, and 1-click Undo reverts to original week
+    controls.refineInput.value = 'فیزیک دوشنبه رو بیار سه‌شنبه';
+    controls.refineInput.dispatchEvent({ type: 'input', target: controls.refineInput });
+    controls.refineBtn.dispatchEvent({ type: 'click', target: controls.refineBtn });
+    await flushMicrotasks();
+    assert.equal(sentRequests.length, 3);
+
+    controls.applyBtn.dispatchEvent({ type: 'click', target: controls.applyBtn });
+    assert.equal(app.getState().planner.blocks[0].mon.topic, 'ادبیات دهم');
+    assert.equal(app.getState().planner.blocks[0].tue.topic, 'فیزیک دهم');
+
+    sandbox.document.activeElement = null;
+    assert.equal(undo.handleMobileUndo(), true);
+    assert.equal(app.getState().planner.blocks[0].mon.topic, origMonTopic);
+    app.cancelPendingSave();
   }],
 ];

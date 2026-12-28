@@ -524,6 +524,8 @@
       advanceJalaliTimeframe: (tf, days, opts) => advanceJalaliTimeframe(tf, days, opts),
       isPlannerAiEnabled: () => isPlannerAiEnabled(),
       buildAiNextPlanPayload: (state, opts) => buildAiNextPlanPayload(state, opts),
+      buildAiRefinePlanPayload: (state, draft, instr, opts) => buildAiRefinePlanPayload(state, draft, instr, opts),
+      computeAiDraftRefinementDiff: (prevDraft, nextDraft) => computeAiDraftRefinementDiff(prevDraft, nextDraft),
       normalizeAiPlanDraft: (raw, state, opts) => normalizeAiPlanDraft(raw, state, opts),
       applyAiNextPlanDraft: (draft, opts) => applyAiNextPlanDraft(draft, opts),
       requestAiNextPlan: (payload, opts) => requestAiNextPlan(payload, opts),

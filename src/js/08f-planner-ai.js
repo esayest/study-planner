@@ -5,8 +5,10 @@
   const PLANNER_AI_MAX_PRIVATE_NOTES_LEN = 4000;
   const PLANNER_AI_MAX_HIGHLIGHTED_NOTES = 10;
   const PLANNER_AI_MAX_HIGHLIGHTED_NOTE_LEN = 200;
-  const PLANNER_AI_CLIENT_TOTAL_TIMEOUT_MS = 140000;
-  const PLANNER_AI_STREAM_STALL_TIMEOUT_MS = 28000;
+  const PLANNER_AI_CLIENT_ATTEMPT_TIMEOUT_MS = 155000;
+  const PLANNER_AI_CLIENT_TOTAL_TIMEOUT_MS = 360000;
+  const PLANNER_AI_STREAM_STALL_TIMEOUT_MS = 30000;
+  const PLANNER_AI_MAX_CONTINUATIONS = 2;
   let plannerAiAbortController = null;
   let plannerAiElapsedTimer = null;
   let plannerAiModalState = null;
@@ -300,6 +302,316 @@
     return payload;
   }
 
+  function serializeAiDraftReportUpdatesForPayload(reportUpdates) {
+    const empty = { progress: [], books: [], videoClasses: [] };
+    if (!reportUpdates || typeof reportUpdates !== 'object') return empty;
+
+    const progress = Array.isArray(reportUpdates.progress)
+      ? reportUpdates.progress
+          .filter((p) => p && p.gradeKey && p.subjectId && p.fields && typeof p.fields === 'object')
+          .slice(0, 30)
+          .map((p) => {
+            const entry = {
+              gradeKey: String(p.gradeKey).trim().slice(0, 24),
+              subjectId: String(p.subjectId).trim().slice(0, 40),
+            };
+            ['status', 'r1', 'r2', 'r3'].forEach((field) => {
+              if (typeof p.fields[field] === 'string' && p.fields[field].trim()) {
+                entry[field] = stripHighlightMarkup(p.fields[field]).trim().slice(0, 140);
+              }
+            });
+            return entry;
+          })
+          .filter((p) => p.status || p.r1 || p.r2 || p.r3)
+      : [];
+
+    const books = Array.isArray(reportUpdates.books)
+      ? reportUpdates.books
+          .filter((b) => b && b.id)
+          .slice(0, 15)
+          .map((b) => {
+            const entry = { id: String(b.id).trim().slice(0, 60) };
+            if (typeof b.topicsCovered === 'string' && b.topicsCovered.trim()) {
+              entry.topicsCovered = stripHighlightMarkup(b.topicsCovered).trim().slice(0, 220);
+            }
+            if (typeof b.notes === 'string' && b.notes.trim()) {
+              entry.notes = stripHighlightMarkup(b.notes).trim().slice(0, 240);
+            }
+            return entry;
+          })
+          .filter((b) => b.topicsCovered || b.notes)
+      : [];
+
+    const videoClasses = Array.isArray(reportUpdates.videoClasses)
+      ? reportUpdates.videoClasses
+          .filter((v) => v && v.id && typeof v.progress === 'string' && v.progress.trim())
+          .slice(0, 15)
+          .map((v) => ({
+            id: String(v.id).trim().slice(0, 60),
+            progress: stripHighlightMarkup(v.progress).trim().slice(0, 600),
+          }))
+      : [];
+
+    return { progress, books, videoClasses };
+  }
+
+  // Builds a strictly PII-free surgical refinement payload carrying the current draft + tweak instruction.
+  function buildAiRefinePlanPayload(state, currentDraft, refinementInstruction, options = {}) {
+    const src = state || appState;
+    if (!currentDraft || typeof currentDraft !== 'object') {
+      throw new Error('پیش‌نویس فعلی برای اصلاح در دسترس نیست.');
+    }
+    const studentPhone = (src && src.student && src.student.phone) || '';
+    const cleanRefInstruction = scrubPhoneNumbersForAi(
+      stripHighlightMarkup(String(refinementInstruction || '')),
+      studentPhone
+    ).trim().slice(0, PLANNER_AI_MAX_INSTRUCTION_LEN);
+    if (!cleanRefInstruction) {
+      throw new Error('لطفاً تغییر مورد نظر خود را برای اصلاح پیش‌نویس بنویسید.');
+    }
+
+    const reportOnly = Boolean(currentDraft.reportOnly || options.reportOnly);
+    const basePayload = buildAiNextPlanPayload(src, {
+      ...options,
+      reportOnly,
+      includeReportContext: true,
+    });
+
+    const draftSummary = Array.isArray(currentDraft.summary)
+      ? currentDraft.summary
+          .map((s) => scrubPhoneNumbersForAi(stripHighlightMarkup(String(s || '')), studentPhone).trim().slice(0, 240))
+          .filter(Boolean)
+          .slice(0, 5)
+      : [];
+
+    const draftPayload = {
+      reportOnly,
+      summary: draftSummary,
+      reportUpdates: serializeAiDraftReportUpdatesForPayload(currentDraft.reportUpdates),
+    };
+
+    if (!reportOnly) {
+      const ps = currentDraft.plannerSettings || {};
+      const dayCount = Math.max(2, Math.min(14, parseInt(ps.dayCount ?? currentDraft.dayCount, 10) || 7));
+      const rowCount = Math.max(3, Math.min(11, parseInt(ps.rowCount ?? currentDraft.rowCount, 10) || 6));
+      const startDay = String(ps.startDay || currentDraft.startDay || 'sat').trim().toLowerCase();
+      const hasNightRoutine = Boolean(ps.hasNightRoutine !== undefined ? ps.hasNightRoutine : currentDraft.hasNightRoutine);
+      const orderedDays = Array.isArray(currentDraft.orderedDays) && currentDraft.orderedDays.length > 0
+        ? currentDraft.orderedDays
+        : getOrderedDays(startDay, dayCount);
+      const hiddenDays = Array.isArray(ps.hiddenDays || currentDraft.hiddenDays)
+        ? (ps.hiddenDays || currentDraft.hiddenDays).slice()
+        : [];
+      const hiddenSet = new Set(hiddenDays);
+      const topicMax = FIELD_MAX_LENGTHS.planner.topic;
+      const testsMax = FIELD_MAX_LENGTHS.planner.tests;
+
+      draftPayload.plannerSettings = {
+        dayCount,
+        rowCount,
+        startDay,
+        hasNightRoutine,
+        hiddenDays,
+      };
+      draftPayload.days = orderedDays.map((dayObj) => {
+        const dayKey = dayObj.key;
+        const parts = [];
+        for (let r = 0; r < rowCount; r++) {
+          if (hiddenSet.has(dayKey)) {
+            parts.push({ topic: '', tests: '' });
+            continue;
+          }
+          const cell = (Array.isArray(currentDraft.blocks) && currentDraft.blocks[r] && currentDraft.blocks[r][dayKey]) || {};
+          if (cell.rest === true) {
+            parts.push({ topic: '', tests: '', rest: true });
+          } else {
+            parts.push({
+              topic: scrubPhoneNumbersForAi(stripHighlightMarkup(String(cell.topic || '')), studentPhone).trim().slice(0, topicMax),
+              tests: scrubPhoneNumbersForAi(stripHighlightMarkup(String(cell.tests || '')), studentPhone).trim().slice(0, testsMax),
+            });
+          }
+        }
+        return { dayKey, parts };
+      });
+      draftPayload.planBlueprint = Array.isArray(currentDraft.blueprint)
+        ? currentDraft.blueprint
+            .filter((b) => b && b.subject && b.nextWeekGoal)
+            .slice(0, 16)
+            .map((b) => ({
+              subject: scrubPhoneNumbersForAi(stripHighlightMarkup(String(b.subject || '')), studentPhone).trim().slice(0, 60),
+              lastWeekEnd: scrubPhoneNumbersForAi(stripHighlightMarkup(String(b.lastWeekEnd || '')), studentPhone).trim().slice(0, 120),
+              nextWeekGoal: scrubPhoneNumbersForAi(stripHighlightMarkup(String(b.nextWeekGoal || '')), studentPhone).trim().slice(0, 160),
+              targetParts: Math.max(0, Math.min(50, parseInt(b.targetParts, 10) || 0)),
+            }))
+        : [];
+    }
+
+    return {
+      ...basePayload,
+      refinement: {
+        instruction: cleanRefInstruction,
+        draft: draftPayload,
+      },
+    };
+  }
+
+  function computeAiDraftRefinementDiff(prevDraft, nextDraft) {
+    const empty = {
+      changedCellKeys: [],
+      changedDayKeys: [],
+      changedCountByDay: {},
+      changedCellCount: 0,
+      layoutChanged: false,
+      changedReportProgressKeys: [],
+      changedReportBookIds: [],
+      changedReportVideoIds: [],
+      removedReportCount: 0,
+      changedReportCount: 0,
+      totalChanges: 0,
+    };
+    if (!prevDraft || !nextDraft) return empty;
+
+    const changedCellKeys = [];
+    const changedDaySet = new Set();
+    const changedCountByDay = {};
+    let layoutChanged = false;
+
+    if (!nextDraft.reportOnly && !prevDraft.reportOnly) {
+      const prevHidden = Array.isArray(prevDraft.hiddenDays) ? prevDraft.hiddenDays : [];
+      const nextHidden = Array.isArray(nextDraft.hiddenDays) ? nextDraft.hiddenDays : [];
+      const prevHiddenSet = new Set(prevHidden);
+      const nextHiddenSet = new Set(nextHidden);
+      const prevHiddenSig = prevHidden.slice().sort().join(',');
+      const nextHiddenSig = nextHidden.slice().sort().join(',');
+
+      layoutChanged = Boolean(
+        prevDraft.dayCount !== nextDraft.dayCount ||
+        prevDraft.rowCount !== nextDraft.rowCount ||
+        prevDraft.startDay !== nextDraft.startDay ||
+        Boolean(prevDraft.hasNightRoutine) !== Boolean(nextDraft.hasNightRoutine) ||
+        prevHiddenSig !== nextHiddenSig
+      );
+
+      const prevOrderedKeys = new Set((prevDraft.orderedDays || []).map((d) => d.key));
+      const nextDays = Array.isArray(nextDraft.orderedDays) ? nextDraft.orderedDays : [];
+      const nextRows = Math.max(0, parseInt(nextDraft.rowCount, 10) || 0);
+      const prevRows = Math.max(0, parseInt(prevDraft.rowCount, 10) || 0);
+
+      for (let d = 0; d < nextDays.length; d++) {
+        const dayKey = nextDays[d].key;
+        const wasHidden = prevHiddenSet.has(dayKey);
+        const isHidden = nextHiddenSet.has(dayKey);
+        if (wasHidden !== isHidden || !prevOrderedKeys.has(dayKey)) {
+          changedDaySet.add(dayKey);
+        }
+        if (isHidden) continue;
+
+        let dayChanges = 0;
+        for (let r = 0; r < nextRows; r++) {
+          const nextCell = (Array.isArray(nextDraft.blocks) && nextDraft.blocks[r] && nextDraft.blocks[r][dayKey]) || { topic: '', tests: '' };
+          const prevExisted = prevOrderedKeys.has(dayKey) && !wasHidden && r < prevRows;
+          const prevCell = prevExisted && Array.isArray(prevDraft.blocks) && prevDraft.blocks[r] && prevDraft.blocks[r][dayKey]
+            ? prevDraft.blocks[r][dayKey]
+            : { topic: '', tests: '' };
+
+          const prevRest = Boolean(prevCell.rest === true);
+          const nextRest = Boolean(nextCell.rest === true);
+          const prevTopic = prevRest ? '' : String(prevCell.topic || '').trim();
+          const nextTopic = nextRest ? '' : String(nextCell.topic || '').trim();
+          const prevTests = prevRest ? '' : String(prevCell.tests || '').trim();
+          const nextTests = nextRest ? '' : String(nextCell.tests || '').trim();
+
+          if (!prevExisted || prevRest !== nextRest || prevTopic !== nextTopic || prevTests !== nextTests) {
+            changedCellKeys.push(`${dayKey}:${r}`);
+            changedDaySet.add(dayKey);
+            dayChanges++;
+          }
+        }
+        if (dayChanges > 0) {
+          changedCountByDay[dayKey] = dayChanges;
+        }
+      }
+    }
+
+    const prevRu = prevDraft.reportUpdates || { progress: [], books: [], videoClasses: [] };
+    const nextRu = nextDraft.reportUpdates || { progress: [], books: [], videoClasses: [] };
+    const changedReportProgressKeys = [];
+    const changedReportBookIds = [];
+    const changedReportVideoIds = [];
+    let removedReportCount = 0;
+
+    const prevProgMap = new Map();
+    (prevRu.progress || []).forEach((p) => {
+      const k = `${p.gradeKey}:${p.subjectId}`;
+      const f = p.fields || {};
+      prevProgMap.set(k, `${f.status || ''}|${f.r1 || ''}|${f.r2 || ''}|${f.r3 || ''}`);
+    });
+    const nextProgKeys = new Set();
+    (nextRu.progress || []).forEach((p) => {
+      const k = `${p.gradeKey}:${p.subjectId}`;
+      nextProgKeys.add(k);
+      const f = p.fields || {};
+      const sig = `${f.status || ''}|${f.r1 || ''}|${f.r2 || ''}|${f.r3 || ''}`;
+      if (!prevProgMap.has(k) || prevProgMap.get(k) !== sig) {
+        changedReportProgressKeys.push(k);
+      }
+    });
+    prevProgMap.forEach((_v, k) => {
+      if (!nextProgKeys.has(k)) removedReportCount++;
+    });
+
+    const prevBookMap = new Map();
+    (prevRu.books || []).forEach((b) => {
+      prevBookMap.set(b.id, `${b.topicsCovered || ''}|${b.notes || ''}`);
+    });
+    const nextBookIds = new Set();
+    (nextRu.books || []).forEach((b) => {
+      nextBookIds.add(b.id);
+      const sig = `${b.topicsCovered || ''}|${b.notes || ''}`;
+      if (!prevBookMap.has(b.id) || prevBookMap.get(b.id) !== sig) {
+        changedReportBookIds.push(b.id);
+      }
+    });
+    prevBookMap.forEach((_v, id) => {
+      if (!nextBookIds.has(id)) removedReportCount++;
+    });
+
+    const prevVidMap = new Map();
+    (prevRu.videoClasses || []).forEach((v) => {
+      prevVidMap.set(v.id, String(v.progress || ''));
+    });
+    const nextVidIds = new Set();
+    (nextRu.videoClasses || []).forEach((v) => {
+      nextVidIds.add(v.id);
+      if (!prevVidMap.has(v.id) || prevVidMap.get(v.id) !== String(v.progress || '')) {
+        changedReportVideoIds.push(v.id);
+      }
+    });
+    prevVidMap.forEach((_v, id) => {
+      if (!nextVidIds.has(id)) removedReportCount++;
+    });
+
+    const changedReportCount =
+      changedReportProgressKeys.length +
+      changedReportBookIds.length +
+      changedReportVideoIds.length +
+      removedReportCount;
+
+    return {
+      changedCellKeys,
+      changedDayKeys: Array.from(changedDaySet),
+      changedCountByDay,
+      changedCellCount: changedCellKeys.length,
+      layoutChanged,
+      changedReportProgressKeys,
+      changedReportBookIds,
+      changedReportVideoIds,
+      removedReportCount,
+      changedReportCount,
+      totalChanges: changedCellKeys.length + changedReportCount + (layoutChanged ? 1 : 0),
+    };
+  }
+
   function countCurrentWeekFilledParts(state) {
     const src = state || appState;
     if (!src || !src.planner || !Array.isArray(src.planner.blocks)) return 0;
@@ -567,7 +879,7 @@
       }
     }
 
-    const preserveRestParts = options.preserveRestParts !== false;
+    const preserveRestParts = options.preserveRestParts !== false && !options.isRefinement;
     const advanceMetadata = options.advanceMetadata !== false;
     const includeReportContext = options.includeReportContext !== false;
     const topicMax = FIELD_MAX_LENGTHS.planner.topic;
@@ -1058,11 +1370,13 @@
       throw new Error('نشست کاربری فعال نیست؛ لطفاً ابتدا وارد سامانه شوید.');
     }
 
+    const hasExplicitTotalTimeout = Number(totalTimeoutMs) > 0;
     const effectiveTotalTimeoutMs = Math.max(50, Number(totalTimeoutMs) || PLANNER_AI_CLIENT_TOTAL_TIMEOUT_MS);
     const effectiveStallTimeoutMs = Math.max(50, Number(stallTimeoutMs) || PLANNER_AI_STREAM_STALL_TIMEOUT_MS);
     const endpoint = `${SUPABASE_URL}/functions/v1/${PLANNER_AI_EDGE_FUNCTION}`;
+    const overallStartedAt = Date.now();
 
-    const executeRequest = async (accessToken, allowAuthRetry) => {
+    const executeRequest = async (accessToken, allowAuthRetry, requestBody, invocationTimeoutMs) => {
       const hasAbortController = typeof AbortController !== 'undefined';
       const internalController = hasAbortController ? new AbortController() : null;
       let abortReason = '';
@@ -1109,7 +1423,7 @@
         stallTimer = setTimeout(() => triggerInternalAbort('stall'), effectiveStallTimeoutMs);
       };
 
-      totalTimer = setTimeout(() => triggerInternalAbort('timeout'), effectiveTotalTimeoutMs);
+      totalTimer = setTimeout(() => triggerInternalAbort('timeout'), Math.max(50, invocationTimeoutMs));
 
       try {
         const res = await fetch(endpoint, {
@@ -1120,7 +1434,7 @@
             'apikey': SUPABASE_PUBLISHABLE_KEY,
             'Authorization': `Bearer ${accessToken}`,
           },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(requestBody),
           signal: internalController ? internalController.signal : signal,
         });
 
@@ -1130,7 +1444,16 @@
             signal.removeEventListener('abort', onExternalAbort);
           }
           const refreshedToken = await resolveFreshAiAccessToken(sb, { forceRefresh: true });
-          return executeRequest(refreshedToken, false);
+          const remainingAfter401 = effectiveTotalTimeoutMs - (Date.now() - overallStartedAt);
+          if (remainingAfter401 <= 0) {
+            const timeoutErr = new Error('زمان پاسخ‌دهی سرویس هوش مصنوعی به پایان رسید؛ لطفاً دوباره تلاش کنید.');
+            timeoutErr.code = 'PLANNER_AI_TIMEOUT';
+            throw timeoutErr;
+          }
+          const retryTimeoutMs = hasExplicitTotalTimeout
+            ? remainingAfter401
+            : Math.min(PLANNER_AI_CLIENT_ATTEMPT_TIMEOUT_MS, remainingAfter401);
+          return executeRequest(refreshedToken, false, requestBody, retryTimeoutMs);
         }
 
         const contentType = res.headers && typeof res.headers.get === 'function'
@@ -1148,6 +1471,7 @@
           const decoder = typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-8') : null;
           let buffer = '';
           let finalResult = null;
+          let continuationEvent = null;
           let streamError = null;
 
           const decodeBytes = (chunk, isFinal) => {
@@ -1172,6 +1496,11 @@
               if (typeof onProgress === 'function') {
                 try { onProgress(evt); } catch (e) {}
               }
+            } else if (evt.type === 'continue') {
+              continuationEvent = evt;
+              if (typeof onProgress === 'function') {
+                try { onProgress(evt); } catch (e) {}
+              }
             } else if (evt.type === 'result') {
               finalResult = evt.data;
             } else if (evt.type === 'error') {
@@ -1191,22 +1520,25 @@
               buffer = lines.pop() || '';
               for (let i = 0; i < lines.length; i++) {
                 handleNdjsonLine(lines[i]);
-                if (streamError || finalResult !== null) break;
+                if (streamError || finalResult !== null || continuationEvent !== null) break;
               }
-              if (streamError || finalResult !== null) break;
+              if (streamError || finalResult !== null || continuationEvent !== null) break;
             }
           }
 
           if (decoder) {
             buffer += decoder.decode();
           }
-          if (!streamError && finalResult === null && buffer.trim()) {
+          if (!streamError && finalResult === null && continuationEvent === null && buffer.trim()) {
             handleNdjsonLine(buffer);
           }
 
           if (streamError) throw streamError;
           if (finalResult !== null && typeof finalResult === 'object') {
-            return finalResult;
+            return { done: true, data: finalResult };
+          }
+          if (continuationEvent !== null) {
+            return { done: false, continueEvent: continuationEvent };
           }
           if (abortReason === 'stall') {
             throw new Error('ارتباط شبکه با سرویس هوش مصنوعی متوقف یا قطع شد؛ اتصال اینترنت یا فیلترشکن را بررسی کرده و دوباره تلاش کنید.');
@@ -1221,7 +1553,7 @@
         if (!res.ok) {
           throw buildAiHttpError(res.status, json && json.error);
         }
-        return json;
+        return { done: true, data: json };
       } catch (err) {
         if (abortReason === 'user' || (signal && signal.aborted)) {
           const cancelledErr = new Error('درخواست لغو شد.');
@@ -1260,8 +1592,53 @@
       }
     };
 
-    const token = await resolveFreshAiAccessToken(sb, { forceRefresh: false });
-    return executeRequest(token, true);
+    const baseConstraints = (payload && payload.constraints && typeof payload.constraints === 'object')
+      ? payload.constraints
+      : {};
+    let startModelIndex = 0;
+    let continuationCount = 0;
+
+    while (true) {
+      const remainingTotalMs = effectiveTotalTimeoutMs - (Date.now() - overallStartedAt);
+      if (remainingTotalMs <= 0) {
+        const timeoutErr = new Error('زمان پاسخ‌دهی سرویس هوش مصنوعی به پایان رسید؛ لطفاً دوباره تلاش کنید.');
+        timeoutErr.code = 'PLANNER_AI_TIMEOUT';
+        throw timeoutErr;
+      }
+      const invocationTimeoutMs = hasExplicitTotalTimeout
+        ? remainingTotalMs
+        : Math.min(PLANNER_AI_CLIENT_ATTEMPT_TIMEOUT_MS, remainingTotalMs);
+      const token = await resolveFreshAiAccessToken(sb, { forceRefresh: false });
+      const requestBody = {
+        ...(payload && typeof payload === 'object' ? payload : {}),
+        constraints: {
+          ...baseConstraints,
+          allowContinuation: true,
+          ...(startModelIndex > 0 ? { startModelIndex } : {}),
+        },
+      };
+
+      const outcome = await executeRequest(token, true, requestBody, invocationTimeoutMs);
+      if (outcome && outcome.done) {
+        return outcome.data;
+      }
+
+      const nextIdx = outcome && outcome.continueEvent
+        ? parseInt(outcome.continueEvent.nextModelIndex, 10)
+        : NaN;
+      if (
+        !Number.isFinite(nextIdx) ||
+        nextIdx <= startModelIndex ||
+        continuationCount >= PLANNER_AI_MAX_CONTINUATIONS
+      ) {
+        const timeoutErr = new Error('زمان پاسخ‌دهی سرویس هوش مصنوعی به پایان رسید؛ لطفاً دوباره تلاش کنید.');
+        timeoutErr.code = 'PLANNER_AI_TIMEOUT';
+        throw timeoutErr;
+      }
+
+      startModelIndex = nextIdx;
+      continuationCount++;
+    }
   }
 
   function stopPlannerAiElapsedTimer() {
@@ -1288,50 +1665,74 @@
     });
   }
 
-  function renderAiDraftPreviewDaysHtml(draft) {
+  function renderAiDraftPreviewDaysHtml(draft, refinementDiff = null) {
     if (!draft || !Array.isArray(draft.orderedDays)) return '';
     const hiddenSet = new Set(draft.hiddenDays || []);
+    const changedCellSet = new Set((refinementDiff && Array.isArray(refinementDiff.changedCellKeys)) ? refinementDiff.changedCellKeys : []);
+    const changedDaySet = new Set((refinementDiff && Array.isArray(refinementDiff.changedDayKeys)) ? refinementDiff.changedDayKeys : []);
+    const changedCountByDay = (refinementDiff && refinementDiff.changedCountByDay) || {};
+    const editedBadgeHtml = '<span class="planner-ai-edited-badge text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 shrink-0">اصلاح‌شده</span>';
+
     return draft.orderedDays.map((day) => {
       if (hiddenSet.has(day.key)) {
-        return `<div class="planner-ai-preview-day rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5 flex items-center justify-between gap-2"><span class="text-[11.5px] font-bold text-slate-500">${sanitizeHtml(day.label)}</span><span class="text-[10.5px] text-slate-400">روز تعطیل</span></div>`;
+        const hiddenEdited = changedDaySet.has(day.key);
+        return `<div class="planner-ai-preview-day ${hiddenEdited ? 'planner-ai-preview-row-edited bg-indigo-50/60 border-indigo-200/80' : 'border-slate-200/80 bg-slate-50/60'} rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-2"><span class="text-[11.5px] font-bold text-slate-500">${sanitizeHtml(day.label)}</span><div class="flex items-center gap-1.5">${hiddenEdited ? editedBadgeHtml : ''}<span class="text-[10.5px] text-slate-400">روز تعطیل</span></div></div>`;
       }
       const rowsHtml = [];
+      let filledRowsCount = 0;
       for (let r = 0; r < draft.rowCount; r++) {
         const cell = draft.blocks[r] && draft.blocks[r][day.key];
         if (!cell) continue;
+        const isEdited = changedCellSet.has(`${day.key}:${r}`);
+        const rowEditedCls = isEdited ? ' planner-ai-preview-row-edited bg-indigo-50/70' : '';
         const partTitle = (draft.hasNightRoutine && r === draft.rowCount - 1)
           ? 'شبانه'
           : ('پارت ' + toPersianDigits(r + 1));
         if (cell.rest === true) {
-          rowsHtml.push(`<div class="planner-ai-preview-row py-1.5 px-3.5 flex items-baseline gap-2.5 text-[11px]"><span class="text-[10px] font-bold text-slate-400 w-12 shrink-0">${partTitle}</span><span class="text-teal-700 font-semibold">پارت استراحت</span></div>`);
+          filledRowsCount++;
+          rowsHtml.push(`<div class="planner-ai-preview-row${rowEditedCls} py-1.5 px-3.5 flex items-baseline gap-2.5 text-[11px]"><span class="text-[10px] font-bold text-slate-400 w-12 shrink-0">${partTitle}</span><div class="min-w-0 flex-1 flex items-center justify-between gap-2"><span class="text-teal-700 font-semibold">پارت استراحت</span>${isEdited ? editedBadgeHtml : ''}</div></div>`);
         } else if (cell.topic || cell.tests) {
+          filledRowsCount++;
           const topicStr = sanitizeHtml(toPersianDigits(cell.topic || '—'));
           const testsStr = cell.tests ? `<span class="text-slate-500 font-normal"> — ${sanitizeHtml(toPersianDigits(cell.tests))}</span>` : '';
-          rowsHtml.push(`<div class="planner-ai-preview-row py-1.5 px-3.5 flex items-baseline gap-2.5 text-[11px] leading-relaxed"><span class="text-[10px] font-bold text-slate-400 w-12 shrink-0">${partTitle}</span><div class="min-w-0 flex-1"><span class="font-semibold text-slate-800">${topicStr}</span>${testsStr}</div></div>`);
+          rowsHtml.push(`<div class="planner-ai-preview-row${rowEditedCls} py-1.5 px-3.5 flex items-baseline gap-2.5 text-[11px] leading-relaxed"><span class="text-[10px] font-bold text-slate-400 w-12 shrink-0">${partTitle}</span><div class="min-w-0 flex-1 flex items-baseline justify-between gap-2"><div class="min-w-0 flex-1"><span class="font-semibold text-slate-800">${topicStr}</span>${testsStr}</div>${isEdited ? editedBadgeHtml : ''}</div></div>`);
+        } else if (isEdited) {
+          rowsHtml.push(`<div class="planner-ai-preview-row${rowEditedCls} py-1.5 px-3.5 flex items-baseline gap-2.5 text-[11px]"><span class="text-[10px] font-bold text-slate-400 w-12 shrink-0">${partTitle}</span><div class="min-w-0 flex-1 flex items-center justify-between gap-2"><span class="text-slate-400 italic">خالی شد</span>${editedBadgeHtml}</div></div>`);
         }
       }
-      return `<div class="planner-ai-preview-day rounded-xl border border-slate-200/90 bg-white overflow-hidden"><div class="planner-ai-preview-day-head px-3.5 py-2 bg-slate-50/80 border-b border-slate-200/70 flex items-center justify-between gap-2"><span class="text-[11.5px] font-bold text-slate-800">${sanitizeHtml(day.label)}</span><span class="text-[10px] font-medium text-slate-400">${toPersianDigits(rowsHtml.length)} پارت</span></div>${rowsHtml.length > 0 ? `<div class="divide-y divide-slate-100">${rowsHtml.join('')}</div>` : '<div class="px-3.5 py-2 text-[10.5px] text-slate-400">بدون برنامه</div>'}</div>`;
+      const dayChangeCount = Number(changedCountByDay[day.key]) || 0;
+      const dayBadgeHtml = dayChangeCount > 0
+        ? `<span class="planner-ai-edited-badge text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">${toPersianDigits(dayChangeCount)} اصلاح</span>`
+        : '';
+      return `<div class="planner-ai-preview-day rounded-xl border border-slate-200/90 bg-white overflow-hidden"><div class="planner-ai-preview-day-head px-3.5 py-2 bg-slate-50/80 border-b border-slate-200/70 flex items-center justify-between gap-2"><span class="text-[11.5px] font-bold text-slate-800">${sanitizeHtml(day.label)}</span><div class="flex items-center gap-1.5">${dayBadgeHtml}<span class="text-[10px] font-medium text-slate-400">${toPersianDigits(filledRowsCount)} پارت</span></div></div>${rowsHtml.length > 0 ? `<div class="divide-y divide-slate-100">${rowsHtml.join('')}</div>` : '<div class="px-3.5 py-2 text-[10.5px] text-slate-400">بدون برنامه</div>'}</div>`;
     }).join('');
   }
 
-  function renderAiReportUpdatesPreviewHtml(reportUpdates, applyChecked, { hideToggle = false } = {}) {
+  function renderAiReportUpdatesPreviewHtml(reportUpdates, applyChecked, { hideToggle = false, refinementDiff = null } = {}) {
     if (!reportUpdates || reportUpdates.totalCount === 0) return '';
     const fieldLabels = { status: 'وضعیت', r1: 'مرور ۱', r2: 'مرور ۲', r3: 'مرور ۳' };
+    const editedProgSet = new Set((refinementDiff && Array.isArray(refinementDiff.changedReportProgressKeys)) ? refinementDiff.changedReportProgressKeys : []);
+    const editedBookSet = new Set((refinementDiff && Array.isArray(refinementDiff.changedReportBookIds)) ? refinementDiff.changedReportBookIds : []);
+    const editedVidSet = new Set((refinementDiff && Array.isArray(refinementDiff.changedReportVideoIds)) ? refinementDiff.changedReportVideoIds : []);
+    const badgeHtml = ' <span class="planner-ai-edited-badge inline-block text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 align-middle mr-1">اصلاح‌شده</span>';
     const lines = [];
     reportUpdates.progress.forEach((p) => {
       const desc = Object.keys(p.fields)
         .map((k) => `${fieldLabels[k] || k}: ${toPersianDigits(p.fields[k])}`)
         .join(' • ');
-      lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed"><strong class="text-slate-800">${sanitizeHtml(p.subjectName)}</strong> — ${sanitizeHtml(desc)}</li>`);
+      const isEdited = editedProgSet.has(`${p.gradeKey}:${p.subjectId}`);
+      lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed"><strong class="text-slate-800">${sanitizeHtml(p.subjectName)}</strong> — ${sanitizeHtml(desc)}${isEdited ? badgeHtml : ''}</li>`);
     });
     reportUpdates.books.forEach((b) => {
       const parts = [];
       if (b.topicsCovered) parts.push(`مباحث: ${toPersianDigits(b.topicsCovered)}`);
       if (b.notes) parts.push(`یادداشت: ${toPersianDigits(b.notes)}`);
-      lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed"><strong class="text-slate-800">${sanitizeHtml(b.name)}</strong> — ${sanitizeHtml(parts.join(' • '))}</li>`);
+      const isEdited = editedBookSet.has(b.id);
+      lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed"><strong class="text-slate-800">${sanitizeHtml(b.name)}</strong> — ${sanitizeHtml(parts.join(' • '))}${isEdited ? badgeHtml : ''}</li>`);
     });
     reportUpdates.videoClasses.forEach((v) => {
-      lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed"><strong class="text-slate-800">${sanitizeHtml(v.label)}</strong> — ${sanitizeHtml(toPersianDigits(v.progress))}</li>`);
+      const isEdited = editedVidSet.has(v.id);
+      lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed"><strong class="text-slate-800">${sanitizeHtml(v.label)}</strong> — ${sanitizeHtml(toPersianDigits(v.progress))}${isEdited ? badgeHtml : ''}</li>`);
     });
 
     return `
@@ -1346,6 +1747,42 @@
         <ul id="planner-ai-report-list" class="list-disc pr-6 pl-3.5 py-2.5 space-y-1 transition-opacity ${applyChecked ? '' : 'opacity-45'}">${lines.join('')}</ul>
       </div>
     `;
+  }
+
+  function formatAiLoadingLabelText(stage, startedAt, { isReportOnly = false, isRefine = false } = {}) {
+    const baseLabel = stage === 'fallback'
+      ? 'تلاش با مدل جایگزین...'
+      : (stage === 'retry'
+          ? 'تلاش مجدد خودکار...'
+          : (isRefine
+              ? 'در حال اصلاح پیش‌نویس...'
+              : (isReportOnly ? 'در حال تکمیل صفحه ۴...' : 'در حال طراحی هفته بعد...')));
+    const elapsedSec = startedAt
+      ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000))
+      : 0;
+    if (elapsedSec < 3) return baseLabel;
+    if (elapsedSec < 60) return `${baseLabel} (${toPersianDigits(elapsedSec)} ثانیه)`;
+    const mins = Math.floor(elapsedSec / 60);
+    const rem = String(elapsedSec % 60).padStart(2, '0');
+    return `${baseLabel} (${toPersianDigits(mins)}:${toPersianDigits(rem)})`;
+  }
+
+  function formatAiRefinementDiffSummary(diff, isReportOnly = false) {
+    if (!diff || typeof diff !== 'object') return '';
+    const parts = [];
+    if (!isReportOnly && diff.changedCellCount > 0) {
+      parts.push(`${toPersianDigits(diff.changedCellCount)} پارت اصلاح شد`);
+    }
+    if (!isReportOnly && diff.layoutChanged) {
+      parts.push('ساختار جدول تغییر کرد');
+    }
+    if (diff.changedReportCount > 0) {
+      parts.push(`${toPersianDigits(diff.changedReportCount)} مورد صفحه ۴ تغییر کرد`);
+    }
+    if (parts.length === 0) {
+      return 'تغییری نسبت به نسخه قبل ثبت نشد';
+    }
+    return parts.join(' • ');
   }
 
   function renderAiBlueprintDetailsHtml(blueprint) {
@@ -1435,15 +1872,19 @@
     plannerAiModalState = {
       step: 'form',
       loading: false,
+      refining: false,
       loadingStage: '',
       loadingStartedAt: 0,
       error: '',
       instruction: '',
+      refineInstruction: '',
       reportOnly: false,
       advanceMetadata: true,
       preserveRestParts: false,
       applyReportUpdates: true,
       draft: null,
+      draftHistory: [],
+      refinementDiff: null,
       currentWeeks,
       nextWeeks,
       currentTimeframe,
@@ -1463,6 +1904,18 @@
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        if (plannerAiModalState && plannerAiModalState.refining) {
+          stopPlannerAiElapsedTimer();
+          if (plannerAiAbortController) {
+            try { plannerAiAbortController.abort(); } catch (err) {}
+            plannerAiAbortController = null;
+          }
+          plannerAiModalState.refining = false;
+          plannerAiModalState.loadingStage = '';
+          plannerAiModalState.error = '';
+          renderModal();
+          return;
+        }
         closePlannerAiModal();
       }
     };
@@ -1527,11 +1980,18 @@
 
       if (isReview) {
         const draft = st.draft;
+        const isRefining = Boolean(st.refining);
+        const revisionNum = (Array.isArray(st.draftHistory) ? st.draftHistory.length : 0) + 1;
+        const hasPrevRevision = Array.isArray(st.draftHistory) && st.draftHistory.length > 0;
+        const refinementDiff = st.refinementDiff || null;
+        const diffSummaryText = hasPrevRevision && refinementDiff
+          ? formatAiRefinementDiffSummary(refinementDiff, isReviewReportOnly)
+          : '';
         const warningsHtml = draft.warnings.length > 0
           ? `<div class="planner-ai-warning-box rounded-xl border border-amber-200/90 bg-amber-50/70 px-3.5 py-2.5 space-y-1.5"><div class="flex items-center gap-1.5 text-[11px] font-bold text-amber-900"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86l-7.5 13A1.75 1.75 0 004.31 19.5h15.38a1.75 1.75 0 001.52-2.64l-7.5-13a1.75 1.75 0 00-3.42 0z"/></svg><span>هشدار دروس حذفی یا آزاد (${toPersianDigits(draft.warnings.length)} مورد)</span></div><ul class="list-disc pr-4 space-y-0.5 text-[10.5px] text-amber-900/90">${draft.warnings.slice(0, 4).map((w) => `<li><strong>${sanitizeHtml(w.dayLabel)} (${sanitizeHtml(w.partLabel)}):</strong> ${sanitizeHtml(w.message)}</li>`).join('')}</ul></div>`
           : '';
         const summaryHtml = draft.summary.length > 0
-          ? `<div class="planner-ai-summary-box rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-3 space-y-2"><div class="flex items-center justify-between gap-2"><span class="text-[11px] font-bold text-slate-800">خلاصه تغییرات پیشنهادی</span>${draft.model ? `<span class="planner-ai-model-chip text-[10px] font-mono px-2 py-0.5 rounded-md bg-white text-slate-600 border border-slate-200/80" dir="ltr">${sanitizeHtml(draft.model)}</span>` : ''}</div><ul class="list-disc pr-4 space-y-1 text-[11.5px] text-slate-600 leading-relaxed">${draft.summary.map((s) => `<li>${sanitizeHtml(toPersianDigits(s))}</li>`).join('')}</ul></div>`
+          ? `<div class="planner-ai-summary-box rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-3 space-y-2"><div class="flex items-center justify-between gap-2"><span class="text-[11px] font-bold text-slate-800">${hasPrevRevision ? 'خلاصه آخرین اصلاح' : 'خلاصه تغییرات پیشنهادی'}</span><div class="flex items-center gap-1.5">${hasPrevRevision ? `<span class="planner-ai-revision-pill text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700">نسخه ${toPersianDigits(revisionNum)}</span>` : ''}${draft.model ? `<span class="planner-ai-model-chip text-[10px] font-mono px-2 py-0.5 rounded-md bg-white text-slate-600 border border-slate-200/80" dir="ltr">${sanitizeHtml(draft.model)}</span>` : ''}</div></div><ul class="list-disc pr-4 space-y-1 text-[11.5px] text-slate-600 leading-relaxed">${draft.summary.map((s) => `<li>${sanitizeHtml(toPersianDigits(s))}</li>`).join('')}</ul></div>`
           : '';
         const reviewTfText = st.currentTimeframe && draft.nextTimeframe
           ? `${toPersianDigits(st.currentTimeframe)} ← ${toPersianDigits(draft.nextTimeframe)}`
@@ -1546,19 +2006,53 @@
           ? `<div class="planner-ai-summary-box rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 flex items-center gap-2 flex-wrap text-[11px]"><span class="font-bold text-slate-800 shrink-0">تغییر ساختار جدول:</span><span class="text-slate-600">${sanitizeHtml(draft.layoutChanges.join(' • '))}</span></div>`
           : '';
 
+        const refinePlaceholder = isReviewReportOnly
+          ? 'مثلاً: فنون دهم به جلسه ۳ تغییر کنه، کتاب خیلی سبز رو به‌روز نکن...'
+          : 'مثلاً: فیزیک دوشنبه رو بیار سه‌شنبه، تست‌های زیست رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...';
+        const refineLoadingLabel = formatAiLoadingLabelText(st.loadingStage, st.loadingStartedAt, {
+          isReportOnly: isReviewReportOnly,
+          isRefine: true,
+        });
+        const refineBoxHtml = `
+          <div class="planner-ai-refine-box rounded-xl border border-indigo-200/80 bg-indigo-50/45 px-3.5 py-3 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <label for="planner-ai-refine-instruction" class="text-[11px] font-bold text-slate-800 inline-flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-indigo-600 planner-ai-header-icon shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                <span>اصلاح همین پیش‌نویس</span>
+              </label>
+              <div class="flex items-center gap-2">
+                ${hasPrevRevision ? `<button type="button" id="btn-planner-ai-revert-draft" ${isRefining ? 'disabled' : ''} class="planner-ai-revert-btn text-[10.5px] font-semibold text-indigo-700 hover:text-indigo-900 hover:underline disabled:opacity-50 cursor-pointer transition">بازگشت به نسخه قبل</button>` : '<span class="text-[10px] text-slate-500">فقط بخش درخواستی تغییر می‌کند</span>'}
+              </div>
+            </div>
+            <textarea id="planner-ai-refine-instruction" rows="2" maxlength="${PLANNER_AI_MAX_INSTRUCTION_LEN}" ${isRefining ? 'disabled' : ''} placeholder="${refinePlaceholder}" class="w-full rounded-lg border border-slate-200/90 bg-white px-3 py-2 text-xs text-slate-800 leading-5 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 focus:outline-none resize-none transition disabled:opacity-60">${sanitizeHtml(st.refineInstruction || '')}</textarea>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="text-[10.5px] font-medium text-indigo-700 planner-ai-diff-summary min-w-0">${diffSummaryText ? sanitizeHtml(diffSummaryText) : ''}</div>
+              <div class="flex items-center gap-1.5 mr-auto">
+                ${isRefining ? '<button type="button" id="btn-planner-ai-refine-cancel" class="planner-ai-secondary-btn px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 text-[11px] font-semibold transition cursor-pointer">لغو اصلاح</button>' : ''}
+                <button type="button" id="btn-planner-ai-refine" ${isRefining ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70 text-white text-[11px] font-bold shadow-xs transition cursor-pointer active:scale-95 inline-flex items-center gap-1.5">
+                  ${isRefining
+                    ? `<svg class="w-3 h-3 animate-spin shrink-0" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.3"/><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span id="planner-ai-refine-loading-label">${sanitizeHtml(refineLoadingLabel)}</span>`
+                    : `${renderPlannerAiIconSvg('w-3 h-3 shrink-0')}<span>اعمال اصلاح</span>`}
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+
         bodyHtml = `
           <div class="space-y-3.5 overflow-y-auto custom-scrollbar flex-1 min-h-0 pl-0.5">
             ${errorHtml}
             ${reviewMetaItems.length > 0 ? `<div class="text-[11px] font-semibold text-slate-600 flex items-center gap-2 flex-wrap">${reviewMetaItems.map((t, i) => `${i > 0 ? '<span class="text-slate-300">•</span>' : ''}<span>${sanitizeHtml(t)}</span>`).join('')}</div>` : ''}
             ${layoutChangesHtml}
             ${summaryHtml}
+            ${refineBoxHtml}
             ${isReviewReportOnly ? '' : renderAiBlueprintDetailsHtml(draft.blueprint)}
-            ${renderAiReportUpdatesPreviewHtml(draft.reportUpdates, isReviewReportOnly ? true : st.applyReportUpdates, { hideToggle: isReviewReportOnly })}
+            ${renderAiReportUpdatesPreviewHtml(draft.reportUpdates, isReviewReportOnly ? true : st.applyReportUpdates, { hideToggle: isReviewReportOnly, refinementDiff })}
             ${warningsHtml}
             ${isReviewReportOnly ? '' : `
               <div class="space-y-2">
                 <div class="text-[11px] font-bold text-slate-700">پیش‌نمایش برنامه جدید</div>
-                <div class="space-y-2">${renderAiDraftPreviewDaysHtml(draft)}</div>
+                <div class="space-y-2">${renderAiDraftPreviewDaysHtml(draft, refinementDiff)}</div>
               </div>
             `}
           </div>
@@ -1566,10 +2060,10 @@
 
         footerHtml = `
           <div class="flex items-center justify-between gap-2 pt-3.5 border-t border-slate-200/80 shrink-0 flex-wrap">
-            <button type="button" id="btn-planner-ai-back" class="planner-ai-secondary-btn px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer active:scale-95">اصلاح و تولید مجدد</button>
+            <button type="button" id="btn-planner-ai-back" ${isRefining ? 'disabled' : ''} class="planner-ai-secondary-btn px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 disabled:opacity-50 text-slate-700 text-xs font-semibold transition cursor-pointer active:scale-95">تولید مجدد از ابتدا</button>
             <div class="flex items-center gap-2">
               <button type="button" id="btn-planner-ai-cancel" class="planner-ai-secondary-btn px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-semibold transition cursor-pointer active:scale-95">انصراف</button>
-              <button type="button" id="btn-planner-ai-apply" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer active:scale-95 inline-flex items-center gap-1.5"><span>${isReviewReportOnly ? 'اعمال در صفحه ۴' : 'اعمال در برنامه'}</span></button>
+              <button type="button" id="btn-planner-ai-apply" ${isRefining ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition cursor-pointer active:scale-95 inline-flex items-center gap-1.5"><span>${isReviewReportOnly ? 'اعمال در صفحه ۴' : 'اعمال در برنامه'}</span></button>
             </div>
           </div>
         `;
@@ -1663,19 +2157,10 @@
           </div>
         `;
 
-        const formatLoadingLabel = () => {
-          const baseLabel = st.loadingStage === 'fallback'
-            ? 'تلاش با مدل جایگزین...'
-            : (st.loadingStage === 'retry'
-                ? 'تلاش مجدد خودکار...'
-                : (isReportOnly ? 'در حال تکمیل صفحه ۴...' : 'در حال طراحی هفته بعد...'));
-          const elapsedSec = st.loadingStartedAt
-            ? Math.max(0, Math.floor((Date.now() - st.loadingStartedAt) / 1000))
-            : 0;
-          return elapsedSec >= 3
-            ? `${baseLabel} (${toPersianDigits(elapsedSec)} ثانیه)`
-            : baseLabel;
-        };
+        const formatLoadingLabel = () => formatAiLoadingLabelText(st.loadingStage, st.loadingStartedAt, {
+          isReportOnly,
+          isRefine: false,
+        });
 
         footerHtml = `
           <div class="flex items-center justify-end gap-2 pt-3.5 border-t border-slate-200/80 shrink-0">
@@ -1776,18 +2261,10 @@
           if (!stNow || !stNow.loading) return;
           const labelEl = card.querySelector('#planner-ai-loading-label');
           if (!labelEl) return;
-          const isRep = Boolean(stNow.reportOnly);
-          const baseLabel = stNow.loadingStage === 'fallback'
-            ? 'تلاش با مدل جایگزین...'
-            : (stNow.loadingStage === 'retry'
-                ? 'تلاش مجدد خودکار...'
-                : (isRep ? 'در حال تکمیل صفحه ۴...' : 'در حال طراحی هفته بعد...'));
-          const elapsedSec = stNow.loadingStartedAt
-            ? Math.max(0, Math.floor((Date.now() - stNow.loadingStartedAt) / 1000))
-            : 0;
-          labelEl.textContent = elapsedSec >= 3
-            ? `${baseLabel} (${toPersianDigits(elapsedSec)} ثانیه)`
-            : baseLabel;
+          labelEl.textContent = formatAiLoadingLabelText(stNow.loadingStage, stNow.loadingStartedAt, {
+            isReportOnly: Boolean(stNow.reportOnly),
+            isRefine: false,
+          });
         };
 
         stopPlannerAiElapsedTimer();
@@ -1823,6 +2300,10 @@
             includeReportContext: true,
           });
           plannerAiModalState.draft = draft;
+          plannerAiModalState.draftHistory = [];
+          plannerAiModalState.refinementDiff = null;
+          plannerAiModalState.refineInstruction = '';
+          plannerAiModalState.refining = false;
           plannerAiModalState.applyReportUpdates = isReportOnly
             ? true
             : Boolean(draft.reportUpdates && draft.reportUpdates.totalCount > 0);
@@ -1850,15 +2331,167 @@
         }
       });
 
+      const refineInputEl = card.querySelector('#planner-ai-refine-instruction');
+      const runDraftRefinement = async () => {
+        if (!plannerAiModalState || plannerAiModalState.refining || !plannerAiModalState.draft) return;
+        const tweakText = String(plannerAiModalState.refineInstruction || '').trim();
+        if (!tweakText) {
+          plannerAiModalState.error = 'لطفاً تغییر مورد نظر خود را برای اصلاح پیش‌نویس بنویسید.';
+          renderModal();
+          if (shouldAutoFocusPlannerAiInstruction()) {
+            card.querySelector('#planner-ai-refine-instruction')?.focus();
+          }
+          return;
+        }
+
+        const prevDraft = plannerAiModalState.draft;
+        const isReportOnly = Boolean(prevDraft.reportOnly);
+        plannerAiModalState.refining = true;
+        plannerAiModalState.loadingStage = 'starting';
+        plannerAiModalState.loadingStartedAt = Date.now();
+        plannerAiModalState.error = '';
+        renderModal();
+
+        const updateRefineLoadingLabelInPlace = () => {
+          const stNow = plannerAiModalState;
+          if (!stNow || !stNow.refining) return;
+          const labelEl = card.querySelector('#planner-ai-refine-loading-label');
+          if (!labelEl) return;
+          labelEl.textContent = formatAiLoadingLabelText(stNow.loadingStage, stNow.loadingStartedAt, {
+            isReportOnly,
+            isRefine: true,
+          });
+        };
+
+        stopPlannerAiElapsedTimer();
+        plannerAiElapsedTimer = setInterval(updateRefineLoadingLabelInPlace, 1000);
+
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        plannerAiAbortController = controller;
+
+        try {
+          const payload = buildAiRefinePlanPayload(appState, prevDraft, tweakText, {
+            instruction: plannerAiModalState.instruction,
+            reportOnly: isReportOnly,
+            advanceMetadata: isReportOnly ? false : plannerAiModalState.advanceMetadata,
+            preserveRestParts: isReportOnly ? true : plannerAiModalState.preserveRestParts,
+            includeReportContext: true,
+          });
+          const rawRes = await requestAiNextPlan(payload, {
+            signal: controller ? controller.signal : undefined,
+            onProgress: (evt) => {
+              if (!plannerAiModalState || !plannerAiModalState.refining) return;
+              if (evt && typeof evt.stage === 'string' && evt.stage) {
+                plannerAiModalState.loadingStage = evt.stage;
+              }
+              updateRefineLoadingLabelInPlace();
+            },
+          });
+          if (!plannerAiModalState) return;
+          const refinedDraft = normalizeAiPlanDraft(rawRes, appState, {
+            reportOnly: isReportOnly,
+            advanceMetadata: isReportOnly ? false : plannerAiModalState.advanceMetadata,
+            preserveRestParts: false,
+            includeReportContext: true,
+            isRefinement: true,
+          });
+          const diff = computeAiDraftRefinementDiff(prevDraft, refinedDraft);
+          const nextHistory = Array.isArray(plannerAiModalState.draftHistory)
+            ? plannerAiModalState.draftHistory.slice(-9)
+            : [];
+          nextHistory.push({
+            draft: prevDraft,
+            diff: plannerAiModalState.refinementDiff || null,
+          });
+
+          const hadReportUpdates = Boolean(prevDraft.reportUpdates && prevDraft.reportUpdates.totalCount > 0);
+          const hasReportUpdatesNow = Boolean(refinedDraft.reportUpdates && refinedDraft.reportUpdates.totalCount > 0);
+          plannerAiModalState.draftHistory = nextHistory;
+          plannerAiModalState.draft = refinedDraft;
+          plannerAiModalState.refinementDiff = diff;
+          plannerAiModalState.refineInstruction = '';
+          plannerAiModalState.refining = false;
+          plannerAiModalState.loadingStage = '';
+          if (isReportOnly) {
+            plannerAiModalState.applyReportUpdates = true;
+          } else if (!hadReportUpdates && hasReportUpdatesNow) {
+            plannerAiModalState.applyReportUpdates = true;
+          }
+          stopPlannerAiElapsedTimer();
+          renderModal();
+        } catch (err) {
+          stopPlannerAiElapsedTimer();
+          if (!plannerAiModalState) return;
+          const isUserCancelled = Boolean(
+            err && (err.userCancelled || (err.name === 'AbortError' && controller && controller.signal && controller.signal.aborted))
+          );
+          plannerAiModalState.refining = false;
+          plannerAiModalState.loadingStage = '';
+          if (isUserCancelled) {
+            plannerAiModalState.error = '';
+          } else {
+            plannerAiModalState.error = (err && err.message) ? err.message : 'خطای غیرمنتظره در اصلاح پیش‌نویس.';
+          }
+          renderModal();
+        } finally {
+          stopPlannerAiElapsedTimer();
+          if (plannerAiAbortController === controller) {
+            plannerAiAbortController = null;
+          }
+        }
+      };
+
+      if (refineInputEl) {
+        refineInputEl.addEventListener('input', (e) => {
+          if (plannerAiModalState) plannerAiModalState.refineInstruction = e.target.value;
+        });
+        refineInputEl.addEventListener('keydown', (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            runDraftRefinement();
+          }
+        });
+      }
+
+      card.querySelector('#btn-planner-ai-refine')?.addEventListener('click', () => {
+        runDraftRefinement();
+      });
+
+      card.querySelector('#btn-planner-ai-refine-cancel')?.addEventListener('click', () => {
+        stopPlannerAiElapsedTimer();
+        if (plannerAiAbortController) {
+          try { plannerAiAbortController.abort(); } catch (e) {}
+          plannerAiAbortController = null;
+        }
+        if (plannerAiModalState && plannerAiModalState.refining) {
+          plannerAiModalState.refining = false;
+          plannerAiModalState.loadingStage = '';
+          plannerAiModalState.error = '';
+          renderModal();
+        }
+      });
+
+      card.querySelector('#btn-planner-ai-revert-draft')?.addEventListener('click', () => {
+        if (!plannerAiModalState || plannerAiModalState.refining) return;
+        if (!Array.isArray(plannerAiModalState.draftHistory) || plannerAiModalState.draftHistory.length === 0) return;
+        const prevEntry = plannerAiModalState.draftHistory.pop();
+        if (prevEntry && prevEntry.draft) {
+          plannerAiModalState.draft = prevEntry.draft;
+          plannerAiModalState.refinementDiff = prevEntry.diff || null;
+          plannerAiModalState.error = '';
+          renderModal();
+        }
+      });
+
       overlay.querySelector('#btn-planner-ai-back')?.addEventListener('click', () => {
-        if (!plannerAiModalState) return;
+        if (!plannerAiModalState || plannerAiModalState.refining) return;
         plannerAiModalState.step = 'form';
         plannerAiModalState.error = '';
         renderModal();
       });
 
       overlay.querySelector('#btn-planner-ai-apply')?.addEventListener('click', () => {
-        if (!plannerAiModalState || !plannerAiModalState.draft) return;
+        if (!plannerAiModalState || plannerAiModalState.refining || !plannerAiModalState.draft) return;
         const draftToApply = plannerAiModalState.draft;
         const advanceMeta = plannerAiModalState.advanceMetadata;
         const applyReport = plannerAiModalState.applyReportUpdates;

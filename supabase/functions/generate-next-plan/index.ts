@@ -13,14 +13,16 @@ const ALLOWED_AI_MODELS = [
   'gemini-3.8-flash',
 ] as const;
 const DEFAULT_AI_MODELS = ALLOWED_AI_MODELS.join(',');
-const DEFAULT_REASONING_EFFORT = 'medium';
-const TOTAL_REQUEST_BUDGET_MS = 128000;
-const PRIMARY_FIRST_TOKEN_TIMEOUT_MS = 45000;
-const FALLBACK_FIRST_TOKEN_TIMEOUT_MS = 38000;
-const UPSTREAM_TIMEOUT_MS = 55000;
-const STREAM_CHUNK_IDLE_TIMEOUT_MS = 22000;
-const POST_FIRST_TOKEN_EXTENSION_MS = 35000;
-const MIN_ATTEMPT_BUDGET_MS = 12000;
+const DEFAULT_REASONING_EFFORT = 'high';
+const TOTAL_REQUEST_BUDGET_MS = 138000;
+const PRIMARY_FIRST_TOKEN_TIMEOUT_MS = 95000;
+const FALLBACK_FIRST_TOKEN_TIMEOUT_MS = 85000;
+const UPSTREAM_TIMEOUT_MS = 125000;
+const STREAM_CHUNK_IDLE_TIMEOUT_MS = 30000;
+const POST_FIRST_TOKEN_EXTENSION_MS = 60000;
+const MIN_ATTEMPT_BUDGET_MS = 25000;
+const CONTINUATION_MIN_BUDGET_MS = 85000;
+const PASS2_MIN_BUDGET_MS = 45000;
 const MAX_STREAMED_CONTENT_CHARS = 80000;
 const CLIENT_HEARTBEAT_INTERVAL_MS = 4500;
 const RETRYABLE_UPSTREAM_STATUSES = new Set([404, 408, 429, 500, 502, 503, 504, 520, 522, 524]);
@@ -103,6 +105,54 @@ interface SanitizedReportInput {
   progress: ReportSubjectInput[];
   books: ReportBookInput[];
   videoClasses: ReportVideoInput[];
+}
+
+interface DraftReportUpdatesInput {
+  progress: Array<{
+    gradeKey: string;
+    subjectId: string;
+    status?: string;
+    r1?: string;
+    r2?: string;
+    r3?: string;
+  }>;
+  books: Array<{
+    id: string;
+    topicsCovered?: string;
+    notes?: string;
+  }>;
+  videoClasses: Array<{
+    id: string;
+    progress: string;
+  }>;
+}
+
+interface SanitizedRefinementDraft {
+  reportOnly: boolean;
+  plannerSettings?: {
+    dayCount: number;
+    rowCount: number;
+    startDay: string;
+    hasNightRoutine: boolean;
+    hiddenDays: string[];
+  };
+  days?: Array<{
+    dayKey: string;
+    parts: Array<{ topic: string; tests: string; rest?: boolean }>;
+  }>;
+  planBlueprint?: Array<{
+    subject: string;
+    lastWeekEnd: string;
+    nextWeekGoal: string;
+    targetParts: number;
+  }>;
+  summary: string[];
+  reportUpdates?: DraftReportUpdatesInput;
+}
+
+interface SanitizedRefinementInput {
+  instruction: string;
+  draft: SanitizedRefinementDraft;
 }
 
 function jsonResp(body: Record<string, unknown>, status = 200) {
@@ -433,6 +483,22 @@ function buildReportOnlySystemPrompt(hasCounselorNotes = false): string {
   ].filter(Boolean).join('\n');
 }
 
+function buildReportOnlyRefineSystemPrompt(hasCounselorNotes = false): string {
+  return [
+    'تو یک مشاور ارشد برنامه‌ریزی درسی در ایران هستی. در این درخواست، پیش‌نویس فعلیِ به‌روزرسانی «صفحه ۴» (currentDraft.reportUpdates) از قبل آماده شده و مشاور فقط می‌خواهد اصلاحات جزئی و مشخصی را طبق «refinementInstruction» روی همین پیش‌نویس اعمال کنی.',
+    '',
+    'قوانین قطعی اصلاح دقیق (Surgical Refinement):',
+    '1. خروجی باید فقط یک آبجکت JSON معتبر شامل "summary" (۱ تا ۳ جمله کوتاه فارسی که دقیقاً توضیح دهد چه مواردی در این اصلاح تغییر کرد) و "reportUpdates" باشد.',
+    '2. حفظ دقیق موارد دست‌نخورده: تمام ردیف‌های progress، books و videoClasses موجود در currentDraft.reportUpdates که در refinementInstruction به تغییر یا حذف آن‌ها اشاره نشده را دقیقاً بدون هیچ تغییری حفظ کن.',
+    '3. اعمال دقیق اصلاح درخواستی: فقط همان تغییراتی که مشاور در refinementInstruction خواسته (اصلاح متن وضعیت/مرور، اضافه کردن یک مورد جدید از reportContext، یا حذف یک مورد از آرایه) را با دقت اعمال کن. اگر مشاور خواست موردی در صفحه ۴ به‌روز نشود، آن مورد را از آرایه مربوطه حذف کن.',
+    '4. رعایت قوانین صفحه ۴: تمام مقادیر همچنان باید فقط از gradeKey/subjectId و idهای دقیقاً موجود در reportContext باشند، فقط پیشرفت گذشته را ثبت کنند، کوتاه و مناسب چاپ A4 با اعداد فارسی (۰-۹) و بدون مارک‌داون یا HTML باشند.',
+    '5. حفظ محرمانگی: هرگز متن اداری، مالی، شخصی یا محرمانه از counselorPrivateNotes را وارد فیلدهای چاپ‌شونده صفحه ۴ نکن و اطلاعات نامرتبط را ۱۰۰٪ نادیده بگیر.',
+    hasCounselorNotes
+      ? 'یادآوری: در صورت وجود counselorPrivateNotes، تنها در صورت ارتباط مستقیم با درخواست اصلاح فعلی به آن رجوع کن و موارد نامرتبط را کاملاً نادیده بگیر.'
+      : '',
+  ].filter(Boolean).join('\n');
+}
+
 function buildResponseSchema(includeReportUpdates: boolean) {
   const properties: Record<string, unknown> = {
     plannerSettings: {
@@ -568,18 +634,25 @@ function resolveAiSettingsAndBlocks(
   const rawSettings = (rawData.plannerSettings && typeof rawData.plannerSettings === 'object')
     ? (rawData.plannerSettings as Record<string, unknown>)
     : {};
+  const fallbackSettings = input.refinement?.draft.plannerSettings || {
+    dayCount: input.planner.dayCount,
+    rowCount: input.planner.rowCount,
+    startDay: input.planner.startDay,
+    hasNightRoutine: input.planner.hasNightRoutine,
+    hiddenDays: input.planner.hiddenDays,
+  };
 
-  const nextDayCount = Math.max(2, Math.min(14, parseInt(String(rawSettings.dayCount ?? input.planner.dayCount), 10) || input.planner.dayCount));
-  const nextRowCount = Math.max(3, Math.min(11, parseInt(String(rawSettings.rowCount ?? input.planner.rowCount), 10) || input.planner.rowCount));
+  const nextDayCount = Math.max(2, Math.min(14, parseInt(String(rawSettings.dayCount ?? fallbackSettings.dayCount), 10) || fallbackSettings.dayCount));
+  const nextRowCount = Math.max(3, Math.min(11, parseInt(String(rawSettings.rowCount ?? fallbackSettings.rowCount), 10) || fallbackSettings.rowCount));
   const rawStartDay = clampText(rawSettings.startDay, 10).toLowerCase();
-  const nextStartDay = VALID_BASE_DAY_KEYS.has(rawStartDay) ? rawStartDay : input.planner.startDay;
+  const nextStartDay = VALID_BASE_DAY_KEYS.has(rawStartDay) ? rawStartDay : fallbackSettings.startDay;
   const nextHasNightRoutine = typeof rawSettings.hasNightRoutine === 'boolean'
     ? rawSettings.hasNightRoutine
-    : input.planner.hasNightRoutine;
+    : fallbackSettings.hasNightRoutine;
 
   const targetOrderedDays = buildOrderedDays(nextStartDay, nextDayCount);
   const validTargetKeys = new Set(targetOrderedDays.map((d) => d.key));
-  const rawHidden = Array.isArray(rawSettings.hiddenDays) ? rawSettings.hiddenDays : input.planner.hiddenDays;
+  const rawHidden = Array.isArray(rawSettings.hiddenDays) ? rawSettings.hiddenDays : fallbackSettings.hiddenDays;
   let nextHiddenDays = Array.from(
     new Set(
       rawHidden
@@ -708,6 +781,11 @@ function sanitizeIncomingPayload(rawBody: Record<string, unknown>) {
   const testsMaxLength = Math.max(40, Math.min(200, parseInt(String(rawConstraints.testsMaxLength ?? 200), 10) || 200));
   const preserveRestParts = rawConstraints.preserveRestParts !== false;
   const reportOnly = Boolean(rawConstraints.reportOnly);
+  const startModelIndex = Math.max(
+    0,
+    Math.min(ALLOWED_AI_MODELS.length - 1, parseInt(String(rawConstraints.startModelIndex ?? 0), 10) || 0),
+  );
+  const allowContinuation = Boolean(rawConstraints.allowContinuation);
 
   const rawBlocks = Array.isArray(rawPlanner.blocks) ? rawPlanner.blocks : [];
   const blocks: Array<Record<string, PlanCell>> = [];
@@ -809,6 +887,165 @@ function sanitizeIncomingPayload(rawBody: Record<string, unknown>) {
     }
   }
 
+  let refinement: SanitizedRefinementInput | null = null;
+  if (rawBody.refinement && typeof rawBody.refinement === 'object' && !Array.isArray(rawBody.refinement)) {
+    const rr = rawBody.refinement as Record<string, unknown>;
+    const refInstruction = clampText(scrubIrrelevantSensitiveTokens(String(rr.instruction ?? '')), 1000);
+    if (!refInstruction) {
+      throw new Error('توضیح اصلاح پیش‌نویس وارد نشده است.');
+    }
+    const rawDraft = (rr.draft && typeof rr.draft === 'object' && !Array.isArray(rr.draft))
+      ? (rr.draft as Record<string, unknown>)
+      : null;
+    if (!rawDraft) {
+      throw new Error('پیش‌نویس فعلی برای اصلاح ارسال نشده است.');
+    }
+
+    const draftReportOnly = Boolean(reportOnly || rawDraft.reportOnly);
+    const draftSummary = Array.isArray(rawDraft.summary)
+      ? rawDraft.summary.map((s) => clampText(scrubIrrelevantSensitiveTokens(String(s ?? '')), 240)).filter(Boolean).slice(0, 5)
+      : [];
+
+    let draftReportUpdates: DraftReportUpdatesInput | undefined;
+    if (rawDraft.reportUpdates && typeof rawDraft.reportUpdates === 'object' && !Array.isArray(rawDraft.reportUpdates)) {
+      const rru = rawDraft.reportUpdates as Record<string, unknown>;
+      const ruProgress = Array.isArray(rru.progress)
+        ? rru.progress
+            .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === 'object'))
+            .slice(0, 30)
+            .map((p) => {
+              const out: { gradeKey: string; subjectId: string; status?: string; r1?: string; r2?: string; r3?: string } = {
+                gradeKey: clampText(p.gradeKey, 24),
+                subjectId: clampText(p.subjectId, 40),
+              };
+              const st = clampText(p.status, 140);
+              const r1 = clampText(p.r1, 140);
+              const r2 = clampText(p.r2, 140);
+              const r3 = clampText(p.r3, 140);
+              if (st) out.status = st;
+              if (r1) out.r1 = r1;
+              if (r2) out.r2 = r2;
+              if (r3) out.r3 = r3;
+              return out;
+            })
+            .filter((p) => p.gradeKey && p.subjectId && (p.status || p.r1 || p.r2 || p.r3))
+        : [];
+      const ruBooks = Array.isArray(rru.books)
+        ? rru.books
+            .filter((b): b is Record<string, unknown> => Boolean(b && typeof b === 'object'))
+            .slice(0, 15)
+            .map((b) => {
+              const out: { id: string; topicsCovered?: string; notes?: string } = {
+                id: clampText(b.id, 60),
+              };
+              const tc = clampText(b.topicsCovered, 220);
+              const nt = clampText(b.notes, 240);
+              if (tc) out.topicsCovered = tc;
+              if (nt) out.notes = nt;
+              return out;
+            })
+            .filter((b) => b.id && (b.topicsCovered || b.notes))
+        : [];
+      const ruVideos = Array.isArray(rru.videoClasses)
+        ? rru.videoClasses
+            .filter((v): v is Record<string, unknown> => Boolean(v && typeof v === 'object'))
+            .slice(0, 15)
+            .map((v) => ({
+              id: clampText(v.id, 60),
+              progress: clampText(v.progress, 600),
+            }))
+            .filter((v) => v.id && v.progress)
+        : [];
+      draftReportUpdates = { progress: ruProgress, books: ruBooks, videoClasses: ruVideos };
+    }
+
+    const sanitizedDraft: SanitizedRefinementDraft = {
+      reportOnly: draftReportOnly,
+      summary: draftSummary,
+      ...(draftReportUpdates ? { reportUpdates: draftReportUpdates } : {}),
+    };
+
+    if (!draftReportOnly) {
+      const rawPs = (rawDraft.plannerSettings && typeof rawDraft.plannerSettings === 'object' && !Array.isArray(rawDraft.plannerSettings))
+        ? (rawDraft.plannerSettings as Record<string, unknown>)
+        : {};
+      const dDayCount = Math.max(2, Math.min(14, parseInt(String(rawPs.dayCount ?? orderedDays.length), 10) || orderedDays.length));
+      const dRowCount = Math.max(3, Math.min(11, parseInt(String(rawPs.rowCount ?? rowCount), 10) || rowCount));
+      const rawDStart = clampText(rawPs.startDay, 10).toLowerCase();
+      const dStartDay = VALID_BASE_DAY_KEYS.has(rawDStart)
+        ? rawDStart
+        : (clampText(rawPlanner.startDay, 10) || orderedDays[0].key);
+      const dHasNightRoutine = typeof rawPs.hasNightRoutine === 'boolean'
+        ? rawPs.hasNightRoutine
+        : Boolean(rawPlanner.hasNightRoutine);
+      const dOrderedDays = buildOrderedDays(dStartDay, dDayCount);
+      const dValidKeys = new Set(dOrderedDays.map((d) => d.key));
+      const dHiddenDays = Array.isArray(rawPs.hiddenDays)
+        ? Array.from(new Set(rawPs.hiddenDays.map((k) => normalizeDayKeyAlias(String(k || ''))).filter((k) => dValidKeys.has(k))))
+        : [];
+      const dHiddenSet = new Set(dHiddenDays);
+
+      const rawDraftDays = Array.isArray(rawDraft.days) ? rawDraft.days : [];
+      const draftDaysByKey = new Map<string, Array<{ topic: string; tests: string; rest?: boolean }>>();
+      for (const entry of rawDraftDays) {
+        if (!entry || typeof entry !== 'object') continue;
+        const eObj = entry as Record<string, unknown>;
+        const dk = normalizeDayKeyAlias(String(eObj.dayKey || ''));
+        if (!dValidKeys.has(dk) || draftDaysByKey.has(dk)) continue;
+        const rawParts = Array.isArray(eObj.parts) ? eObj.parts : [];
+        const parts: Array<{ topic: string; tests: string; rest?: boolean }> = [];
+        for (let r = 0; r < dRowCount; r++) {
+          if (dHiddenSet.has(dk)) {
+            parts.push({ topic: '', tests: '' });
+            continue;
+          }
+          const cell = (rawParts[r] && typeof rawParts[r] === 'object') ? (rawParts[r] as Record<string, unknown>) : {};
+          if (cell.rest === true) {
+            parts.push({ topic: '', tests: '', rest: true });
+          } else {
+            parts.push({
+              topic: clampText(scrubIrrelevantSensitiveTokens(String(cell.topic ?? '')), topicMaxLength),
+              tests: clampText(scrubIrrelevantSensitiveTokens(String(cell.tests ?? '')), testsMaxLength),
+            });
+          }
+        }
+        draftDaysByKey.set(dk, parts);
+      }
+      if (draftDaysByKey.size === 0) {
+        throw new Error('ساختار روزهای پیش‌نویس فعلی معتبر نیست.');
+      }
+
+      sanitizedDraft.plannerSettings = {
+        dayCount: dDayCount,
+        rowCount: dRowCount,
+        startDay: dStartDay,
+        hasNightRoutine: dHasNightRoutine,
+        hiddenDays: dHiddenDays,
+      };
+      sanitizedDraft.days = dOrderedDays.map((d) => ({
+        dayKey: d.key,
+        parts: draftDaysByKey.get(d.key) || Array.from({ length: dRowCount }, () => ({ topic: '', tests: '' })),
+      }));
+      sanitizedDraft.planBlueprint = Array.isArray(rawDraft.planBlueprint)
+        ? rawDraft.planBlueprint
+            .filter((b): b is Record<string, unknown> => Boolean(b && typeof b === 'object'))
+            .slice(0, 16)
+            .map((b) => ({
+              subject: clampText(b.subject, 60),
+              lastWeekEnd: clampText(b.lastWeekEnd, 120),
+              nextWeekGoal: clampText(b.nextWeekGoal, 160),
+              targetParts: Math.max(0, Math.min(50, parseInt(String(b.targetParts ?? 0), 10) || 0)),
+            }))
+            .filter((b) => b.subject && b.nextWeekGoal)
+        : [];
+    }
+
+    refinement = {
+      instruction: refInstruction,
+      draft: sanitizedDraft,
+    };
+  }
+
   return {
     profile,
     counselorPrivateNotes,
@@ -830,9 +1067,12 @@ function sanitizeIncomingPayload(rawBody: Record<string, unknown>) {
       advanceReportProgress: Boolean((rawConstraints.advanceReportProgress || reportOnly) && report),
       nextWeeksPassed: clampText(rawConstraints.nextWeeksPassed, 40),
       nextTimeframe: clampText(rawConstraints.nextTimeframe, 80),
+      startModelIndex,
+      allowContinuation,
     },
     instruction: clampText(rawBody.instruction, 1000),
     report,
+    refinement,
   };
 }
 
@@ -887,6 +1127,36 @@ function buildSystemPrompt(input: ReturnType<typeof sanitizeIncomingPayload>): s
   ].filter(Boolean).join('\n');
 }
 
+function buildRefineSystemPrompt(input: ReturnType<typeof sanitizeIncomingPayload>): string {
+  const draftPs = (input.refinement && input.refinement.draft && input.refinement.draft.plannerSettings) || {
+    dayCount: input.planner.dayCount,
+    rowCount: input.planner.rowCount,
+    startDay: input.planner.startDay,
+    hasNightRoutine: input.planner.hasNightRoutine,
+    hiddenDays: input.planner.hiddenDays,
+  };
+  const reportRule = input.constraints.advanceReportProgress
+    ? '7. حفظ دقیق صفحه ۴ (reportUpdates): آرایه‌های progress، books و videoClasses موجود در currentDraft.reportUpdates را عیناً بدون تغییر حفظ کن؛ مگر اینکه مشاور در refinementInstruction صراحتاً خواستار تغییر، اضافه یا حذف موردی در صفحه ۴ شود (و هرگز مباحث آینده هفته بعد را وارد صفحه ۴ نکن).'
+    : '';
+
+  return [
+    'تو یک مشاور ارشد برنامه‌ریزی درسی کنکور و دبیرستان در ایران هستی. در این درخواست، پیش‌نویس برنامه هفته بعد (currentDraft) از قبل آماده شده و تا حد زیادی مورد تایید مشاور است. وظیفه‌ات انجام «اصلاحات دقیق، جراحی‌شده و کمینه‌تغییر» (Surgical In-Place Refinement) فقط بر اساس «refinementInstruction» روی همین پیش‌نویس است — نه طراحی یک برنامه کاملاً جدید از ابتدا.',
+    '',
+    'قوانین قطعی اصلاح پیش‌نویس:',
+    '1. حفظ عین‌به‌عین بخش‌های دست‌نخورده (مهم‌ترین قانون): هر روز و هر پارتی از currentDraft.days که در refinementInstruction به تغییر، جابه‌جایی، سبک‌سازی یا حذف آن اشاره نشده (و به شکل مستقیم تحت تاثیر جابه‌جایی قرار نگرفته) باید دقیقاً کلمه‌به‌کلمه و کاراکتربه‌کاراکتر عین currentDraft.days (از جمله topic، tests و rest: true) برگردانده شود. هرگز سلول‌های دست‌نخورده را بازنویسی، خلاصه‌سازی، جابه‌جا یا «بهبود خودسرانه» نکن.',
+    `2. حفظ ساختار جدول (plannerSettings): ساختار فعلی پیش‌نویس یعنی dayCount=${draftPs.dayCount}، rowCount=${draftPs.rowCount}، startDay="${draftPs.startDay}"، hasNightRoutine=${draftPs.hasNightRoutine}، hiddenDays=${JSON.stringify(draftPs.hiddenDays)} را دقیقاً حفظ کن؛ مگر اینکه مشاور در refinementInstruction صراحتاً درخواست تغییر تعداد روز (۲ تا ۱۴)، تعداد پارت (۳ تا ۱۱)، روز شروع، روتین شبانه یا روزهای تعطیل/مخفی را داده باشد.`,
+    '3. اعمال دقیق و هوشمندانه تغییرات درخواستی:',
+    '   - در جابه‌جایی‌ها (مثلاً «فیزیک دوشنبه رو بیار سه‌شنبه»): مبحث را به روز مقصد منتقل کن و در صورت پر بودن روز مقصد، آن را با یک پارت مناسب تعویض کن تا توازن شناختی روزها و پیوستگی پارت‌های دوگانه کلاسی (جلسه + ادامه جلسه) حفظ شود.',
+    '   - در تغییر حجم/سختی (مثلاً «تست‌های زیست رو بکن ۳۰ تا» یا «پنج‌شنبه سبک‌تر شه»): فقط پارت‌های مرتبط را به سبک و ادبیات دقیق خود پیش‌نویس اصلاح کن.',
+    '   - در تغییر استراحت/تعطیلی (مثلاً «پارت آخر چهارشنبه استراحت باشه» یا «استراحت شنبه رو بردار»): دقیقاً همان سلول را با rest: true (با topic و tests خالی) یا با مبحث درخواستی به‌روزرسانی کن و در صورت تعطیلی کامل یک روز، کلید آن روز را به plannerSettings.hiddenDays اضافه کن.',
+    '4. به‌روزرسانی planBlueprint: ردیف‌های planBlueprint را دقیقاً از currentDraft.planBlueprint حفظ کن و فقط برای دروسی که تعداد پارت یا هدفشان در این اصلاح تغییر کرده، nextWeekGoal و targetParts را هماهنگ کن.',
+    '5. ساختار دقیق خروجی "days": آرایه "days" باید دقیقاً به تعداد plannerSettings.dayCount عنصر به ترتیب از plannerSettings.startDay (کلیدهای sat..fri و هفته دوم با _2) داشته باشد و هر روز دقیقاً plannerSettings.rowCount پارت داشته باشد. اگر hasNightRoutine=true است، آخرین پارت هر روز همچنان روتین شبانه است و روزهای hiddenDays پارت‌های خالی دارند.',
+    '6. خط قرمز کتب درسی ایران (دروس حذفی/آزاد): هرگز جامعه‌شناسی دهم درس ۱۴، فارسی دهم درس ۴ و ۱۵، فارسی یازدهم درس ۴ و ۱۳، یا فارسی دوازدهم درس ۴ و ۱۵ را وارد برنامه نکن.',
+    reportRule,
+    `8. ایجاز، نگارش و خلاصه تغییرات: هر topic حداکثر ${input.constraints.topicMaxLength} کاراکتر و هر tests حداکثر ${input.constraints.testsMaxLength} کاراکتر، با اعداد فارسی (۰-۹) و بدون مارک‌داون یا HTML باشد و هیچ متن محرمانه/اداری از counselorPrivateNotes وارد جدول نشود. در "summary" (۲ تا ۳ بند کوتاه و دقیق) دقیقاً گزارش بده چه پارت‌ها یا بخش‌هایی در این اصلاح تغییر کردند تا مشاور در یک نگاه تغییرات را تایید کند.`,
+  ].filter(Boolean).join('\n');
+}
+
 function buildUserPromptPayload(
   input: ReturnType<typeof sanitizeIncomingPayload>,
   currentWeekAnalysis: ReturnType<typeof analyzeCurrentWeek>,
@@ -933,6 +1203,63 @@ function buildUserPromptPayload(
         videoClasses: Array.isArray(input.report.videoClasses) ? input.report.videoClasses : [],
       }
     : null;
+
+  if (input.refinement) {
+    if (input.constraints.reportOnly) {
+      return {
+        mode: 'refine_report_only',
+        academicProfile,
+        currentDraft: {
+          summary: input.refinement.draft.summary,
+          reportUpdates: input.refinement.draft.reportUpdates || { progress: [], books: [], videoClasses: [] },
+        },
+        refinementInstruction: input.refinement.instruction,
+        completedWeekAnalysis: currentWeekAnalysis,
+        completedWeekPlanner: {
+          rowCount: input.planner.rowCount,
+          dayCount: input.planner.dayCount,
+          hasNightRoutine: input.planner.hasNightRoutine,
+          orderedDays: input.planner.orderedDays,
+          hiddenDays: input.planner.hiddenDays,
+          blocks: input.planner.blocks,
+        },
+        reportContext: compactReport,
+        ...counselorNotesFields,
+        originalInstruction: input.instruction || null,
+      };
+    }
+
+    return {
+      mode: 'refine_plan',
+      academicProfile,
+      currentDraft: {
+        plannerSettings: input.refinement.draft.plannerSettings,
+        planBlueprint: input.refinement.draft.planBlueprint || [],
+        days: input.refinement.draft.days || [],
+        summary: input.refinement.draft.summary,
+        ...(input.constraints.advanceReportProgress
+          ? { reportUpdates: input.refinement.draft.reportUpdates || { progress: [], books: [], videoClasses: [] } }
+          : {}),
+      },
+      refinementInstruction: input.refinement.instruction,
+      previousWeekAnalysis: currentWeekAnalysis,
+      previousWeekPlanner: {
+        rowCount: input.planner.rowCount,
+        dayCount: input.planner.dayCount,
+        hasNightRoutine: input.planner.hasNightRoutine,
+        orderedDays: input.planner.orderedDays,
+        hiddenDays: input.planner.hiddenDays,
+        blocks: input.planner.blocks,
+      },
+      reportContext: compactReport,
+      targetNextWeek: {
+        weeksPassed: input.constraints.nextWeeksPassed || null,
+        timeframe: input.constraints.nextTimeframe || null,
+      },
+      ...counselorNotesFields,
+      originalInstruction: input.instruction || null,
+    };
+  }
 
   if (input.constraints.reportOnly) {
     return {
@@ -1043,10 +1370,9 @@ async function callOpenAiCompatibleModel({
   const effectiveHardMs = Math.min(totalAttemptTimeoutMs, remainingGlobalMs);
   const effectiveFirstTokenMs = Math.min(firstTokenTimeoutMs, effectiveHardMs);
 
-  let firstTokenTimer: ReturnType<typeof setTimeout> | null = setTimeout(
-    () => triggerAbort('first_token_timeout'),
-    effectiveFirstTokenMs,
-  );
+  let firstTokenTimer: ReturnType<typeof setTimeout> | null = useStream
+    ? setTimeout(() => triggerAbort('first_token_timeout'), effectiveFirstTokenMs)
+    : null;
   let hardTimer: ReturnType<typeof setTimeout> | null = setTimeout(
     () => triggerAbort('attempt_timeout'),
     effectiveHardMs,
@@ -1244,6 +1570,8 @@ async function callOpenAiCompatibleModel({
 
       content = parts.join('');
     } else {
+      clearTimer(firstTokenTimer);
+      firstTokenTimer = null;
       const text = await res.text();
       let data: Record<string, unknown>;
       try {
@@ -1395,12 +1723,6 @@ function normalizeEffortForModel(model: string, effort: string | null): string |
   return effort;
 }
 
-function lowerEffortForFallback(effort: string | null): string | null {
-  if (!effort) return null;
-  if (effort === 'high' || effort === 'medium') return 'low';
-  return effort;
-}
-
 function extractUpstreamErrorMessage(rawText: string): string {
   try {
     const errJson = JSON.parse(rawText);
@@ -1429,9 +1751,20 @@ function sleepAbortable(ms: number, signal?: AbortSignal): Promise<boolean> {
   });
 }
 
+interface GenerationContinuation {
+  nextModelIndex: number;
+  stage: 'fallback';
+  model: string;
+  attempt: number;
+  totalModels: number;
+  pass: number;
+  elapsedMs: number;
+}
+
 interface GenerationOutcome {
   status: number;
   body: Record<string, unknown>;
+  continueFrom?: GenerationContinuation;
 }
 
 interface GenerationProgressEvent {
@@ -1449,9 +1782,13 @@ async function runAiGeneration({
   apiKey,
   modelsList,
   configuredEffort,
+  effortSource = 'default',
   systemPrompt,
   userPrompt,
   schema,
+  requestStartedAt = Date.now(),
+  startModelIndex = 0,
+  allowContinuation = false,
   parentSignal,
   onProgress,
 }: {
@@ -1460,15 +1797,19 @@ async function runAiGeneration({
   apiKey: string;
   modelsList: string[];
   configuredEffort: string | null;
+  effortSource?: 'default' | 'env';
   systemPrompt: string;
   userPrompt: string;
   schema: Record<string, unknown>;
+  requestStartedAt?: number;
+  startModelIndex?: number;
+  allowContinuation?: boolean;
   parentSignal?: AbortSignal;
   onProgress?: (ev: GenerationProgressEvent) => void;
 }): Promise<GenerationOutcome> {
-  const startedAt = Date.now();
-  const overallDeadlineMs = startedAt + TOTAL_REQUEST_BUDGET_MS;
+  const overallDeadlineMs = requestStartedAt + TOTAL_REQUEST_BUDGET_MS;
   const isReportOnly = input.constraints.reportOnly;
+  const clampedStartIndex = Math.max(0, Math.min(Math.max(0, modelsList.length - 1), startModelIndex));
 
   let lastStatus = 502;
   let lastError = 'سرویس هوش مصنوعی پاسخ نداد.';
@@ -1478,56 +1819,80 @@ async function runAiGeneration({
 
   const tryPass = async (
     passNumber: number,
-    passModels: string[],
-    forceFastEffort: boolean,
+    passEntries: Array<{ model: string; globalIndex: number }>,
   ): Promise<GenerationOutcome | null> => {
-    let previousTimedOut = forceFastEffort;
-
-    for (let idx = 0; idx < passModels.length; idx++) {
+    for (let idx = 0; idx < passEntries.length; idx++) {
       if (parentSignal?.aborted) {
         return { status: 499, body: { error: 'درخواست توسط کاربر لغو شد.' } };
       }
 
+      const entry = passEntries[idx];
+      const model = entry.model;
       const remainingMs = overallDeadlineMs - Date.now();
+
+      if (
+        passNumber === 1 &&
+        allowContinuation &&
+        idx > 0 &&
+        remainingMs < CONTINUATION_MIN_BUDGET_MS
+      ) {
+        console.log('[generate-next-plan] Handing off fallback model to fresh invocation', {
+          nextModelIndex: entry.globalIndex,
+          model,
+          remainingMs,
+        });
+        return {
+          status: 202,
+          body: {},
+          continueFrom: {
+            nextModelIndex: entry.globalIndex,
+            stage: 'fallback',
+            model,
+            attempt: entry.globalIndex + 1,
+            totalModels: modelsList.length,
+            pass: 1,
+            elapsedMs: Date.now() - requestStartedAt,
+          },
+        };
+      }
+
       if (remainingMs < MIN_ATTEMPT_BUDGET_MS) {
         sawAnyTimeout = true;
         lastStatus = 504;
         lastError = 'زمان پاسخ‌دهی هوش مصنوعی به پایان رسید.';
         console.warn('[generate-next-plan] Budget exhausted before model', {
           pass: passNumber,
-          model: passModels[idx],
+          model,
           remainingMs,
         });
         break;
       }
 
-      const model = passModels[idx];
-      const isLastInPass = idx === passModels.length - 1;
+      const isPrimaryModel = passNumber === 1 && entry.globalIndex === 0;
+      const isLastInPass = idx === passEntries.length - 1;
       globalAttemptCounter++;
 
       onProgress?.({
-        stage: passNumber > 1 ? 'retry' : (idx === 0 ? 'starting' : 'fallback'),
+        stage: passNumber > 1 ? 'retry' : (isPrimaryModel ? 'starting' : 'fallback'),
         model,
-        attempt: idx + 1,
-        totalModels: passModels.length,
+        attempt: passNumber === 1 ? entry.globalIndex + 1 : idx + 1,
+        totalModels: passNumber === 1 ? modelsList.length : passEntries.length,
         pass: passNumber,
-        elapsedMs: Date.now() - startedAt,
+        elapsedMs: Date.now() - requestStartedAt,
       });
 
-      const baseFirstTokenMs = isLastInPass
-        ? Math.min(50000, remainingMs)
-        : (idx === 0 && passNumber === 1 ? PRIMARY_FIRST_TOKEN_TIMEOUT_MS : FALLBACK_FIRST_TOKEN_TIMEOUT_MS);
+      const baseFirstTokenMs = (isPrimaryModel || isLastInPass)
+        ? Math.min(PRIMARY_FIRST_TOKEN_TIMEOUT_MS, remainingMs)
+        : Math.min(FALLBACK_FIRST_TOKEN_TIMEOUT_MS, remainingMs);
       const baseAttemptMaxMs = isLastInPass
-        ? Math.min(65000, remainingMs)
+        ? remainingMs
         : Math.min(UPSTREAM_TIMEOUT_MS, remainingMs);
 
       let useJsonSchema = true;
       let useStream = true;
       let omitTemperature = shouldOmitTemperatureForModel(model);
-      // Lower effort after a timeout or on final speed fallback so reasoning doesn't stall the whole request
-      let effort: string | null = (previousTimedOut || (isLastInPass && idx > 0))
-        ? lowerEffortForFallback(configuredEffort)
-        : configuredEffort;
+      // Preserve configured reasoning effort (high by default) across all three models
+      let effort: string | null = configuredEffort;
 
       let attempt: ModelAttemptResult | null = null;
       for (let compatStep = 0; compatStep < 4; compatStep++) {
@@ -1606,12 +1971,13 @@ async function runAiGeneration({
             continue;
           }
           console.log('[generate-next-plan] Success', {
-            mode: 'reportOnly',
+            mode: input.refinement ? 'refine_report_only' : 'reportOnly',
             pass: passNumber,
             model: attempt.model,
             effort,
+            effortSource,
             elapsedMs: attempt.elapsedMs,
-            totalMs: Date.now() - startedAt,
+            totalMs: Date.now() - requestStartedAt,
           });
           return {
             status: 200,
@@ -1638,12 +2004,13 @@ async function runAiGeneration({
         }
 
         console.log('[generate-next-plan] Success', {
-          mode: 'plan',
+          mode: input.refinement ? 'refine_plan' : 'plan',
           pass: passNumber,
           model: attempt.model,
           effort,
+          effortSource,
           elapsedMs: attempt.elapsedMs,
-          totalMs: Date.now() - startedAt,
+          totalMs: Date.now() - requestStartedAt,
           dayCount: resolved.plannerSettings.dayCount,
           rowCount: resolved.plannerSettings.rowCount,
         });
@@ -1665,7 +2032,6 @@ async function runAiGeneration({
       lastError = attempt.errorMessage;
       if (attempt.timedOut) {
         sawAnyTimeout = true;
-        previousTimedOut = true;
       } else if (attempt.retryable) {
         sawAnyNonTimeoutTransient = true;
       }
@@ -1675,6 +2041,7 @@ async function runAiGeneration({
         attempt: globalAttemptCounter,
         model,
         effort,
+        effortSource,
         status: attempt.status,
         timedOut: Boolean(attempt.timedOut),
         finishReason: attempt.finishReason || '',
@@ -1690,8 +2057,11 @@ async function runAiGeneration({
     return null;
   };
 
-  // Pass 1: canonical order (helium -> hydrogen -> 3.8 flash)
-  const pass1Outcome = await tryPass(1, modelsList, false);
+  // Pass 1: canonical order (helium -> hydrogen -> 3.8 flash), starting at startModelIndex
+  const pass1Entries = modelsList
+    .slice(clampedStartIndex)
+    .map((model, i) => ({ model, globalIndex: clampedStartIndex + i }));
+  const pass1Outcome = await tryPass(1, pass1Entries);
   if (pass1Outcome) return pass1Outcome;
 
   // Pass 2: if all models failed fast with transient overload/network errors and budget remains, back off and retry fast-first
@@ -1700,7 +2070,7 @@ async function runAiGeneration({
     !parentSignal?.aborted &&
     sawAnyNonTimeoutTransient &&
     RETRYABLE_UPSTREAM_STATUSES.has(lastStatus) &&
-    remainingAfterPass1 >= 30000
+    remainingAfterPass1 >= PASS2_MIN_BUDGET_MS
   ) {
     const backoffMs = 1800 + Math.floor(Math.random() * 700);
     console.log('[generate-next-plan] Transient failure across pass 1; retrying after backoff', {
@@ -1712,10 +2082,14 @@ async function runAiGeneration({
     if (!stayedAlive) {
       return { status: 499, body: { error: 'درخواست توسط کاربر لغو شد.' } };
     }
-    const fastFirstModels = modelsList.length >= 3
-      ? [modelsList[2], modelsList[0], modelsList[1]]
-      : modelsList.slice().reverse();
-    const pass2Outcome = await tryPass(2, fastFirstModels, true);
+    const fastFirstEntries = modelsList.length >= 3
+      ? [
+          { model: modelsList[2], globalIndex: 2 },
+          { model: modelsList[0], globalIndex: 0 },
+          { model: modelsList[1], globalIndex: 1 },
+        ]
+      : modelsList.map((model, i) => ({ model, globalIndex: i })).reverse();
+    const pass2Outcome = await tryPass(2, fastFirstEntries);
     if (pass2Outcome) return pass2Outcome;
   }
 
@@ -1797,6 +2171,8 @@ Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return jsonResp({ error: 'Method not allowed' }, 405);
 
+  const requestStartedAt = Date.now();
+
   try {
     const authHeader = req.headers.get('Authorization') || '';
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
@@ -1874,11 +2250,20 @@ Deno.serve(async (req: Request) => {
       ''
     ).trim();
     const configuredEffort = resolveReasoningEffortForRequest(configuredEffortRaw);
+    const effortSource: 'default' | 'env' = configuredEffortRaw ? 'env' : 'default';
+    const startModelIndex = Math.max(
+      0,
+      Math.min(Math.max(0, modelsList.length - 1), input.constraints.startModelIndex),
+    );
 
     const currentWeekAnalysis = analyzeCurrentWeek(input.planner);
-    const systemPrompt = isReportOnly
-      ? buildReportOnlySystemPrompt(Boolean(input.counselorPrivateNotes))
-      : buildSystemPrompt(input);
+    const systemPrompt = input.refinement
+      ? (isReportOnly
+          ? buildReportOnlyRefineSystemPrompt(Boolean(input.counselorPrivateNotes))
+          : buildRefineSystemPrompt(input))
+      : (isReportOnly
+          ? buildReportOnlySystemPrompt(Boolean(input.counselorPrivateNotes))
+          : buildSystemPrompt(input));
     const userPrompt = JSON.stringify(buildUserPromptPayload(input, currentWeekAnalysis));
 
     const schema = isReportOnly
@@ -1896,18 +2281,18 @@ Deno.serve(async (req: Request) => {
     req.signal?.addEventListener('abort', onReqAbort, { once: true });
 
     const wantsNdjsonStream = (req.headers.get('accept') || '').toLowerCase().includes('application/x-ndjson');
+    const allowContinuation = wantsNdjsonStream && input.constraints.allowContinuation;
 
     if (wantsNdjsonStream) {
       const encoder = new TextEncoder();
-      const streamStartedAt = Date.now();
       let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
       let latestProgress: GenerationProgressEvent = {
-        stage: 'starting',
-        model: modelsList[0] || '',
-        attempt: 1,
+        stage: startModelIndex > 0 ? 'fallback' : 'starting',
+        model: modelsList[startModelIndex] || modelsList[0] || '',
+        attempt: startModelIndex + 1,
         totalModels: modelsList.length,
         pass: 1,
-        elapsedMs: 0,
+        elapsedMs: Date.now() - requestStartedAt,
       };
       let closed = false;
 
@@ -1944,7 +2329,7 @@ Deno.serve(async (req: Request) => {
               attempt: latestProgress.attempt,
               totalModels: latestProgress.totalModels,
               pass: latestProgress.pass,
-              elapsedMs: Date.now() - streamStartedAt,
+              elapsedMs: Date.now() - requestStartedAt,
             });
           }, CLIENT_HEARTBEAT_INTERVAL_MS);
 
@@ -1954,12 +2339,16 @@ Deno.serve(async (req: Request) => {
             apiKey,
             modelsList,
             configuredEffort,
+            effortSource,
             systemPrompt,
             userPrompt,
             schema,
+            requestStartedAt,
+            startModelIndex,
+            allowContinuation,
             parentSignal: requestAbort.signal,
             onProgress(ev) {
-              const isDuplicateInitial = ev.stage === 'starting' && ev.attempt === 1 && ev.pass === 1;
+              const isDuplicateInitial = ev.attempt === startModelIndex + 1 && ev.pass === 1;
               latestProgress = ev;
               if (!isDuplicateInitial) {
                 emit({ type: 'status', ...ev });
@@ -1967,7 +2356,9 @@ Deno.serve(async (req: Request) => {
             },
           })
             .then((outcome) => {
-              if (outcome.status >= 200 && outcome.status < 300) {
+              if (outcome.continueFrom) {
+                emit({ type: 'continue', ...outcome.continueFrom });
+              } else if (outcome.status >= 200 && outcome.status < 300) {
                 emit({ type: 'result', status: outcome.status, data: outcome.body });
               } else {
                 emit({
@@ -2025,9 +2416,13 @@ Deno.serve(async (req: Request) => {
         apiKey,
         modelsList,
         configuredEffort,
+        effortSource,
         systemPrompt,
         userPrompt,
         schema,
+        requestStartedAt,
+        startModelIndex,
+        allowContinuation: false,
         parentSignal: requestAbort.signal,
       });
       return jsonResp(outcome.body, outcome.status);

@@ -2393,4 +2393,28 @@
   body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-teal-700 {
     color: #5eead4;
   }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-refine-box {
+    background-color: rgba(79, 70, 229, 0.12);
+    border-color: rgba(129, 140, 248, 0.28);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-preview-row-edited {
+    background-color: rgba(99, 102, 241, 0.14);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-edited-badge,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-revision-pill {
+    background-color: rgba(99, 102, 241, 0.24);
+    color: #c7d2fe;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-revert-btn,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-diff-summary {
+    color: #a5b4fc;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-revert-btn:hover {
+    color: #e0e7ff;
+  }
 }
