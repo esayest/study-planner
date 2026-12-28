@@ -1,8 +1,100 @@
   // Admin-only AI Next-Week Planner (single open week only, PII-stripped)
   const PLANNER_AI_EDGE_FUNCTION = 'generate-next-plan';
   const PLANNER_AI_MAX_INSTRUCTION_LEN = 1000;
+  const PLANNER_AI_MAX_EXTRA_NOTES_LEN = 1200;
+  const PLANNER_AI_MAX_PRIVATE_NOTES_LEN = 4000;
+  const PLANNER_AI_MAX_HIGHLIGHTED_NOTES = 10;
+  const PLANNER_AI_MAX_HIGHLIGHTED_NOTE_LEN = 200;
   let plannerAiAbortController = null;
   let plannerAiModalState = null;
+
+  function scrubPhoneNumbersForAi(text, studentPhone = '') {
+    if (!text) return '';
+    let out = String(text);
+    const nonDigitStart = '(^|[^0-9\\u06F0-\\u06F9\\u0660-\\u0669])';
+    const digit = '[0-9\\u06F0-\\u06F9\\u0660-\\u0669]';
+    const sep = '[\\s\\u200C\\-\\u2013\\u2014.]?';
+    // Strip Iranian mobile numbers (09xxxxxxxxx / +989xxxxxxxxx / 00989xxxxxxxxx) without lookbehind (Safari < 16.4)
+    const mobileRe = new RegExp(
+      `${nonDigitStart}(?:(?:\\+|00|\\u06F0\\u06F0|\\u0660\\u0660)?(?:98|\\u06F9\\u06F8|\\u0669\\u0668)${sep}|(?:0|\\u06F0|\\u0660))(?:9|\\u06F9|\\u0669)(?:${sep}${digit}){9}(?!${digit})`,
+      'g'
+    );
+    out = out.replace(mobileRe, '$1');
+
+    const normalizedStudentDigits = toLatinDigits(String(studentPhone || '')).replace(/\D/g, '');
+    if (normalizedStudentDigits.length >= 7) {
+      const digitPattern = normalizedStudentDigits
+        .split('')
+        .map((d) => {
+          const persian = String.fromCharCode(0x06F0 + Number(d));
+          const arabic = String.fromCharCode(0x0660 + Number(d));
+          return `[${d}${persian}${arabic}]`;
+        })
+        .join('[\\s\\u200C\\-\\u2013\\u2014.]*');
+      try {
+        out = out.replace(new RegExp(`${nonDigitStart}${digitPattern}(?!${digit})`, 'g'), '$1');
+      } catch (e) {}
+    }
+
+    return out
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/^[ \t]+|[ \t]+$/gm, '');
+  }
+
+  function clampAiNotesPreservingHeadAndTail(text, maxLen) {
+    const clean = String(text || '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+    if (!clean || clean.length <= maxLen) return clean;
+    const marker = '\n...\n';
+    const available = maxLen - marker.length;
+    if (available <= 20) return clean.slice(0, maxLen).trim();
+    const headBudget = Math.floor(available * 0.4);
+    const tailBudget = available - headBudget;
+    let head = clean.slice(0, headBudget);
+    const headBreak = head.lastIndexOf('\n');
+    if (headBreak > Math.floor(headBudget * 0.6)) {
+      head = head.slice(0, headBreak);
+    }
+    let tail = clean.slice(clean.length - tailBudget);
+    const tailBreak = tail.indexOf('\n');
+    if (tailBreak !== -1 && tailBreak < Math.floor(tailBudget * 0.35)) {
+      tail = tail.slice(tailBreak + 1);
+    }
+    return `${head.trimEnd()}${marker}${tail.trimStart()}`.slice(0, maxLen);
+  }
+
+  function sanitizeAiCounselorPrivateNotes(rawNotes, studentPhone = '') {
+    const plain = stripHighlightMarkup(String(rawNotes || ''));
+    const scrubbed = scrubPhoneNumbersForAi(plain, studentPhone);
+    return clampAiNotesPreservingHeadAndTail(scrubbed, PLANNER_AI_MAX_PRIVATE_NOTES_LEN);
+  }
+
+  function extractAiHighlightedCounselorNotes(rawNotes, studentPhone = '') {
+    if (!rawNotes || typeof parseHighlightSegments !== 'function' || typeof hasHighlightMarkup !== 'function') {
+      return [];
+    }
+    const str = String(rawNotes);
+    if (!hasHighlightMarkup(str)) return [];
+    const segments = parseHighlightSegments(str);
+    const seen = new Set();
+    const out = [];
+    for (let i = 0; i < segments.length; i++) {
+      const seg = segments[i];
+      if (!seg || !seg.highlighted || !seg.text) continue;
+      const clean = scrubPhoneNumbersForAi(seg.text, studentPhone)
+        .replace(/\r\n?/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, PLANNER_AI_MAX_HIGHLIGHTED_NOTE_LEN);
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      out.push(clean);
+      if (out.length >= PLANNER_AI_MAX_HIGHLIGHTED_NOTES) break;
+    }
+    return out;
+  }
 
   function isPlannerAiEnabled() {
     return Boolean(currentUserProfile && currentUserProfile.role === 'admin');
@@ -147,6 +239,8 @@
       : null;
 
     const reportCtx = includeReportContext ? collectSanitizedReportContext(src) : null;
+    const counselorPrivateNotes = sanitizeAiCounselorPrivateNotes(student.counselorPrivateNotes || '', student.phone || '');
+    const counselorHighlightedNotes = extractAiHighlightedCounselorNotes(student.counselorPrivateNotes || '', student.phone || '');
 
     const payload = {
       profile: {
@@ -155,8 +249,12 @@
         weeksPassed: currentWeeksPassed.slice(0, 40),
         timeframe: currentTimeframe.slice(0, 80),
         academicYear: academicYear.slice(0, 40),
-        extraNotes: stripHighlightMarkup(String(student.extraNotes || '')).trim().slice(0, 600),
-        counselorPrivateNotes: stripHighlightMarkup(String(student.counselorPrivateNotes || '')).trim().slice(0, 800),
+        extraNotes: clampAiNotesPreservingHeadAndTail(
+          scrubPhoneNumbersForAi(stripHighlightMarkup(String(student.extraNotes || '')), student.phone || ''),
+          PLANNER_AI_MAX_EXTRA_NOTES_LEN
+        ),
+        counselorPrivateNotes,
+        ...(counselorHighlightedNotes.length > 0 ? { counselorHighlightedNotes } : {}),
       },
       planner: {
         rowCount,
@@ -1104,6 +1202,10 @@
       ? advanceJalaliTimeframe(currentTimeframe, dayCount, { academicYear: meta.academicYear || '' })
       : null;
     const filledNow = countCurrentWeekFilledParts(appState);
+    const counselorNotesText = sanitizeAiCounselorPrivateNotes(student.counselorPrivateNotes || '', student.phone || '');
+    const counselorNotesLineCount = counselorNotesText
+      ? counselorNotesText.split('\n').filter((line) => line.trim()).length
+      : 0;
 
     plannerAiModalState = {
       step: 'form',
@@ -1112,8 +1214,7 @@
       instruction: '',
       reportOnly: false,
       advanceMetadata: true,
-      preserveRestParts: true,
-      includeReportContext: true,
+      preserveRestParts: false,
       applyReportUpdates: true,
       draft: null,
       currentWeeks,
@@ -1122,6 +1223,8 @@
       nextTimeframe: nextTfObj ? nextTfObj.timeframe : '',
       fieldOfStudy: String(student.fieldOfStudy || '').trim(),
       filledNow,
+      counselorNotesText,
+      counselorNotesLineCount,
       dayCount,
       rowCount: Math.max(3, Math.min(11, parseInt(planner.rowCount, 10) || 6)),
     };
@@ -1271,11 +1374,29 @@
 
         const instrPlaceholderNormal = 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، فنون جلسه ۲ تکرار شود، جمعه تعطیل باشد...';
         const instrPlaceholderReportOnly = 'مثلاً: فنون جلسه ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، اقتصاد درس ۱ مرور شد...';
+        const counselorNotesBoxHtml = st.counselorNotesText
+          ? `
+            <details class="planner-ai-counselor-notes-box rounded-xl border border-amber-300/80 bg-amber-50/55 overflow-hidden">
+              <summary class="px-3.5 py-2 text-[11px] font-bold text-amber-950 cursor-pointer select-none flex items-center justify-between gap-2 hover:bg-amber-100/45 transition-colors">
+                <span class="flex items-center gap-1.5 min-w-0">
+                  <svg class="w-3.5 h-3.5 text-amber-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                  <span class="truncate">لحاظ شدن یادداشت‌های مشاور (${toPersianDigits(st.counselorNotesLineCount)} یادداشت)</span>
+                </span>
+                <span class="text-[10px] font-semibold text-amber-800 shrink-0">مشاهده</span>
+              </summary>
+              <div class="px-3.5 py-2.5 border-t border-amber-200/80 space-y-1.5">
+                <div class="text-[11px] text-amber-950/90 leading-relaxed whitespace-pre-line max-h-28 overflow-y-auto custom-scrollbar">${sanitizeHtml(toPersianDigits(st.counselorNotesText))}</div>
+                <p class="text-[10px] text-amber-800/90">این یادداشت‌ها در طراحی برنامه لحاظ می‌شوند اما متن محرمانه آن‌ها وارد PDF دانش‌آموز نمی‌شود.</p>
+              </div>
+            </details>
+          `
+          : '';
 
         bodyHtml = `
           <div class="space-y-3.5 overflow-y-auto custom-scrollbar flex-1 min-h-0 pl-0.5">
             ${errorHtml}
             ${metaStripHtml}
+            ${counselorNotesBoxHtml}
             ${st.filledNow === 0 ? '<div class="text-[11px] text-amber-800/90 font-medium px-0.5">برنامه هفته فعلی خالی است؛ برای نتیجه دقیق‌تر، مباحث مورد نظر را پایین بنویسید.</div>' : ''}
 
             <div class="space-y-1.5">
@@ -1298,21 +1419,14 @@
                 rowId: 'planner-ai-row-advance',
                 id: 'planner-ai-opt-advance',
                 label: 'افزایش خودکار شماره هفته و بازه زمانی',
-                checked: st.advanceMetadata,
+                checked: !isReportOnly && st.advanceMetadata,
                 disabled: st.loading || isReportOnly,
               })}
               ${renderAiToggleRowHtml({
                 rowId: 'planner-ai-row-rest',
                 id: 'planner-ai-opt-rest',
                 label: 'حفظ پارت‌های استراحت و روزهای تعطیل فعلی',
-                checked: st.preserveRestParts,
-                disabled: st.loading || isReportOnly,
-              })}
-              ${renderAiToggleRowHtml({
-                rowId: 'planner-ai-row-report',
-                id: 'planner-ai-opt-report',
-                label: 'پیشروی جدول پیشرفت و منابع (صفحه ۴)',
-                checked: isReportOnly ? true : st.includeReportContext,
+                checked: !isReportOnly && st.preserveRestParts,
                 disabled: st.loading || isReportOnly,
               })}
             </div>
@@ -1347,10 +1461,9 @@
           el.classList.toggle('hidden', reportOnly);
         });
         [
-          ['#planner-ai-row-advance', '#planner-ai-opt-advance'],
-          ['#planner-ai-row-rest', '#planner-ai-opt-rest'],
-          ['#planner-ai-row-report', '#planner-ai-opt-report'],
-        ].forEach(([rowSel, inpSel]) => {
+          ['#planner-ai-row-advance', '#planner-ai-opt-advance', 'advanceMetadata'],
+          ['#planner-ai-row-rest', '#planner-ai-opt-rest', 'preserveRestParts'],
+        ].forEach(([rowSel, inpSel, stateKey]) => {
           const rowEl = card.querySelector(rowSel);
           const inpEl = card.querySelector(inpSel);
           if (rowEl) {
@@ -1359,9 +1472,7 @@
           }
           if (inpEl) {
             inpEl.disabled = reportOnly;
-            if (inpSel === '#planner-ai-opt-report') {
-              inpEl.checked = reportOnly ? true : Boolean(plannerAiModalState && plannerAiModalState.includeReportContext);
-            }
+            inpEl.checked = reportOnly ? false : Boolean(plannerAiModalState && plannerAiModalState[stateKey]);
           }
         });
         const labelEl = card.querySelector('#planner-ai-instruction-label');
@@ -1387,9 +1498,6 @@
       card.querySelector('#planner-ai-opt-rest')?.addEventListener('change', (e) => {
         if (plannerAiModalState) plannerAiModalState.preserveRestParts = Boolean(e.target.checked);
       });
-      card.querySelector('#planner-ai-opt-report')?.addEventListener('change', (e) => {
-        if (plannerAiModalState) plannerAiModalState.includeReportContext = Boolean(e.target.checked);
-      });
       card.querySelector('#planner-ai-apply-report')?.addEventListener('change', (e) => {
         if (!plannerAiModalState) return;
         const checked = Boolean(e.target.checked);
@@ -1414,7 +1522,7 @@
             reportOnly: isReportOnly,
             advanceMetadata: isReportOnly ? false : plannerAiModalState.advanceMetadata,
             preserveRestParts: isReportOnly ? true : plannerAiModalState.preserveRestParts,
-            includeReportContext: isReportOnly ? true : plannerAiModalState.includeReportContext,
+            includeReportContext: true,
           });
           const rawRes = await requestAiNextPlan(payload, { signal: controller ? controller.signal : undefined });
           if (!plannerAiModalState) return;
@@ -1422,12 +1530,12 @@
             reportOnly: isReportOnly,
             advanceMetadata: isReportOnly ? false : plannerAiModalState.advanceMetadata,
             preserveRestParts: isReportOnly ? true : plannerAiModalState.preserveRestParts,
-            includeReportContext: isReportOnly ? true : plannerAiModalState.includeReportContext,
+            includeReportContext: true,
           });
           plannerAiModalState.draft = draft;
           plannerAiModalState.applyReportUpdates = isReportOnly
             ? true
-            : Boolean(plannerAiModalState.includeReportContext && draft.reportUpdates && draft.reportUpdates.totalCount > 0);
+            : Boolean(draft.reportUpdates && draft.reportUpdates.totalCount > 0);
           plannerAiModalState.step = 'review';
           plannerAiModalState.loading = false;
           renderModal();

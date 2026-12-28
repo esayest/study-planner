@@ -121,6 +121,31 @@ function clampText(val: unknown, maxLen: number): string {
   return String(val).replace(/\r\n?/g, '\n').trim().slice(0, maxLen);
 }
 
+function clampPreservingHeadAndTail(val: unknown, maxLen: number): string {
+  if (val === null || val === undefined) return '';
+  const clean = String(val)
+    .replace(/\r\n?/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (!clean || clean.length <= maxLen) return clean;
+  const marker = '\n...\n';
+  const available = maxLen - marker.length;
+  if (available <= 20) return clean.slice(0, maxLen).trim();
+  const headBudget = Math.floor(available * 0.4);
+  const tailBudget = available - headBudget;
+  let head = clean.slice(0, headBudget);
+  const headBreak = head.lastIndexOf('\n');
+  if (headBreak > Math.floor(headBudget * 0.6)) {
+    head = head.slice(0, headBreak);
+  }
+  let tail = clean.slice(clean.length - tailBudget);
+  const tailBreak = tail.indexOf('\n');
+  if (tailBreak !== -1 && tailBreak < Math.floor(tailBudget * 0.35)) {
+    tail = tail.slice(tailBreak + 1);
+  }
+  return `${head.trimEnd()}${marker}${tail.trimStart()}`.slice(0, maxLen);
+}
+
 function toLatinDigits(str: string): string {
   return str
     .replace(/[\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) - 0x06f0))
@@ -365,19 +390,23 @@ function buildReportOnlySchema() {
   };
 }
 
-function buildReportOnlySystemPrompt(): string {
+function buildReportOnlySystemPrompt(hasCounselorNotes = false): string {
   return [
-    'تو یک مشاور ارشد برنامه‌ریزی درسی در ایران هستی. در این درخواست، فقط و فقط باید جدول پیشرفت و منابع «صفحه ۴» (reportUpdates) را بر اساس برنامه هفته فعلی/گذشته دانش‌آموز (currentWeekPlanner) تکمیل یا به‌روزرسانی کنی و هیچ برنامه هفتگی جدیدی تولید نکنی.',
+    'تو یک مشاور ارشد برنامه‌ریزی درسی در ایران هستی. در این درخواست، فقط و فقط باید جدول پیشرفت و منابع «صفحه ۴» (reportUpdates) را بر اساس برنامه هفته فعلی/گذشته دانش‌آموز (completedWeekPlanner) تکمیل یا به‌روزرسانی کنی و هیچ برنامه هفتگی جدیدی تولید نکنی.',
     '',
     'قوانین قطعی و بسیار مهم:',
     '1. خروجی باید فقط یک آبجکت JSON معتبر شامل "summary" (۲ تا ۳ جمله کوتاه فارسی از مواردی که در صفحه ۴ ثبت شد) و "reportUpdates" باشد.',
-    '2. جدول صفحه ۴ منحصراً ثبت «پیشرفت انجام‌شده در هفته گذشته» (مباحث، دروس، جلسات و مرورهای موجود در currentWeekPlanner و currentWeekAnalysis) است. هیچ مبحث فرضی یا آینده‌ای که در برنامه هفته فعلی نیامده را اضافه نکن.',
-    '3. اگر در توضیح مشاور (counselorInstruction) اشاره شده درسی یا جلسه‌ای ناتمام مانده یا انجام نشده، آن مورد را به عنوان تکمیل‌شده ثبت نکن.',
-    '4. مقادیر قبلی ثبت‌شده در reportContext را حفظ کن و فقط موارد تازه تکمیل‌شده را به آن‌ها اضافه یا به‌روز کن (مثلاً اگر قبلاً «درس ۱» بوده و این هفته «درس ۲» خوانده شده، بنویس «درس ۱ و ۲» یا «تا پایان درس ۲»).',
-    '5. تفکیک ستون‌های جدول پیشرفت: status برای آخرین مبحث مطالعه/کلاس تکمیل‌شده؛ r1 برای مرور اول؛ r2 برای مرور دوم؛ r3 برای مرور سوم. فقط فیلدهایی را پر کن که در هفته گذشته واقعاً انجام شده و نسبت به reportContext تغییر کرده‌اند.',
-    '6. در progress فقط از gradeKey و subjectId دقیقاً موجود در reportContext.progress استفاده کن. در books و videoClasses فقط از id دقیقاً موجود در reportContext استفاده کن و مواردی که تغییری نداشتند را در آرایه نیاور.',
-    '7. متن‌ها بسیار کوتاه، دقیق، استاندارد برای چاپ A4 و با اعداد فارسی (۰-۹) باشند و هیچ مارک‌داون یا HTML نداشته باشند.',
-  ].join('\n');
+    '2. جدول صفحه ۴ منحصراً ثبت «پیشرفت انجام‌شده در هفته گذشته» (مباحث، دروس، جلسات و مرورهای موجود در completedWeekPlanner و completedWeekAnalysis) است. هیچ مبحث فرضی یا آینده‌ای که در برنامه هفته فعلی نیامده را اضافه نکن.',
+    '3. حتماً هم «توضیح این هفته مشاور» (counselorInstruction) و هم «یادداشت خصوصی مشاور» (counselorPrivateNotes، و در صورت وجود counselorHighlightedNotes) را خط‌به‌خط بررسی کن: اگر در هر کدام اشاره شده درسی یا جلسه‌ای ناتمام مانده، انجام نشده یا عقب افتاده، آن مورد را به عنوان تکمیل‌شده ثبت نکن؛ و اگر تکمیل یا مرور مشخصی در آن‌ها ذکر شده، دقیقاً اعمال کن (در صورت تعارض، counselorInstruction ارجح است).',
+    '4. حفظ محرمانگی یادداشت مشاور: چون counselorPrivateNotes ویژه مشاور و خارج از PDF دانش‌آموز است، هرگز نکات اداری، رفتاری یا خانوادگی آن (مثل هماهنگی با اولیاء یا قضاوت‌های خصوصی) را وارد فیلدهای چاپ‌شونده صفحه ۴ (status، r1..r3، topicsCovered، notes، progress) نکن.',
+    '5. مقادیر قبلی ثبت‌شده در reportContext را حفظ کن و فقط موارد تازه تکمیل‌شده را به آن‌ها اضافه یا به‌روز کن (مثلاً اگر قبلاً «درس ۱» بوده و این هفته «درس ۲» خوانده شده، بنویس «درس ۱ و ۲» یا «تا پایان درس ۲»).',
+    '6. تفکیک ستون‌های جدول پیشرفت: status برای آخرین مبحث مطالعه/کلاس تکمیل‌شده؛ r1 برای مرور اول؛ r2 برای مرور دوم؛ r3 برای مرور سوم. فقط فیلدهایی را پر کن که در هفته گذشته واقعاً انجام شده و نسبت به reportContext تغییر کرده‌اند.',
+    '7. در progress فقط از gradeKey و subjectId دقیقاً موجود در reportContext.progress استفاده کن. در books و videoClasses فقط از id دقیقاً موجود در reportContext استفاده کن و مواردی که تغییری نداشتند را در آرایه نیاور.',
+    '8. متن‌ها بسیار کوتاه، دقیق، استاندارد برای چاپ A4 و با اعداد فارسی (۰-۹) باشند و هیچ مارک‌داون یا HTML نداشته باشند.',
+    hasCounselorNotes
+      ? 'توجه ویژه: برای این دانش‌آموز «یادداشت خصوصی مشاور» (counselorPrivateNotes) ثبت شده است؛ قبل از نهایی‌کردن reportUpdates حتماً تمام نکات مرتبط با عملکرد هفته گذشته در آن را لحاظ کن و در summary به موارد اثرگذار اشاره کن.'
+      : '',
+  ].filter(Boolean).join('\n');
 }
 
 function buildResponseSchema(includeReportUpdates: boolean) {
@@ -682,14 +711,29 @@ function sanitizeIncomingPayload(rawBody: Record<string, unknown>) {
   }
 
   // Strictly allow-list non-PII academic fields only
+  const counselorPrivateNotes = clampPreservingHeadAndTail(
+    rawProfile.counselorPrivateNotes ?? rawBody.counselorPrivateNotes,
+    4000,
+  );
+  const rawHighlighted = Array.isArray(rawProfile.counselorHighlightedNotes)
+    ? rawProfile.counselorHighlightedNotes
+    : (Array.isArray(rawBody.counselorHighlightedNotes) ? rawBody.counselorHighlightedNotes : []);
+  const counselorHighlightedNotes = Array.from(
+    new Set(
+      rawHighlighted
+        .map((item) => clampText(item, 200).replace(/\s+/g, ' ').trim())
+        .filter(Boolean),
+    ),
+  ).slice(0, 10);
+
   const profile = {
     fieldOfStudy: clampText(rawProfile.fieldOfStudy, 80),
     exams: clampText(rawProfile.exams, 160),
     weeksPassed: clampText(rawProfile.weeksPassed, 40),
     timeframe: clampText(rawProfile.timeframe, 80),
     academicYear: clampText(rawProfile.academicYear, 40),
-    extraNotes: clampText(rawProfile.extraNotes, 600),
-    counselorPrivateNotes: clampText(rawProfile.counselorPrivateNotes, 800),
+    extraNotes: clampPreservingHeadAndTail(rawProfile.extraNotes, 1200),
+    counselorPrivateNotes,
   };
 
   let report: SanitizedReportInput | undefined;
@@ -743,6 +787,8 @@ function sanitizeIncomingPayload(rawBody: Record<string, unknown>) {
 
   return {
     profile,
+    counselorPrivateNotes,
+    counselorHighlightedNotes,
     planner: {
       rowCount,
       dayCount: orderedDays.length,
@@ -767,42 +813,119 @@ function sanitizeIncomingPayload(rawBody: Record<string, unknown>) {
 }
 
 function buildSystemPrompt(input: ReturnType<typeof sanitizeIncomingPayload>): string {
+  const hasCounselorNotes = Boolean(input.counselorPrivateNotes);
   const restRule = input.constraints.preserveRestParts
-    ? 'اگر ساختار روزها و پارت‌ها تغییر نکرد، سلول‌هایی که در هفته فعلی rest: true دارند را به شکل { "topic": "", "tests": "", "rest": true } حفظ کن (مگر اینکه مشاور صراحتاً در توضیحش تغییر پارت استراحت را بخواهد).'
-    : 'در صورت نیاز یا طبق درخواست مشاور می‌توانی برای پارت استراحت rest: true با topic و tests خالی بگذاری.';
+    ? 'اگر ساختار روزها و پارت‌ها تغییر نکرد، سلول‌هایی که در هفته فعلی rest: true دارند را به شکل { "topic": "", "tests": "", "rest": true } حفظ کن (مگر اینکه مشاور صراحتاً در counselorInstruction یا counselorPrivateNotes تغییر پارت استراحت را بخواهد).'
+    : 'در صورت نیاز یا طبق درخواست مشاور در counselorInstruction یا counselorPrivateNotes می‌توانی برای پارت استراحت rest: true با topic و tests خالی بگذاری.';
 
   const reportRule = input.constraints.advanceReportProgress
     ? [
         '11. قانون بسیار مهم به‌روزرسانی صفحه ۴ (reportUpdates — فقط ثبت پیشرفت گذشته):',
         '    - جدول صفحه ۴ منحصراً برای ثبت «پیشرفت انجام‌شده تا پایان هفته گذشته» (یعنی دروس و جلسات موجود در currentWeekPlanner که دانش‌آموز خوانده است) استفاده می‌شود.',
         '    - هرگز مباحث، درس‌ها یا جلسات جدیدی که قرار است تازه در «هفته آینده» (days جدید) خوانده شوند را در reportUpdates ثبت نکن، چون هنوز مطالعه و تکمیل نشده‌اند!',
-        '    - اگر در توضیح مشاور (counselorInstruction) اشاره شده درسی یا جلسه‌ای از هفته گذشته ناتمام مانده یا خوانده نشده، آن مورد را به عنوان انجام‌شده در reportUpdates ثبت نکن.',
+        '    - اگر در توضیح مشاور (counselorInstruction) یا یادداشت خصوصی مشاور (counselorPrivateNotes) اشاره شده درسی یا جلسه‌ای از هفته گذشته ناتمام مانده یا خوانده نشده، آن مورد را به عنوان انجام‌شده در reportUpdates ثبت نکن؛ و هرگز نکات محرمانه/اداری یادداشت مشاور را وارد فیلدهای چاپ‌شونده صفحه ۴ نکن.',
         '    - اطلاعات قبلی ثبت‌شده در reportContext را حفظ کن و فقط موارد تازه تکمیل‌شده در هفته گذشته را به آن اضافه یا به‌روز کن (status برای آخرین مبحث تکمیل‌شده هفته گذشته؛ r1/r2/r3 فقط برای مرورهای انجام‌شده در هفته گذشته).',
         '    - در progress فقط از gradeKey و subjectId دقیقاً موجود در reportContext.progress استفاده کن؛ در books و videoClasses فقط از id دقیقاً موجود در reportContext استفاده کن و اگر موردی در هفته گذشته پیشرفت جدیدی نداشته، آن را در آرایه نیاور.',
       ].join('\n')
     : '';
 
+  const activeCounselorNotesReminder = hasCounselorNotes
+    ? '⚠️ توجه الزامی: برای این دانش‌آموز «یادداشت خصوصی مشاور» (فیلد سطح بالای counselorPrivateNotes) ثبت شده است. پیش از پر کردن planBlueprint، plannerSettings، days و reportUpdates تمام سطرهای آن (و در صورت وجود counselorHighlightedNotes) را بررسی کن، همه نکات برنامه‌ریزی آن را دقیقاً در جدول اعمال کن و در یکی از بندهای summary به‌طور مشخص بنویس کدام نکات یادداشت مشاور لحاظ شدند.'
+    : '';
+
   return [
-    'تو یک مشاور ارشد و متخصص برنامه‌ریزی درسی کنکور و دبیرستان در ایران هستی. وظیفه‌ات طراحی «پیش‌نویس بسیار دقیق، واقع‌بینانه و شخصی‌سازی‌شده برای هفته بعد» دقیقاً بر پایه برنامه هفته فعلی همین دانش‌آموز است.',
+    'تو یک مشاور ارشد و متخصص برنامه‌ریزی درسی کنکور و دبیرستان در ایران هستی. وظیفه‌ات طراحی «پیش‌نویس بسیار دقیق، واقع‌بینانه و شخصی‌سازی‌شده برای هفته بعد» دقیقاً بر پایه برنامه هفته فعلی، یادداشت خصوصی مشاور و دستورالعمل همین دانش‌آموز است.',
     '',
     'رویکرد اصلی برنامه‌ریزی و تنظیمات جدول (plannerSettings):',
     `- ساختار فعلی جدول: dayCount=${input.planner.dayCount} (مجاز: ۲ تا ۱۴)، rowCount=${input.planner.rowCount} (مجاز: ۳ تا ۱۱)، startDay="${input.planner.startDay}" (شنبه=sat، یکشنبه=sun، دوشنبه=mon، سه‌شنبه=tue، چهارشنبه=wed، پنج‌شنبه=thu، جمعه=fri)، hasNightRoutine=${input.planner.hasNightRoutine}، hiddenDays=${JSON.stringify(input.planner.hiddenDays)}.`,
     '- به‌طور پیش‌فرض دقیقاً همین ساختار، تعداد روز، تعداد پارت، روز شروع، روتین شبانه، ریتم و سبک برنامه هفته فعلی را حفظ کن و هر درس/کلاس را یک گام طبیعی و منطقی جلو ببر.',
-    '- اگر مشاور در «توضیح مشاور» (counselorInstruction) خواست تعداد روزها (۲ تا ۱۴)، تعداد پارت‌ها (۳ تا ۱۱)، روز شروع (sat..fri)، وضعیت روتین شبانه یا روزهای تعطیل/مخفی (hiddenDays) تغییر کند — یا اگر بهبود ساختاری مشخصی لازم بود — مقدار جدید را در کلید "plannerSettings" برگردان و آرایه "days" را دقیقاً مطابق همان تنظیمات جدید بساز.',
+    '- اگر مشاور در «توضیح این هفته مشاور» (counselorInstruction) یا «یادداشت خصوصی مشاور» (counselorPrivateNotes) خواست تعداد روزها (۲ تا ۱۴)، تعداد پارت‌ها (۳ تا ۱۱)، روز شروع (sat..fri)، وضعیت روتین شبانه یا روزهای تعطیل/مخفی (hiddenDays) تغییر کند — یا محدودیت برنامه مدرسه/کلاس در روزهای خاصی ثبت کرده بود — مقدار جدید را در کلید "plannerSettings" و چینش پارت‌های همان روزها دقیقاً اعمال کن.',
+    activeCounselorNotesReminder,
     '',
     'اصول تخصصی برنامه‌ریزی که باید دقیقاً اجرا کنی:',
-    '1. ابتدا در کلید "planBlueprint" برای تک‌تک دروس مهم هفته فعلی مشخص کن هفته قبل تا کجا پیش رفته (lastWeekEnd)، هدف دقیق هفته بعد چیست (nextWeekGoal)، و دقیقاً چند پارت باید بگیرد (targetParts) تا هیچ درسی جا نیفتد و جمع پارت‌ها با ظرفیت جدول جدید هم‌خوان باشد.',
+    '1. ابتدا در کلید "planBlueprint" برای تک‌تک دروس مهم هفته فعلی و همچنین هر درس/مبحث اولویت‌دار، ضعیف یا امتحانی که در counselorInstruction یا counselorPrivateNotes ذکر شده مشخص کن هفته قبل تا کجا پیش رفته (lastWeekEnd)، هدف دقیق هفته بعد چیست (nextWeekGoal)، و دقیقاً چند پارت باید بگیرد (targetParts) تا هیچ درسی جا نیفتد و جمع پارت‌ها با ظرفیت جدول جدید هم‌خوان باشد.',
     '2. تقلید دقیق سبک مشاور (Style Fidelity): دقیقاً از همان ادبیات، اختصارات (مثلاً «مرور ج۳ + ۱۵ تست مروری»، «ادامه جلسه ۳»، «۱۵ تست آموزشی»)، نام اساتید، سطح پایه (دهم/یازدهم/دوازدهم) و میانگین حجم تست مشاور در هفته فعلی پیروی کن.',
     '3. پیوستگی پارت‌های دوگانه (Paired Blocks): اگر در هفته فعلی کلاسی یا فیلمی در دو پارت متوالی یک روز بوده (مثل پارت ۱ «جلسه X» و پارت ۲ «ادامه جلسه X»)، در هفته بعد هم دقیقاً همان ساختار دوتایی متوالی را در یک روز حفظ کن و هرگز این دو پارت را از هم جدا نکن.',
     '4. مرور فاصله‌دار و منحنی فراموشی (Spaced Repetition): برای هر جلسه کلاس یا درس جدیدی که با تست آموزشی خوانده می‌شود، ۲۴ تا ۴۸ ساعت بعد یک پارت «مرور + تست مروری» قرار بده؛ و در پایان هفته برای دروس حفظی/مفهومی، مرور تجمیعی بگذار.',
     '5. توازن شناختی و تنوع روزانه (Cognitive Balance): در یک روز، پارت‌های سنگین محاسباتی/تحلیلی (ریاضی، فیزیک، شیمی مسائل، فنون، عربی، منطق/فلسفه) را پشت‌سرهم انباشته نکن؛ آن‌ها را با دروس مفهومی/حفظی (زیست، جامعه، تاریخ، جغرافیا، اقتصاد، روانشناسی، دینی) متعادل بچین.',
-    '6. اولویت مطلق با «توضیح مشاور» (counselorInstruction) و «یادداشت خصوصی مشاور» (counselorPrivateNotes) است: اگر تغییر تعداد روز/پارت/روز شروع، ناتمام‌ماندن درسی، امتحان مدرسه، هفته آزمون، ضعف در مبحثی، یا تعطیل کردن روزی ذکر شده، دقیقاً اعمال کن.',
+    '6. اولویت مطلق با «توضیح این هفته مشاور» (counselorInstruction) و «یادداشت خصوصی مشاور» (counselorPrivateNotes — خارج از PDF):',
+    '   - سلسله‌مراتب اولویت: ابتدا counselorInstruction (توضیح لحظه‌ای برای همین هفته؛ در صورت تعارض با یادداشت قدیمی‌تر ارجح است) و بلافاصله بعد از آن counselorPrivateNotes (یادداشت‌های خصوصی مشاور در پرونده دانش‌آموز؛ و در صورت وجود counselorHighlightedNotes، بخش‌های هایلایت‌شده آن اهمیت مضاعف دارند). در مقابل، academicProfile.extraNotes صرفاً نکات عمومی چاپ‌شده برای دانش‌آموز در صفحه ۳ است.',
+    '   - تبدیل عملی یادداشت‌های مشاور به برنامه: تمام نکات مرتبط با برنامه‌ریزی در counselorPrivateNotes — از جمله نقاط ضعف یا نیاز به پیگیری بیشتر در یک درس/مبحث (تخصیص پارت/مرور/تست بیشتر)، روزهای شلوغ مدرسه یا کلاس‌های ثابت، امتحانات کلاسی یا هفته آزمون، دروس ناتمام/عقب‌مانده، سقف ظرفیت مطالعه یا حجم تست، منابع/اساتید ترجیحی، و روزهای تعطیل/استراحت — را دقیقاً در plannerSettings، planBlueprint و days اعمال کن.',
+    '   - حفظ محرمانگی در خروجی دانش‌آموز: هرگز نکات اداری، خانوادگی یا رفتاری خصوصی موجود در counselorPrivateNotes (مثل «هماهنگی با اولیاء»، تماس با والدین، افت انگیزه یا تذکرات شخصی مشاور) را به‌صورت مستقیم یا متنی وارد سلول‌های جدول دانش‌آموز (topic و tests) یا reportUpdates نکن؛ فقط اثر برنامه‌ریزیِ آن‌ها را حرفه‌ای در چینش پارت‌ها پیاده کن.',
+    '   - شفافیت برای مشاور: اگر counselorPrivateNotes حاوی نکته مرتبط با برنامه‌ریزی بود، در یکی از بندهای summary به‌طور کوتاه توضیح بده کدام نکات یادداشت مشاور در طراحی هفته بعد لحاظ شده است.',
     '7. ساختار دقیق خروجی "days": آرایه "days" باید دقیقاً به تعداد plannerSettings.dayCount عنصر به ترتیب از plannerSettings.startDay داشته باشد. کلیدهای هفته اول sat/sun/mon/tue/wed/thu/fri و برای روزهای ۸ تا ۱۴ (هفته دوم) با پسوند _2 مثل sat_2، sun_2، ... هستند. هر روز باید دقیقاً plannerSettings.rowCount پارت در آرایه "parts" داشته باشد.',
     `8. اگر plannerSettings.hasNightRoutine برابر true است، آخرین پارت هر روز (اندیس rowCount-1) منحصراً «روتین شبانه» است. روزهای موجود در plannerSettings.hiddenDays را با پارت‌های خالی ({ "topic": "", "tests": "" }) بگذار. ${restRule}`,
     '9. خط قرمز کتب درسی ایران (دروس حذفی/آزاد): هرگز این دروس را در برنامه قرار نده: جامعه‌شناسی دهم درس ۱۴؛ فارسی دهم درس ۴ و ۱۵؛ فارسی یازدهم درس ۴ و ۱۳؛ فارسی دوازدهم درس ۴ و ۱۵.',
-    `10. ایجاز مناسب چاپ A4: هر topic حداکثر ${input.constraints.topicMaxLength} کاراکتر (ایده‌آل ۲ تا ۵ کلمه) و هر tests حداکثر ${input.constraints.testsMaxLength} کاراکتر (ایده‌آل ۲ تا ۷ کلمه) باشد. فقط از اعداد فارسی (۰-۹) استفاده کن و هیچ مارک‌داون یا HTML ننویس. در "summary" ۲ تا ۴ نکته کوتاه، مشخص و کاربردی درباره منطق برنامه هفته بعد (و هر تغییر ساختاری جدول) بنویس.`,
+    `10. ایجاز مناسب چاپ A4: هر topic حداکثر ${input.constraints.topicMaxLength} کاراکتر (ایده‌آل ۲ تا ۵ کلمه) و هر tests حداکثر ${input.constraints.testsMaxLength} کاراکتر (ایده‌آل ۲ تا ۷ کلمه) باشد. فقط از اعداد فارسی (۰-۹) استفاده کن و هیچ مارک‌داون یا HTML ننویس. در "summary" ۲ تا ۴ نکته کوتاه، مشخص و کاربردی درباره منطق برنامه هفته بعد (و هر تغییر ساختاری جدول یا اعمال یادداشت مشاور) بنویس.`,
     reportRule,
   ].filter(Boolean).join('\n');
+}
+
+function buildUserPromptPayload(
+  input: ReturnType<typeof sanitizeIncomingPayload>,
+  currentWeekAnalysis: ReturnType<typeof analyzeCurrentWeek>,
+): Record<string, unknown> {
+  const academicProfile = {
+    fieldOfStudy: input.profile.fieldOfStudy,
+    exams: input.profile.exams,
+    weeksPassed: input.profile.weeksPassed,
+    timeframe: input.profile.timeframe,
+    academicYear: input.profile.academicYear,
+    extraNotes: input.profile.extraNotes,
+  };
+  const hasCounselorNotes = Boolean(input.counselorPrivateNotes);
+  const counselorNotesFields: Record<string, unknown> = {
+    counselorPrivateNotes: input.counselorPrivateNotes || null,
+  };
+  if (input.counselorHighlightedNotes.length > 0) {
+    counselorNotesFields.counselorHighlightedNotes = input.counselorHighlightedNotes;
+  }
+
+  if (input.constraints.reportOnly) {
+    return {
+      academicProfile,
+      completedWeekAnalysis: currentWeekAnalysis,
+      completedWeekPlanner: {
+        rowCount: input.planner.rowCount,
+        dayCount: input.planner.dayCount,
+        hasNightRoutine: input.planner.hasNightRoutine,
+        orderedDays: input.planner.orderedDays,
+        hiddenDays: input.planner.hiddenDays,
+        blocks: input.planner.blocks,
+      },
+      reportContext: input.report,
+      ...counselorNotesFields,
+      counselorInstruction: input.instruction || (
+        hasCounselorNotes
+          ? 'فقط پیشرفت‌های انجام‌شده در همین هفته را با در نظر گرفتن «یادداشت خصوصی مشاور» (counselorPrivateNotes) در صفحه ۴ ثبت کن.'
+          : 'فقط پیشرفت‌های انجام‌شده در همین هفته را در صفحه ۴ ثبت کن.'
+      ),
+    };
+  }
+
+  return {
+    academicProfile,
+    currentWeekAnalysis,
+    currentWeekPlanner: {
+      rowCount: input.planner.rowCount,
+      dayCount: input.planner.dayCount,
+      hasNightRoutine: input.planner.hasNightRoutine,
+      orderedDays: input.planner.orderedDays,
+      hiddenDays: input.planner.hiddenDays,
+      blocks: input.planner.blocks,
+    },
+    reportContext: input.report || null,
+    targetNextWeek: {
+      weeksPassed: input.constraints.nextWeeksPassed || null,
+      timeframe: input.constraints.nextTimeframe || null,
+    },
+    ...counselorNotesFields,
+    counselorInstruction: input.instruction || (
+      hasCounselorNotes
+        ? 'برنامه را با اعمال دقیق همه نکات برنامه‌ریزی موجود در «یادداشت خصوصی مشاور» (counselorPrivateNotes) و به شکل حرفه‌ای، متوازن و منطبق با سبک همین مشاور یک هفته جلو ببر.'
+        : 'برنامه را به شکل حرفه‌ای، متوازن و منطبق با سبک همین مشاور یک هفته جلو ببر.'
+    ),
+  };
 }
 
 async function callOpenAiCompatibleModel({
@@ -1023,40 +1146,10 @@ Deno.serve(async (req: Request) => {
     const configuredEffort = resolveReasoningEffortForRequest(configuredEffortRaw);
 
     const currentWeekAnalysis = analyzeCurrentWeek(input.planner);
-    const systemPrompt = isReportOnly ? buildReportOnlySystemPrompt() : buildSystemPrompt(input);
-    const userPrompt = isReportOnly
-      ? JSON.stringify({
-          academicProfile: input.profile,
-          completedWeekAnalysis: currentWeekAnalysis,
-          completedWeekPlanner: {
-            rowCount: input.planner.rowCount,
-            dayCount: input.planner.dayCount,
-            hasNightRoutine: input.planner.hasNightRoutine,
-            orderedDays: input.planner.orderedDays,
-            hiddenDays: input.planner.hiddenDays,
-            blocks: input.planner.blocks,
-          },
-          reportContext: input.report,
-          counselorInstruction: input.instruction || 'فقط پیشرفت‌های انجام‌شده در همین هفته را در صفحه ۴ ثبت کن.',
-        })
-      : JSON.stringify({
-          academicProfile: input.profile,
-          currentWeekAnalysis,
-          currentWeekPlanner: {
-            rowCount: input.planner.rowCount,
-            dayCount: input.planner.dayCount,
-            hasNightRoutine: input.planner.hasNightRoutine,
-            orderedDays: input.planner.orderedDays,
-            hiddenDays: input.planner.hiddenDays,
-            blocks: input.planner.blocks,
-          },
-          reportContext: input.report || null,
-          targetNextWeek: {
-            weeksPassed: input.constraints.nextWeeksPassed || null,
-            timeframe: input.constraints.nextTimeframe || null,
-          },
-          counselorInstruction: input.instruction || 'برنامه را به شکل حرفه‌ای، متوازن و منطبق با سبک همین مشاور یک هفته جلو ببر.',
-        });
+    const systemPrompt = isReportOnly
+      ? buildReportOnlySystemPrompt(Boolean(input.counselorPrivateNotes))
+      : buildSystemPrompt(input);
+    const userPrompt = JSON.stringify(buildUserPromptPayload(input, currentWeekAnalysis));
 
     const schema = isReportOnly
       ? buildReportOnlySchema()

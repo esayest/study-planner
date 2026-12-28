@@ -7,14 +7,13 @@
 
     const fieldLabelCls = 'dossier-field-label block font-bold text-indigo-900 mb-1';
     const fieldInputCls = 'student-field w-full p-2.5 rounded-xl border border-indigo-200 bg-indigo-50/45 hover:border-indigo-300 hover:bg-indigo-50/70 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25 focus:outline-none text-indigo-950 placeholder:text-slate-400 transition';
-    const heroFieldInputCls = 'student-field w-full p-2.5 rounded-xl border border-indigo-300 bg-indigo-50/70 hover:border-indigo-400 focus:bg-white focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/25 focus:outline-none text-indigo-950 placeholder:text-slate-400 transition font-bold';
 
     return `
       <div class="space-y-4 editor-form-constrained">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
           <div class="md:col-span-2">
             <label for="dossier-full-name-input" class="${fieldLabelCls}">نام و نام خانوادگی دانش‌آموز <span class="text-rose-500">*</span>:</label>
-            <input type="text" id="dossier-full-name-input" data-prop="fullName" maxlength="${FIELD_MAX_LENGTHS.student.fullName}" data-maxlength-label="${FIELD_LENGTH_LABELS.fullName}" value="${sanitizeHtml(getStudentFullName(s))}" placeholder="مثال: علیرضا محمدی" class="${heroFieldInputCls}" />
+            <input type="text" id="dossier-full-name-input" data-prop="fullName" maxlength="${FIELD_MAX_LENGTHS.student.fullName}" data-maxlength-label="${FIELD_LENGTH_LABELS.fullName}" value="${sanitizeHtml(getStudentFullName(s))}" placeholder="مثال: علیرضا محمدی" class="${fieldInputCls} font-bold" />
           </div>
 
           <div>

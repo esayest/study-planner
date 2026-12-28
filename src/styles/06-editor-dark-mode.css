@@ -1150,23 +1150,6 @@
     box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel input.student-field[data-prop="fullName"] {
-    background-color: rgba(99, 102, 241, 0.14);
-    border-color: rgba(129, 140, 248, 0.42);
-    color: #f8fafc;
-  }
-
-  body.editor-dark:not(.is-printing) #editor-content-panel input.student-field[data-prop="fullName"]:hover {
-    background-color: rgba(99, 102, 241, 0.18);
-    border-color: rgba(165, 180, 252, 0.58);
-  }
-
-  body.editor-dark:not(.is-printing) #editor-content-panel input.student-field[data-prop="fullName"]:focus {
-    background-color: rgba(79, 70, 229, 0.20);
-    border-color: rgba(165, 180, 252, 0.85);
-    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
-  }
-
   body.editor-dark:not(.is-printing) #editor-content-panel #dossier-timeframe-reminder-hint.text-emerald-700 {
     color: #6ee7b7;
   }
@@ -2384,14 +2367,27 @@
     background-color: #6366f1;
   }
 
-  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-warning-box {
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-warning-box,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box {
     background-color: rgba(245, 158, 11, 0.12);
     border-color: rgba(251, 191, 36, 0.28);
   }
 
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box summary:hover {
+    background-color: rgba(245, 158, 11, 0.16);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box .border-amber-200\/80 {
+    border-color: rgba(251, 191, 36, 0.22);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-amber-950,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-amber-950\/90,
   body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-amber-900,
   body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-amber-900\/90,
-  body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-amber-800\/90 {
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-amber-800,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-amber-800\/90,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-amber-700 {
     color: #fde68a;
   }
 

@@ -71,6 +71,7 @@ export const tests = [
     const plainPayload = JSON.parse(serialized);
     assert.equal(plainPayload.profile.fieldOfStudy, 'ادبیات و علوم انسانی');
     assert.equal(plainPayload.profile.exams, 'قلم‌چی، آکادمی');
+    assert.match(plainPayload.profile.counselorPrivateNotes, /علوم و فنون نیاز به پیگیری بیشتر روی بخش آرایه‌ها دارد/);
     assert.equal(plainPayload.planner.rowCount, 6);
     assert.equal(plainPayload.planner.orderedDays.length, 7);
     assert.deepEqual(plainPayload.planner.blocks[0].sat, { topic: '', tests: '', rest: true });
@@ -464,6 +465,202 @@ export const tests = [
     assert.equal(resolveReasoningEffortForRequest('high'), 'high');
     assert.equal(resolveReasoningEffortForRequest('minimal'), 'minimal');
     assert.equal(resolveReasoningEffortForRequest('off'), null);
+
+    // Counselor-only notes are hoisted to top-level prompt fields and wired into both normal & reportOnly prompts
+    assert.match(src, /clampPreservingHeadAndTail/);
+    assert.match(src, /counselorHighlightedNotes/);
+    assert.match(src, /buildUserPromptPayload/);
+    assert.match(src, /حفظ محرمانگی/);
+
+    const promptFnStart = src.indexOf('function buildReportOnlySystemPrompt(');
+    const promptFnEnd = src.indexOf('function buildResponseSchema(');
+    assert.ok(promptFnStart !== -1 && promptFnEnd > promptFnStart);
+    const reportPromptSrc = src.slice(promptFnStart, promptFnEnd);
+    assert.match(reportPromptSrc, /counselorPrivateNotes/);
+    assert.match(reportPromptSrc, /counselorHighlightedNotes/);
+
+    const sysFnStart = src.indexOf('function buildSystemPrompt(');
+    const sysFnEnd = src.indexOf('async function callOpenAiCompatibleModel(');
+    assert.ok(sysFnStart !== -1 && sysFnEnd > sysFnStart);
+    const promptBuildersJs = src
+      .slice(sysFnStart, sysFnEnd)
+      .replace(/:\s*ReturnType<[^>]+>/g, '')
+      .replace(/\):\s*(?:string|Record<string,\s*unknown>)\s*\{/g, ') {')
+      .replace(/const counselorNotesFields:\s*Record<string,\s*unknown>\s*=/g, 'const counselorNotesFields =');
+    const evalPromptBuilders = new Function(
+      `${promptBuildersJs}\nreturn { buildSystemPrompt, buildUserPromptPayload };`,
+    );
+    const { buildSystemPrompt, buildUserPromptPayload } = evalPromptBuilders();
+
+    const mockInput = {
+      profile: {
+        fieldOfStudy: 'ادبیات و علوم انسانی',
+        exams: 'قلم‌چی',
+        weeksPassed: '2',
+        timeframe: '۲۴ آبان تا ۳۰ آبان',
+        academicYear: '۱۴۰۵ - ۱۴۰۶',
+        extraNotes: 'گزارش کار هر شب',
+        counselorPrivateNotes: 'پنج‌شنبه‌ها کلاس مدرسه دارد، نهایتاً ۳ پارت بچین.\nآرایه‌های فنون تقویت شود.',
+      },
+      counselorPrivateNotes: 'پنج‌شنبه‌ها کلاس مدرسه دارد، نهایتاً ۳ پارت بچین.\nآرایه‌های فنون تقویت شود.',
+      counselorHighlightedNotes: ['پنج‌شنبه‌ها کلاس مدرسه دارد، نهایتاً ۳ پارت بچین.'],
+      planner: {
+        rowCount: 6,
+        dayCount: 7,
+        startDay: 'sat',
+        hasNightRoutine: true,
+        orderedDays: [{ key: 'sat', label: 'شنبه', cycle: 1 }],
+        hiddenDays: [],
+        blocks: [],
+      },
+      constraints: {
+        topicMaxLength: 500,
+        testsMaxLength: 200,
+        preserveRestParts: true,
+        reportOnly: false,
+        advanceReportProgress: true,
+        nextWeeksPassed: '3',
+        nextTimeframe: '۱ آذر تا ۷ آذر',
+      },
+      instruction: '',
+      report: { streamKey: 'humanities', progress: [], books: [], videoClasses: [] },
+    };
+
+    const sysPrompt = buildSystemPrompt(mockInput);
+    assert.match(sysPrompt, /توجه الزامی/);
+    assert.match(sysPrompt, /counselorPrivateNotes/);
+    assert.match(sysPrompt, /counselorHighlightedNotes/);
+    assert.match(sysPrompt, /خارج از PDF/);
+
+    const normalUserPayload = buildUserPromptPayload(mockInput, { totalStudyPartsFilled: 10 });
+    assert.equal(normalUserPayload.counselorPrivateNotes, mockInput.counselorPrivateNotes);
+    assert.deepEqual(normalUserPayload.counselorHighlightedNotes, mockInput.counselorHighlightedNotes);
+    assert.equal('counselorPrivateNotes' in normalUserPayload.academicProfile, false, 'counselorPrivateNotes should be hoisted to top level instead of buried in academicProfile');
+    assert.match(normalUserPayload.counselorInstruction, /counselorPrivateNotes/);
+
+    const reportOnlyInput = {
+      ...mockInput,
+      constraints: { ...mockInput.constraints, reportOnly: true },
+    };
+    const reportUserPayload = buildUserPromptPayload(reportOnlyInput, { totalStudyPartsFilled: 10 });
+    assert.equal(reportUserPayload.counselorPrivateNotes, mockInput.counselorPrivateNotes);
+    assert.deepEqual(reportUserPayload.counselorHighlightedNotes, mockInput.counselorHighlightedNotes);
+    assert.match(reportUserPayload.counselorInstruction, /counselorPrivateNotes/);
+  }],
+
+  ['AI payload preserves long/highlighted counselor-only notes, scrubs phone numbers, and surfaces notes indicator in AI modal', (html) => {
+    const { app, sandbox } = createAppTestContext({ html, exposeUndoForTest: true });
+    sandbox.undoTest.setUserProfile({ id: 'u1', username: 'admin1', role: 'admin' });
+
+    const state = app.getSampleState();
+    const headRule = 'قانون دائمی ابتدا: پنج‌شنبه‌ها کلاس مدرسه دارد، حداکثر ۳ پارت.';
+    const filler = `\n${'یادداشت هفتگی تستی برای بررسی ظرفیت بالاتر از ۸۰۰ کاراکتر. '.repeat(85)}`;
+    const tailRule = '\nآخرین یادداشت هفته ۴: [[hl]]فنون آرایه‌ها دو پارت اضافه شود[[/hl]] — تماس والدین 09123456789 یا ۰۹۱۶۰۱۷۴۸۱۲';
+    state.student.counselorPrivateNotes = `${headRule}${filler}${tailRule}`;
+    app.setState(state);
+
+    const payload = app.buildAiNextPlanPayload(state, { includeReportContext: true });
+    const plainNotes = payload.profile.counselorPrivateNotes;
+    assert.ok(plainNotes.length > 800 && plainNotes.length <= 4000, `Expected preserved length in (800, 4000], got ${plainNotes.length}`);
+    assert.ok(plainNotes.includes(headRule), 'Head of long counselor-only notes must be preserved');
+    assert.ok(plainNotes.includes('فنون آرایه‌ها دو پارت اضافه شود'), 'Tail of long counselor-only notes must be preserved');
+    assert.equal(plainNotes.includes('[[hl]]'), false, 'Highlight markup must be stripped');
+    assert.equal(plainNotes.includes('09123456789'), false, 'Latin mobile phone numbers must be scrubbed');
+    assert.equal(plainNotes.includes('۰۹۱۶۰۱۷۴۸۱۲'), false, 'Persian mobile phone numbers must be scrubbed');
+    assert.deepEqual(Array.from(payload.profile.counselorHighlightedNotes), ['فنون آرایه‌ها دو پارت اضافه شود']);
+
+    // Report-only mode also carries counselor-only notes
+    const reportPayload = app.buildAiNextPlanPayload(state, { reportOnly: true });
+    assert.equal(reportPayload.profile.counselorPrivateNotes, plainNotes);
+    assert.deepEqual(Array.from(reportPayload.profile.counselorHighlightedNotes), ['فنون آرایه‌ها دو پارت اضافه شود']);
+
+    // Verify AI modal renders counselor-only notes indicator when non-empty and omits it when empty
+    const renderModalHtmlForNotes = (notesVal) => {
+      state.student.counselorPrivateNotes = notesVal;
+      app.setState(state);
+      let createdOverlay = null;
+      let createdCard = null;
+      sandbox.document.createElement = () => {
+        const el = createFakeElement();
+        if (!createdOverlay) {
+          createdOverlay = el;
+        } else if (!createdCard) {
+          createdCard = el;
+        }
+        return el;
+      };
+      sandbox.document.querySelectorAll = (sel) => (sel === '#planner-ai-modal-overlay' && createdOverlay ? [createdOverlay] : []);
+      assert.equal(app.openPlannerAiModal(), true);
+      const htmlOut = createdCard ? createdCard.innerHTML : '';
+      app.closePlannerAiModal();
+      app.cancelPendingSave();
+      return htmlOut;
+    };
+
+    const modalWithNotes = renderModalHtmlForNotes('نکته ۱: آرایه‌های فنون تقویت شود\nنکته ۲: جمعه مرور تجمیعی');
+    assert.match(modalWithNotes, /planner-ai-counselor-notes-box/);
+    assert.match(modalWithNotes, /لحاظ شدن یادداشت‌های مشاور/);
+    assert.match(modalWithNotes, /آرایه‌های فنون تقویت شود/);
+    assert.equal(modalWithNotes.includes('planner-ai-opt-report"'), false, 'Report progress toggle should be removed from modal (always enabled)');
+    assert.equal(modalWithNotes.includes('پیشروی جدول پیشرفت و منابع'), false);
+    assert.match(modalWithNotes, /id="planner-ai-opt-rest"\s*\/>/, 'Preserve rest parts toggle should be unchecked by default');
+    assert.equal(/id="planner-ai-opt-rest"[^>]*\bchecked\b/.test(modalWithNotes), false);
+
+    const modalWithoutNotes = renderModalHtmlForNotes('   ');
+    assert.equal(modalWithoutNotes.includes('planner-ai-counselor-notes-box'), false);
+
+    // Toggling reportOnly ON visually switches other options OFF & disabled; toggling OFF restores them
+    const reportOnlyInput = createFakeElement('planner-ai-opt-report-only');
+    const advanceRow = createFakeElement('planner-ai-row-advance');
+    const advanceInput = createFakeElement('planner-ai-opt-advance');
+    advanceInput.checked = true;
+    const restRow = createFakeElement('planner-ai-row-rest');
+    const restInput = createFakeElement('planner-ai-opt-rest');
+    restInput.checked = true;
+    const bySelector = {
+      '#planner-ai-opt-report-only': reportOnlyInput,
+      '#planner-ai-row-advance': advanceRow,
+      '#planner-ai-opt-advance': advanceInput,
+      '#planner-ai-row-rest': restRow,
+      '#planner-ai-opt-rest': restInput,
+    };
+    let toggleOverlay = null;
+    let toggleCard = null;
+    sandbox.document.createElement = () => {
+      const el = createFakeElement();
+      if (!toggleOverlay) {
+        toggleOverlay = el;
+      } else if (!toggleCard) {
+        toggleCard = el;
+        el.querySelector = (sel) => bySelector[sel] || null;
+        el.querySelectorAll = () => [];
+      }
+      return el;
+    };
+    sandbox.document.querySelectorAll = (sel) => (sel === '#planner-ai-modal-overlay' && toggleOverlay ? [toggleOverlay] : []);
+
+    assert.equal(app.openPlannerAiModal(), true);
+    // Simulate user turning rest ON first, then toggling reportOnly ON
+    restInput.checked = true;
+    restInput.dispatchEvent({ type: 'change', target: restInput });
+
+    reportOnlyInput.checked = true;
+    reportOnlyInput.dispatchEvent({ type: 'change', target: reportOnlyInput });
+    assert.equal(advanceInput.disabled, true);
+    assert.equal(advanceInput.checked, false);
+    assert.equal(restInput.disabled, true);
+    assert.equal(restInput.checked, false);
+
+    // Turning reportOnly OFF restores previous choices
+    reportOnlyInput.checked = false;
+    reportOnlyInput.dispatchEvent({ type: 'change', target: reportOnlyInput });
+    assert.equal(advanceInput.disabled, false);
+    assert.equal(advanceInput.checked, true);
+    assert.equal(restInput.disabled, false);
+    assert.equal(restInput.checked, true);
+
+    app.closePlannerAiModal();
+    app.cancelPendingSave();
   }],
 
   ['AI modal does not auto-focus instruction textarea on phones or touch devices, but still focuses on desktop', (html) => {
