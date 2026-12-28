@@ -128,6 +128,12 @@ mark.marker-hl {
   box-shadow: 0 0 0 1px #fbbf24 !important;
 }
 
+.planner-editor-card.planner-card-empty-unit-warning .planner-input-topic.hl-editable:focus,
+.planner-editor-card.planner-card-empty-unit-warning .planner-input-tests.hl-editable:focus {
+  border-color: #dc2626 !important;
+  box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.35) !important;
+}
+
 #dossier-extra-notes-textarea.hl-editable:focus {
   border-color: #6366f1 !important;
   box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.35) !important;

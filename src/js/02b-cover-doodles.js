@@ -235,11 +235,6 @@
     };
   }
 
-  function isCoverDoodlesEnabled(state) {
-    if (!state || !state.meta) return true;
-    return state.meta.showCoverDoodles !== false;
-  }
-
   const coverDoodleTileCache = {};
 
   function buildCoverDoodleTileMarkup(doodleKey) {
@@ -281,7 +276,6 @@
   }
 
   function renderCoverDoodleLayerHtml(state, themeName) {
-    if (!isCoverDoodlesEnabled(state)) return '';
     const info = getCoverDoodleInfo(state);
     const isSeasonalFolio = themeName === 'autumn' || themeName === 'winter';
     const patternId = `cover-doodle-${info.key}-${themeName}`;

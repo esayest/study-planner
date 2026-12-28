@@ -89,7 +89,9 @@
       pcBtn.setAttribute('aria-label', next ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک');
       if (pcBtn.classList) {
         pcBtn.classList.toggle('border-amber-400/40', next);
+        pcBtn.classList.toggle('hover:border-amber-400/60', next);
         pcBtn.classList.toggle('border-slate-700', !next);
+        pcBtn.classList.toggle('hover:border-slate-600', !next);
         pcBtn.classList.toggle('text-amber-300', next);
         pcBtn.classList.toggle('text-slate-300', !next);
       }

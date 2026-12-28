@@ -217,9 +217,6 @@
       FIELD_LENGTH_LABELS.coverQuoteAuthor,
       truncations
     );
-    const showCoverDoodles = rawMeta.showCoverDoodles !== undefined
-      ? Boolean(rawMeta.showCoverDoodles)
-      : (payload.showCoverDoodles !== undefined ? Boolean(payload.showCoverDoodles) : true);
     const showCoverQuote = rawMeta.showCoverQuote !== undefined
       ? Boolean(rawMeta.showCoverQuote)
       : (payload.showCoverQuote !== undefined ? Boolean(payload.showCoverQuote) : Boolean(coverQuote.trim()));
@@ -235,7 +232,6 @@
           truncations
         ),
         theme,
-        showCoverDoodles,
         showCoverQuote,
         coverQuote,
         coverQuoteAuthor,
@@ -245,6 +241,7 @@
       planner,
       report,
     };
+    delete normalized.meta.showCoverDoodles;
 
     return normalized;
   }

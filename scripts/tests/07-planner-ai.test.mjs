@@ -147,6 +147,17 @@ export const tests = [
     const adminHtml = sandbox.undoTest.renderPlannerEditorHtml();
     assert.match(adminHtml, /id="btn-planner-ai-next-week"[^>]*class="inline-flex\b/);
 
+    // PC fullscreen Page 2 setup bar sizes the AI chip identically to the Rest chip
+    const mobileCss = fs.readFileSync(path.join(ROOT_DIR, 'src/styles/03b-editor-mobile.css'), 'utf8');
+    assert.match(
+      mobileCss,
+      /body\.pc-editor-fullscreen:not\(\.is-printing\):not\(\.auth-locked\)\s+\.planner-night-toggle-chip,\s*body\.pc-editor-fullscreen:not\(\.is-printing\):not\(\.auth-locked\)\s+#btn-planner-ai-next-week,\s*body\.pc-editor-fullscreen:not\(\.is-printing\):not\(\.auth-locked\)\s+#btn-desktop-rest-mode\s*\{\s*min-height:\s*30px\s*!important;/,
+    );
+    assert.match(
+      html,
+      /body\.pc-editor-fullscreen:not\(\.is-printing\):not\(\.auth-locked\)\s+#btn-planner-ai-next-week,body\.pc-editor-fullscreen:not\(\.is-printing\):not\(\.auth-locked\)\s+#btn-desktop-rest-mode\{min-height:30px!important;/,
+    );
+
     const payload = app.buildAiNextPlanPayload(sample);
     const res = await app.requestAiNextPlan(payload);
     assert.equal(fetchCalls, 1);
@@ -623,6 +634,8 @@ export const tests = [
     assert.match(modalWithNotes, /id="planner-ai-opt-rest"\s*\/>/, 'Preserve rest parts checkbox should be unchecked by default');
     assert.equal(/id="planner-ai-opt-rest"[^>]*\bchecked\b/.test(modalWithNotes), false);
     assert.match(modalWithNotes, /flex-wrap-reverse[^"]*sm:flex-nowrap/);
+    assert.match(modalWithNotes, /id="btn-planner-ai-close-x"[^>]*bg-slate-200\/70[^>]*hover:bg-slate-200[^>]*active:scale-95[^>]*text-slate-500[^>]*hover:text-slate-800/);
+    assert.match(modalWithNotes, /id="btn-planner-ai-close-x"[^>]*><svg class="w-4 h-4"[^>]*><path[^>]*stroke-width="2\.2" d="M6 18L18 6M6 6l12 12"\/><\/svg><\/button>/);
     assert.match(modalWithNotes, /id="btn-planner-ai-cancel"[^>]*whitespace-nowrap/);
     assert.match(modalWithNotes, /id="btn-planner-ai-generate"[^>]*whitespace-nowrap/);
 

@@ -5,8 +5,8 @@
       ? FIELDS_OF_STUDY
       : [currentField, ...FIELDS_OF_STUDY];
 
-    const fieldLabelCls = 'dossier-field-label block font-bold text-indigo-900 mb-1';
-    const fieldInputCls = 'student-field w-full p-2.5 rounded-xl border border-indigo-200 bg-indigo-50/45 hover:border-indigo-300 hover:bg-indigo-50/70 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25 focus:outline-none text-indigo-950 placeholder:text-slate-400 transition';
+    const fieldLabelCls = 'dossier-field-label block font-bold text-slate-700 mb-1';
+    const fieldInputCls = 'student-field w-full p-2.5 rounded-xl border border-slate-300 bg-white hover:border-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 focus:outline-none text-slate-800 placeholder:text-slate-400 transition';
 
     return `
       <div class="space-y-4 editor-form-constrained">

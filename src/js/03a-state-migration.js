@@ -754,7 +754,6 @@
         updatedAt: includeMetaTimestamps ? new Date().toISOString() : '',
         academicYear: includeDefaultDates ? getDefaultAcademicYear() : '۱۴۰۵ - ۱۴۰۶',
         theme: 'navy',
-        showCoverDoodles: true,
         showCoverQuote: false,
         coverQuote: '',
         coverQuoteAuthor: '',

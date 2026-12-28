@@ -50,17 +50,12 @@
     border-bottom-color: var(--dm-border-hairline) !important;
   }
 
-  body.editor-dark:not(.is-printing) #editor-nav-tabs .editor-tab-btn {
-    border: 1px solid transparent;
-  }
-
   body.editor-dark:not(.is-printing) #editor-nav-tabs .editor-tab-btn.text-slate-600 {
     color: var(--dm-text-secondary);
   }
 
   body.editor-dark:not(.is-printing) #editor-nav-tabs .editor-tab-btn.text-slate-600:hover {
     background-color: rgba(148, 163, 184, 0.11);
-    border-color: var(--dm-border-hairline);
     color: var(--dm-text-strong);
   }
 
@@ -164,27 +159,78 @@
 
   /* Dark custom scrollbars inside editor & modals (prevents bright light-mode scrollbar track) */
   body.editor-dark:not(.is-printing) #editor-panel-wrapper .custom-scrollbar,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .custom-scrollbar,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card textarea,
   body.editor-dark:not(.is-printing) #editor-content-panel,
   body.editor-dark:not(.is-printing) #editor-scroll-body,
-  body.editor-dark:not(.is-printing) #students-modal-list,
-  body.editor-dark:not(.is-printing) #admin-counselors-list {
+  body.editor-dark:not(.is-printing) #cover-quote-input,
+  body.editor-dark:not(.is-printing) #dossier-extra-notes-textarea,
+  body.editor-dark:not(.is-printing) #dossier-counselor-notes-textarea,
+  body.editor-dark:not(.is-printing) #report-editor-root .overflow-x-auto,
+  body.editor-dark:not(.is-printing) #admin-create-counselor-panel,
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .overflow-y-auto {
     scrollbar-color: rgba(148, 163, 184, 0.28) #0d1526;
     scrollbar-width: thin;
   }
 
-  body.editor-dark:not(.is-printing) #editor-panel-wrapper .custom-scrollbar::-webkit-scrollbar-track {
+  body.editor-dark:not(.is-printing) #students-modal-list,
+  body.editor-dark:not(.is-printing) #admin-counselors-list {
+    scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+    scrollbar-width: thin;
+  }
+
+  body.editor-dark:not(.is-printing) #editor-panel-wrapper .custom-scrollbar::-webkit-scrollbar-track,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .custom-scrollbar::-webkit-scrollbar-track,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card textarea::-webkit-scrollbar-track,
+  body.editor-dark:not(.is-printing) #cover-quote-input::-webkit-scrollbar-track,
+  body.editor-dark:not(.is-printing) #dossier-extra-notes-textarea::-webkit-scrollbar-track,
+  body.editor-dark:not(.is-printing) #dossier-counselor-notes-textarea::-webkit-scrollbar-track,
+  body.editor-dark:not(.is-printing) #report-editor-root .overflow-x-auto::-webkit-scrollbar-track,
+  body.editor-dark:not(.is-printing) #admin-create-counselor-panel::-webkit-scrollbar-track,
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .overflow-y-auto::-webkit-scrollbar-track {
     background: #0d1526;
     border-radius: 6px;
   }
 
-  body.editor-dark:not(.is-printing) #editor-panel-wrapper .custom-scrollbar::-webkit-scrollbar-thumb {
+  body.editor-dark:not(.is-printing) #editor-panel-wrapper .custom-scrollbar::-webkit-scrollbar-thumb,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .custom-scrollbar::-webkit-scrollbar-thumb,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card textarea::-webkit-scrollbar-thumb,
+  body.editor-dark:not(.is-printing) #cover-quote-input::-webkit-scrollbar-thumb,
+  body.editor-dark:not(.is-printing) #dossier-extra-notes-textarea::-webkit-scrollbar-thumb,
+  body.editor-dark:not(.is-printing) #dossier-counselor-notes-textarea::-webkit-scrollbar-thumb,
+  body.editor-dark:not(.is-printing) #report-editor-root .overflow-x-auto::-webkit-scrollbar-thumb,
+  body.editor-dark:not(.is-printing) #admin-create-counselor-panel::-webkit-scrollbar-thumb,
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .overflow-y-auto::-webkit-scrollbar-thumb {
     background: rgba(148, 163, 184, 0.26);
     border-radius: 6px;
     border: 1.5px solid #0d1526;
   }
 
-  body.editor-dark:not(.is-printing) #editor-panel-wrapper .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  body.editor-dark:not(.is-printing) #editor-panel-wrapper .custom-scrollbar::-webkit-scrollbar-thumb:hover,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .custom-scrollbar::-webkit-scrollbar-thumb:hover,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card textarea::-webkit-scrollbar-thumb:hover,
+  body.editor-dark:not(.is-printing) #cover-quote-input::-webkit-scrollbar-thumb:hover,
+  body.editor-dark:not(.is-printing) #dossier-extra-notes-textarea::-webkit-scrollbar-thumb:hover,
+  body.editor-dark:not(.is-printing) #dossier-counselor-notes-textarea::-webkit-scrollbar-thumb:hover,
+  body.editor-dark:not(.is-printing) #report-editor-root .overflow-x-auto::-webkit-scrollbar-thumb:hover,
+  body.editor-dark:not(.is-printing) #admin-create-counselor-panel::-webkit-scrollbar-thumb:hover,
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .overflow-y-auto::-webkit-scrollbar-thumb:hover {
     background: rgba(148, 163, 184, 0.42);
+  }
+
+  body.editor-dark:not(.is-printing) #students-modal-list::-webkit-scrollbar-track,
+  body.editor-dark:not(.is-printing) #admin-counselors-list::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  body.editor-dark:not(.is-printing) #students-modal-list::-webkit-scrollbar-thumb,
+  body.editor-dark:not(.is-printing) #admin-counselors-list::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.28);
+  }
+
+  body.editor-dark:not(.is-printing) #students-modal-list::-webkit-scrollbar-thumb:hover,
+  body.editor-dark:not(.is-printing) #admin-counselors-list::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.44);
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel::-webkit-scrollbar-track,
@@ -264,104 +310,147 @@
     color: var(--dm-text-secondary);
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn {
+  body.editor-dark:not(.is-printing) #editor-content-panel .cover-setup-card,
+  body.editor-dark:not(.is-printing) #editor-content-panel .cover-quote-card[data-enabled="false"] {
     background-color: var(--dm-bg-surface);
-    border-width: 1.5px;
     border-color: var(--dm-border-subtle);
     box-shadow: none;
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn:hover {
-    background-color: var(--dm-bg-elevated);
-    border-color: var(--dm-border-strong);
-  }
-
-  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn .text-slate-800 {
+  body.editor-dark:not(.is-printing) #editor-content-panel .cover-setup-card .cover-section-title {
     color: var(--dm-text-strong);
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="navy"].shadow-sm {
-    background-color: rgba(79, 70, 229, 0.16);
-    background-image: none;
+  body.editor-dark:not(.is-printing) #editor-content-panel .cover-setup-card .cover-section-dot.bg-indigo-600 {
+    background-color: #818cf8;
+  }
+
+  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn {
+    background-color: var(--dm-bg-control);
+    border-color: var(--dm-border-subtle);
+    box-shadow: none;
+  }
+
+  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-active="false"]:hover {
+    background-color: var(--dm-bg-control-hover);
+    border-color: var(--dm-border-strong);
+  }
+
+  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn .theme-picker-label {
+    color: var(--dm-text-strong);
+  }
+
+  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn .cover-theme-preview {
+    border-color: rgba(255, 255, 255, 0.10);
+  }
+
+  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn .theme-picker-indicator {
+    background-color: var(--dm-bg-input);
+    border-color: var(--dm-border-strong);
+  }
+
+  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="navy"][data-active="true"] {
+    background-color: rgba(79, 70, 229, 0.18);
     border-color: rgba(129, 140, 248, 0.62);
     box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.20);
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="navy"] .theme-picker-check {
-    color: #a5b4fc;
+  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="navy"][data-active="true"] .theme-picker-indicator {
+    background-color: #6366f1;
+    border-color: #6366f1;
+    color: #ffffff;
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="pink"].shadow-sm {
-    background-color: rgba(219, 39, 119, 0.16);
-    background-image: none;
+  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="pink"][data-active="true"] {
+    background-color: rgba(219, 39, 119, 0.18);
     border-color: rgba(244, 114, 182, 0.60);
     box-shadow: 0 0 0 2px rgba(244, 114, 182, 0.20);
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="pink"] .theme-picker-check {
-    color: #f9a8d4;
+  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="pink"][data-active="true"] .theme-picker-indicator {
+    background-color: #ec4899;
+    border-color: #ec4899;
+    color: #ffffff;
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="autumn"].shadow-sm {
-    background-color: rgba(217, 119, 6, 0.15);
-    background-image: none;
+  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="autumn"][data-active="true"] {
+    background-color: rgba(217, 119, 6, 0.16);
     border-color: rgba(251, 191, 36, 0.56);
     box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.20);
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="autumn"] .theme-picker-check {
-    color: #fcd34d;
+  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="autumn"][data-active="true"] .theme-picker-indicator {
+    background-color: #d97706;
+    border-color: #d97706;
+    color: #ffffff;
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="winter"].shadow-sm {
-    background-color: rgba(14, 165, 233, 0.15);
-    background-image: none;
+  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="winter"][data-active="true"] {
+    background-color: rgba(14, 165, 233, 0.16);
     border-color: rgba(56, 189, 248, 0.60);
     box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.20);
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="winter"] .theme-picker-check {
-    color: #7dd3fc;
+  body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="winter"][data-active="true"] .theme-picker-indicator {
+    background-color: #0284c7;
+    border-color: #0284c7;
+    color: #ffffff;
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel label[for="cover-doodles-toggle"],
-  body.editor-dark:not(.is-printing) #editor-content-panel label[for="cover-quote-toggle"] {
+  /* Neutral academic year input matching Page 3 dossier fields */
+  body.editor-dark:not(.is-printing) #cover-academic-year-input {
     background-color: var(--dm-bg-surface);
-    border-color: var(--dm-border-subtle);
-    color: var(--dm-text-secondary);
-  }
-
-  body.editor-dark:not(.is-printing) #editor-content-panel label[for="cover-doodles-toggle"]:hover,
-  body.editor-dark:not(.is-printing) #editor-content-panel label[for="cover-quote-toggle"]:hover {
-    background-color: var(--dm-bg-elevated);
-    border-color: var(--dm-border-strong);
-  }
-
-  body.editor-dark:not(.is-printing) #editor-content-panel label[for="cover-doodles-toggle"].text-indigo-950,
-  body.editor-dark:not(.is-printing) #editor-content-panel label[for="cover-quote-toggle"].text-indigo-950 {
-    background-color: rgba(99, 102, 241, 0.16);
-    border-color: rgba(129, 140, 248, 0.38);
-    color: #e0e7ff;
-  }
-
-  body.editor-dark:not(.is-printing) #editor-content-panel label[for="cover-doodles-toggle"].text-indigo-950:hover,
-  body.editor-dark:not(.is-printing) #editor-content-panel label[for="cover-quote-toggle"].text-indigo-950:hover {
-    background-color: rgba(99, 102, 241, 0.23);
-    border-color: rgba(165, 180, 252, 0.50);
-  }
-
-  body.editor-dark:not(.is-printing) #editor-content-panel .border-indigo-200\/90.bg-white.shadow-xs {
-    background-color: var(--dm-bg-surface);
-    border-color: rgba(129, 140, 248, 0.26);
+    border-color: var(--dm-border-default);
+    color: var(--dm-text-strong);
     box-shadow: none;
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .border-indigo-200\/90.bg-white.shadow-xs:focus-within {
-    border-color: rgba(129, 140, 248, 0.56);
+  body.editor-dark:not(.is-printing) #cover-academic-year-input::placeholder {
+    color: var(--dm-text-placeholder);
+  }
+
+  body.editor-dark:not(.is-printing) #cover-academic-year-input:hover {
+    border-color: var(--dm-border-strong);
+  }
+
+  body.editor-dark:not(.is-printing) #cover-academic-year-input:focus {
+    background-color: var(--dm-bg-input-focus);
+    border-color: rgba(129, 140, 248, 0.58);
     box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.20);
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .border-indigo-200\/90.bg-white.shadow-xs .bg-indigo-500\/80 {
+  /* Match Page 3 dossier note card styling */
+  body.editor-dark:not(.is-printing) #editor-content-panel .cover-quote-card[data-enabled="false"] .cover-section-title {
+    color: var(--dm-text-secondary);
+  }
+
+  body.editor-dark:not(.is-printing) #editor-content-panel .cover-quote-card[data-enabled="false"] .cover-quote-header:hover {
+    background-color: rgba(148, 163, 184, 0.08);
+  }
+
+  body.editor-dark:not(.is-printing) #editor-content-panel .cover-quote-card[data-enabled="true"] {
+    background-color: rgba(99, 102, 241, 0.09);
+    border-color: rgba(129, 140, 248, 0.24);
+    box-shadow: none;
+  }
+
+  body.editor-dark:not(.is-printing) #editor-content-panel .cover-quote-card[data-enabled="true"] .cover-section-title {
+    color: #e0e7ff;
+  }
+
+  body.editor-dark:not(.is-printing) #editor-content-panel .cover-quote-composer {
+    background-color: rgba(12, 19, 34, 0.80);
+    border-color: rgba(129, 140, 248, 0.20);
+    box-shadow: none;
+  }
+
+  body.editor-dark:not(.is-printing) #editor-content-panel .cover-quote-composer:focus-within {
+    background-color: var(--dm-bg-input-focus);
+    border-color: rgba(129, 140, 248, 0.62);
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.24);
+  }
+
+  body.editor-dark:not(.is-printing) #editor-content-panel .cover-quote-accent-bar {
     background-color: rgba(129, 140, 248, 0.74);
   }
 
@@ -370,21 +459,25 @@
     color: var(--dm-text-strong);
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel .border-t.bg-indigo-50\/60 {
+  body.editor-dark:not(.is-printing) #editor-content-panel .cover-quote-footer {
     background-color: rgba(12, 19, 34, 0.55);
     border-top-color: rgba(129, 140, 248, 0.16);
   }
 
-  body.editor-dark:not(.is-printing) #editor-content-panel label[for="cover-quote-author-input"] {
+  body.editor-dark:not(.is-printing) #editor-content-panel .cover-quote-author-label {
     color: #a5b4fc;
   }
 
-  body.editor-dark:not(.is-printing) #cover-quote-counter.text-slate-400 {
-    color: var(--dm-text-muted);
+  body.editor-dark:not(.is-printing) #cover-quote-counter {
+    background-color: rgba(12, 19, 34, 0.72);
+    border-color: rgba(129, 140, 248, 0.24);
+    color: #a5b4fc;
   }
 
-  body.editor-dark:not(.is-printing) #cover-quote-counter.text-amber-600 {
-    color: #fbbf24;
+  body.editor-dark:not(.is-printing) #cover-quote-counter.text-amber-700 {
+    background-color: rgba(245, 158, 11, 0.14);
+    border-color: rgba(251, 191, 36, 0.36);
+    color: #fcd34d;
   }
 
   body.editor-dark:not(.is-printing) #btn-clear-cover-quote {
@@ -394,22 +487,6 @@
   body.editor-dark:not(.is-printing) #btn-clear-cover-quote:hover {
     color: #fda4af;
     background-color: rgba(244, 63, 94, 0.18);
-  }
-
-  body.editor-dark:not(.is-printing) #cover-academic-year-input {
-    background-color: var(--dm-bg-surface);
-    border-color: var(--dm-border-default);
-    color: #e0e7ff;
-  }
-
-  body.editor-dark:not(.is-printing) #cover-academic-year-input:hover {
-    border-color: var(--dm-border-strong);
-  }
-
-  body.editor-dark:not(.is-printing) #cover-academic-year-input:focus {
-    background-color: var(--dm-bg-input-focus);
-    border-color: rgba(129, 140, 248, 0.62);
-    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.22);
   }
 
   /* Page 2: Weekly Planner setup bar & clipboard/undo/rest bars */
@@ -502,8 +579,12 @@
     color: #e0e7ff;
   }
 
-  body.editor-dark:not(.is-printing) #planner-clipboard-bar #clipboard-selected-counter {
+  body.editor-dark:not(.is-printing) #planner-clipboard-bar.text-indigo-950 #clipboard-selected-counter {
     color: #e0e7ff;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-clipboard-bar.text-emerald-950 #clipboard-selected-counter {
+    color: #d1fae5;
   }
 
   body.editor-dark:not(.is-printing) #planner-clipboard-bar #btn-clipboard-close {
@@ -795,6 +876,11 @@
     color: var(--dm-text-muted);
   }
 
+  body.editor-dark:not(.is-printing) #planner-editor-table-scroll .btn-toggle-hide-day.bg-slate-200 svg,
+  body.editor-dark:not(.is-printing) #planner-editor-table-scroll .btn-toggle-hide-day:hover svg {
+    color: currentColor;
+  }
+
   /* Planner cards: clean soft tinted borders matching light mode flatness */
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card {
     background-color: rgba(21, 31, 50, 0.90);
@@ -1074,6 +1160,32 @@
     box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.45) !important;
   }
 
+  /* Keep empty-unit warning inputs crimson on hover, focus, and placeholder */
+  body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-empty-unit-warning .planner-input-topic:hover {
+    border-color: rgba(253, 164, 175, 0.56);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-empty-unit-warning .planner-input-tests:hover {
+    background-color: rgba(159, 18, 57, 0.30);
+    border-color: rgba(253, 164, 175, 0.56);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-empty-unit-warning .planner-input-topic.hl-editable:focus {
+    background-color: var(--dm-bg-input-focus);
+    border-color: rgba(251, 113, 133, 0.78) !important;
+    box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.45) !important;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-empty-unit-warning .planner-input-tests.hl-editable:focus {
+    background-color: rgba(159, 18, 57, 0.34);
+    border-color: rgba(251, 113, 133, 0.78) !important;
+    box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.45) !important;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-empty-unit-warning .planner-input-tests.hl-editable:empty::before {
+    color: rgba(254, 205, 211, 0.42);
+  }
+
   /* Hidden / holiday day row */
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-day-row-hidden td {
     background-color: #0d1424 !important;
@@ -1117,9 +1229,9 @@
     border-color: rgba(251, 113, 133, 0.50) !important;
   }
 
-  /* Page 3: Student Dossier editor — cohesive luminous indigo inputs; semantic color reserved for notes & status */
+  /* Page 3: Student Dossier editor — neutral slate inputs; semantic color reserved for notes & status */
   body.editor-dark:not(.is-printing) #editor-content-panel label.dossier-field-label {
-    color: #a5b4fc;
+    color: var(--dm-text-secondary);
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel label.dossier-field-label .text-rose-500 {
@@ -1128,27 +1240,26 @@
 
   body.editor-dark:not(.is-printing) #editor-content-panel input.student-field,
   body.editor-dark:not(.is-printing) #editor-content-panel select.student-field {
-    background-color: rgba(99, 102, 241, 0.09);
-    border-color: rgba(129, 140, 248, 0.30);
-    color: #eef2ff;
+    background-color: var(--dm-bg-surface);
+    border-color: var(--dm-border-default);
+    color: var(--dm-text-strong);
     box-shadow: none;
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel input.student-field::placeholder {
-    color: rgba(165, 180, 252, 0.45);
+    color: var(--dm-text-placeholder);
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel input.student-field:hover,
   body.editor-dark:not(.is-printing) #editor-content-panel select.student-field:hover {
-    background-color: rgba(99, 102, 241, 0.13);
-    border-color: rgba(129, 140, 248, 0.48);
+    border-color: var(--dm-border-strong);
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel input.student-field:focus,
   body.editor-dark:not(.is-printing) #editor-content-panel select.student-field:focus {
-    background-color: rgba(79, 70, 229, 0.16);
-    border-color: rgba(165, 180, 252, 0.78);
-    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
+    background-color: var(--dm-bg-input-focus);
+    border-color: rgba(129, 140, 248, 0.58);
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.20);
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel #dossier-timeframe-reminder-hint.text-emerald-700 {
@@ -1161,10 +1272,12 @@
 
   body.editor-dark:not(.is-printing) #editor-content-panel #dossier-timeframe-reminder-hint [data-action="enable-push-reminder"] {
     color: #a5b4fc;
+    text-decoration-color: rgba(165, 180, 252, 0.55);
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel #dossier-timeframe-reminder-hint [data-action="enable-push-reminder"]:hover {
     color: #c7d2fe;
+    text-decoration-color: #c7d2fe;
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel .dossier-note-section-card.bg-indigo-50\/35 {
@@ -1267,7 +1380,8 @@
 
   body.editor-dark:not(.is-printing) #report-editor-root .report-grade-tabs {
     background-color: var(--dm-bg-deep);
-    border: 1px solid var(--dm-border-hairline);
+    outline: 1px solid var(--dm-border-hairline);
+    outline-offset: -1px;
   }
 
   body.editor-dark:not(.is-printing) #report-editor-root .report-grade-tabs button.text-slate-600 {
@@ -1311,6 +1425,24 @@
     background-color: var(--dm-bg-control-hover);
     border-color: var(--dm-border-strong);
     color: var(--dm-text-strong);
+  }
+
+  body.editor-dark:not(.is-printing) #report-editor-root .report-toggle-chip.bg-white[for^="report-grade"]:hover {
+    background-color: rgba(14, 165, 233, 0.14);
+    border-color: rgba(56, 189, 248, 0.34);
+    color: #e0f2fe;
+  }
+
+  body.editor-dark:not(.is-printing) #report-editor-root .report-toggle-chip.bg-white[for="report-farhangian-toggle"]:hover {
+    background-color: rgba(16, 185, 129, 0.14);
+    border-color: rgba(52, 211, 153, 0.34);
+    color: #d1fae5;
+  }
+
+  body.editor-dark:not(.is-printing) #report-editor-root .report-toggle-chip.bg-white[for="report-video-classes-toggle"]:hover {
+    background-color: rgba(99, 102, 241, 0.15);
+    border-color: rgba(129, 140, 248, 0.36);
+    color: #e0e7ff;
   }
 
   body.editor-dark:not(.is-printing) #report-editor-root .report-toggle-chip.text-sky-950 {
@@ -1442,7 +1574,7 @@
     border-color: var(--dm-border-subtle);
   }
 
-  body.editor-dark:not(.is-printing) #report-editor-root div.bg-white.border-slate-200:not(.hl-editable):not(.report-stream-table-card):hover {
+  body.editor-dark:not(.is-printing) #report-editor-root div.bg-white.border-slate-200.hover\:border-indigo-300:not(.hl-editable):not(.report-stream-table-card):hover {
     border-color: rgba(129, 140, 248, 0.36);
   }
 
@@ -1586,8 +1718,8 @@
     color: var(--dm-text-secondary);
   }
 
-  body.editor-dark:not(.is-printing) #btn-refresh-students:hover,
-  body.editor-dark:not(.is-printing) #btn-refresh-counselors:hover {
+  body.editor-dark:not(.is-printing) #btn-refresh-students:not(:disabled):hover,
+  body.editor-dark:not(.is-printing) #btn-refresh-counselors:not(:disabled):hover {
     background-color: var(--dm-bg-control-hover);
     border-color: var(--dm-border-strong);
     color: #ffffff;
@@ -1642,7 +1774,7 @@
     border-color: var(--dm-border-default);
   }
 
-  body.editor-dark:not(.is-printing) #students-modal-list > div.bg-white:hover {
+  body.editor-dark:not(.is-printing) #students-modal-list > div.bg-white:not(.border-dashed):not(.animate-pulse):hover {
     background-color: var(--dm-bg-elevated);
     border-color: rgba(129, 140, 248, 0.40);
   }
@@ -1651,7 +1783,7 @@
     border-color: rgba(251, 191, 36, 0.40);
   }
 
-  body.editor-dark:not(.is-printing) #admin-counselors-list > div.bg-white:hover {
+  body.editor-dark:not(.is-printing) #admin-counselors-list > div.bg-white:not(.border-dashed):not(.animate-pulse):not(.border-rose-200):hover {
     background-color: var(--dm-bg-elevated);
     border-color: rgba(192, 132, 252, 0.40);
   }
@@ -2120,7 +2252,7 @@
     color: #c7d2fe;
   }
 
-  body.editor-dark:not(.is-printing) #btn-students-batch-select-all:hover {
+  body.editor-dark:not(.is-printing) #btn-students-batch-select-all:not(:disabled):hover {
     background-color: rgba(99, 102, 241, 0.26);
     border-color: rgba(165, 180, 252, 0.44);
   }
@@ -2131,7 +2263,7 @@
     color: var(--dm-text-secondary);
   }
 
-  body.editor-dark:not(.is-printing) #btn-students-batch-cancel:hover {
+  body.editor-dark:not(.is-printing) #btn-students-batch-cancel:not(:disabled):hover {
     background-color: var(--dm-bg-control-hover);
     border-color: var(--dm-border-strong);
     color: var(--dm-text-strong);
@@ -2204,7 +2336,7 @@
     color: #fecdd3;
   }
 
-  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .bg-white {
+  body.editor-dark:not(.is-printing) #batch-pdf-modal-overlay .bg-white:not(.batch-pdf-modal-card) {
     background-color: var(--dm-bg-base);
     border-color: var(--dm-border-hairline);
   }
@@ -2262,6 +2394,26 @@
     color: #ffffff;
   }
 
+  body.editor-dark:not(.is-printing) #btn-batch-pdf-close-x.bg-rose-100\/80 {
+    background-color: rgba(244, 63, 94, 0.16);
+    color: #fda4af;
+  }
+
+  body.editor-dark:not(.is-printing) #btn-batch-pdf-close-x.bg-rose-100\/80:hover {
+    background-color: rgba(244, 63, 94, 0.28);
+    color: #ffe4e6;
+  }
+
+  body.editor-dark:not(.is-printing) #btn-batch-pdf-close-x.bg-emerald-100\/80 {
+    background-color: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+  }
+
+  body.editor-dark:not(.is-printing) #btn-batch-pdf-close-x.bg-emerald-100\/80:hover {
+    background-color: rgba(16, 185, 129, 0.28);
+    color: #ecfdf5;
+  }
+
   /* Admin AI Next-Week Chip & Modal */
   body.editor-dark:not(.is-printing) #btn-planner-ai-next-week {
     background-color: rgba(99, 102, 241, 0.16);
@@ -2308,8 +2460,9 @@
     background-color: rgba(21, 31, 50, 0.6);
   }
 
-  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-option-row:hover {
-    background-color: rgba(148, 163, 184, 0.06);
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-option-row:hover,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-blueprint-details summary:hover {
+    background-color: rgba(148, 163, 184, 0.08);
   }
 
   body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-header-icon {
@@ -2323,9 +2476,13 @@
     color: var(--dm-text-secondary);
   }
 
-  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-close-btn:hover,
-  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-secondary-btn:hover {
-    background-color: var(--dm-bg-control-hover);
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-close-btn {
+    background-color: rgba(148, 163, 184, 0.10);
+    color: var(--dm-text-muted);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-close-btn:hover {
+    background-color: rgba(148, 163, 184, 0.18);
     color: var(--dm-text-strong);
   }
 
@@ -2333,6 +2490,11 @@
     background-color: var(--dm-bg-control);
     border-color: var(--dm-border-subtle);
     color: var(--dm-text-secondary);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-secondary-btn:not(:disabled):hover {
+    background-color: var(--dm-bg-control-hover);
+    color: var(--dm-text-strong);
   }
 
   body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-slate-900,
@@ -2350,14 +2512,24 @@
     color: var(--dm-text-muted);
   }
 
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .text-slate-300 {
+    color: var(--dm-text-placeholder);
+  }
+
   body.editor-dark:not(.is-printing) #planner-ai-modal-card textarea {
     background-color: var(--dm-bg-input);
     border-color: var(--dm-border-subtle);
     color: var(--dm-text-strong);
   }
 
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card textarea::placeholder {
+    color: var(--dm-text-placeholder);
+  }
+
   body.editor-dark:not(.is-printing) #planner-ai-modal-card textarea:focus {
+    background-color: var(--dm-bg-input-focus);
     border-color: rgba(129, 140, 248, 0.65);
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.20);
   }
 
   body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-warning-box,
@@ -2403,6 +2575,10 @@
     background-color: rgba(99, 102, 241, 0.14);
   }
 
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-preview-day.planner-ai-preview-row-edited {
+    border-color: rgba(129, 140, 248, 0.36);
+  }
+
   body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-edited-badge,
   body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-revision-pill {
     background-color: rgba(99, 102, 241, 0.24);
@@ -2428,7 +2604,7 @@
     color: #a5b4fc;
   }
 
-  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-revert-btn:hover {
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-revert-btn:not(:disabled):hover {
     color: #e0e7ff;
   }
 }

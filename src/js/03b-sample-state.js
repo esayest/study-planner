@@ -6,7 +6,6 @@
             "updatedAt": "2026-11-10T20:56:36.542Z",
             "academicYear": "۱۴۰۵ - ۱۴۰۶",
             "theme": "navy",
-            "showCoverDoodles": true,
             "showCoverQuote": true,
             "coverQuote": "رهرو آن نیست که گهی تند و گهی خسته رود\nرهرو آن است که آهسته و پیوسته رود",
             "coverQuoteAuthor": "سعدی"

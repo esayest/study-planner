@@ -2527,7 +2527,7 @@
             </div>
             <p class="text-[11px] text-slate-500 truncate">${sanitizeHtml(subtitleParts.join(' • '))}</p>
           </div>
-          <button type="button" id="btn-planner-ai-close-x" class="planner-ai-close-btn w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-lg leading-none flex items-center justify-center cursor-pointer transition shrink-0" aria-label="بستن">&times;</button>
+          <button type="button" id="btn-planner-ai-close-x" class="planner-ai-close-btn w-7 h-7 rounded-lg bg-slate-200/70 hover:bg-slate-200 active:scale-95 text-slate-500 hover:text-slate-800 flex items-center justify-center transition cursor-pointer shrink-0" aria-label="بستن"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg></button>
         </div>
       `;
 

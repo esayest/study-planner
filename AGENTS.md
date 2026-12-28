@@ -82,7 +82,7 @@
 - `src/js/17b-auth-bootstrap.js` — `startApplication`, `loadWorkspaceForCurrentUser`, `initAuthSystem`, bootstrap
 
 ## Data Shapes (`appState` & Supabase)
-- **`appState.meta`**: `{ id, schemaVersion, updatedAt, academicYear, theme ('navy'|'pink'|'autumn'|'winter'), showCoverDoodles, showCoverQuote, coverQuote, coverQuoteAuthor }`
+- **`appState.meta`**: `{ id, schemaVersion, updatedAt, academicYear, theme ('navy'|'pink'|'autumn'|'winter'), showCoverQuote, coverQuote, coverQuoteAuthor }`
 - **`appState.student`**: `{ fullName, firstName, lastName, schoolName, exams, phone, supervisorCounselor, counselorName, fieldOfStudy, weeksPassed, timeframe, extraNotes, counselorPrivateNotes }`
 - **`appState.planner`**: `{ rowCount (3–11), startDay ('sat'..), dayCount (2–14), hasNightRoutine, hiddenDays: string[], blocks: Array<{ [dayKey]: { topic, tests } }> }`
 - **`appState.report`**: `{ showFarhangian, showVideoClasses, showGrade10, showGrade11, showGrade12, videoClasses: Array<{ id, subject, source, progress }>, books: Array<{ id, name, topicsCovered, notes }>, humanitiesProgress, maarefProgress, tajrobiProgress, riyaziProgress, tizhooshanProgress }`

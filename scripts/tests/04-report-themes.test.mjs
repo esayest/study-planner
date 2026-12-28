@@ -24,7 +24,6 @@ export const tests = [
     const ctx = createAppTestContext({ html });
     const st = structuredClone(ctx.app.getSampleState());
     st.meta.theme = 'winter';
-    st.meta.showCoverDoodles = true;
     st.meta.showCoverQuote = true;
     st.meta.coverQuote = 'تلاش پیوسته، زمستان را به بهار می‌رساند.';
     st.meta.coverQuoteAuthor = 'مشاور';
@@ -44,9 +43,13 @@ export const tests = [
 
     const editorPanel = ctx.ensureElement('editor-content-panel');
     ctx.app.renderAll();
-    assert.ok(String(editorPanel.innerHTML).includes('data-theme="winter"'), 'expected winter theme picker button in cover editor');
-    assert.ok(String(editorPanel.innerHTML).includes('>زمستان<'), 'expected Persian label for winter theme');
-    assert.ok(String(editorPanel.innerHTML).includes('>پاییز<'), 'expected Persian label for autumn theme');
+    const editorHtml = String(editorPanel.innerHTML);
+    assert.ok(editorHtml.includes('data-theme="winter"'), 'expected winter theme picker button in cover editor');
+    assert.ok(editorHtml.includes('>زمستان<'), 'expected Persian label for winter theme');
+    assert.ok(editorHtml.includes('>پاییز<'), 'expected Persian label for autumn theme');
+    assert.ok(!editorHtml.includes('cover-doodles-toggle'), 'cover doodles toggle must be removed from cover editor');
+    assert.ok(!editorHtml.includes('طرح پس‌زمینه'), 'cover doodles label must be removed from cover editor');
+    assert.ok(editorHtml.includes('cover-quote-toggle'), 'cover quote toggle must remain in cover editor');
 
     // Switching away from winter to pink/navy must remove stale theme-winter class on #pdf-pages-wrapper
     const wrapper = ctx.ensureElement('pdf-pages-wrapper');
@@ -62,6 +65,117 @@ export const tests = [
         );
       }
     }
+  }],
+  ['cover doodles are always enabled and legacy showCoverDoodles flag is stripped', (html) => {
+    const ctx = createAppTestContext({ html });
+    assert.equal('showCoverDoodles' in ctx.app.getInitialState().meta, false, 'initial state must not include showCoverDoodles');
+    assert.equal('showCoverDoodles' in ctx.app.getSampleState().meta, false, 'sample state must not include showCoverDoodles');
+
+    for (const theme of ['navy', 'pink', 'autumn', 'winter']) {
+      const legacy = structuredClone(ctx.app.getSampleState());
+      legacy.meta.theme = theme;
+      legacy.meta.showCoverDoodles = false;
+      const normalized = ctx.app.normalizeState(legacy);
+      assert.equal('showCoverDoodles' in normalized.meta, false, `normalizeState must strip legacy showCoverDoodles (${theme})`);
+
+      ctx.app.setState(legacy);
+      assert.equal('showCoverDoodles' in ctx.app.getState().meta, false, `setState must strip legacy showCoverDoodles (${theme})`);
+      const previewHtml = ctx.getPreviewHtml();
+      assert.ok(previewHtml.includes('cover-doodle-layer'), `cover doodles must always render for ${theme}`);
+    }
+  }],
+  ['page 1 cover setup renders decluttered theme, academic year, and unified quote sections matching app design language', (html) => {
+    const ctx = createAppTestContext({ html, innerWidth: 1280, innerHeight: 800 });
+    const { app, sandbox, ensureElement } = ctx;
+    const editorPanel = ensureElement('editor-content-panel');
+
+    // Quote disabled: clean order (theme -> academic year -> quote toggle) with zero clutter text or modal-only rounded-2xl
+    const st = structuredClone(app.getInitialState());
+    st.meta.theme = 'navy';
+    st.meta.showCoverQuote = false;
+    app.setState(st);
+    app.switchTab('cover');
+    const htmlOff = String(editorPanel.innerHTML);
+    const idxTheme = htmlOff.indexOf('class="cover-theme-grid');
+    const idxYear = htmlOff.indexOf('id="cover-academic-year-input"');
+    const idxQuote = htmlOff.indexOf('id="cover-quote-toggle"');
+    assert.ok(idxTheme > 0 && idxYear > idxTheme && idxQuote > idxYear, 'Cover editor must order sections as Theme -> Academic Year -> Quote');
+    assert.ok(htmlOff.includes('role="radiogroup"'), 'Theme picker must expose radiogroup semantics');
+    assert.ok(htmlOff.includes('cover-theme-preview-navy') && htmlOff.includes('cover-theme-preview-pink') && htmlOff.includes('cover-theme-preview-autumn') && htmlOff.includes('cover-theme-preview-winter'), 'All 4 miniature cover previews must render');
+    assert.ok(htmlOff.includes('data-theme="navy" data-active="true"'), 'Active theme must set data-active="true"');
+    assert.ok(htmlOff.includes('<span id="cover-theme-section-title"'), 'Theme chooser title must use span (Dana font) to match other editor section headers');
+    assert.ok(!htmlOff.includes('<h3 id="cover-theme-section-title"'), 'Theme chooser title must not use heading tag that forces Peyda font');
+    assert.ok(htmlOff.includes('dossier-field-label'), 'Academic year label must match Page 3 field label design');
+    assert.ok(!htmlOff.includes('rounded-2xl'), 'Page 1 editor sections must use editor-standard rounded-xl instead of modal rounded-2xl');
+    assert.ok(!htmlOff.includes('cover-section-desc'), 'Page 1 must not include redundant helper subtitle copy');
+    assert.ok(htmlOff.includes('data-enabled="false"'), 'Quote card must reflect disabled state');
+    assert.ok(!htmlOff.includes('id="cover-quote-input"'), 'Quote composer must stay collapsed while toggle is off');
+
+    // Quote enabled: composer and counter badge expand inside the same Page-3-style indigo card
+    st.meta.showCoverQuote = true;
+    st.meta.coverQuote = 'پیوستگی رمز موفقیت است';
+    st.meta.coverQuoteAuthor = 'مشاور';
+    app.setState(st);
+    app.switchTab('cover');
+    const htmlOn = String(editorPanel.innerHTML);
+    assert.ok(htmlOn.includes('data-enabled="true"'), 'Quote card must reflect enabled state');
+    assert.ok(htmlOn.includes('bg-indigo-50/35') && htmlOn.includes('cover-quote-composer') && htmlOn.includes('id="cover-quote-input"') && htmlOn.includes('id="cover-quote-author-input"') && htmlOn.includes('id="cover-quote-counter"'), 'Active quote card must match dossier note card surface with composer & header counter');
+
+    // Interactive theme click + RTL arrow key switching updates ARIA/data-active state & indicator cleanly
+    const mockBtns = ['navy', 'pink', 'autumn', 'winter'].map((t) => {
+      const btn = createFakeElement(`theme-${t}`);
+      const indicator = createFakeElement(`indicator-${t}`);
+      if (t === 'navy') {
+        const check = createFakeElement('check-navy');
+        check.className = 'theme-picker-check';
+        check.remove = () => { indicator._check = null; };
+        indicator._check = check;
+      } else {
+        indicator._check = null;
+      }
+      indicator.querySelector = (sel) => (sel === '.theme-picker-check' ? indicator._check : null);
+      indicator.appendChild = (child) => {
+        child.remove = () => { indicator._check = null; };
+        indicator._check = child;
+        return child;
+      };
+      btn.setAttribute('data-theme', t);
+      btn.setAttribute('data-active', t === 'navy' ? 'true' : 'false');
+      btn.setAttribute('aria-checked', t === 'navy' ? 'true' : 'false');
+      btn.setAttribute('tabindex', t === 'navy' ? '0' : '-1');
+      btn.querySelector = (sel) => (sel === '.theme-picker-indicator' ? indicator : null);
+      btn.focus = () => { btn._focused = true; };
+      return { btn, indicator };
+    });
+    const origQsa = sandbox.document.querySelectorAll;
+    sandbox.document.querySelectorAll = (sel) => (sel === '.theme-picker-btn' ? mockBtns.map(m => m.btn) : []);
+    app.switchTab('cover');
+    // Click autumn
+    mockBtns[2].btn.dispatchEvent(new Event('click'));
+    assert.equal(app.getState().meta.theme, 'autumn');
+    assert.equal(mockBtns[2].btn.getAttribute('data-active'), 'true');
+    assert.equal(mockBtns[2].btn.getAttribute('aria-checked'), 'true');
+    assert.equal(mockBtns[2].btn.getAttribute('tabindex'), '0');
+    assert.ok(mockBtns[2].indicator._check, 'Newly selected theme must show check mark inside indicator');
+    assert.equal(mockBtns[0].btn.getAttribute('data-active'), 'false');
+    assert.equal(mockBtns[0].btn.getAttribute('aria-checked'), 'false');
+    assert.equal(mockBtns[0].indicator._check, null, 'Previously active theme must clear check mark');
+
+    // RTL ArrowLeft from autumn -> winter
+    const leftEv = new Event('keydown');
+    leftEv.key = 'ArrowLeft';
+    leftEv.preventDefault = () => {};
+    mockBtns[2].btn.dispatchEvent(leftEv);
+    assert.equal(app.getState().meta.theme, 'winter');
+    assert.equal(mockBtns[3].btn.getAttribute('data-active'), 'true');
+    assert.equal(mockBtns[3].btn._focused, true);
+    sandbox.document.querySelectorAll = origQsa;
+
+    // Responsive CSS rules expand theme grid to 4 columns on tablet/PC fullscreen while preserving 2x2 sidebar layout on PC split mode
+    const mobileCss = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', '03b-editor-mobile.css'), 'utf8');
+    assert.ok(mobileCss.includes('body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .cover-theme-grid'), 'PC fullscreen must expand cover theme grid to 4 columns');
+    assert.ok(mobileCss.includes('.cover-editor-root'), 'Tablet and PC fullscreen must constrain .cover-editor-root width cleanly');
+    app.cancelPendingSave();
   }],
   ['study report grade toggles default on, update selector bar & preview, preserve data, and exclude Tizhooshan', (html) => {
     const ctx = createAppTestContext({ html });
@@ -441,6 +555,8 @@ export const tests = [
     assert.equal(sandbox.document.documentElement.getAttribute('data-editor-theme'), 'dark');
     assert.equal(loginOverlay.classList.contains('auth-light'), false);
     assert.equal(pcBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(pcBtn.classList.contains('hover:border-amber-400/60'), true, 'Dark mode toggle button must keep amber hover border when sun icon is active');
+    assert.equal(pcBtn.classList.contains('hover:border-slate-600'), false);
     assert.equal(pcMoon.classList.contains('hidden'), true);
     assert.equal(pcSun.classList.contains('hidden'), false);
     assert.equal(mobileThemeGroup.classList.contains('is-dark'), true);
@@ -474,6 +590,8 @@ export const tests = [
     assert.equal(app.isEditorDarkMode(), false);
     assert.equal(sandbox.document.body.classList.contains('editor-dark'), false);
     assert.equal(loginOverlay.classList.contains('auth-light'), true);
+    assert.equal(pcBtn.classList.contains('hover:border-amber-400/60'), false);
+    assert.equal(pcBtn.classList.contains('hover:border-slate-600'), true, 'Light mode toggle button must restore slate hover border');
     assert.equal(mobileThemeGroup.classList.contains('is-dark'), false);
     assert.equal(mobileLightBtn.getAttribute('aria-checked'), 'true');
     assert.equal(mobileLightBtn.classList.contains('is-selected'), true);
@@ -524,6 +642,8 @@ export const tests = [
     assert.equal(app.isEditorDarkMode(), false);
     assert.equal(sandbox.document.body.classList.contains('editor-dark'), false);
     assert.equal(loginOverlay.classList.contains('auth-light'), true);
+    assert.equal(pcBtn.classList.contains('hover:border-amber-400/60'), false);
+    assert.equal(pcBtn.classList.contains('hover:border-slate-600'), true, 'Light mode toggle button must restore slate hover border');
     assert.equal(mobileLightBtn.classList.contains('is-selected'), true);
     assert.equal(mobileDarkBtn.classList.contains('is-selected'), false);
     assert.equal(ctx.metaThemeColor.getAttribute('content'), '#f1f5f9');
@@ -541,5 +661,159 @@ export const tests = [
     }
     assert.equal(app.isEditorDarkMode(), false, 'Unknown storage value must fall back to current OS light mode');
     app.cancelPendingSave();
+  }],
+  ['light and dark mode CSS parity holds across login, scrollbars, editor controls, and in-app modals', () => {
+    const fontsCss = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', '01-fonts-typography.css'), 'utf8');
+    const authCss = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', '04-print-auth.css'), 'utf8');
+    const highlightCss = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', '05-highlight-marker.css'), 'utf8');
+    const darkCss = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', '06-editor-dark-mode.css'), 'utf8');
+    const templateHtml = fs.readFileSync(path.join(ROOT_DIR, 'src', 'template.html'), 'utf8');
+
+    // 1. Login overlay & modal list scrollbars match across light and dark modes
+    assert.ok(authCss.includes('--auth-checkbox-accent: #f59e0b;'), 'Dark login checkbox must use amber accent matching light mode');
+    assert.ok(!authCss.includes('--auth-checkbox-accent: auto;'), 'Dark login checkbox must not fall back to browser-default auto accent');
+    assert.ok(authCss.includes('html:not([data-editor-theme="dark"]) #auth-login-overlay::-webkit-scrollbar-track'), 'Light system login overlay must style light scrollbars');
+    assert.ok(authCss.includes('html[data-editor-theme="light"] #auth-login-overlay::-webkit-scrollbar-track'), 'Explicit light login overlay must style light scrollbars');
+    assert.ok(authCss.includes('html.auth-locked-light:not(.is-printing)'), 'Light auth-locked background must carry :not(.is-printing) guard symmetrically with dark mode');
+    assert.ok(
+      authCss.includes('#students-modal-list::-webkit-scrollbar-track') &&
+      authCss.includes('#admin-counselors-list::-webkit-scrollbar-track'),
+      'Students and counselors lists must set a transparent scrollbar track in light mode'
+    );
+
+    // 2. Editor and modal scrollbars stay themed cleanly in both light and dark modes
+    for (const sel of [
+      '#editor-content-panel',
+      '#editor-scroll-body',
+      '#cover-quote-input',
+      '#dossier-extra-notes-textarea',
+      '#dossier-counselor-notes-textarea',
+      '#report-editor-root .overflow-x-auto',
+      '#batch-pdf-modal-overlay .overflow-y-auto',
+      '#admin-create-counselor-panel',
+      '#planner-ai-modal-card textarea',
+    ]) {
+      assert.ok(fontsCss.includes(sel), `01-fonts-typography.css must apply light scrollbar styling to ${sel}`);
+      assert.ok(darkCss.includes(sel), `06-editor-dark-mode.css must apply dark scrollbar styling to ${sel}`);
+    }
+    assert.ok(darkCss.includes('#planner-ai-modal-card .custom-scrollbar'), 'Dark scrollbar styles must include #planner-ai-modal-card .custom-scrollbar');
+    assert.ok(darkCss.includes('#students-modal-list::-webkit-scrollbar-thumb'), 'Dark scrollbar styles must theme #students-modal-list thumb');
+    assert.ok(darkCss.includes('#admin-counselors-list::-webkit-scrollbar-thumb'), 'Dark scrollbar styles must theme #admin-counselors-list thumb');
+
+    // 3. Zero dark-only layout shifts on tab bars
+    assert.ok(
+      !/#editor-nav-tabs\s+\.editor-tab-btn\s*\{[^}]*border\s*:/i.test(darkCss),
+      'Dark mode must not add a border to #editor-nav-tabs .editor-tab-btn that shifts tab bar height relative to light mode'
+    );
+    const gradeTabsRule = darkCss.match(/#report-editor-root\s+\.report-grade-tabs\s*\{([^}]*)\}/);
+    assert.ok(gradeTabsRule, '06-editor-dark-mode.css must style #report-editor-root .report-grade-tabs');
+    assert.match(gradeTabsRule[1], /outline:\s*1px\s+solid/i, '.report-grade-tabs must use an inset outline instead of layout-shifting border in dark mode');
+    assert.doesNotMatch(gradeTabsRule[1], /(?:^|;)\s*border\s*:/i, '.report-grade-tabs must not add a box-sizing border in dark mode');
+
+    // 4. Page 2 planner: warning focus, cross-student emerald paste counter, holiday icon hover
+    assert.ok(
+      highlightCss.includes('.planner-editor-card.planner-card-empty-unit-warning .planner-input-topic.hl-editable:focus') &&
+      highlightCss.includes('.planner-editor-card.planner-card-empty-unit-warning .planner-input-tests.hl-editable:focus'),
+      '05-highlight-marker.css must preserve crimson focus border on empty-unit warning inputs in light mode'
+    );
+    assert.ok(
+      darkCss.includes('.planner-card-empty-unit-warning .planner-input-topic.hl-editable:focus') &&
+      darkCss.includes('.planner-card-empty-unit-warning .planner-input-tests.hl-editable:focus') &&
+      darkCss.includes('.planner-card-empty-unit-warning .planner-input-tests.hl-editable:empty::before'),
+      '06-editor-dark-mode.css must preserve crimson hover, focus, and placeholder on empty-unit warning inputs'
+    );
+    assert.ok(
+      darkCss.includes('#planner-clipboard-bar.text-indigo-950 #clipboard-selected-counter') &&
+      darkCss.includes('#planner-clipboard-bar.text-emerald-950 #clipboard-selected-counter'),
+      'Clipboard selected counter must separate indigo copy mode from emerald cross-student paste mode'
+    );
+    assert.ok(
+      !darkCss.includes('#planner-clipboard-bar #clipboard-selected-counter'),
+      'Clipboard selected counter must not use an unscoped selector that overrides emerald paste mode'
+    );
+    assert.ok(
+      darkCss.includes('.btn-toggle-hide-day.bg-slate-200 svg') &&
+      darkCss.includes('.btn-toggle-hide-day:hover svg'),
+      'Holiday toggle SVG must track active and hover text color in dark mode'
+    );
+
+    // 5. Page 1 & Page 3 setup inputs stay neutral slate in both light and dark modes
+    const coverEditorJs = fs.readFileSync(path.join(ROOT_DIR, 'src', 'js', '08a-cover-editor.js'), 'utf8');
+    const studentEditorJs = fs.readFileSync(path.join(ROOT_DIR, 'src', 'js', '10a-student-editor.js'), 'utf8');
+    const coverYearLabel = coverEditorJs.match(/<label[^>]*for="cover-academic-year-input"[^>]*>/);
+    const coverYearInput = coverEditorJs.match(/<input[\s\S]*?id="cover-academic-year-input"[\s\S]*?\/>/);
+    assert.ok(
+      coverYearLabel && coverYearLabel[0].includes('text-slate-700') && !coverYearLabel[0].includes('text-indigo-'),
+      'Page 1 academic year label must use neutral slate styling in light mode'
+    );
+    assert.ok(
+      coverYearInput &&
+      coverYearInput[0].includes('border-slate-300 bg-white hover:border-slate-400') &&
+      !coverYearInput[0].includes('bg-indigo-') &&
+      !coverYearInput[0].includes('border-indigo-200'),
+      'Page 1 academic year input must use neutral slate styling in light mode'
+    );
+    assert.ok(
+      studentEditorJs.includes('dossier-field-label block font-bold text-slate-700 mb-1') &&
+      studentEditorJs.includes('border-slate-300 bg-white hover:border-slate-400') &&
+      !studentEditorJs.includes('bg-indigo-50/45'),
+      'Page 3 student setup inputs and labels must use neutral slate styling in light mode'
+    );
+    const darkYearRule = darkCss.match(/#cover-academic-year-input\s*\{([^}]*)\}/);
+    const darkStudentRule = darkCss.match(/#editor-content-panel\s+select\.student-field\s*\{([^}]*)\}/);
+    const darkLabelRule = darkCss.match(/#editor-content-panel\s+label\.dossier-field-label\s*\{([^}]*)\}/);
+    assert.ok(darkYearRule && darkStudentRule && darkLabelRule, 'Page 1 year and Page 3 dossier inputs/labels must have dark rules');
+    assert.match(darkYearRule[1], /background-color:\s*var\(--dm-bg-surface\)/, 'Dark academic year input must use neutral --dm-bg-surface');
+    assert.match(darkStudentRule[1], /background-color:\s*var\(--dm-bg-surface\)/, 'Dark student dossier inputs must use neutral --dm-bg-surface');
+    assert.match(darkLabelRule[1], /color:\s*var\(--dm-text-secondary\)/, 'Dark dossier field labels must use neutral --dm-text-secondary');
+
+    // 6. Page 3 dossier reminder & Page 4 report parity
+    const reminderLinkRule = darkCss.match(/#dossier-timeframe-reminder-hint\s+\[data-action="enable-push-reminder"\]\s*\{([^}]*)\}/);
+    const reminderHoverRule = darkCss.match(/#dossier-timeframe-reminder-hint\s+\[data-action="enable-push-reminder"\]:hover\s*\{([^}]*)\}/);
+    assert.ok(reminderLinkRule && reminderHoverRule, 'Push reminder action link must have dark base and hover rules');
+    assert.match(reminderLinkRule[1], /text-decoration-color:/i, 'Push reminder link must theme underline color in dark mode');
+    assert.match(reminderHoverRule[1], /text-decoration-color:/i, 'Push reminder link hover must override light hover:decoration-indigo-700');
+
+    assert.ok(darkCss.includes('.report-toggle-chip.bg-white[for^="report-grade"]:hover'), 'Report grade OFF chips must keep semantic sky hover tint in dark mode');
+    assert.ok(darkCss.includes('.report-toggle-chip.bg-white[for="report-farhangian-toggle"]:hover'), 'Report Farhangian OFF chip must keep semantic emerald hover tint in dark mode');
+    assert.ok(darkCss.includes('.report-toggle-chip.bg-white[for="report-video-classes-toggle"]:hover'), 'Report Video Classes OFF chip must keep semantic indigo hover tint in dark mode');
+    assert.ok(
+      darkCss.includes('div.bg-white.border-slate-200.hover\\:border-indigo-300:not(.hl-editable):not(.report-stream-table-card):hover'),
+      'Report card indigo hover border must only apply to cards that also hover indigo in light mode'
+    );
+
+    // 7. Modals: disabled guards, list non-row exclusions, batch PDF outer border/close states, AI modal parity
+    const batchSelectBtn = templateHtml.match(/id="btn-students-batch-select-all"[^>]*>/);
+    const batchCancelBtn = templateHtml.match(/id="btn-students-batch-cancel"[^>]*>/);
+    assert.ok(batchSelectBtn && batchSelectBtn[0].includes('disabled:opacity-50'), '#btn-students-batch-select-all must style disabled state in light mode');
+    assert.ok(batchCancelBtn && batchCancelBtn[0].includes('disabled:opacity-50'), '#btn-students-batch-cancel must style disabled state in light mode');
+    for (const sel of [
+      '#btn-refresh-students:not(:disabled):hover',
+      '#btn-refresh-counselors:not(:disabled):hover',
+      '#btn-students-batch-select-all:not(:disabled):hover',
+      '#btn-students-batch-cancel:not(:disabled):hover',
+      '.planner-ai-secondary-btn:not(:disabled):hover',
+      '.planner-ai-revert-btn:not(:disabled):hover',
+    ]) {
+      assert.ok(darkCss.includes(sel), `06-editor-dark-mode.css must guard disabled hover with ${sel}`);
+    }
+    assert.ok(
+      darkCss.includes('#students-modal-list > div.bg-white:not(.border-dashed):not(.animate-pulse):hover') &&
+      darkCss.includes('#admin-counselors-list > div.bg-white:not(.border-dashed):not(.animate-pulse):not(.border-rose-200):hover'),
+      'Modal list row hover styles must not match empty states, skeletons, or rose error alerts'
+    );
+    assert.ok(
+      darkCss.includes('#batch-pdf-modal-overlay .bg-white:not(.batch-pdf-modal-card)'),
+      'Batch PDF inner .bg-white override must not clobber .batch-pdf-modal-card outer border'
+    );
+    assert.ok(
+      darkCss.includes('#btn-batch-pdf-close-x.bg-rose-100\\/80') &&
+      darkCss.includes('#btn-batch-pdf-close-x.bg-emerald-100\\/80'),
+      'Batch PDF close button must preserve semantic rose/emerald header states in dark mode'
+    );
+    assert.ok(darkCss.includes('#planner-ai-modal-card .planner-ai-blueprint-details summary:hover'), 'AI modal blueprint summary hover must override light bg-slate-50/70');
+    assert.ok(darkCss.includes('#planner-ai-modal-card .planner-ai-preview-day.planner-ai-preview-row-edited'), 'AI modal edited preview day must override light indigo border');
+    assert.ok(darkCss.includes('#planner-ai-modal-card .text-slate-300'), 'AI modal subtle separators must darken .text-slate-300 in dark mode');
+    assert.ok(darkCss.includes('#planner-ai-modal-card textarea::placeholder'), 'AI modal textareas must style dark placeholders');
   }],
 ];

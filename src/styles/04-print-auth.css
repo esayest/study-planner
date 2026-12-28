@@ -333,7 +333,7 @@ body.auth-locked #mobile-header-menu-panel {
   --auth-remember-color: #cbd5e1;
   --auth-checkbox-bg: #1e293b;
   --auth-checkbox-border: #334155;
-  --auth-checkbox-accent: auto;
+  --auth-checkbox-accent: #f59e0b;
   --auth-submit-color: #020617;
   --auth-submit-shadow: 0 0 #0000, 0 0 #0000, 0 10px 15px -3px rgba(245, 158, 11, 0.2), 0 4px 6px -4px rgba(245, 158, 11, 0.2);
   --auth-submit-hover-image: linear-gradient(to right, #fcd34d, #fbbf24);
@@ -352,6 +352,7 @@ body.auth-locked #mobile-header-menu-panel {
   }
   html:not([data-editor-theme="dark"]) #auth-login-overlay {
     color-scheme: light;
+    scrollbar-color: #cbd5e1 #f1f5f9;
     --auth-overlay-bg: #f1f5f9;
     --auth-overlay-image:
       radial-gradient(at 10% 10%, rgba(219, 234, 254, 0.7) 0px, transparent 55%),
@@ -395,11 +396,20 @@ body.auth-locked #mobile-header-menu-panel {
     --auth-submit-hover-shadow: 0 12px 20px -3px rgba(217, 119, 6, 0.35);
     --auth-footer-border: #e2e8f0;
   }
+  html:not([data-editor-theme="dark"]) #auth-login-overlay::-webkit-scrollbar-track {
+    background: #f1f5f9;
+  }
+  html:not([data-editor-theme="dark"]) #auth-login-overlay::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+  }
+  html:not([data-editor-theme="dark"]) #auth-login-overlay::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
 }
 
-html.auth-locked-light,
-html[data-editor-theme="light"] body.auth-locked,
-body.auth-locked.auth-light {
+html.auth-locked-light:not(.is-printing),
+html[data-editor-theme="light"] body.auth-locked:not(.is-printing),
+body.auth-locked.auth-light:not(.is-printing) {
   background-color: #f1f5f9 !important;
 }
 html.auth-locked[data-editor-theme="dark"]:not(.is-printing),
@@ -409,6 +419,7 @@ body.editor-dark.auth-locked:not(.is-printing) {
 html[data-editor-theme="light"] #auth-login-overlay,
 #auth-login-overlay.auth-light {
   color-scheme: light;
+  scrollbar-color: #cbd5e1 #f1f5f9;
   --auth-overlay-bg: #f1f5f9;
   --auth-overlay-image:
     radial-gradient(at 10% 10%, rgba(219, 234, 254, 0.7) 0px, transparent 55%),
@@ -451,6 +462,19 @@ html[data-editor-theme="light"] #auth-login-overlay,
   --auth-submit-hover-image: linear-gradient(to right, #f59e0b, #d97706, #f59e0b);
   --auth-submit-hover-shadow: 0 12px 20px -3px rgba(217, 119, 6, 0.35);
   --auth-footer-border: #e2e8f0;
+}
+
+html[data-editor-theme="light"] #auth-login-overlay::-webkit-scrollbar-track,
+#auth-login-overlay.auth-light::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+html[data-editor-theme="light"] #auth-login-overlay::-webkit-scrollbar-thumb,
+#auth-login-overlay.auth-light::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+}
+html[data-editor-theme="light"] #auth-login-overlay::-webkit-scrollbar-thumb:hover,
+#auth-login-overlay.auth-light::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }
 
 #auth-login-overlay #auth-card {
@@ -656,6 +680,8 @@ html[data-editor-theme="light"] #auth-login-overlay,
   overscroll-behavior: contain !important;
   -webkit-overflow-scrolling: touch;
   word-break: break-word;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+  scrollbar-width: thin;
 }
 
 #students-modal-list > div,
@@ -668,6 +694,10 @@ html[data-editor-theme="light"] #auth-login-overlay,
 #students-modal-list::-webkit-scrollbar,
 #admin-counselors-list::-webkit-scrollbar {
   width: 4px;
+}
+#students-modal-list::-webkit-scrollbar-track,
+#admin-counselors-list::-webkit-scrollbar-track {
+  background: transparent;
 }
 #students-modal-list::-webkit-scrollbar-thumb,
 #admin-counselors-list::-webkit-scrollbar-thumb {

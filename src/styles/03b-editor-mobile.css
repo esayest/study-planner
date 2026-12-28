@@ -502,6 +502,15 @@
     margin-right: auto !important;
     width: 100% !important;
   }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .cover-editor-root {
+    max-width: 44rem !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .cover-theme-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .cover-theme-preview {
+    height: 3.125rem;
+  }
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .dossier-notes-split-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 1rem !important;
@@ -534,6 +543,7 @@
     padding: 0 !important;
   }
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .planner-night-toggle-chip,
+  body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #btn-planner-ai-next-week,
   body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #btn-desktop-rest-mode {
     min-height: 30px !important;
     padding-left: 0.65rem !important;
@@ -639,11 +649,24 @@
     margin: 0.875rem 1.25rem 0 1.25rem !important;
   }
   .planner-setup-bar,
-  .report-setup-bar {
+  .report-setup-bar,
+  .cover-editor-root {
     width: 100%;
     max-width: 36rem;
     margin-left: auto;
     margin-right: auto;
+  }
+}
+
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  .cover-editor-root {
+    max-width: 44rem;
+  }
+  .cover-theme-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .cover-theme-preview {
+    height: 3rem;
   }
 }
 

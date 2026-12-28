@@ -1,114 +1,164 @@
+  const COVER_THEME_OPTIONS = Object.freeze([
+    {
+      key: 'navy',
+      label: 'سرمه‌ای (کلاسیک)',
+      layout: 'classic',
+      activeCls: 'border-indigo-600 bg-indigo-50/75 ring-2 ring-indigo-500/20',
+      indicatorActiveCls: 'border-indigo-600 bg-indigo-600 text-white',
+    },
+    {
+      key: 'pink',
+      label: 'صورتی و سرخابی',
+      layout: 'classic',
+      activeCls: 'border-pink-600 bg-pink-50/75 ring-2 ring-pink-500/20',
+      indicatorActiveCls: 'border-pink-600 bg-pink-600 text-white',
+    },
+    {
+      key: 'autumn',
+      label: 'پاییز',
+      layout: 'editorial',
+      activeCls: 'border-[#b45309] bg-[#fdf5e6] ring-2 ring-[#d97706]/25',
+      indicatorActiveCls: 'border-[#b45309] bg-[#b45309] text-white',
+    },
+    {
+      key: 'winter',
+      label: 'زمستان',
+      layout: 'editorial',
+      activeCls: 'border-[#2b4c6f] bg-[#eef5fb] ring-2 ring-[#3b72a6]/25',
+      indicatorActiveCls: 'border-[#2b4c6f] bg-[#2b4c6f] text-white',
+    },
+  ]);
+
+  const COVER_THEME_OPTIONS_MAP = Object.freeze(
+    COVER_THEME_OPTIONS.reduce((acc, opt) => {
+      acc[opt.key] = opt;
+      return acc;
+    }, {})
+  );
+
+  const COVER_THEME_BTN_BASE_CLS = 'theme-picker-btn relative flex flex-col gap-2 p-2 rounded-xl border-[1.5px] cursor-pointer text-right';
+  const COVER_THEME_BTN_INACTIVE_CLS = 'border-slate-200/95 bg-white hover:border-slate-300 hover:bg-slate-50/70';
+  const COVER_THEME_INDICATOR_BASE_CLS = 'theme-picker-indicator w-4 h-4 rounded-full border-[1.5px] inline-flex items-center justify-center shrink-0 transition-colors';
+  const COVER_THEME_INDICATOR_INACTIVE_CLS = 'border-slate-300 bg-white';
+
+  function renderCoverThemePreviewHtml(opt) {
+    if (opt.layout === 'editorial') {
+      return `
+        <span class="cover-theme-preview cover-theme-preview-${opt.key}" aria-hidden="true">
+          <span class="cover-theme-preview-folio">
+            <span class="cover-theme-preview-bar cover-theme-preview-bar-ink"></span>
+            <span class="cover-theme-preview-bar cover-theme-preview-bar-muted"></span>
+          </span>
+          <span class="cover-theme-preview-bottom"></span>
+        </span>
+      `;
+    }
+    return `
+      <span class="cover-theme-preview cover-theme-preview-${opt.key}" aria-hidden="true">
+        <span class="cover-theme-preview-frame">
+          <span class="cover-theme-preview-col-title">
+            <span class="cover-theme-preview-bar cover-theme-preview-bar-accent"></span>
+            <span class="cover-theme-preview-bar cover-theme-preview-bar-soft"></span>
+          </span>
+          <span class="cover-theme-preview-card">
+            <span class="cover-theme-preview-bar cover-theme-preview-bar-card-lg"></span>
+            <span class="cover-theme-preview-bar cover-theme-preview-bar-card-sm"></span>
+          </span>
+        </span>
+        <span class="cover-theme-preview-bottom"></span>
+      </span>
+    `;
+  }
+
   function renderCoverEditorHtml() {
     const currentTheme = normalizeThemeName(appState.meta && appState.meta.theme);
-    const showCoverDoodles = isCoverDoodlesEnabled(appState);
-    const doodleInfo = getCoverDoodleInfo(appState);
     const showCoverQuote = Boolean(appState.meta && appState.meta.showCoverQuote);
     const coverQuote = (appState.meta && typeof appState.meta.coverQuote === 'string') ? appState.meta.coverQuote : '';
     const coverQuoteAuthor = (appState.meta && typeof appState.meta.coverQuoteAuthor === 'string') ? appState.meta.coverQuoteAuthor : '';
     const quoteMaxLen = FIELD_MAX_LENGTHS.meta.coverQuote;
     const hasQuoteContent = Boolean(coverQuote.trim() || coverQuoteAuthor.trim());
 
-    const quoteAccent = {
-      toggleOn: 'border-indigo-200 bg-indigo-50/55 text-indigo-950',
-      checkbox: 'text-indigo-600 focus:ring-indigo-500 accent-indigo-600',
-      composerBorder: 'border-indigo-200/90',
-      composerFocus: 'focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20',
-      bar: 'bg-indigo-500/80',
-      footerBg: 'bg-indigo-50/60 border-indigo-200/70',
-      authorLabel: 'text-indigo-700',
-    };
+    const themeButtonsHtml = COVER_THEME_OPTIONS.map((opt) => {
+      const isActive = currentTheme === opt.key;
+      const btnStateCls = isActive ? opt.activeCls : COVER_THEME_BTN_INACTIVE_CLS;
+      const indicatorStateCls = isActive ? opt.indicatorActiveCls : COVER_THEME_INDICATOR_INACTIVE_CLS;
+      return `
+        <button
+          type="button"
+          role="radio"
+          aria-checked="${isActive ? 'true' : 'false'}"
+          tabindex="${isActive ? '0' : '-1'}"
+          data-theme="${opt.key}"
+          data-active="${isActive ? 'true' : 'false'}"
+          class="${COVER_THEME_BTN_BASE_CLS} ${btnStateCls}"
+        >
+          ${renderCoverThemePreviewHtml(opt)}
+          <span class="flex items-center justify-between gap-1.5 px-0.5 min-w-0 w-full">
+            <span class="theme-picker-label font-bold text-[11px] sm:text-xs text-slate-800 truncate">${opt.label}</span>
+            <span class="${COVER_THEME_INDICATOR_BASE_CLS} ${indicatorStateCls}" aria-hidden="true">${isActive ? '<span class="theme-picker-check text-[10px] font-black leading-none">✓</span>' : ''}</span>
+          </span>
+        </button>
+      `;
+    }).join('');
 
     return `
-      <div class="space-y-5 editor-form-constrained">
-        <div class="space-y-2">
-          <label class="block font-bold text-slate-700 text-xs">تم رنگی قالب پی‌دی‌اف:</label>
-          <div class="grid grid-cols-2 gap-2.5">
-            <button 
-              type="button" 
-              class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 cursor-pointer text-center ${currentTheme === 'navy' ? 'border-indigo-600 bg-indigo-50/70 shadow-sm ring-2 ring-indigo-500/20' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
-              data-theme="navy"
-            >
-              <div class="flex items-center gap-1.5 mb-2">
-                <span class="w-5 h-5 rounded-full bg-gradient-to-br from-[#020617] via-[#0b1a3d] to-[#1c1236] border border-amber-400 shadow-2xs shrink-0 inline-block"></span>
-                <span class="w-3.5 h-3.5 rounded-full bg-amber-400 shrink-0 inline-block"></span>
-              </div>
-              <div class="font-bold text-[11px] sm:text-xs text-slate-800">سرمه‌ای (کلاسیک)</div>
-              ${currentTheme === 'navy' ? '<span class="theme-picker-check absolute top-1.5 left-1.5 text-indigo-600 font-bold text-xs">✓</span>' : ''}
-            </button>
-
-            <button 
-              type="button" 
-              class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 cursor-pointer text-center ${currentTheme === 'pink' ? 'border-pink-600 bg-pink-50/70 shadow-sm ring-2 ring-pink-500/20' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
-              data-theme="pink"
-            >
-              <div class="flex items-center gap-1.5 mb-2">
-                <span class="w-5 h-5 rounded-full bg-[#341228] border border-pink-400 shadow-2xs shrink-0 inline-block"></span>
-                <span class="w-3.5 h-3.5 rounded-full bg-pink-400 shrink-0 inline-block"></span>
-              </div>
-              <div class="font-bold text-[11px] sm:text-xs text-slate-800">صورتی و سرخابی</div>
-              ${currentTheme === 'pink' ? '<span class="theme-picker-check absolute top-1.5 left-1.5 text-pink-600 font-bold text-xs">✓</span>' : ''}
-            </button>
-
-            <button 
-              type="button" 
-              class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 cursor-pointer text-center ${currentTheme === 'autumn' ? 'border-[#b45309] bg-[#fdf5e6] shadow-sm ring-2 ring-[#d97706]/25' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
-              data-theme="autumn"
-            >
-              <div class="flex items-center gap-1.5 mb-2">
-                <span class="w-5 h-5 rounded-full bg-gradient-to-br from-[#6b341b] via-[#b33b20] to-[#d98a2b] border border-[#f5d58c] shadow-2xs shrink-0 inline-block"></span>
-                <span class="w-3.5 h-3.5 rounded-full bg-[#f0b429] border border-[#d99316]/40 shrink-0 inline-block"></span>
-              </div>
-              <div class="font-bold text-[11px] sm:text-xs text-slate-800">پاییز</div>
-              ${currentTheme === 'autumn' ? '<span class="theme-picker-check absolute top-1.5 left-1.5 text-[#b45309] font-bold text-xs">✓</span>' : ''}
-            </button>
-
-            <button 
-              type="button" 
-              class="theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 cursor-pointer text-center ${currentTheme === 'winter' ? 'border-[#2b4c6f] bg-[#eef5fb] shadow-sm ring-2 ring-[#3b72a6]/25' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
-              data-theme="winter"
-            >
-              <div class="flex items-center gap-1.5 mb-2">
-                <span class="w-5 h-5 rounded-full bg-[#2b4c6f] border border-[#7dd3fc] shadow-2xs shrink-0 inline-block"></span>
-                <span class="w-3.5 h-3.5 rounded-full bg-[#7dd3fc] border border-[#0284c7]/35 shrink-0 inline-block"></span>
-              </div>
-              <div class="font-bold text-[11px] sm:text-xs text-slate-800">زمستان</div>
-              ${currentTheme === 'winter' ? '<span class="theme-picker-check absolute top-1.5 left-1.5 text-[#2b4c6f] font-bold text-xs">✓</span>' : ''}
-            </button>
+      <div class="cover-editor-root editor-form-constrained space-y-4">
+        <section class="cover-setup-card rounded-xl border border-slate-200/90 bg-slate-50/90 p-2.5 sm:p-3 shadow-2xs space-y-2.5" aria-labelledby="cover-theme-section-title">
+          <div class="flex items-center gap-1.5 px-0.5">
+            <span class="cover-section-dot w-2 h-2 rounded-full bg-indigo-600 shrink-0" aria-hidden="true"></span>
+            <span id="cover-theme-section-title" class="cover-section-title text-xs font-bold text-slate-800">تم رنگی پی‌دی‌اف</span>
           </div>
-
-          <div class="grid grid-cols-2 gap-2">
-            <label
-              for="cover-doodles-toggle"
-              title="الگوی ${sanitizeHtml(doodleInfo.label)}"
-              class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border cursor-pointer select-none transition-colors ${showCoverDoodles ? quoteAccent.toggleOn : 'border-slate-200/90 bg-white text-slate-600 hover:bg-slate-50'}"
-            >
-              <span class="text-[11px] font-bold leading-snug truncate">طرح پس‌زمینه</span>
-              <input
-                type="checkbox"
-                id="cover-doodles-toggle"
-                ${showCoverDoodles ? 'checked' : ''}
-                class="w-3.5 h-3.5 rounded border-slate-300 transition cursor-pointer shrink-0 ${quoteAccent.checkbox}"
-              />
-            </label>
-
-            <label
-              for="cover-quote-toggle"
-              class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border cursor-pointer select-none transition-colors ${showCoverQuote ? quoteAccent.toggleOn : 'border-slate-200/90 bg-white text-slate-600 hover:bg-slate-50'}"
-            >
-              <span class="text-[11px] font-bold leading-snug truncate">جمله انگیزشی</span>
-              <input
-                type="checkbox"
-                id="cover-quote-toggle"
-                ${showCoverQuote ? 'checked' : ''}
-                class="w-3.5 h-3.5 rounded border-slate-300 transition cursor-pointer shrink-0 ${quoteAccent.checkbox}"
-              />
-            </label>
+          <div class="cover-theme-grid grid grid-cols-2 gap-2 sm:gap-2.5" role="radiogroup" aria-labelledby="cover-theme-section-title">
+            ${themeButtonsHtml}
           </div>
+        </section>
 
+        <div class="text-xs">
+          <label for="cover-academic-year-input" class="dossier-field-label block font-bold text-slate-700 mb-1">سال تحصیلی:</label>
+          <input
+            type="text"
+            id="cover-academic-year-input"
+            maxlength="${FIELD_MAX_LENGTHS.meta.academicYear}"
+            data-maxlength-label="${FIELD_LENGTH_LABELS.academicYear}"
+            value="${sanitizeHtml(appState.meta.academicYear)}"
+            placeholder="مثال: ۱۴۰۵ - ۱۴۰۶"
+            class="cover-year-input w-full p-2.5 rounded-xl border border-slate-300 bg-white hover:border-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 focus:outline-none text-xs font-bold text-slate-800 placeholder:text-slate-400 transition"
+          />
+        </div>
+
+        <section class="cover-quote-card rounded-xl border shadow-2xs transition-colors ${showCoverQuote ? 'border-indigo-200/90 bg-indigo-50/35 p-3 flex flex-col gap-2' : 'border-slate-200/90 bg-slate-50/90 overflow-hidden'}" data-enabled="${showCoverQuote ? 'true' : 'false'}">
           ${showCoverQuote ? `
-            <div class="rounded-xl border-[1.5px] ${quoteAccent.composerBorder} bg-white shadow-xs ${quoteAccent.composerFocus} transition-colors overflow-hidden">
+            <div class="flex items-center justify-between gap-2 min-w-0">
+              <label for="cover-quote-toggle" class="cover-quote-header flex items-center gap-2 min-w-0 flex-1 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  id="cover-quote-toggle"
+                  checked
+                  class="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 transition cursor-pointer accent-indigo-600 shrink-0"
+                />
+                <span class="cover-section-title text-xs font-bold text-indigo-950 leading-snug truncate">جمله انگیزشی</span>
+              </label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="cover-quote-counter" class="text-[10px] sm:text-[11px] font-bold tabular-nums px-1.5 sm:px-2 py-0.5 rounded-md border bg-white shrink-0 ${coverQuote.length >= quoteMaxLen ? 'border-amber-300 text-amber-700' : 'border-indigo-200 text-indigo-700'}">
+                  ${toPersianDigits(coverQuote.length)}/${toPersianDigits(quoteMaxLen)}
+                </span>
+                <button
+                  type="button"
+                  id="btn-clear-cover-quote"
+                  title="پاک کردن"
+                  aria-label="پاک کردن جمله انگیزشی"
+                  class="${hasQuoteContent ? 'inline-flex' : 'hidden'} items-center justify-center w-6 h-6 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-100/70 transition cursor-pointer"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="cover-quote-composer rounded-xl border border-indigo-200 bg-white focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20 transition-colors overflow-hidden">
               <div class="relative pr-4 pl-3 pt-2.5 pb-2">
-                <span class="absolute right-2 top-3 bottom-2.5 w-[3px] rounded-full ${quoteAccent.bar}" aria-hidden="true"></span>
+                <span class="cover-quote-accent-bar absolute right-2 top-3 bottom-2.5 w-[3px] rounded-full bg-indigo-500/80" aria-hidden="true"></span>
                 <textarea
                   id="cover-quote-input"
                   rows="3"
@@ -120,52 +170,30 @@
                 >${sanitizeHtml(coverQuote)}</textarea>
               </div>
 
-              <div class="flex items-center justify-between gap-2 px-3 py-2 border-t ${quoteAccent.footerBg}">
-                <div class="flex items-center gap-2 min-w-0 flex-1">
-                  <label for="cover-quote-author-input" class="text-[11px] font-bold ${quoteAccent.authorLabel} shrink-0 cursor-pointer">گوینده:</label>
-                  <input
-                    type="text"
-                    id="cover-quote-author-input"
-                    maxlength="${FIELD_MAX_LENGTHS.meta.coverQuoteAuthor}"
-                    data-maxlength-label="${FIELD_LENGTH_LABELS.coverQuoteAuthor}"
-                    value="${sanitizeHtml(coverQuoteAuthor)}"
-                    placeholder="اختیاری (مثال: سعدی، فردوسی)"
-                    class="w-full min-w-0 bg-transparent border-0 p-0 focus:ring-0 focus:outline-none text-xs font-medium text-slate-800 placeholder:text-slate-400 leading-snug"
-                  />
-                </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <span id="cover-quote-counter" class="text-[10.5px] font-bold tabular-nums ${coverQuote.length >= quoteMaxLen ? 'text-amber-600' : 'text-slate-400'}">
-                    ${toPersianDigits(coverQuote.length)}/${toPersianDigits(quoteMaxLen)}
-                  </span>
-                  <button
-                    type="button"
-                    id="btn-clear-cover-quote"
-                    title="پاک کردن"
-                    aria-label="پاک کردن جمله انگیزشی"
-                    class="${hasQuoteContent ? 'inline-flex' : 'hidden'} items-center justify-center w-5 h-5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-100/70 transition cursor-pointer"
-                  >
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                </div>
+              <div class="cover-quote-footer flex items-center gap-2 px-3 py-2 border-t border-indigo-100 bg-indigo-50/45">
+                <label for="cover-quote-author-input" class="cover-quote-author-label text-[11px] font-bold text-indigo-700 shrink-0 cursor-pointer">گوینده:</label>
+                <input
+                  type="text"
+                  id="cover-quote-author-input"
+                  maxlength="${FIELD_MAX_LENGTHS.meta.coverQuoteAuthor}"
+                  data-maxlength-label="${FIELD_LENGTH_LABELS.coverQuoteAuthor}"
+                  value="${sanitizeHtml(coverQuoteAuthor)}"
+                  placeholder="اختیاری (مثال: سعدی)"
+                  class="w-full min-w-0 bg-transparent border-0 p-0 focus:ring-0 focus:outline-none text-xs font-medium text-slate-800 placeholder:text-slate-400 leading-snug"
+                />
               </div>
             </div>
-          ` : ''}
-        </div>
-
-        <div class="space-y-4">
-          <div>
-            <label for="cover-academic-year-input" class="block font-bold text-slate-700 text-xs mb-1">سال تحصیلی دانش‌آموز:</label>
-            <input 
-              type="text" 
-              id="cover-academic-year-input" maxlength="${FIELD_MAX_LENGTHS.meta.academicYear}" data-maxlength-label="${FIELD_LENGTH_LABELS.academicYear}" 
-              value="${sanitizeHtml(appState.meta.academicYear)}" 
-              placeholder="مثال: ۱۴۰۵ - ۱۴۰۶" 
-              class="w-full p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-xs font-bold text-indigo-950" 
-            />
-          </div>
-        </div>
+          ` : `
+            <label for="cover-quote-toggle" class="cover-quote-header flex items-center gap-2 px-3 py-2.5 cursor-pointer select-none transition-colors hover:bg-slate-100/70">
+              <input
+                type="checkbox"
+                id="cover-quote-toggle"
+                class="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 transition cursor-pointer accent-indigo-600 shrink-0"
+              />
+              <span class="cover-section-title text-xs font-bold text-slate-700 leading-snug">جمله انگیزشی</span>
+            </label>
+          `}
+        </section>
       </div>
     `;
   }
@@ -181,7 +209,7 @@
 
     if (counter) {
       counter.textContent = `${toPersianDigits(quoteVal.length)}/${toPersianDigits(maxLen)}`;
-      counter.className = `text-[10.5px] font-semibold tabular-nums ${quoteVal.length >= maxLen ? 'text-amber-600' : 'text-slate-400'}`;
+      counter.className = `text-[10px] sm:text-[11px] font-bold tabular-nums px-1.5 sm:px-2 py-0.5 rounded-md border bg-white shrink-0 ${quoteVal.length >= maxLen ? 'border-amber-300 text-amber-700' : 'border-indigo-200 text-indigo-700'}`;
     }
 
     if (clearBtn) {
@@ -213,84 +241,80 @@
       attachTextInputUndoHistory(yearInput);
     }
 
-    const themeButtons = document.querySelectorAll('.theme-picker-btn');
-    const themeActiveStyleMap = {
-      navy: {
-        activeCls: 'border-indigo-600 bg-indigo-50/70 shadow-sm ring-2 ring-indigo-500/20',
-        checkCls: 'theme-picker-check absolute top-1.5 left-1.5 text-indigo-600 font-bold text-xs',
-      },
-      pink: {
-        activeCls: 'border-pink-600 bg-pink-50/70 shadow-sm ring-2 ring-pink-500/20',
-        checkCls: 'theme-picker-check absolute top-1.5 left-1.5 text-pink-600 font-bold text-xs',
-      },
-      autumn: {
-        activeCls: 'border-[#b45309] bg-[#fdf5e6] shadow-sm ring-2 ring-[#d97706]/25',
-        checkCls: 'theme-picker-check absolute top-1.5 left-1.5 text-[#b45309] font-bold text-xs',
-      },
-      winter: {
-        activeCls: 'border-[#2b4c6f] bg-[#eef5fb] shadow-sm ring-2 ring-[#3b72a6]/25',
-        checkCls: 'theme-picker-check absolute top-1.5 left-1.5 text-[#2b4c6f] font-bold text-xs',
-      },
-    };
-    const baseThemeBtnCls = 'theme-picker-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 cursor-pointer text-center';
-    const inactiveThemeBtnCls = 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50';
+    const themeButtons = Array.from(document.querySelectorAll('.theme-picker-btn'));
     let themePreviewRafId = null;
 
-    themeButtons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const selectedTheme = normalizeThemeName(btn.getAttribute('data-theme'));
-        if (appState.meta.theme !== selectedTheme) {
-          appState.meta.theme = selectedTheme;
-          syncHighlightThemeAttribute(selectedTheme);
-          debouncedSaveToLocalStorage(appState);
-          themeButtons.forEach(b => {
-            const bTheme = normalizeThemeName(b.getAttribute('data-theme'));
-            const isActive = bTheme === selectedTheme;
-            const styleCfg = themeActiveStyleMap[bTheme] || themeActiveStyleMap.navy;
-            b.className = `${baseThemeBtnCls} ${isActive ? styleCfg.activeCls : inactiveThemeBtnCls}`;
-            const oldCheck = typeof b.querySelector === 'function' ? b.querySelector('.theme-picker-check') : null;
-            if (isActive) {
-              if (!oldCheck && typeof document.createElement === 'function' && typeof b.appendChild === 'function') {
-                const checkEl = document.createElement('span');
-                checkEl.className = styleCfg.checkCls;
-                checkEl.textContent = '✓';
-                b.appendChild(checkEl);
-              }
-            } else if (oldCheck && typeof oldCheck.remove === 'function') {
-              oldCheck.remove();
+    const selectCoverTheme = (selectedTheme) => {
+      if (appState.meta.theme === selectedTheme) return;
+      appState.meta.theme = selectedTheme;
+      syncHighlightThemeAttribute(selectedTheme);
+      debouncedSaveToLocalStorage(appState);
+      themeButtons.forEach((b) => {
+        const bTheme = normalizeThemeName(b.getAttribute('data-theme'));
+        const isActive = bTheme === selectedTheme;
+        const styleCfg = COVER_THEME_OPTIONS_MAP[bTheme] || COVER_THEME_OPTIONS_MAP.navy;
+        b.className = `${COVER_THEME_BTN_BASE_CLS} ${isActive ? styleCfg.activeCls : COVER_THEME_BTN_INACTIVE_CLS}`;
+        if (typeof b.setAttribute === 'function') {
+          b.setAttribute('data-active', isActive ? 'true' : 'false');
+          b.setAttribute('aria-checked', isActive ? 'true' : 'false');
+          b.setAttribute('tabindex', isActive ? '0' : '-1');
+        }
+        const indicator = typeof b.querySelector === 'function' ? b.querySelector('.theme-picker-indicator') : null;
+        if (indicator) {
+          indicator.className = `${COVER_THEME_INDICATOR_BASE_CLS} ${isActive ? styleCfg.indicatorActiveCls : COVER_THEME_INDICATOR_INACTIVE_CLS}`;
+          const oldCheck = typeof indicator.querySelector === 'function' ? indicator.querySelector('.theme-picker-check') : null;
+          if (isActive) {
+            if (!oldCheck && typeof document.createElement === 'function' && typeof indicator.appendChild === 'function') {
+              const checkEl = document.createElement('span');
+              checkEl.className = 'theme-picker-check text-[10px] font-black leading-none';
+              checkEl.textContent = '✓';
+              indicator.appendChild(checkEl);
             }
-          });
-          previewIsDirty = true;
-          if (typeof requestAnimationFrame === 'function') {
-            if (themePreviewRafId !== null && typeof cancelAnimationFrame === 'function') {
-              cancelAnimationFrame(themePreviewRafId);
-            }
-            themePreviewRafId = requestAnimationFrame(() => {
-              themePreviewRafId = null;
-              if (previewIsDirty) {
-                renderPreviewPages();
-              }
-            });
-          } else {
+          } else if (oldCheck && typeof oldCheck.remove === 'function') {
+            oldCheck.remove();
+          } else if (!oldCheck) {
+            indicator.textContent = '';
+          }
+        }
+      });
+      previewIsDirty = true;
+      if (typeof requestAnimationFrame === 'function') {
+        if (themePreviewRafId !== null && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(themePreviewRafId);
+        }
+        themePreviewRafId = requestAnimationFrame(() => {
+          themePreviewRafId = null;
+          if (previewIsDirty) {
             renderPreviewPages();
+          }
+        });
+      } else {
+        renderPreviewPages();
+      }
+    };
+
+    themeButtons.forEach((btn, idx) => {
+      btn.addEventListener('click', () => {
+        selectCoverTheme(normalizeThemeName(btn.getAttribute('data-theme')));
+      });
+      btn.addEventListener('keydown', (e) => {
+        if (themeButtons.length < 2) return;
+        let nextIdx = -1;
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+          nextIdx = (idx + 1) % themeButtons.length;
+        } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+          nextIdx = (idx - 1 + themeButtons.length) % themeButtons.length;
+        }
+        if (nextIdx >= 0) {
+          e.preventDefault();
+          const targetBtn = themeButtons[nextIdx];
+          if (targetBtn) {
+            if (typeof targetBtn.focus === 'function') targetBtn.focus();
+            selectCoverTheme(normalizeThemeName(targetBtn.getAttribute('data-theme')));
           }
         }
       });
     });
-
-    const doodlesToggle = document.getElementById('cover-doodles-toggle');
-    if (doodlesToggle) {
-      doodlesToggle.addEventListener('change', (e) => {
-        const enabled = Boolean(e.target.checked);
-        appState.meta.showCoverDoodles = enabled;
-        const labelEl = typeof e.target.closest === 'function' ? e.target.closest('label') : null;
-        if (labelEl) {
-          labelEl.className = `flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border cursor-pointer select-none transition-colors ${enabled ? 'border-indigo-200 bg-indigo-50/55 text-indigo-950' : 'border-slate-200/90 bg-white text-slate-600 hover:bg-slate-50'}`;
-        }
-        requestPagePatch('cover', { immediate: true });
-        debouncedSaveToLocalStorage(appState);
-      });
-    }
 
     const quoteToggle = document.getElementById('cover-quote-toggle');
     if (quoteToggle) {
