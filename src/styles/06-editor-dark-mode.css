@@ -2409,6 +2409,20 @@
     color: #c7d2fe;
   }
 
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-added-badge {
+    background-color: rgba(16, 185, 129, 0.22);
+    color: #a7f3d0;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-removed-badge {
+    background-color: rgba(244, 63, 94, 0.22);
+    color: #fecdd3;
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-cleared-tag {
+    color: #fda4af;
+  }
+
   body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-revert-btn,
   body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-diff-summary {
     color: #a5b4fc;

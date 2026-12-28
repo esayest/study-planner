@@ -100,14 +100,24 @@ interface ReportVideoInput {
   progress: string;
 }
 
+interface ReportSettingsInput {
+  showGrade10?: boolean;
+  showGrade11?: boolean;
+  showGrade12?: boolean;
+  showFarhangian?: boolean;
+  showVideoClasses?: boolean;
+}
+
 interface SanitizedReportInput {
   streamKey: string;
+  settings?: ReportSettingsInput;
   progress: ReportSubjectInput[];
   books: ReportBookInput[];
   videoClasses: ReportVideoInput[];
 }
 
 interface DraftReportUpdatesInput {
+  settings?: ReportSettingsInput;
   progress: Array<{
     gradeKey: string;
     subjectId: string;
@@ -115,15 +125,23 @@ interface DraftReportUpdatesInput {
     r1?: string;
     r2?: string;
     r3?: string;
+    clearFields?: string[];
   }>;
   books: Array<{
-    id: string;
+    action?: 'update' | 'add' | 'delete';
+    id?: string;
+    name?: string;
     topicsCovered?: string;
     notes?: string;
+    clearFields?: string[];
   }>;
   videoClasses: Array<{
-    id: string;
-    progress: string;
+    action?: 'update' | 'add' | 'delete';
+    id?: string;
+    subject?: string;
+    source?: string;
+    progress?: string;
+    clearFields?: string[];
   }>;
 }
 
@@ -402,6 +420,85 @@ function parseJsonLoose(rawContent: string): Record<string, unknown> {
   throw new Error('پاسخ هوش مصنوعی قالب JSON معتبر نداشت.');
 }
 
+function buildReportUpdatesSchema() {
+  return {
+    type: 'object',
+    properties: {
+      settings: {
+        type: 'object',
+        properties: {
+          showGrade10: { type: 'boolean' },
+          showGrade11: { type: 'boolean' },
+          showGrade12: { type: 'boolean' },
+          showFarhangian: { type: 'boolean' },
+          showVideoClasses: { type: 'boolean' },
+        },
+        additionalProperties: false,
+      },
+      progress: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            gradeKey: { type: 'string' },
+            subjectId: { type: 'string' },
+            status: { type: 'string' },
+            r1: { type: 'string' },
+            r2: { type: 'string' },
+            r3: { type: 'string' },
+            clearFields: {
+              type: 'array',
+              items: { type: 'string', enum: ['status', 'r1', 'r2', 'r3'] },
+            },
+          },
+          required: ['gradeKey', 'subjectId'],
+          additionalProperties: false,
+        },
+      },
+      books: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            action: { type: 'string', enum: ['update', 'add', 'delete'] },
+            id: { type: 'string' },
+            name: { type: 'string' },
+            topicsCovered: { type: 'string' },
+            notes: { type: 'string' },
+            clearFields: {
+              type: 'array',
+              items: { type: 'string', enum: ['name', 'topicsCovered', 'notes'] },
+            },
+          },
+          required: ['action'],
+          additionalProperties: false,
+        },
+      },
+      videoClasses: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            action: { type: 'string', enum: ['update', 'add', 'delete'] },
+            id: { type: 'string' },
+            subject: { type: 'string' },
+            source: { type: 'string' },
+            progress: { type: 'string' },
+            clearFields: {
+              type: 'array',
+              items: { type: 'string', enum: ['subject', 'source', 'progress'] },
+            },
+          },
+          required: ['action'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['progress', 'books', 'videoClasses'],
+    additionalProperties: false,
+  };
+}
+
 function buildReportOnlySchema() {
   return {
     type: 'object',
@@ -410,54 +507,7 @@ function buildReportOnlySchema() {
         type: 'array',
         items: { type: 'string' },
       },
-      reportUpdates: {
-        type: 'object',
-        properties: {
-          progress: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                gradeKey: { type: 'string' },
-                subjectId: { type: 'string' },
-                status: { type: 'string' },
-                r1: { type: 'string' },
-                r2: { type: 'string' },
-                r3: { type: 'string' },
-              },
-              required: ['gradeKey', 'subjectId'],
-              additionalProperties: false,
-            },
-          },
-          books: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                id: { type: 'string' },
-                topicsCovered: { type: 'string' },
-                notes: { type: 'string' },
-              },
-              required: ['id'],
-              additionalProperties: false,
-            },
-          },
-          videoClasses: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                id: { type: 'string' },
-                progress: { type: 'string' },
-              },
-              required: ['id', 'progress'],
-              additionalProperties: false,
-            },
-          },
-        },
-        required: ['progress', 'books', 'videoClasses'],
-        additionalProperties: false,
-      },
+      reportUpdates: buildReportUpdatesSchema(),
     },
     required: ['summary', 'reportUpdates'],
     additionalProperties: false,
@@ -466,19 +516,20 @@ function buildReportOnlySchema() {
 
 function buildReportOnlySystemPrompt(hasCounselorNotes = false): string {
   return [
-    'تو یک مشاور ارشد برنامه‌ریزی درسی در ایران هستی. در این درخواست، فقط و فقط باید جدول پیشرفت و منابع «صفحه ۴» (reportUpdates) را بر اساس برنامه هفته فعلی/گذشته دانش‌آموز (completedWeekPlanner) تکمیل یا به‌روزرسانی کنی و هیچ برنامه هفتگی جدیدی تولید نکنی.',
+    'تو یک مشاور ارشد برنامه‌ریزی درسی در ایران هستی. در این درخواست، فقط و فقط باید جدول پیشرفت، منابع، کلاس‌ها و تنظیمات نمایش «صفحه ۴» (reportUpdates) را بر اساس برنامه هفته فعلی/گذشته دانش‌آموز (completedWeekPlanner) و نکات مشاور تکمیل یا ویرایش کنی و هیچ برنامه هفتگی جدیدی تولید نکنی.',
     '',
     'قوانین قطعی و بسیار مهم:',
-    '1. خروجی باید فقط یک آبجکت JSON معتبر شامل "summary" (۲ تا ۳ جمله کوتاه فارسی از مواردی که در صفحه ۴ ثبت شد) و "reportUpdates" باشد.',
+    '1. خروجی باید فقط یک آبجکت JSON معتبر شامل "summary" (۲ تا ۳ جمله کوتاه فارسی از مواردی که در صفحه ۴ ثبت یا ویرایش شد) و "reportUpdates" باشد.',
     '2. جدول صفحه ۴ منحصراً ثبت «پیشرفت انجام‌شده در هفته گذشته» (مباحث، دروس، جلسات و مرورهای موجود در completedWeekPlanner و completedWeekAnalysis) است. هیچ مبحث فرضی یا آینده‌ای که در برنامه هفته فعلی نیامده را اضافه نکن.',
-    '3. پالایش و بررسی «توضیح این هفته مشاور» (counselorInstruction) و «یادداشت خصوصی مشاور» (counselorPrivateNotes و counselorHighlightedNotes): فقط نکات مستقیم و جاریِ مرتبط با تکمیل، مرور یا ناتمام ماندن مباحث همین هفته را لحاظ کن — اگر صراحتاً اشاره شده درسی یا جلسه‌ای از همین هفته ناتمام مانده یا انجام نشده، آن مورد را به عنوان تکمیل‌شده ثبت نکن؛ و اگر تکمیل یا مرور مشخصی در آن‌ها ذکر شده، دقیقاً اعمال کن (در صورت تعارض، counselorInstruction ارجح است).',
-    '4. نادیده‌گرفتن کامل اطلاعات نامرتبط و حفظ محرمانگی یادداشت مشاور: یادداشت مشاور ممکن است شامل امور مالی/شهریه، تماس و هماهنگی با اولیاء، نکات شخصی/خانوادگی/احساسی، برنامه‌های آینده یا یادداشت‌های قدیمی هفته‌های قبل باشد — تمام اطلاعات نامرتبط با پیشرفت همین هفته (حتی اگر هایلایت شده باشند) را ۱۰۰٪ نادیده بگیر، هیچ تغییری بر اساس آن‌ها ایجاد نکن و هرگز متن محرمانه یا اداری آن‌ها را وارد فیلدهای چاپ‌شونده صفحه ۴ (status، r1..r3، topicsCovered، notes، progress) نکن.',
-    '5. مقادیر قبلی ثبت‌شده در reportContext را حفظ کن و فقط موارد تازه تکمیل‌شده را به آن‌ها اضافه یا به‌روز کن (مثلاً اگر قبلاً «درس ۱» بوده و این هفته «درس ۲» خوانده شده، بنویس «درس ۱ و ۲» یا «تا پایان درس ۲»).',
-    '6. تفکیک ستون‌های جدول پیشرفت: status برای آخرین مبحث مطالعه/کلاس تکمیل‌شده؛ r1 برای مرور اول؛ r2 برای مرور دوم؛ r3 برای مرور سوم. فقط فیلدهایی را پر کن که در هفته گذشته واقعاً انجام شده و نسبت به reportContext تغییر کرده‌اند.',
-    '7. در progress فقط از gradeKey و subjectId دقیقاً موجود در reportContext.progress استفاده کن. در books و videoClasses فقط از id دقیقاً موجود در reportContext استفاده کن و مواردی که تغییری نداشتند را در آرایه نیاور.',
-    '8. متن‌ها بسیار کوتاه، دقیق، استاندارد برای چاپ A4 و با اعداد فارسی (۰-۹) باشند و هیچ مارک‌داون یا HTML نداشته باشند.',
+    '3. پالایش و بررسی «توضیح این هفته مشاور» (counselorInstruction) و «یادداشت خصوصی مشاور» (counselorPrivateNotes و counselorHighlightedNotes): فقط نکات مستقیم و جاریِ مرتبط با تکمیل، مرور، ناتمام ماندن، اصلاح/پاک‌کردن فیلدها، افزودن/حذف/ویرایش کتاب یا کلاس ویدیویی، یا فعال/مخفی کردن جداول صفحه ۴ را لحاظ کن (در صورت تعارض، counselorInstruction ارجح است).',
+    '4. نادیده‌گرفتن کامل اطلاعات نامرتبط و حفظ محرمانگی یادداشت مشاور: یادداشت مشاور ممکن است شامل امور مالی/شهریه، تماس و هماهنگی با اولیاء، نکات شخصی/خانوادگی/احساسی، برنامه‌های آینده یا یادداشت‌های قدیمی هفته‌های قبل باشد — تمام اطلاعات نامرتبط با صفحه ۴ همین هفته (حتی اگر هایلایت شده باشند) را ۱۰۰٪ نادیده بگیر، هیچ تغییری بر اساس آن‌ها ایجاد نکن و هرگز متن محرمانه یا اداری آن‌ها را وارد فیلدهای چاپ‌شونده صفحه ۴ نکن.',
+    '5. مقادیر قبلی ثبت‌شده در reportContext را حفظ کن و فقط موارد تازه تکمیل‌شده را به آن‌ها اضافه یا به‌روز کن (مثلاً اگر قبلاً «درس ۱» بوده و این هفته «درس ۲» خوانده شده، بنویس «درس ۱ و ۲» یا «تا پایان درس ۲»). اگر مشاور خواست یا خطای واضحی وجود داشت، می‌توانی یک فیلد را به صورت صریح با آرایه clearFields خالی کنی (مثلاً clearFields: ["r1"])؛ فیلدهای دست‌نخورده را هرگز در clearFields نیاور.',
+    '6. تفکیک ستون‌های جدول پیشرفت (progress): status برای آخرین مبحث مطالعه/کلاس تکمیل‌شده؛ r1 برای مرور اول؛ r2 برای مرور دوم؛ r3 برای مرور سوم. فقط از gradeKey و subjectId دقیقاً موجود در reportContext.progress استفاده کن و فقط مواردی که تغییر دارند را بیاور. دروس پایه‌های غیرفعال (طبق reportContext.settings) را ویرایش نکن مگر اینکه همان پایه را در reportUpdates.settings فعال کنی یا مشاور بخواهد.',
+    '7. مدیریت کتاب‌ها (books) و کلاس‌های ویدیویی (videoClasses): در هر آیتم action را مشخص کن: "update" برای ویرایش ردیف موجود (با id دقیق از reportContext — شامل تغییر نام کتاب name، مباحث topicsCovered، یادداشت notes، یا برای کلاس ویدیویی تغییر نام درس subject، منبع source، پیشروی progress، پر کردن ردیف‌های خالی موجود، یا پاک‌کردن فیلدها با clearFields)، "add" برای افزودن ردیف جدید (بدون id)، و "delete" برای حذف ردیف موجود (با id دقیق؛ در books حداقل یک کتاب حفظ شود).',
+    '8. تنظیمات نمایش جداول صفحه ۴ (reportUpdates.settings — اختیاری): در صورت نیاز یا درخواست مشاور می‌توانی showGrade10، showGrade11، showGrade12، showFarhangian و showVideoClasses را true/false کنی (برای tizhooshan فقط showVideoClasses مجاز است؛ برای رشته‌های عمومی بدون streamKey فقط books کاربرد دارد). اگر ردیف جدیدی به videoClasses اضافه کردی و showVideoClasses برابر false بود، آن را true کن. در غیر این صورت تنظیمات فعلی reportContext.settings را بدون تغییر بگذار.',
+    '9. متن‌ها بسیار کوتاه، دقیق، استاندارد برای چاپ A4 و با اعداد فارسی (۰-۹) باشند و هیچ مارک‌داون یا HTML نداشته باشند.',
     hasCounselorNotes
-      ? 'توجه ویژه درباره فیلتر یادداشت مشاور: برای این دانش‌آموز «یادداشت خصوصی مشاور» (counselorPrivateNotes) ثبت شده است؛ ابتدا آن را فیلتر کن و تنها در صورتی که نکته مرتبط با عملکرد/تکمیل مباحث همین هفته داشت در reportUpdates لحاظ کن و در summary به آن اشاره کن؛ اگر هیچ نکته مرتبطی نداشت، کاملاً نادیده‌اش بگیر.'
+      ? 'توجه ویژه درباره فیلتر یادداشت مشاور: برای این دانش‌آموز «یادداشت خصوصی مشاور» (counselorPrivateNotes) ثبت شده است؛ ابتدا آن را فیلتر کن و تنها در صورتی که نکته مرتبط با عملکرد/تکمیل مباحث یا تنظیمات صفحه ۴ داشت در reportUpdates لحاظ کن و در summary به آن اشاره کن؛ اگر هیچ نکته مرتبطی نداشت، کاملاً نادیده‌اش بگیر.'
       : '',
   ].filter(Boolean).join('\n');
 }
@@ -489,9 +540,9 @@ function buildReportOnlyRefineSystemPrompt(hasCounselorNotes = false): string {
     '',
     'قوانین قطعی اصلاح دقیق (Surgical Refinement):',
     '1. خروجی باید فقط یک آبجکت JSON معتبر شامل "summary" (۱ تا ۳ جمله کوتاه فارسی که دقیقاً توضیح دهد چه مواردی در این اصلاح تغییر کرد) و "reportUpdates" باشد.',
-    '2. حفظ دقیق موارد دست‌نخورده: تمام ردیف‌های progress، books و videoClasses موجود در currentDraft.reportUpdates که در refinementInstruction به تغییر یا حذف آن‌ها اشاره نشده را دقیقاً بدون هیچ تغییری حفظ کن.',
-    '3. اعمال دقیق اصلاح درخواستی: فقط همان تغییراتی که مشاور در refinementInstruction خواسته (اصلاح متن وضعیت/مرور، اضافه کردن یک مورد جدید از reportContext، یا حذف یک مورد از آرایه) را با دقت اعمال کن. اگر مشاور خواست موردی در صفحه ۴ به‌روز نشود، آن مورد را از آرایه مربوطه حذف کن.',
-    '4. رعایت قوانین صفحه ۴: تمام مقادیر همچنان باید فقط از gradeKey/subjectId و idهای دقیقاً موجود در reportContext باشند، فقط پیشرفت گذشته را ثبت کنند، کوتاه و مناسب چاپ A4 با اعداد فارسی (۰-۹) و بدون مارک‌داون یا HTML باشند.',
+    '2. حفظ دقیق موارد دست‌نخورده: تمام تغییرات settings، progress، books و videoClasses موجود در currentDraft.reportUpdates که در refinementInstruction به تغییر یا حذف آن‌ها اشاره نشده را دقیقاً بدون هیچ تغییری حفظ کن.',
+    '3. اعمال دقیق اصلاح درخواستی: فقط همان تغییراتی که مشاور در refinementInstruction خواسته — از جمله اصلاح متن، خالی کردن فیلد با clearFields، تغییر نام کتاب/درس/منبع، افزودن ("add") یا حذف ("delete") ردیف در books/videoClasses، تغییر تنظیمات نمایش جداول در settings (showGrade10/11/12، showFarhangian، showVideoClasses)، یا صرف‌نظر از به‌روزرسانی یک مورد (حذف آن از آرایه) — را با دقت اعمال کن.',
+    '4. رعایت قوانین صفحه ۴: برای ویرایش/حذف فقط از gradeKey/subjectId و idهای دقیقاً موجود در reportContext استفاده کن؛ متن‌ها کوتاه و مناسب چاپ A4 با اعداد فارسی (۰-۹) و بدون مارک‌داون یا HTML باشند و هیچ مبحث آینده‌ای به عنوان پیشرفت گذشته ثبت نشود.',
     '5. حفظ محرمانگی: هرگز متن اداری، مالی، شخصی یا محرمانه از counselorPrivateNotes را وارد فیلدهای چاپ‌شونده صفحه ۴ نکن و اطلاعات نامرتبط را ۱۰۰٪ نادیده بگیر.',
     hasCounselorNotes
       ? 'یادآوری: در صورت وجود counselorPrivateNotes، تنها در صورت ارتباط مستقیم با درخواست اصلاح فعلی به آن رجوع کن و موارد نامرتبط را کاملاً نادیده بگیر.'
@@ -541,54 +592,7 @@ function buildResponseSchema(includeReportUpdates: boolean) {
 
   if (includeReportUpdates) {
     // Placed before `days` so Page 4 captures only completed past-week work, never future next-week units
-    properties.reportUpdates = {
-      type: 'object',
-      properties: {
-        progress: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              gradeKey: { type: 'string' },
-              subjectId: { type: 'string' },
-              status: { type: 'string' },
-              r1: { type: 'string' },
-              r2: { type: 'string' },
-              r3: { type: 'string' },
-            },
-            required: ['gradeKey', 'subjectId'],
-            additionalProperties: false,
-          },
-        },
-        books: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              id: { type: 'string' },
-              topicsCovered: { type: 'string' },
-              notes: { type: 'string' },
-            },
-            required: ['id'],
-            additionalProperties: false,
-          },
-        },
-        videoClasses: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              id: { type: 'string' },
-              progress: { type: 'string' },
-            },
-            required: ['id', 'progress'],
-            additionalProperties: false,
-          },
-        },
-      },
-      required: ['progress', 'books', 'videoClasses'],
-      additionalProperties: false,
-    };
+    properties.reportUpdates = buildReportUpdatesSchema();
     required.push('reportUpdates');
   }
 
@@ -639,7 +643,7 @@ function resolveAiSettingsAndBlocks(
     rowCount: input.planner.rowCount,
     startDay: input.planner.startDay,
     hasNightRoutine: input.planner.hasNightRoutine,
-    hiddenDays: input.planner.hiddenDays,
+    hiddenDays: input.constraints.preserveRestParts ? input.planner.hiddenDays : [],
   };
 
   const nextDayCount = Math.max(2, Math.min(14, parseInt(String(rawSettings.dayCount ?? fallbackSettings.dayCount), 10) || fallbackSettings.dayCount));
@@ -842,6 +846,19 @@ function sanitizeIncomingPayload(rawBody: Record<string, unknown>) {
   if (rawBody.report && typeof rawBody.report === 'object') {
     const rr = rawBody.report as Record<string, unknown>;
     const streamKey = clampText(rr.streamKey, 30);
+    let settings: ReportSettingsInput | undefined;
+    if (rr.settings && typeof rr.settings === 'object' && !Array.isArray(rr.settings)) {
+      const rs = rr.settings as Record<string, unknown>;
+      const cleanSettings: ReportSettingsInput = {};
+      if (typeof rs.showGrade10 === 'boolean') cleanSettings.showGrade10 = rs.showGrade10;
+      if (typeof rs.showGrade11 === 'boolean') cleanSettings.showGrade11 = rs.showGrade11;
+      if (typeof rs.showGrade12 === 'boolean') cleanSettings.showGrade12 = rs.showGrade12;
+      if (typeof rs.showFarhangian === 'boolean') cleanSettings.showFarhangian = rs.showFarhangian;
+      if (typeof rs.showVideoClasses === 'boolean') cleanSettings.showVideoClasses = rs.showVideoClasses;
+      if (Object.keys(cleanSettings).length > 0) {
+        settings = cleanSettings;
+      }
+    }
     const progress: ReportSubjectInput[] = Array.isArray(rr.progress)
       ? rr.progress
           .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === 'object'))
@@ -861,29 +878,35 @@ function sanitizeIncomingPayload(rawBody: Record<string, unknown>) {
     const books: ReportBookInput[] = Array.isArray(rr.books)
       ? rr.books
           .filter((b): b is Record<string, unknown> => Boolean(b && typeof b === 'object'))
-          .slice(0, 15)
+          .slice(0, 30)
           .map((b) => ({
             id: clampText(b.id, 60),
-            name: clampText(b.name, 120),
-            topicsCovered: clampText(b.topicsCovered, 180),
-            notes: clampText(b.notes, 200),
+            name: clampText(b.name, 140),
+            topicsCovered: clampText(b.topicsCovered, 220),
+            notes: clampText(b.notes, 240),
           }))
-          .filter((b) => b.name || b.topicsCovered || b.notes)
+          .filter((b) => b.id || b.name || b.topicsCovered || b.notes)
       : [];
     const videoClasses: ReportVideoInput[] = Array.isArray(rr.videoClasses)
       ? rr.videoClasses
           .filter((v): v is Record<string, unknown> => Boolean(v && typeof v === 'object'))
-          .slice(0, 15)
+          .slice(0, 30)
           .map((v) => ({
             id: clampText(v.id, 60),
-            subject: clampText(v.subject, 100),
-            source: clampText(v.source, 120),
-            progress: clampText(v.progress, 180),
+            subject: clampText(v.subject, 120),
+            source: clampText(v.source, 180),
+            progress: clampText(v.progress, 600),
           }))
-          .filter((v) => v.subject || v.source || v.progress)
+          .filter((v) => v.id || v.subject || v.source || v.progress)
       : [];
-    if (progress.length > 0 || books.length > 0 || videoClasses.length > 0) {
-      report = { streamKey, progress, books, videoClasses };
+    if (progress.length > 0 || books.length > 0 || videoClasses.length > 0 || settings || streamKey) {
+      report = {
+        streamKey,
+        ...(settings ? { settings } : {}),
+        progress,
+        books,
+        videoClasses,
+      };
     }
   }
 
@@ -909,12 +932,28 @@ function sanitizeIncomingPayload(rawBody: Record<string, unknown>) {
     let draftReportUpdates: DraftReportUpdatesInput | undefined;
     if (rawDraft.reportUpdates && typeof rawDraft.reportUpdates === 'object' && !Array.isArray(rawDraft.reportUpdates)) {
       const rru = rawDraft.reportUpdates as Record<string, unknown>;
+      let ruSettings: ReportSettingsInput | undefined;
+      if (rru.settings && typeof rru.settings === 'object' && !Array.isArray(rru.settings)) {
+        const rs = rru.settings as Record<string, unknown>;
+        const cleanRs: ReportSettingsInput = {};
+        if (typeof rs.showGrade10 === 'boolean') cleanRs.showGrade10 = rs.showGrade10;
+        if (typeof rs.showGrade11 === 'boolean') cleanRs.showGrade11 = rs.showGrade11;
+        if (typeof rs.showGrade12 === 'boolean') cleanRs.showGrade12 = rs.showGrade12;
+        if (typeof rs.showFarhangian === 'boolean') cleanRs.showFarhangian = rs.showFarhangian;
+        if (typeof rs.showVideoClasses === 'boolean') cleanRs.showVideoClasses = rs.showVideoClasses;
+        if (Object.keys(cleanRs).length > 0) ruSettings = cleanRs;
+      }
+      const sanitizeClearList = (raw: unknown, allowed: string[]): string[] => (
+        Array.isArray(raw)
+          ? Array.from(new Set(raw.map((k) => clampText(k, 24)).filter((k) => allowed.includes(k))))
+          : []
+      );
       const ruProgress = Array.isArray(rru.progress)
         ? rru.progress
             .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === 'object'))
-            .slice(0, 30)
+            .slice(0, 50)
             .map((p) => {
-              const out: { gradeKey: string; subjectId: string; status?: string; r1?: string; r2?: string; r3?: string } = {
+              const out: DraftReportUpdatesInput['progress'][number] = {
                 gradeKey: clampText(p.gradeKey, 24),
                 subjectId: clampText(p.subjectId, 40),
               };
@@ -922,41 +961,76 @@ function sanitizeIncomingPayload(rawBody: Record<string, unknown>) {
               const r1 = clampText(p.r1, 140);
               const r2 = clampText(p.r2, 140);
               const r3 = clampText(p.r3, 140);
+              const cf = sanitizeClearList(p.clearFields, ['status', 'r1', 'r2', 'r3']);
               if (st) out.status = st;
               if (r1) out.r1 = r1;
               if (r2) out.r2 = r2;
               if (r3) out.r3 = r3;
+              if (cf.length > 0) out.clearFields = cf;
               return out;
             })
-            .filter((p) => p.gradeKey && p.subjectId && (p.status || p.r1 || p.r2 || p.r3))
+            .filter((p) => p.gradeKey && p.subjectId && (p.status || p.r1 || p.r2 || p.r3 || (p.clearFields && p.clearFields.length > 0)))
         : [];
       const ruBooks = Array.isArray(rru.books)
         ? rru.books
             .filter((b): b is Record<string, unknown> => Boolean(b && typeof b === 'object'))
-            .slice(0, 15)
+            .slice(0, 30)
             .map((b) => {
-              const out: { id: string; topicsCovered?: string; notes?: string } = {
-                id: clampText(b.id, 60),
-              };
+              const rawAction = clampText(b.action, 12).toLowerCase();
+              const action: 'update' | 'add' | 'delete' =
+                (rawAction === 'add' || rawAction === 'delete' || rawAction === 'update') ? rawAction : 'update';
+              const out: DraftReportUpdatesInput['books'][number] = { action };
+              const id = clampText(b.id, 60);
+              const nm = clampText(b.name, 140);
               const tc = clampText(b.topicsCovered, 220);
               const nt = clampText(b.notes, 240);
+              const cf = sanitizeClearList(b.clearFields, ['name', 'topicsCovered', 'notes']);
+              if (id) out.id = id;
+              if (nm) out.name = nm;
               if (tc) out.topicsCovered = tc;
               if (nt) out.notes = nt;
+              if (cf.length > 0) out.clearFields = cf;
               return out;
             })
-            .filter((b) => b.id && (b.topicsCovered || b.notes))
+            .filter((b) => (
+              (b.action === 'delete' && Boolean(b.id)) ||
+              (b.action === 'add' && Boolean(b.name || b.topicsCovered || b.notes)) ||
+              (b.action === 'update' && Boolean(b.id) && Boolean(b.name || b.topicsCovered || b.notes || (b.clearFields && b.clearFields.length > 0)))
+            ))
         : [];
       const ruVideos = Array.isArray(rru.videoClasses)
         ? rru.videoClasses
             .filter((v): v is Record<string, unknown> => Boolean(v && typeof v === 'object'))
-            .slice(0, 15)
-            .map((v) => ({
-              id: clampText(v.id, 60),
-              progress: clampText(v.progress, 600),
-            }))
-            .filter((v) => v.id && v.progress)
+            .slice(0, 30)
+            .map((v) => {
+              const rawAction = clampText(v.action, 12).toLowerCase();
+              const action: 'update' | 'add' | 'delete' =
+                (rawAction === 'add' || rawAction === 'delete' || rawAction === 'update') ? rawAction : 'update';
+              const out: DraftReportUpdatesInput['videoClasses'][number] = { action };
+              const id = clampText(v.id, 60);
+              const subj = clampText(v.subject, 120);
+              const src = clampText(v.source, 180);
+              const prog = clampText(v.progress, 600);
+              const cf = sanitizeClearList(v.clearFields, ['subject', 'source', 'progress']);
+              if (id) out.id = id;
+              if (subj) out.subject = subj;
+              if (src) out.source = src;
+              if (prog) out.progress = prog;
+              if (cf.length > 0) out.clearFields = cf;
+              return out;
+            })
+            .filter((v) => (
+              (v.action === 'delete' && Boolean(v.id)) ||
+              (v.action === 'add' && Boolean(v.subject || v.source || v.progress)) ||
+              (v.action === 'update' && Boolean(v.id) && Boolean(v.subject || v.source || v.progress || (v.clearFields && v.clearFields.length > 0)))
+            ))
         : [];
-      draftReportUpdates = { progress: ruProgress, books: ruBooks, videoClasses: ruVideos };
+      draftReportUpdates = {
+        ...(ruSettings ? { settings: ruSettings } : {}),
+        progress: ruProgress,
+        books: ruBooks,
+        videoClasses: ruVideos,
+      };
     }
 
     const sanitizedDraft: SanitizedRefinementDraft = {
@@ -1078,18 +1152,30 @@ function sanitizeIncomingPayload(rawBody: Record<string, unknown>) {
 
 function buildSystemPrompt(input: ReturnType<typeof sanitizeIncomingPayload>): string {
   const hasCounselorNotes = Boolean(input.counselorPrivateNotes);
-  const restRule = input.constraints.preserveRestParts
-    ? 'اگر ساختار روزها و پارت‌ها تغییر نکرد، سلول‌هایی که در هفته فعلی rest: true دارند را به شکل { "topic": "", "tests": "", "rest": true } حفظ کن (مگر اینکه مشاور صراحتاً در counselorInstruction یا یک قید فعالِ برنامه‌ریزی در counselorPrivateNotes تغییر پارت استراحت را بخواهد).'
-    : 'در صورت نیاز یا طبق درخواست صریح مشاور در counselorInstruction یا یک قید فعالِ برنامه‌ریزی در counselorPrivateNotes می‌توانی برای پارت استراحت rest: true با topic و tests خالی بگذاری.';
+  const preserveRest = input.constraints.preserveRestParts;
+  const structureLine = preserveRest
+    ? `- ساختار فعلی جدول: dayCount=${input.planner.dayCount} (مجاز: ۲ تا ۱۴)، rowCount=${input.planner.rowCount} (مجاز: ۳ تا ۱۱)، startDay="${input.planner.startDay}" (شنبه=sat، یکشنبه=sun، دوشنبه=mon، سه‌شنبه=tue، چهارشنبه=wed، پنج‌شنبه=thu، جمعه=fri)، hasNightRoutine=${input.planner.hasNightRoutine}، hiddenDays=${JSON.stringify(input.planner.hiddenDays)}.`
+    : `- ساختار فعلی جدول: dayCount=${input.planner.dayCount} (مجاز: ۲ تا ۱۴)، rowCount=${input.planner.rowCount} (مجاز: ۳ تا ۱۱)، startDay="${input.planner.startDay}" (شنبه=sat، یکشنبه=sun، دوشنبه=mon، سه‌شنبه=tue، چهارشنبه=wed، پنج‌شنبه=thu، جمعه=fri)، hasNightRoutine=${input.planner.hasNightRoutine}. توجه: گزینه «حفظ پارت‌های استراحت و روزهای تعطیل فعلی» خاموش (false) است؛ روزهای تعطیل هفته قبل (${JSON.stringify(input.planner.hiddenDays)}) و پارت‌های استراحت هفته قبل نباید به هفته بعد منتقل شوند و پیش‌فرض plannerSettings.hiddenDays برای هفته بعد باید [] (همه روزها فعال) باشد.`;
+  const defaultStructureRule = preserveRest
+    ? '- به‌طور پیش‌فرض دقیقاً همین ساختار، تعداد روز، تعداد پارت، روز شروع، روتین شبانه، روزهای تعطیل فعلی (hiddenDays)، ریتم و سبک برنامه هفته فعلی را حفظ کن و هر درس/کلاس را یک گام طبیعی و منطقی جلو ببر.'
+    : '- به‌طور پیش‌فرض تعداد روز، تعداد پارت، روز شروع، روتین شبانه و سبک نگارش هفته فعلی را حفظ کن، اما تمام روزهای غیرفعال/تعطیل هفته قبل (hiddenDays) را فعال کن (plannerSettings.hiddenDays = []) و به جای پارت‌های استراحت هفته قبل (rest: true) نیز پارت درسی کامل بچین و از ظرفیت کامل جدول هفته بعد استفاده کن — مگر اینکه مشاور صراحتاً در counselorInstruction یا یک قید فعال و جاری در counselorPrivateNotes تعطیلی روز خاص یا پارت استراحت مشخصی را برای هفته بعد خواسته باشد.';
+  const blueprintCapacityHint = preserveRest
+    ? ''
+    : ' ظرفیت کل targetParts را بر اساس همه روزهای فعال هفته بعد (شامل روزهای تعطیل و پارت‌های استراحت هفته قبل که اکنون آزاد شده‌اند) تنظیم کن تا هیچ روز یا پارت آزادشده‌ای خالی یا استراحت نماند.';
+  const restRule = preserveRest
+    ? `گزینه «حفظ پارت‌های استراحت و روزهای تعطیل فعلی» روشن است: روزهای تعطیل هفته قبل (${JSON.stringify(input.planner.hiddenDays)}) را در plannerSettings.hiddenDays حفظ کن و اگر ساختار روزها و پارت‌ها تغییر نکرد، سلول‌هایی که در هفته فعلی rest: true دارند را به شکل { "topic": "", "tests": "", "rest": true } حفظ کن (مگر اینکه مشاور صراحتاً در counselorInstruction یا یک قید فعالِ برنامه‌ریزی در counselorPrivateNotes تغییر آن‌ها را بخواهد).`
+    : `⚠️ قانون قطعی (گزینه حفظ استراحت و روزهای تعطیل خاموش است): روزهای تعطیل/غیرفعال هفته قبل (${JSON.stringify(input.planner.hiddenDays)}) را به هیچ وجه به plannerSettings.hiddenDays منتقل نکن (مقدار پیش‌فرض plannerSettings.hiddenDays حتماً [] باشد تا همه روزها فعال و برنامه‌ریزی شوند) و هیچ‌یک از پارت‌های rest: true هفته قبل را تکرار نکن؛ همه آن‌ها را با مباحث درسی، مرور و تست پر کن. فقط و فقط اگر مشاور صراحتاً در counselorInstruction یا یک قید فعالِ برنامه‌ریزی در counselorPrivateNotes برای هفته بعد روز تعطیل یا پارت استراحت مشخصی خواست، آن را اعمال کن.`;
 
   const reportRule = input.constraints.advanceReportProgress
     ? [
-        '11. قانون بسیار مهم به‌روزرسانی صفحه ۴ (reportUpdates — فقط ثبت پیشرفت گذشته):',
+        '11. قانون بسیار مهم به‌روزرسانی صفحه ۴ (reportUpdates — فقط ثبت پیشرفت گذشته و تنظیمات لازم):',
         '    - جدول صفحه ۴ منحصراً برای ثبت «پیشرفت انجام‌شده تا پایان هفته گذشته» (یعنی دروس و جلسات موجود در currentWeekPlanner که دانش‌آموز خوانده است) استفاده می‌شود.',
         '    - هرگز مباحث، درس‌ها یا جلسات جدیدی که قرار است تازه در «هفته آینده» (days جدید) خوانده شوند را در reportUpdates ثبت نکن، چون هنوز مطالعه و تکمیل نشده‌اند!',
         '    - اگر در توضیح مشاور (counselorInstruction) یا بخش مرتبط با عملکرد همین هفته در یادداشت خصوصی مشاور (counselorPrivateNotes) اشاره شده درسی یا جلسه‌ای از هفته گذشته ناتمام مانده یا خوانده نشده، آن مورد را به عنوان انجام‌شده در reportUpdates ثبت نکن؛ نکات نامرتبط، اداری، شخصی یا قدیمی یادداشت مشاور را کاملاً نادیده بگیر و هرگز وارد فیلدهای چاپ‌شونده صفحه ۴ نکن.',
-        '    - اطلاعات قبلی ثبت‌شده در reportContext را حفظ کن و فقط موارد تازه تکمیل‌شده در هفته گذشته را به آن اضافه یا به‌روز کن (status برای آخرین مبحث تکمیل‌شده هفته گذشته؛ r1/r2/r3 فقط برای مرورهای انجام‌شده در هفته گذشته).',
-        '    - در progress فقط از gradeKey و subjectId دقیقاً موجود در reportContext.progress استفاده کن؛ در books و videoClasses فقط از id دقیقاً موجود در reportContext استفاده کن و اگر موردی در هفته گذشته پیشرفت جدیدی نداشته، آن را در آرایه نیاور.',
+        '    - اطلاعات قبلی ثبت‌شده در reportContext را حفظ کن و فقط موارد تازه تکمیل‌شده در هفته گذشته را به آن اضافه یا به‌روز کن (status برای آخرین مبحث تکمیل‌شده هفته گذشته؛ r1/r2/r3 فقط برای مرورهای انجام‌شده در هفته گذشته). در صورت نیاز به خالی کردن یک فیلد قبلی، نام آن فیلد را صراحتاً در clearFields قرار بده (فیلدهای دست‌نخورده را هرگز در clearFields نیاور).',
+        '    - در progress فقط از gradeKey و subjectId دقیقاً موجود در reportContext.progress استفاده کن و دروس پایه‌های غیرفعال (طبق reportContext.settings) را ویرایش نکن مگر اینکه همان پایه را در reportUpdates.settings فعال کنی یا مشاور بخواهد.',
+        '    - در books و videoClasses برای هر آیتم action را مشخص کن: "update" (با id دقیق از reportContext — شامل تغییر نام کتاب name، مباحث، یادداشت یا برای کلاس ویدیویی تغییر نام درس subject، منبع source، پیشروی progress، پر کردن ردیف‌های خالی موجود، یا پاک‌کردن با clearFields)، "add" (افزودن ردیف جدید بدون id)، یا "delete" (حذف ردیف موجود با id؛ در books حداقل یک کتاب حفظ شود). مواردی که تغییری نداشتند را در آرایه نیاور.',
+        '    - تنظیمات نمایش جداول صفحه ۴ (reportUpdates.settings — اختیاری): فقط در صورت نیاز یا درخواست مشاور می‌توانی showGrade10، showGrade11، showGrade12، showFarhangian و showVideoClasses را true/false کنی (برای tizhooshan فقط showVideoClasses و برای رشته‌های عمومی بدون streamKey فقط books کاربرد دارد). اگر کلاس ویدیویی جدیدی اضافه کردی و showVideoClasses برابر false بود، آن را true کن.',
       ].join('\n')
     : '';
 
@@ -1101,13 +1187,13 @@ function buildSystemPrompt(input: ReturnType<typeof sanitizeIncomingPayload>): s
     'تو یک مشاور ارشد و متخصص برنامه‌ریزی درسی کنکور و دبیرستان در ایران هستی. وظیفه‌ات طراحی «پیش‌نویس بسیار دقیق، واقع‌بینانه و شخصی‌سازی‌شده برای هفته بعد» دقیقاً بر پایه برنامه هفته فعلی، نکات مرتبطِ یادداشت مشاور و دستورالعمل همین دانش‌آموز است.',
     '',
     'رویکرد اصلی برنامه‌ریزی و تنظیمات جدول (plannerSettings):',
-    `- ساختار فعلی جدول: dayCount=${input.planner.dayCount} (مجاز: ۲ تا ۱۴)، rowCount=${input.planner.rowCount} (مجاز: ۳ تا ۱۱)، startDay="${input.planner.startDay}" (شنبه=sat، یکشنبه=sun، دوشنبه=mon، سه‌شنبه=tue، چهارشنبه=wed، پنج‌شنبه=thu، جمعه=fri)، hasNightRoutine=${input.planner.hasNightRoutine}، hiddenDays=${JSON.stringify(input.planner.hiddenDays)}.`,
-    '- به‌طور پیش‌فرض دقیقاً همین ساختار، تعداد روز، تعداد پارت، روز شروع، روتین شبانه، ریتم و سبک برنامه هفته فعلی را حفظ کن و هر درس/کلاس را یک گام طبیعی و منطقی جلو ببر.',
+    structureLine,
+    defaultStructureRule,
     '- اگر مشاور در «توضیح این هفته مشاور» (counselorInstruction) یا یک نکته فعال و صریحِ برنامه‌ریزی در «یادداشت خصوصی مشاور» (counselorPrivateNotes) خواست تعداد روزها (۲ تا ۱۴)، تعداد پارت‌ها (۳ تا ۱۱)، روز شروع (sat..fri)، وضعیت روتین شبانه یا روزهای تعطیل/مخفی (hiddenDays) تغییر کند — یا محدودیت ثابت و جاری برنامه مدرسه/کلاس در روزهای خاصی ثبت کرده بود — مقدار جدید را در کلید "plannerSettings" و چینش پارت‌های همان روزها اعمال کن؛ اما هرگز به خاطر یادداشت‌های مبهم، قدیمی، شخصی یا غیرمرتبط ساختار جدول را تغییر نده.',
     activeCounselorNotesReminder,
     '',
     'اصول تخصصی برنامه‌ریزی که باید دقیقاً اجرا کنی:',
-    '1. ابتدا در کلید "planBlueprint" برای تک‌تک دروس مهم هفته فعلی و همچنین هر درس/مبحث اولویت‌دار، ضعیف یا امتحانیِ فعال و جاری که در counselorInstruction یا بخش‌های مرتبط با برنامه‌ریزی در counselorPrivateNotes ذکر شده مشخص کن هفته قبل تا کجا پیش رفته (lastWeekEnd)، هدف دقیق هفته بعد چیست (nextWeekGoal)، و دقیقاً چند پارت باید بگیرد (targetParts) تا هیچ درسی جا نیفتد و جمع پارت‌ها با ظرفیت جدول جدید هم‌خوان باشد.',
+    `1. ابتدا در کلید "planBlueprint" برای تک‌تک دروس مهم هفته فعلی و همچنین هر درس/مبحث اولویت‌دار، ضعیف یا امتحانیِ فعال و جاری که در counselorInstruction یا بخش‌های مرتبط با برنامه‌ریزی در counselorPrivateNotes ذکر شده مشخص کن هفته قبل تا کجا پیش رفته (lastWeekEnd)، هدف دقیق هفته بعد چیست (nextWeekGoal)، و دقیقاً چند پارت باید بگیرد (targetParts) تا هیچ درسی جا نیفتد و جمع پارت‌ها با ظرفیت جدول جدید هم‌خوان باشد.${blueprintCapacityHint}`,
     '2. تقلید دقیق سبک مشاور (Style Fidelity): دقیقاً از همان ادبیات، اختصارات (مثلاً «مرور ج۳ + ۱۵ تست مروری»، «ادامه جلسه ۳»، «۱۵ تست آموزشی»)، نام اساتید، سطح پایه (دهم/یازدهم/دوازدهم) و میانگین حجم تست مشاور در هفته فعلی پیروی کن.',
     '3. پیوستگی پارت‌های دوگانه (Paired Blocks): اگر در هفته فعلی کلاسی یا فیلمی در دو پارت متوالی یک روز بوده (مثل پارت ۱ «جلسه X» و پارت ۲ «ادامه جلسه X»)، در هفته بعد هم دقیقاً همان ساختار دوتایی متوالی را در یک روز حفظ کن و هرگز این دو پارت را از هم جدا نکن.',
     '4. مرور فاصله‌دار و منحنی فراموشی (Spaced Repetition): برای هر جلسه کلاس یا درس جدیدی که با تست آموزشی خوانده می‌شود، ۲۴ تا ۴۸ ساعت بعد یک پارت «مرور + تست مروری» قرار بده؛ و در پایان هفته برای دروس حفظی/مفهومی، مرور تجمیعی بگذار.',
@@ -1136,7 +1222,7 @@ function buildRefineSystemPrompt(input: ReturnType<typeof sanitizeIncomingPayloa
     hiddenDays: input.planner.hiddenDays,
   };
   const reportRule = input.constraints.advanceReportProgress
-    ? '7. حفظ دقیق صفحه ۴ (reportUpdates): آرایه‌های progress، books و videoClasses موجود در currentDraft.reportUpdates را عیناً بدون تغییر حفظ کن؛ مگر اینکه مشاور در refinementInstruction صراحتاً خواستار تغییر، اضافه یا حذف موردی در صفحه ۴ شود (و هرگز مباحث آینده هفته بعد را وارد صفحه ۴ نکن).'
+    ? '7. حفظ دقیق صفحه ۴ (reportUpdates): تنظیمات settings و آرایه‌های progress، books و videoClasses موجود در currentDraft.reportUpdates را عیناً بدون تغییر حفظ کن؛ مگر اینکه مشاور در refinementInstruction صراحتاً خواستار تغییر، خالی کردن (با clearFields)، افزودن ("add")، حذف ("delete")، تغییر نام کتاب/درس/منبع، یا تغییر وضعیت نمایش جداول (showGrade10/11/12، showFarhangian، showVideoClasses) در صفحه ۴ شود (و هرگز مباحث آینده هفته بعد را وارد صفحه ۴ نکن).'
     : '';
 
   return [
@@ -1180,6 +1266,7 @@ function buildUserPromptPayload(
   const compactReport = input.report
     ? {
         streamKey: input.report.streamKey,
+        ...(input.report.settings ? { settings: input.report.settings } : {}),
         progress: Array.isArray(input.report.progress)
           ? input.report.progress.map((p) => ({
               gradeKey: p.gradeKey,
@@ -1283,6 +1370,24 @@ function buildUserPromptPayload(
     };
   }
 
+  let prevRestSlotCount = 0;
+  if (Array.isArray(input.planner.blocks)) {
+    const hiddenSet = new Set(Array.isArray(input.planner.hiddenDays) ? input.planner.hiddenDays : []);
+    for (let r = 0; r < input.planner.blocks.length; r++) {
+      const row = input.planner.blocks[r];
+      if (!row || typeof row !== 'object') continue;
+      for (let d = 0; d < input.planner.orderedDays.length; d++) {
+        const dk = input.planner.orderedDays[d].key;
+        if (hiddenSet.has(dk)) continue;
+        if (row[dk] && row[dk].rest === true) prevRestSlotCount++;
+      }
+    }
+  }
+  const hasUnlockedSlots = !input.constraints.preserveRestParts && (input.planner.hiddenDays.length > 0 || prevRestSlotCount > 0);
+  const unlockDirective = hasUnlockedSlots
+    ? ' همچنین چون گزینه حفظ پارت‌های استراحت و روزهای تعطیل خاموش است، تمام روزهای تعطیل هفته قبل را فعال کن (hiddenDays: []) و به جای پارت‌های استراحت هفته قبل نیز پارت درسی کامل بچین.'
+    : '';
+
   return {
     academicProfile,
     currentWeekAnalysis,
@@ -1298,12 +1403,26 @@ function buildUserPromptPayload(
     targetNextWeek: {
       weeksPassed: input.constraints.nextWeeksPassed || null,
       timeframe: input.constraints.nextTimeframe || null,
+      preserveRestAndHiddenDays: input.constraints.preserveRestParts,
+      ...(!input.constraints.preserveRestParts
+        ? {
+            defaultHiddenDays: [],
+            ...(hasUnlockedSlots
+              ? {
+                  unlockedFromLastWeek: {
+                    previouslyHiddenDaysToActivate: input.planner.hiddenDays,
+                    previouslyRestSlotsToSchedule: prevRestSlotCount,
+                  },
+                }
+              : {}),
+          }
+        : {}),
     },
     ...counselorNotesFields,
     counselorInstruction: input.instruction || (
       hasCounselorNotes
-        ? 'برنامه را به شکل حرفه‌ای، متوازن و منطبق با سبک همین مشاور یک هفته جلو ببر؛ از «یادداشت خصوصی مشاور» (counselorPrivateNotes) تنها نکات فعال و مستقیمِ مرتبط با برنامه‌ریزی درسی هفته بعد را لحاظ کن و موارد نامرتبط، اداری، شخصی یا قدیمی را کاملاً نادیده بگیر.'
-        : 'برنامه را به شکل حرفه‌ای، متوازن و منطبق با سبک همین مشاور یک هفته جلو ببر.'
+        ? `برنامه را به شکل حرفه‌ای، متوازن و منطبق با سبک همین مشاور یک هفته جلو ببر؛ از «یادداشت خصوصی مشاور» (counselorPrivateNotes) تنها نکات فعال و مستقیمِ مرتبط با برنامه‌ریزی درسی هفته بعد را لحاظ کن و موارد نامرتبط، اداری، شخصی یا قدیمی را کاملاً نادیده بگیر.${unlockDirective}`
+        : `برنامه را به شکل حرفه‌ای، متوازن و منطبق با سبک همین مشاور یک هفته جلو ببر.${unlockDirective}`
     ),
   };
 }

@@ -126,18 +126,37 @@
     btn.classList.toggle('inline-flex', enabled);
   }
 
+  const AI_REPORT_SETTING_LABELS = Object.freeze({
+    showGrade10: 'جدول پایه دهم',
+    showGrade11: 'جدول پایه یازدهم',
+    showGrade12: 'جدول پایه دوازدهم',
+    showFarhangian: 'جدول فرهنگیان',
+    showVideoClasses: 'جدول پیشروی کلاس‌ها',
+  });
+
   function collectSanitizedReportContext(state) {
     const report = state && state.report;
     if (!report || typeof report !== 'object') return null;
 
     const progressEntries = [];
     const streamCfg = typeof getActiveStreamConfig === 'function' ? getActiveStreamConfig(state) : null;
+    const settings = {};
+    if (streamCfg) {
+      if (streamCfg.allowGradeToggles) {
+        settings.showGrade10 = report.showGrade10 !== false;
+        settings.showGrade11 = report.showGrade11 !== false;
+        settings.showGrade12 = report.showGrade12 !== false;
+      }
+      if (streamCfg.allowFarhangian) {
+        settings.showFarhangian = report.showFarhangian !== false;
+      }
+      settings.showVideoClasses = Boolean(report.showVideoClasses);
+    }
+
     if (streamCfg && streamCfg.progressKey && report[streamCfg.progressKey]) {
       const matrix = report[streamCfg.progressKey];
-      const gradeKeys = typeof getEnabledStreamGradeKeys === 'function'
-        ? getEnabledStreamGradeKeys(streamCfg.key, state).slice()
-        : (Array.isArray(streamCfg.gradeKeys) ? streamCfg.gradeKeys.slice() : []);
-      if (streamCfg.allowFarhangian && report.showFarhangian !== false && streamCfg.subjectsMap && streamCfg.subjectsMap.farhangian) {
+      const gradeKeys = Array.isArray(streamCfg.gradeKeys) ? streamCfg.gradeKeys.slice() : [];
+      if (streamCfg.allowFarhangian && streamCfg.subjectsMap && streamCfg.subjectsMap.farhangian) {
         gradeKeys.push('farhangian');
       }
       gradeKeys.forEach((gradeKey) => {
@@ -160,36 +179,35 @@
       });
     }
 
+    const maxBooks = (typeof MAX_REPORT_BOOKS === 'number' && MAX_REPORT_BOOKS > 0) ? MAX_REPORT_BOOKS : 30;
     const books = Array.isArray(report.books)
       ? report.books
+          .filter((b) => b && typeof b === 'object' && String(b.id || '').trim())
+          .slice(0, maxBooks)
           .map((b) => ({
-            id: String((b && b.id) || '').trim().slice(0, 60),
-            name: stripHighlightMarkup(String((b && b.name) || '')).trim().slice(0, 120),
-            topicsCovered: stripHighlightMarkup(String((b && b.topicsCovered) || '')).trim().slice(0, 180),
-            notes: stripHighlightMarkup(String((b && b.notes) || '')).trim().slice(0, 200),
+            id: String(b.id).trim().slice(0, 60),
+            name: stripHighlightMarkup(String(b.name || '')).trim().slice(0, 140),
+            topicsCovered: stripHighlightMarkup(String(b.topicsCovered || '')).trim().slice(0, 220),
+            notes: stripHighlightMarkup(String(b.notes || '')).trim().slice(0, 240),
           }))
-          .filter((b) => b.name || b.topicsCovered || b.notes)
-          .slice(0, 15)
       : [];
 
+    const maxVideos = (typeof MAX_VIDEO_CLASSES === 'number' && MAX_VIDEO_CLASSES > 0) ? MAX_VIDEO_CLASSES : 30;
     const videoClasses = Array.isArray(report.videoClasses)
       ? report.videoClasses
+          .filter((vc) => vc && typeof vc === 'object' && String(vc.id || '').trim())
+          .slice(0, maxVideos)
           .map((vc) => ({
-            id: String((vc && vc.id) || '').trim().slice(0, 60),
-            subject: stripHighlightMarkup(String((vc && vc.subject) || '')).trim().slice(0, 100),
-            source: stripHighlightMarkup(String((vc && vc.source) || '')).trim().slice(0, 120),
-            progress: stripHighlightMarkup(String((vc && vc.progress) || '')).trim().slice(0, 180),
+            id: String(vc.id).trim().slice(0, 60),
+            subject: stripHighlightMarkup(String(vc.subject || '')).trim().slice(0, 120),
+            source: stripHighlightMarkup(String(vc.source || '')).trim().slice(0, 180),
+            progress: stripHighlightMarkup(String(vc.progress || '')).trim().slice(0, 600),
           }))
-          .filter((vc) => vc.subject || vc.source || vc.progress)
-          .slice(0, 15)
       : [];
-
-    if (progressEntries.length === 0 && books.length === 0 && videoClasses.length === 0) {
-      return null;
-    }
 
     return {
       streamKey: streamCfg ? streamCfg.key : '',
+      ...(Object.keys(settings).length > 0 ? { settings } : {}),
       progress: progressEntries.slice(0, 60),
       books,
       videoClasses,
@@ -306,53 +324,129 @@
     const empty = { progress: [], books: [], videoClasses: [] };
     if (!reportUpdates || typeof reportUpdates !== 'object') return empty;
 
+    let settings;
+    if (reportUpdates.settings && typeof reportUpdates.settings === 'object') {
+      const cleanSettings = {};
+      ['showGrade10', 'showGrade11', 'showGrade12', 'showFarhangian', 'showVideoClasses'].forEach((key) => {
+        if (typeof reportUpdates.settings[key] === 'boolean') {
+          cleanSettings[key] = reportUpdates.settings[key];
+        }
+      });
+      if (Object.keys(cleanSettings).length > 0) settings = cleanSettings;
+    }
+
     const progress = Array.isArray(reportUpdates.progress)
       ? reportUpdates.progress
           .filter((p) => p && p.gradeKey && p.subjectId && p.fields && typeof p.fields === 'object')
-          .slice(0, 30)
+          .slice(0, 50)
           .map((p) => {
             const entry = {
               gradeKey: String(p.gradeKey).trim().slice(0, 24),
               subjectId: String(p.subjectId).trim().slice(0, 40),
             };
+            const clearFields = [];
             ['status', 'r1', 'r2', 'r3'].forEach((field) => {
-              if (typeof p.fields[field] === 'string' && p.fields[field].trim()) {
+              if (!Object.prototype.hasOwnProperty.call(p.fields, field)) return;
+              if (p.fields[field] === '') {
+                clearFields.push(field);
+              } else if (typeof p.fields[field] === 'string' && p.fields[field].trim()) {
                 entry[field] = stripHighlightMarkup(p.fields[field]).trim().slice(0, 140);
               }
             });
+            if (clearFields.length > 0) entry.clearFields = clearFields;
             return entry;
           })
-          .filter((p) => p.status || p.r1 || p.r2 || p.r3)
+          .filter((p) => p.status || p.r1 || p.r2 || p.r3 || (p.clearFields && p.clearFields.length > 0))
       : [];
 
     const books = Array.isArray(reportUpdates.books)
       ? reportUpdates.books
-          .filter((b) => b && b.id)
-          .slice(0, 15)
+          .filter((b) => b && typeof b === 'object')
+          .slice(0, 30)
           .map((b) => {
-            const entry = { id: String(b.id).trim().slice(0, 60) };
-            if (typeof b.topicsCovered === 'string' && b.topicsCovered.trim()) {
-              entry.topicsCovered = stripHighlightMarkup(b.topicsCovered).trim().slice(0, 220);
+            const action = (b.action === 'add' || b.action === 'delete' || b.action === 'update') ? b.action : 'update';
+            if (action === 'delete') {
+              const id = String(b.id || '').trim().slice(0, 60);
+              return id ? { action: 'delete', id } : null;
             }
-            if (typeof b.notes === 'string' && b.notes.trim()) {
-              entry.notes = stripHighlightMarkup(b.notes).trim().slice(0, 240);
+            if (action === 'add') {
+              const entry = { action: 'add' };
+              if (b.tempId) entry.id = String(b.tempId).trim().slice(0, 60);
+              if (typeof b.name === 'string' && b.name.trim()) entry.name = stripHighlightMarkup(b.name).trim().slice(0, 140);
+              if (typeof b.topicsCovered === 'string' && b.topicsCovered.trim()) entry.topicsCovered = stripHighlightMarkup(b.topicsCovered).trim().slice(0, 220);
+              if (typeof b.notes === 'string' && b.notes.trim()) entry.notes = stripHighlightMarkup(b.notes).trim().slice(0, 240);
+              return (entry.name || entry.topicsCovered || entry.notes) ? entry : null;
             }
-            return entry;
+            const id = String(b.id || '').trim().slice(0, 60);
+            if (!id) return null;
+            const entry = { action: 'update', id };
+            const clearFields = [];
+            const fields = (b.fields && typeof b.fields === 'object') ? b.fields : {
+              ...(b.nextName !== null && b.nextName !== undefined ? { name: b.nextName } : {}),
+              ...(b.topicsCovered !== null && b.topicsCovered !== undefined ? { topicsCovered: b.topicsCovered } : {}),
+              ...(b.notes !== null && b.notes !== undefined ? { notes: b.notes } : {}),
+            };
+            [['name', 140], ['topicsCovered', 220], ['notes', 240]].forEach(([field, maxLen]) => {
+              if (!Object.prototype.hasOwnProperty.call(fields, field)) return;
+              if (fields[field] === '') {
+                clearFields.push(field);
+              } else if (typeof fields[field] === 'string' && fields[field].trim()) {
+                entry[field] = stripHighlightMarkup(fields[field]).trim().slice(0, maxLen);
+              }
+            });
+            if (clearFields.length > 0) entry.clearFields = clearFields;
+            return (entry.name || entry.topicsCovered || entry.notes || clearFields.length > 0) ? entry : null;
           })
-          .filter((b) => b.topicsCovered || b.notes)
+          .filter(Boolean)
       : [];
 
     const videoClasses = Array.isArray(reportUpdates.videoClasses)
       ? reportUpdates.videoClasses
-          .filter((v) => v && v.id && typeof v.progress === 'string' && v.progress.trim())
-          .slice(0, 15)
-          .map((v) => ({
-            id: String(v.id).trim().slice(0, 60),
-            progress: stripHighlightMarkup(v.progress).trim().slice(0, 600),
-          }))
+          .filter((v) => v && typeof v === 'object')
+          .slice(0, 30)
+          .map((v) => {
+            const action = (v.action === 'add' || v.action === 'delete' || v.action === 'update') ? v.action : 'update';
+            if (action === 'delete') {
+              const id = String(v.id || '').trim().slice(0, 60);
+              return id ? { action: 'delete', id } : null;
+            }
+            if (action === 'add') {
+              const entry = { action: 'add' };
+              if (v.tempId) entry.id = String(v.tempId).trim().slice(0, 60);
+              if (typeof v.subject === 'string' && v.subject.trim()) entry.subject = stripHighlightMarkup(v.subject).trim().slice(0, 120);
+              if (typeof v.source === 'string' && v.source.trim()) entry.source = stripHighlightMarkup(v.source).trim().slice(0, 180);
+              if (typeof v.progress === 'string' && v.progress.trim()) entry.progress = stripHighlightMarkup(v.progress).trim().slice(0, 600);
+              return (entry.subject || entry.source || entry.progress) ? entry : null;
+            }
+            const id = String(v.id || '').trim().slice(0, 60);
+            if (!id) return null;
+            const entry = { action: 'update', id };
+            const clearFields = [];
+            const fields = (v.fields && typeof v.fields === 'object') ? v.fields : {
+              ...(v.subject !== null && v.subject !== undefined ? { subject: v.subject } : {}),
+              ...(v.source !== null && v.source !== undefined ? { source: v.source } : {}),
+              ...(v.progress !== null && v.progress !== undefined ? { progress: v.progress } : {}),
+            };
+            [['subject', 120], ['source', 180], ['progress', 600]].forEach(([field, maxLen]) => {
+              if (!Object.prototype.hasOwnProperty.call(fields, field)) return;
+              if (fields[field] === '') {
+                clearFields.push(field);
+              } else if (typeof fields[field] === 'string' && fields[field].trim()) {
+                entry[field] = stripHighlightMarkup(fields[field]).trim().slice(0, maxLen);
+              }
+            });
+            if (clearFields.length > 0) entry.clearFields = clearFields;
+            return (entry.subject || entry.source || entry.progress || clearFields.length > 0) ? entry : null;
+          })
+          .filter(Boolean)
       : [];
 
-    return { progress, books, videoClasses };
+    return {
+      ...(settings ? { settings } : {}),
+      progress,
+      books,
+      videoClasses,
+    };
   }
 
   // Builds a strictly PII-free surgical refinement payload carrying the current draft + tweak instruction.
@@ -462,6 +556,7 @@
       changedCountByDay: {},
       changedCellCount: 0,
       layoutChanged: false,
+      changedReportSettingKeys: [],
       changedReportProgressKeys: [],
       changedReportBookIds: [],
       changedReportVideoIds: [],
@@ -533,25 +628,42 @@
       }
     }
 
-    const prevRu = prevDraft.reportUpdates || { progress: [], books: [], videoClasses: [] };
-    const nextRu = nextDraft.reportUpdates || { progress: [], books: [], videoClasses: [] };
+    const prevRu = prevDraft.reportUpdates || { settings: {}, progress: [], books: [], videoClasses: [] };
+    const nextRu = nextDraft.reportUpdates || { settings: {}, progress: [], books: [], videoClasses: [] };
+    const changedReportSettingKeys = [];
     const changedReportProgressKeys = [];
     const changedReportBookIds = [];
     const changedReportVideoIds = [];
     let removedReportCount = 0;
 
+    const fieldSig = (obj, keys) => keys.map((k) => (
+      obj && Object.prototype.hasOwnProperty.call(obj, k)
+        ? (obj[k] === '' ? '__CLEAR__' : String(obj[k]))
+        : '__UNSET__'
+    )).join('|');
+
+    const prevSettings = (prevRu.settings && typeof prevRu.settings === 'object') ? prevRu.settings : {};
+    const nextSettings = (nextRu.settings && typeof nextRu.settings === 'object') ? nextRu.settings : {};
+    const nextSettingKeys = new Set(Object.keys(nextSettings));
+    Object.keys(nextSettings).forEach((k) => {
+      if (!Object.prototype.hasOwnProperty.call(prevSettings, k) || prevSettings[k] !== nextSettings[k]) {
+        changedReportSettingKeys.push(k);
+      }
+    });
+    Object.keys(prevSettings).forEach((k) => {
+      if (!nextSettingKeys.has(k)) removedReportCount++;
+    });
+
     const prevProgMap = new Map();
     (prevRu.progress || []).forEach((p) => {
       const k = `${p.gradeKey}:${p.subjectId}`;
-      const f = p.fields || {};
-      prevProgMap.set(k, `${f.status || ''}|${f.r1 || ''}|${f.r2 || ''}|${f.r3 || ''}`);
+      prevProgMap.set(k, fieldSig(p.fields || {}, ['status', 'r1', 'r2', 'r3']));
     });
     const nextProgKeys = new Set();
     (nextRu.progress || []).forEach((p) => {
       const k = `${p.gradeKey}:${p.subjectId}`;
       nextProgKeys.add(k);
-      const f = p.fields || {};
-      const sig = `${f.status || ''}|${f.r1 || ''}|${f.r2 || ''}|${f.r3 || ''}`;
+      const sig = fieldSig(p.fields || {}, ['status', 'r1', 'r2', 'r3']);
       if (!prevProgMap.has(k) || prevProgMap.get(k) !== sig) {
         changedReportProgressKeys.push(k);
       }
@@ -560,31 +672,60 @@
       if (!nextProgKeys.has(k)) removedReportCount++;
     });
 
+    const bookDiffKey = (b) => b.id || b.tempId || `add:${b.name || ''}|${b.topicsCovered || ''}|${b.notes || ''}`;
+    const bookDiffSig = (b) => {
+      const action = b.action || 'update';
+      if (action === 'delete') return 'delete';
+      if (action === 'add') return `add|${b.name || ''}|${b.topicsCovered || ''}|${b.notes || ''}`;
+      const f = (b.fields && typeof b.fields === 'object') ? b.fields : {
+        ...(b.nextName !== null && b.nextName !== undefined ? { name: b.nextName } : {}),
+        ...(b.topicsCovered !== null && b.topicsCovered !== undefined ? { topicsCovered: b.topicsCovered } : {}),
+        ...(b.notes !== null && b.notes !== undefined ? { notes: b.notes } : {}),
+      };
+      return `update|${fieldSig(f, ['name', 'topicsCovered', 'notes'])}`;
+    };
+
     const prevBookMap = new Map();
     (prevRu.books || []).forEach((b) => {
-      prevBookMap.set(b.id, `${b.topicsCovered || ''}|${b.notes || ''}`);
+      prevBookMap.set(bookDiffKey(b), bookDiffSig(b));
     });
     const nextBookIds = new Set();
     (nextRu.books || []).forEach((b) => {
-      nextBookIds.add(b.id);
-      const sig = `${b.topicsCovered || ''}|${b.notes || ''}`;
-      if (!prevBookMap.has(b.id) || prevBookMap.get(b.id) !== sig) {
-        changedReportBookIds.push(b.id);
+      const key = bookDiffKey(b);
+      nextBookIds.add(key);
+      const sig = bookDiffSig(b);
+      if (!prevBookMap.has(key) || prevBookMap.get(key) !== sig) {
+        changedReportBookIds.push(key);
       }
     });
     prevBookMap.forEach((_v, id) => {
       if (!nextBookIds.has(id)) removedReportCount++;
     });
 
+    const vidDiffKey = (v) => v.id || v.tempId || `add:${v.subject || ''}|${v.source || ''}|${v.progress || ''}`;
+    const vidDiffSig = (v) => {
+      const action = v.action || 'update';
+      if (action === 'delete') return 'delete';
+      if (action === 'add') return `add|${v.subject || ''}|${v.source || ''}|${v.progress || ''}`;
+      const f = (v.fields && typeof v.fields === 'object') ? v.fields : {
+        ...(v.subject !== null && v.subject !== undefined ? { subject: v.subject } : {}),
+        ...(v.source !== null && v.source !== undefined ? { source: v.source } : {}),
+        ...(v.progress !== null && v.progress !== undefined ? { progress: v.progress } : {}),
+      };
+      return `update|${fieldSig(f, ['subject', 'source', 'progress'])}`;
+    };
+
     const prevVidMap = new Map();
     (prevRu.videoClasses || []).forEach((v) => {
-      prevVidMap.set(v.id, String(v.progress || ''));
+      prevVidMap.set(vidDiffKey(v), vidDiffSig(v));
     });
     const nextVidIds = new Set();
     (nextRu.videoClasses || []).forEach((v) => {
-      nextVidIds.add(v.id);
-      if (!prevVidMap.has(v.id) || prevVidMap.get(v.id) !== String(v.progress || '')) {
-        changedReportVideoIds.push(v.id);
+      const key = vidDiffKey(v);
+      nextVidIds.add(key);
+      const sig = vidDiffSig(v);
+      if (!prevVidMap.has(key) || prevVidMap.get(key) !== sig) {
+        changedReportVideoIds.push(key);
       }
     });
     prevVidMap.forEach((_v, id) => {
@@ -592,6 +733,7 @@
     });
 
     const changedReportCount =
+      changedReportSettingKeys.length +
       changedReportProgressKeys.length +
       changedReportBookIds.length +
       changedReportVideoIds.length +
@@ -603,6 +745,7 @@
       changedCountByDay,
       changedCellCount: changedCellKeys.length,
       layoutChanged,
+      changedReportSettingKeys,
       changedReportProgressKeys,
       changedReportBookIds,
       changedReportVideoIds,
@@ -636,7 +779,15 @@
   }
 
   function normalizeAiReportUpdates(rawUpdates, state) {
-    const empty = { progressKey: '', progress: [], books: [], videoClasses: [], totalCount: 0 };
+    const empty = {
+      progressKey: '',
+      settings: {},
+      settingsList: [],
+      progress: [],
+      books: [],
+      videoClasses: [],
+      totalCount: 0,
+    };
     if (!rawUpdates || typeof rawUpdates !== 'object' || !state || !state.report) return empty;
 
     const report = state.report;
@@ -644,10 +795,40 @@
     const progressKey = (streamCfg && streamCfg.progressKey) || '';
     const matrix = (progressKey && report[progressKey]) || null;
 
+    const settingsOut = {};
+    const settingsList = [];
+    const rawSettings = (rawUpdates.settings && typeof rawUpdates.settings === 'object' && !Array.isArray(rawUpdates.settings))
+      ? rawUpdates.settings
+      : {};
+    if (streamCfg) {
+      const allowedSettings = [];
+      if (streamCfg.allowGradeToggles) {
+        allowedSettings.push(['showGrade10', report.showGrade10 !== false]);
+        allowedSettings.push(['showGrade11', report.showGrade11 !== false]);
+        allowedSettings.push(['showGrade12', report.showGrade12 !== false]);
+      }
+      if (streamCfg.allowFarhangian) {
+        allowedSettings.push(['showFarhangian', report.showFarhangian !== false]);
+      }
+      allowedSettings.push(['showVideoClasses', Boolean(report.showVideoClasses)]);
+
+      allowedSettings.forEach(([key, currentVal]) => {
+        if (typeof rawSettings[key] !== 'boolean') return;
+        if (rawSettings[key] === currentVal) return;
+        settingsOut[key] = rawSettings[key];
+        settingsList.push({
+          key,
+          label: AI_REPORT_SETTING_LABELS[key] || key,
+          from: currentVal,
+          to: rawSettings[key],
+        });
+      });
+    }
+
     const progressList = [];
     if (streamCfg && matrix && Array.isArray(rawUpdates.progress)) {
       const seenProg = new Set();
-      rawUpdates.progress.slice(0, 30).forEach((item) => {
+      rawUpdates.progress.slice(0, 50).forEach((item) => {
         if (!item || typeof item !== 'object') return;
         const gradeKey = String(item.gradeKey || '').trim();
         const subjectId = String(item.subjectId || '').trim();
@@ -660,13 +841,23 @@
         if (!subjMeta || !matrix[gradeKey] || !matrix[gradeKey][subjectId]) return;
 
         const curr = matrix[gradeKey][subjectId];
+        const clearSet = new Set(Array.isArray(item.clearFields) ? item.clearFields.map((f) => String(f || '').trim()) : []);
         const nextFields = {};
+        const clearedFields = [];
         let hasChange = false;
         ['status', 'r1', 'r2', 'r3'].forEach((field) => {
+          const prevVal = String(curr[field] || '').trim();
+          if (clearSet.has(field) || item[field] === null) {
+            if (prevVal !== '') {
+              nextFields[field] = '';
+              clearedFields.push(field);
+              hasChange = true;
+            }
+            return;
+          }
           if (typeof item[field] !== 'string') return;
           const clean = stripHighlightMarkup(item[field]).replace(/\r\n?/g, ' ').trim().slice(0, 140);
           if (!clean) return;
-          const prevVal = String(curr[field] || '').trim();
           if (clean !== prevVal) {
             nextFields[field] = clean;
             hasChange = true;
@@ -681,71 +872,254 @@
           subjectId,
           subjectName: subjMeta.name,
           fields: nextFields,
+          clearedFields,
         });
       });
     }
 
-    const booksList = [];
-    if (Array.isArray(report.books) && Array.isArray(rawUpdates.books)) {
-      const seenBooks = new Set();
-      rawUpdates.books.slice(0, 15).forEach((item) => {
+    const maxBooks = (typeof MAX_REPORT_BOOKS === 'number' && MAX_REPORT_BOOKS > 0) ? MAX_REPORT_BOOKS : 30;
+    const existingBooks = Array.isArray(report.books) ? report.books : [];
+    const bookUpdates = [];
+    const bookDeletes = [];
+    const bookAdds = [];
+    if (Array.isArray(rawUpdates.books)) {
+      const seenBookIds = new Set();
+      const seenAddBookSigs = new Set();
+      let addedBookSeq = 0;
+      rawUpdates.books.slice(0, maxBooks).forEach((item) => {
         if (!item || typeof item !== 'object') return;
+        const rawAction = String(item.action || '').trim().toLowerCase();
+        const action = (rawAction === 'add' || rawAction === 'delete' || rawAction === 'update') ? rawAction : 'update';
+
+        if (action === 'add') {
+          const cleanName = typeof item.name === 'string'
+            ? stripHighlightMarkup(item.name).replace(/\r\n?/g, ' ').trim().slice(0, 140)
+            : '';
+          const cleanTopics = typeof item.topicsCovered === 'string'
+            ? stripHighlightMarkup(item.topicsCovered).replace(/\r\n?/g, ' ').trim().slice(0, 220)
+            : '';
+          const cleanNotes = typeof item.notes === 'string'
+            ? stripHighlightMarkup(item.notes).replace(/\r\n?/g, ' ').trim().slice(0, 240)
+            : '';
+          if (!cleanName && !cleanTopics && !cleanNotes) return;
+          const sig = `${cleanName}|${cleanTopics}|${cleanNotes}`;
+          if (seenAddBookSigs.has(sig)) return;
+          seenAddBookSigs.add(sig);
+          addedBookSeq++;
+          const rawTempId = typeof item.id === 'string' ? item.id.trim() : '';
+          const tempId = rawTempId.startsWith('ai_book_') ? rawTempId.slice(0, 60) : `ai_book_${addedBookSeq}`;
+          bookAdds.push({
+            action: 'add',
+            tempId,
+            name: cleanName,
+            topicsCovered: cleanTopics,
+            notes: cleanNotes,
+          });
+          return;
+        }
+
         const id = String(item.id || '').trim();
-        if (!id || seenBooks.has(id)) return;
-        const target = report.books.find((b) => b && b.id === id);
+        if (!id || seenBookIds.has(id)) return;
+        const target = existingBooks.find((b) => b && b.id === id);
         if (!target) return;
 
-        const nextTopics = typeof item.topicsCovered === 'string'
-          ? stripHighlightMarkup(item.topicsCovered).replace(/\r\n?/g, ' ').trim().slice(0, 220)
-          : '';
-        const nextNotes = typeof item.notes === 'string'
-          ? stripHighlightMarkup(item.notes).replace(/\r\n?/g, ' ').trim().slice(0, 240)
-          : '';
-        const topicsChanged = Boolean(nextTopics && nextTopics !== String(target.topicsCovered || '').trim());
-        const notesChanged = Boolean(nextNotes && nextNotes !== String(target.notes || '').trim());
-        if (!topicsChanged && !notesChanged) return;
+        if (action === 'delete') {
+          seenBookIds.add(id);
+          bookDeletes.push({
+            action: 'delete',
+            id,
+            name: stripHighlightMarkup(String(target.name || '')).trim() || 'منبع بدون عنوان',
+          });
+          return;
+        }
 
-        seenBooks.add(id);
-        booksList.push({
+        const clearSet = new Set(Array.isArray(item.clearFields) ? item.clearFields.map((f) => String(f || '').trim()) : []);
+        const nextFields = {};
+        const clearedFields = [];
+        let hasChange = false;
+        [['name', 140], ['topicsCovered', 220], ['notes', 240]].forEach(([field, maxLen]) => {
+          const prevVal = String(target[field] || '').trim();
+          if (clearSet.has(field) || item[field] === null) {
+            if (prevVal !== '') {
+              nextFields[field] = '';
+              clearedFields.push(field);
+              hasChange = true;
+            }
+            return;
+          }
+          if (typeof item[field] !== 'string') return;
+          const clean = stripHighlightMarkup(item[field]).replace(/\r\n?/g, ' ').trim().slice(0, maxLen);
+          if (!clean) return;
+          if (clean !== prevVal) {
+            nextFields[field] = clean;
+            hasChange = true;
+          }
+        });
+        if (!hasChange) return;
+
+        seenBookIds.add(id);
+        const displayName = (Object.prototype.hasOwnProperty.call(nextFields, 'name') && nextFields.name)
+          ? nextFields.name
+          : (stripHighlightMarkup(String(target.name || '')).trim() || 'منبع');
+        bookUpdates.push({
+          action: 'update',
           id,
-          name: String(target.name || 'منبع').trim(),
-          topicsCovered: topicsChanged ? nextTopics : null,
-          notes: notesChanged ? nextNotes : null,
+          name: displayName,
+          prevName: stripHighlightMarkup(String(target.name || '')).trim(),
+          fields: nextFields,
+          clearedFields,
+          nextName: Object.prototype.hasOwnProperty.call(nextFields, 'name') ? nextFields.name : null,
+          topicsCovered: Object.prototype.hasOwnProperty.call(nextFields, 'topicsCovered') ? nextFields.topicsCovered : null,
+          notes: Object.prototype.hasOwnProperty.call(nextFields, 'notes') ? nextFields.notes : null,
         });
       });
     }
+    // Preserve at least 1 book row when existing books are present and no replacements are added
+    while (existingBooks.length > 0 && (existingBooks.length - bookDeletes.length + bookAdds.length) < 1 && bookDeletes.length > 0) {
+      bookDeletes.pop();
+    }
+    const maxBookAdds = Math.max(0, maxBooks - Math.max(0, existingBooks.length - bookDeletes.length));
+    const booksList = [...bookUpdates, ...bookDeletes, ...bookAdds.slice(0, maxBookAdds)];
 
-    const videoList = [];
-    if (Array.isArray(report.videoClasses) && Array.isArray(rawUpdates.videoClasses)) {
-      const seenVids = new Set();
-      const maxProg = (FIELD_MAX_LENGTHS && FIELD_MAX_LENGTHS.report && FIELD_MAX_LENGTHS.report.videoClassProgress) || 600;
-      rawUpdates.videoClasses.slice(0, 15).forEach((item) => {
+    const maxVideos = (typeof MAX_VIDEO_CLASSES === 'number' && MAX_VIDEO_CLASSES > 0) ? MAX_VIDEO_CLASSES : 30;
+    const maxSubj = (FIELD_MAX_LENGTHS && FIELD_MAX_LENGTHS.report && FIELD_MAX_LENGTHS.report.videoClassSubject) || 120;
+    const maxSrc = (FIELD_MAX_LENGTHS && FIELD_MAX_LENGTHS.report && FIELD_MAX_LENGTHS.report.videoClassSource) || 180;
+    const maxProg = (FIELD_MAX_LENGTHS && FIELD_MAX_LENGTHS.report && FIELD_MAX_LENGTHS.report.videoClassProgress) || 600;
+    const existingVids = Array.isArray(report.videoClasses) ? report.videoClasses : [];
+    const videoUpdates = [];
+    const videoDeletes = [];
+    const videoAdds = [];
+    if (Array.isArray(rawUpdates.videoClasses)) {
+      const seenVidIds = new Set();
+      const seenAddVidSigs = new Set();
+      let addedVidSeq = 0;
+      rawUpdates.videoClasses.slice(0, maxVideos).forEach((item) => {
         if (!item || typeof item !== 'object') return;
+        const rawAction = String(item.action || '').trim().toLowerCase();
+        const action = (rawAction === 'add' || rawAction === 'delete' || rawAction === 'update') ? rawAction : 'update';
+
+        if (action === 'add') {
+          const cleanSubject = typeof item.subject === 'string'
+            ? stripHighlightMarkup(item.subject).replace(/\r\n?/g, ' ').trim().slice(0, maxSubj)
+            : '';
+          const cleanSource = typeof item.source === 'string'
+            ? stripHighlightMarkup(item.source).replace(/\r\n?/g, ' ').trim().slice(0, maxSrc)
+            : '';
+          const cleanProgress = typeof item.progress === 'string'
+            ? stripHighlightMarkup(item.progress).replace(/\r\n?/g, ' ').trim().slice(0, maxProg)
+            : '';
+          if (!cleanSubject && !cleanSource && !cleanProgress) return;
+          const sig = `${cleanSubject}|${cleanSource}|${cleanProgress}`;
+          if (seenAddVidSigs.has(sig)) return;
+          seenAddVidSigs.add(sig);
+          addedVidSeq++;
+          const rawTempId = typeof item.id === 'string' ? item.id.trim() : '';
+          const tempId = rawTempId.startsWith('ai_vc_') ? rawTempId.slice(0, 60) : `ai_vc_${addedVidSeq}`;
+          videoAdds.push({
+            action: 'add',
+            tempId,
+            label: [cleanSubject, cleanSource].filter(Boolean).join(' — ') || 'کلاس جدید',
+            subject: cleanSubject,
+            source: cleanSource,
+            progress: cleanProgress,
+          });
+          return;
+        }
+
         const id = String(item.id || '').trim();
-        if (!id || seenVids.has(id)) return;
-        const target = report.videoClasses.find((v) => v && v.id === id);
+        if (!id || seenVidIds.has(id)) return;
+        const target = existingVids.find((v) => v && v.id === id);
         if (!target) return;
 
-        const nextProgress = typeof item.progress === 'string'
-          ? stripHighlightMarkup(item.progress).replace(/\r\n?/g, ' ').trim().slice(0, maxProg)
-          : '';
-        if (!nextProgress || nextProgress === String(target.progress || '').trim()) return;
+        if (action === 'delete') {
+          seenVidIds.add(id);
+          videoDeletes.push({
+            action: 'delete',
+            id,
+            label: [
+              stripHighlightMarkup(String(target.subject || '')).trim(),
+              stripHighlightMarkup(String(target.source || '')).trim(),
+            ].filter(Boolean).join(' — ') || 'کلاس ویدیویی',
+          });
+          return;
+        }
 
-        seenVids.add(id);
-        videoList.push({
-          id,
-          label: [target.subject, target.source].filter(Boolean).join(' — ') || 'کلاس ویدیویی',
-          progress: nextProgress,
+        const clearSet = new Set(Array.isArray(item.clearFields) ? item.clearFields.map((f) => String(f || '').trim()) : []);
+        const nextFields = {};
+        const clearedFields = [];
+        let hasChange = false;
+        [['subject', maxSubj], ['source', maxSrc], ['progress', maxProg]].forEach(([field, maxLen]) => {
+          const prevVal = String(target[field] || '').trim();
+          if (clearSet.has(field) || item[field] === null) {
+            if (prevVal !== '') {
+              nextFields[field] = '';
+              clearedFields.push(field);
+              hasChange = true;
+            }
+            return;
+          }
+          if (typeof item[field] !== 'string') return;
+          const clean = stripHighlightMarkup(item[field]).replace(/\r\n?/g, ' ').trim().slice(0, maxLen);
+          if (!clean) return;
+          if (clean !== prevVal) {
+            nextFields[field] = clean;
+            hasChange = true;
+          }
         });
+        if (!hasChange) return;
+
+        seenVidIds.add(id);
+        const effSubject = Object.prototype.hasOwnProperty.call(nextFields, 'subject')
+          ? nextFields.subject
+          : stripHighlightMarkup(String(target.subject || '')).trim();
+        const effSource = Object.prototype.hasOwnProperty.call(nextFields, 'source')
+          ? nextFields.source
+          : stripHighlightMarkup(String(target.source || '')).trim();
+        const prevLabel = [
+          stripHighlightMarkup(String(target.subject || '')).trim(),
+          stripHighlightMarkup(String(target.source || '')).trim(),
+        ].filter(Boolean).join(' — ');
+        videoUpdates.push({
+          action: 'update',
+          id,
+          label: [effSubject, effSource].filter(Boolean).join(' — ') || prevLabel || 'کلاس ویدیویی',
+          fields: nextFields,
+          clearedFields,
+          subject: Object.prototype.hasOwnProperty.call(nextFields, 'subject') ? nextFields.subject : null,
+          source: Object.prototype.hasOwnProperty.call(nextFields, 'source') ? nextFields.source : null,
+          progress: Object.prototype.hasOwnProperty.call(nextFields, 'progress') ? nextFields.progress : null,
+        });
+      });
+    }
+    const maxVidAdds = Math.max(0, maxVideos - Math.max(0, existingVids.length - videoDeletes.length));
+    const finalVideoAdds = videoAdds.slice(0, maxVidAdds);
+    const videoList = [...videoUpdates, ...videoDeletes, ...finalVideoAdds];
+
+    // Auto-enable video classes table when AI adds rows to a stream with video classes currently hidden
+    if (
+      streamCfg &&
+      !report.showVideoClasses &&
+      finalVideoAdds.length > 0 &&
+      rawSettings.showVideoClasses !== false &&
+      !Object.prototype.hasOwnProperty.call(settingsOut, 'showVideoClasses')
+    ) {
+      settingsOut.showVideoClasses = true;
+      settingsList.push({
+        key: 'showVideoClasses',
+        label: AI_REPORT_SETTING_LABELS.showVideoClasses,
+        from: false,
+        to: true,
       });
     }
 
     return {
       progressKey,
+      settings: settingsOut,
+      settingsList,
       progress: progressList,
       books: booksList,
       videoClasses: videoList,
-      totalCount: progressList.length + booksList.length + videoList.length,
+      totalCount: settingsList.length + progressList.length + booksList.length + videoList.length,
     };
   }
 
@@ -827,7 +1201,10 @@
     const orderedDays = getOrderedDays(startDay, dayCount);
     const validOrderedKeys = new Set(orderedDays.map((d) => d.key));
 
-    let nextHiddenDays = prevHiddenDays.filter((k) => validOrderedKeys.has(k));
+    const preserveRestParts = options.preserveRestParts !== false && !options.isRefinement;
+    let nextHiddenDays = (preserveRestParts || options.isRefinement)
+      ? prevHiddenDays.filter((k) => validOrderedKeys.has(k))
+      : [];
     if (rawSettings && Array.isArray(rawSettings.hiddenDays)) {
       nextHiddenDays = Array.from(
         new Set(
@@ -879,7 +1256,6 @@
       }
     }
 
-    const preserveRestParts = options.preserveRestParts !== false && !options.isRefinement;
     const advanceMetadata = options.advanceMetadata !== false;
     const includeReportContext = options.includeReportContext !== false;
     const topicMax = FIELD_MAX_LENGTHS.planner.topic;
@@ -971,7 +1347,7 @@
 
     const reportUpdates = includeReportContext
       ? normalizeAiReportUpdates(rawResponse && rawResponse.reportUpdates, src)
-      : { progressKey: '', progress: [], books: [], videoClasses: [], totalCount: 0 };
+      : { progressKey: '', settings: {}, settingsList: [], progress: [], books: [], videoClasses: [], totalCount: 0 };
 
     const nextWeeksPassed = advanceMetadata && typeof incrementWeeksPassed === 'function'
       ? incrementWeeksPassed(student.weeksPassed)
@@ -1158,12 +1534,28 @@
     const shouldApplyReport = options.applyReportUpdates !== false;
     let prevReportPatch = null;
     let reportChanged = false;
+    let reportSettingsChanged = false;
     const ru = draft.reportUpdates;
 
     if (shouldApplyReport && ru && ru.totalCount > 0 && appState.report) {
+      const savedSettings = [];
       const savedProgress = [];
-      const savedBooks = [];
-      const savedVideos = [];
+      let prevBooksSnapshot = null;
+      let prevVideoClassesSnapshot = null;
+
+      if (ru.settings && typeof ru.settings === 'object') {
+        Object.keys(ru.settings).forEach((key) => {
+          if (typeof ru.settings[key] !== 'boolean') return;
+          savedSettings.push({
+            key,
+            hadOwnProp: Object.prototype.hasOwnProperty.call(appState.report, key),
+            prevValue: appState.report[key],
+          });
+          appState.report[key] = ru.settings[key];
+          reportSettingsChanged = true;
+          reportChanged = true;
+        });
+      }
 
       if (ru.progressKey && appState.report[ru.progressKey] && Array.isArray(ru.progress)) {
         const matrix = appState.report[ru.progressKey];
@@ -1187,42 +1579,138 @@
         });
       }
 
-      if (Array.isArray(appState.report.books) && Array.isArray(ru.books)) {
+      if (Array.isArray(ru.books) && ru.books.length > 0) {
+        if (!Array.isArray(appState.report.books)) {
+          appState.report.books = [];
+        }
+        const booksBefore = appState.report.books.map((b) => ({
+          id: b && b.id ? b.id : generateUniqueBookId(),
+          name: (b && b.name) || '',
+          topicsCovered: (b && b.topicsCovered) || '',
+          notes: (b && b.notes) || '',
+        }));
+        let booksMutated = false;
+
         ru.books.forEach((item) => {
+          const action = item.action || 'update';
+          if (action !== 'update') return;
           const target = appState.report.books.find((b) => b && b.id === item.id);
           if (!target) return;
-          savedBooks.push({
-            id: item.id,
-            hasTopicsCovered: item.topicsCovered !== null,
-            prevTopicsCovered: target.topicsCovered || '',
-            hasNotes: item.notes !== null,
-            prevNotes: target.notes || '',
+          const fields = (item.fields && typeof item.fields === 'object') ? item.fields : {
+            ...(item.nextName !== null && item.nextName !== undefined ? { name: item.nextName } : {}),
+            ...(item.topicsCovered !== null && item.topicsCovered !== undefined ? { topicsCovered: item.topicsCovered } : {}),
+            ...(item.notes !== null && item.notes !== undefined ? { notes: item.notes } : {}),
+          };
+          ['name', 'topicsCovered', 'notes'].forEach((k) => {
+            if (Object.prototype.hasOwnProperty.call(fields, k)) {
+              target[k] = fields[k];
+              booksMutated = true;
+            }
           });
-          if (item.topicsCovered !== null) target.topicsCovered = item.topicsCovered;
-          if (item.notes !== null) target.notes = item.notes;
-          reportChanged = true;
         });
+
+        const deleteIds = new Set(ru.books.filter((item) => item.action === 'delete' && item.id).map((item) => item.id));
+        const addItems = ru.books.filter((item) => item.action === 'add');
+        if (deleteIds.size > 0) {
+          const nextBooks = appState.report.books.filter((b) => !(b && deleteIds.has(b.id)));
+          if (nextBooks.length > 0 || addItems.length > 0 || booksBefore.length === 0) {
+            if (nextBooks.length !== appState.report.books.length) {
+              appState.report.books = nextBooks;
+              booksMutated = true;
+            }
+          }
+        }
+
+        const maxBooks = (typeof MAX_REPORT_BOOKS === 'number' && MAX_REPORT_BOOKS > 0) ? MAX_REPORT_BOOKS : 30;
+        addItems.forEach((item) => {
+          if (appState.report.books.length >= maxBooks) return;
+          appState.report.books.push({
+            id: typeof generateUniqueBookId === 'function' ? generateUniqueBookId() : ('book_' + Date.now() + '_' + appState.report.books.length),
+            name: item.name || '',
+            topicsCovered: item.topicsCovered || '',
+            notes: item.notes || '',
+          });
+          booksMutated = true;
+        });
+
+        if (booksMutated) {
+          prevBooksSnapshot = booksBefore;
+          reportChanged = true;
+        }
       }
 
-      if (Array.isArray(appState.report.videoClasses) && Array.isArray(ru.videoClasses)) {
+      if (Array.isArray(ru.videoClasses) && ru.videoClasses.length > 0) {
+        if (!Array.isArray(appState.report.videoClasses)) {
+          appState.report.videoClasses = [];
+        }
+        const vidsBefore = appState.report.videoClasses.map((v) => ({
+          id: v && v.id ? v.id : generateUniqueVideoClassId(),
+          subject: (v && v.subject) || '',
+          source: (v && v.source) || '',
+          progress: (v && v.progress) || '',
+        }));
+        let vidsMutated = false;
+
         ru.videoClasses.forEach((item) => {
+          const action = item.action || 'update';
+          if (action !== 'update') return;
           const target = appState.report.videoClasses.find((v) => v && v.id === item.id);
           if (!target) return;
-          savedVideos.push({
-            id: item.id,
-            prevProgress: target.progress || '',
+          const fields = (item.fields && typeof item.fields === 'object') ? item.fields : {
+            ...(item.subject !== null && item.subject !== undefined ? { subject: item.subject } : {}),
+            ...(item.source !== null && item.source !== undefined ? { source: item.source } : {}),
+            ...(item.progress !== null && item.progress !== undefined ? { progress: item.progress } : {}),
+          };
+          ['subject', 'source', 'progress'].forEach((k) => {
+            if (Object.prototype.hasOwnProperty.call(fields, k)) {
+              target[k] = fields[k];
+              vidsMutated = true;
+            }
           });
-          target.progress = item.progress;
-          reportChanged = true;
         });
+
+        const deleteIds = new Set(ru.videoClasses.filter((item) => item.action === 'delete' && item.id).map((item) => item.id));
+        if (deleteIds.size > 0) {
+          const nextVids = appState.report.videoClasses.filter((v) => !(v && deleteIds.has(v.id)));
+          if (nextVids.length !== appState.report.videoClasses.length) {
+            appState.report.videoClasses = nextVids;
+            vidsMutated = true;
+          }
+        }
+
+        const maxVideos = (typeof MAX_VIDEO_CLASSES === 'number' && MAX_VIDEO_CLASSES > 0) ? MAX_VIDEO_CLASSES : 30;
+        ru.videoClasses.filter((item) => item.action === 'add').forEach((item) => {
+          if (appState.report.videoClasses.length >= maxVideos) return;
+          appState.report.videoClasses.push({
+            id: typeof generateUniqueVideoClassId === 'function' ? generateUniqueVideoClassId() : ('video_' + Date.now() + '_' + appState.report.videoClasses.length),
+            subject: item.subject || '',
+            source: item.source || '',
+            progress: item.progress || '',
+          });
+          vidsMutated = true;
+        });
+
+        if (vidsMutated) {
+          prevVideoClassesSnapshot = vidsBefore;
+          reportChanged = true;
+        }
       }
 
       if (reportChanged) {
+        if (typeof resetReportBudgets === 'function') {
+          resetReportBudgets();
+        }
+        if (reportSettingsChanged && typeof resolveStreamActiveGrade === 'function' && Array.isArray(REPORT_STREAM_ORDER)) {
+          REPORT_STREAM_ORDER.forEach((key) => {
+            resolveStreamActiveGrade(key, appState);
+          });
+        }
         prevReportPatch = {
           progressKey: ru.progressKey,
+          settings: savedSettings,
           progress: savedProgress,
-          books: savedBooks,
-          videoClasses: savedVideos,
+          prevBooksSnapshot,
+          prevVideoClassesSnapshot,
         };
       }
     }
@@ -1711,28 +2199,100 @@
   function renderAiReportUpdatesPreviewHtml(reportUpdates, applyChecked, { hideToggle = false, refinementDiff = null } = {}) {
     if (!reportUpdates || reportUpdates.totalCount === 0) return '';
     const fieldLabels = { status: 'وضعیت', r1: 'مرور ۱', r2: 'مرور ۲', r3: 'مرور ۳' };
+    const editedSettingSet = new Set((refinementDiff && Array.isArray(refinementDiff.changedReportSettingKeys)) ? refinementDiff.changedReportSettingKeys : []);
     const editedProgSet = new Set((refinementDiff && Array.isArray(refinementDiff.changedReportProgressKeys)) ? refinementDiff.changedReportProgressKeys : []);
     const editedBookSet = new Set((refinementDiff && Array.isArray(refinementDiff.changedReportBookIds)) ? refinementDiff.changedReportBookIds : []);
     const editedVidSet = new Set((refinementDiff && Array.isArray(refinementDiff.changedReportVideoIds)) ? refinementDiff.changedReportVideoIds : []);
     const badgeHtml = ' <span class="planner-ai-edited-badge inline-block text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 align-middle mr-1">اصلاح‌شده</span>';
+    const addedBadgeHtml = '<span class="planner-ai-added-badge inline-block text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 align-middle ml-1">جدید</span>';
+    const removedBadgeHtml = '<span class="planner-ai-removed-badge inline-block text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 align-middle ml-1">حذف</span>';
+    const clearedTagHtml = '<span class="planner-ai-cleared-tag text-rose-600 font-semibold">پاک شود</span>';
     const lines = [];
-    reportUpdates.progress.forEach((p) => {
+
+    (reportUpdates.settingsList || []).forEach((s) => {
+      const isEdited = editedSettingSet.has(s.key);
+      const stateTag = s.to
+        ? '<span class="planner-ai-added-badge inline-block text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 align-middle">فعال شود</span>'
+        : '<span class="planner-ai-removed-badge inline-block text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 align-middle">مخفی شود</span>';
+      lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed"><strong class="text-slate-800">${sanitizeHtml(s.label)}</strong> — ${stateTag}${isEdited ? badgeHtml : ''}</li>`);
+    });
+
+    (reportUpdates.progress || []).forEach((p) => {
       const desc = Object.keys(p.fields)
-        .map((k) => `${fieldLabels[k] || k}: ${toPersianDigits(p.fields[k])}`)
+        .map((k) => {
+          const lbl = sanitizeHtml(fieldLabels[k] || k);
+          return p.fields[k] === ''
+            ? `${lbl}: ${clearedTagHtml}`
+            : `${lbl}: ${sanitizeHtml(toPersianDigits(p.fields[k]))}`;
+        })
         .join(' • ');
       const isEdited = editedProgSet.has(`${p.gradeKey}:${p.subjectId}`);
-      lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed"><strong class="text-slate-800">${sanitizeHtml(p.subjectName)}</strong> — ${sanitizeHtml(desc)}${isEdited ? badgeHtml : ''}</li>`);
+      lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed"><strong class="text-slate-800">${sanitizeHtml(p.subjectName)}</strong> — ${desc}${isEdited ? badgeHtml : ''}</li>`);
     });
-    reportUpdates.books.forEach((b) => {
+
+    (reportUpdates.books || []).forEach((b) => {
+      const action = b.action || 'update';
+      const diffKey = b.id || b.tempId || `add:${b.name || ''}|${b.topicsCovered || ''}|${b.notes || ''}`;
+      const isEdited = editedBookSet.has(diffKey);
+      if (action === 'delete') {
+        lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed">${removedBadgeHtml}<strong class="text-slate-800">${sanitizeHtml(toPersianDigits(b.name || 'منبع'))}</strong>${isEdited ? badgeHtml : ''}</li>`);
+        return;
+      }
+      if (action === 'add') {
+        const parts = [];
+        if (b.topicsCovered) parts.push(`مباحث: ${sanitizeHtml(toPersianDigits(b.topicsCovered))}`);
+        if (b.notes) parts.push(`یادداشت: ${sanitizeHtml(toPersianDigits(b.notes))}`);
+        const detail = parts.length > 0 ? ` — ${parts.join(' • ')}` : '';
+        lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed">${addedBadgeHtml}<strong class="text-slate-800">${sanitizeHtml(toPersianDigits(b.name || 'منبع جدید'))}</strong>${detail}${isEdited ? badgeHtml : ''}</li>`);
+        return;
+      }
+      const fields = (b.fields && typeof b.fields === 'object') ? b.fields : {
+        ...(b.nextName !== null && b.nextName !== undefined ? { name: b.nextName } : {}),
+        ...(b.topicsCovered !== null && b.topicsCovered !== undefined ? { topicsCovered: b.topicsCovered } : {}),
+        ...(b.notes !== null && b.notes !== undefined ? { notes: b.notes } : {}),
+      };
       const parts = [];
-      if (b.topicsCovered) parts.push(`مباحث: ${toPersianDigits(b.topicsCovered)}`);
-      if (b.notes) parts.push(`یادداشت: ${toPersianDigits(b.notes)}`);
-      const isEdited = editedBookSet.has(b.id);
-      lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed"><strong class="text-slate-800">${sanitizeHtml(b.name)}</strong> — ${sanitizeHtml(parts.join(' • '))}${isEdited ? badgeHtml : ''}</li>`);
+      if (Object.prototype.hasOwnProperty.call(fields, 'name')) {
+        parts.push(fields.name === '' ? `نام: ${clearedTagHtml}` : `نام جدید: ${sanitizeHtml(toPersianDigits(fields.name))}`);
+      }
+      if (Object.prototype.hasOwnProperty.call(fields, 'topicsCovered')) {
+        parts.push(fields.topicsCovered === '' ? `مباحث: ${clearedTagHtml}` : `مباحث: ${sanitizeHtml(toPersianDigits(fields.topicsCovered))}`);
+      }
+      if (Object.prototype.hasOwnProperty.call(fields, 'notes')) {
+        parts.push(fields.notes === '' ? `یادداشت: ${clearedTagHtml}` : `یادداشت: ${sanitizeHtml(toPersianDigits(fields.notes))}`);
+      }
+      lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed"><strong class="text-slate-800">${sanitizeHtml(toPersianDigits(b.prevName || b.name || 'منبع'))}</strong> — ${parts.join(' • ')}${isEdited ? badgeHtml : ''}</li>`);
     });
-    reportUpdates.videoClasses.forEach((v) => {
-      const isEdited = editedVidSet.has(v.id);
-      lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed"><strong class="text-slate-800">${sanitizeHtml(v.label)}</strong> — ${sanitizeHtml(toPersianDigits(v.progress))}${isEdited ? badgeHtml : ''}</li>`);
+
+    (reportUpdates.videoClasses || []).forEach((v) => {
+      const action = v.action || 'update';
+      const diffKey = v.id || v.tempId || `add:${v.subject || ''}|${v.source || ''}|${v.progress || ''}`;
+      const isEdited = editedVidSet.has(diffKey);
+      if (action === 'delete') {
+        lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed">${removedBadgeHtml}<strong class="text-slate-800">${sanitizeHtml(toPersianDigits(v.label || 'کلاس ویدیویی'))}</strong>${isEdited ? badgeHtml : ''}</li>`);
+        return;
+      }
+      if (action === 'add') {
+        const detail = v.progress ? ` — پیشروی: ${sanitizeHtml(toPersianDigits(v.progress))}` : '';
+        lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed">${addedBadgeHtml}<strong class="text-slate-800">${sanitizeHtml(toPersianDigits(v.label || 'کلاس جدید'))}</strong>${detail}${isEdited ? badgeHtml : ''}</li>`);
+        return;
+      }
+      const fields = (v.fields && typeof v.fields === 'object') ? v.fields : {
+        ...(v.subject !== null && v.subject !== undefined ? { subject: v.subject } : {}),
+        ...(v.source !== null && v.source !== undefined ? { source: v.source } : {}),
+        ...(v.progress !== null && v.progress !== undefined ? { progress: v.progress } : {}),
+      };
+      const parts = [];
+      if (Object.prototype.hasOwnProperty.call(fields, 'subject')) {
+        parts.push(fields.subject === '' ? `درس: ${clearedTagHtml}` : `درس: ${sanitizeHtml(toPersianDigits(fields.subject))}`);
+      }
+      if (Object.prototype.hasOwnProperty.call(fields, 'source')) {
+        parts.push(fields.source === '' ? `منبع: ${clearedTagHtml}` : `منبع: ${sanitizeHtml(toPersianDigits(fields.source))}`);
+      }
+      if (Object.prototype.hasOwnProperty.call(fields, 'progress')) {
+        parts.push(fields.progress === '' ? `پیشروی: ${clearedTagHtml}` : `پیشروی: ${sanitizeHtml(toPersianDigits(fields.progress))}`);
+      }
+      lines.push(`<li class="text-[11px] text-slate-600 leading-relaxed"><strong class="text-slate-800">${sanitizeHtml(toPersianDigits(v.label || 'کلاس ویدیویی'))}</strong> — ${parts.join(' • ')}${isEdited ? badgeHtml : ''}</li>`);
     });
 
     return `
@@ -1740,8 +2300,8 @@
         <label ${hideToggle ? '' : 'for="planner-ai-apply-report"'} class="planner-ai-preview-day-head px-3.5 py-2 bg-slate-50/80 border-b border-slate-200/70 flex items-center gap-2.5 ${hideToggle ? '' : 'cursor-pointer'} select-none">
           ${hideToggle ? '' : `<input type="checkbox" class="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 transition cursor-pointer accent-indigo-600 shrink-0" id="planner-ai-apply-report" ${applyChecked ? 'checked' : ''} />`}
           <div class="min-w-0">
-            <span class="text-[11px] font-bold text-slate-800 block">ثبت پیشرفت هفته گذشته در صفحه ۴ (${toPersianDigits(reportUpdates.totalCount)} مورد)</span>
-            <span class="text-[10px] text-slate-400">فقط مباحث تکمیل‌شده هفته گذشته (بدون تغییر در برنامه هفته بعد)</span>
+            <span class="text-[11px] font-bold text-slate-800 block">تغییرات صفحه ۴ (${toPersianDigits(reportUpdates.totalCount)} مورد)</span>
+            <span class="text-[10px] text-slate-400">پیشرفت هفته گذشته، منابع، کلاس‌ها و تنظیمات نمایش جداول</span>
           </div>
         </label>
         <ul id="planner-ai-report-list" class="list-disc pr-6 pl-3.5 py-2.5 space-y-1 transition-opacity ${applyChecked ? '' : 'opacity-45'}">${lines.join('')}</ul>
@@ -2027,12 +2587,12 @@
             <textarea id="planner-ai-refine-instruction" rows="2" maxlength="${PLANNER_AI_MAX_INSTRUCTION_LEN}" ${isRefining ? 'disabled' : ''} placeholder="${refinePlaceholder}" class="w-full rounded-lg border border-slate-200/90 bg-white px-3 py-2 text-xs text-slate-800 leading-5 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 focus:outline-none resize-none transition disabled:opacity-60">${sanitizeHtml(st.refineInstruction || '')}</textarea>
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="text-[10.5px] font-medium text-indigo-700 planner-ai-diff-summary min-w-0">${diffSummaryText ? sanitizeHtml(diffSummaryText) : ''}</div>
-              <div class="flex items-center gap-1.5 mr-auto">
-                ${isRefining ? '<button type="button" id="btn-planner-ai-refine-cancel" class="planner-ai-secondary-btn px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 text-[11px] font-semibold transition cursor-pointer">لغو اصلاح</button>' : ''}
-                <button type="button" id="btn-planner-ai-refine" ${isRefining ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70 text-white text-[11px] font-bold shadow-xs transition cursor-pointer active:scale-95 inline-flex items-center gap-1.5">
+              <div class="flex flex-wrap-reverse sm:flex-nowrap items-center justify-end gap-1.5 mr-auto max-w-full">
+                ${isRefining ? '<button type="button" id="btn-planner-ai-refine-cancel" class="planner-ai-secondary-btn whitespace-nowrap inline-flex items-center justify-center px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 text-[11px] font-semibold transition cursor-pointer">لغو اصلاح</button>' : ''}
+                <button type="button" id="btn-planner-ai-refine" ${isRefining ? 'disabled' : ''} class="max-w-full min-w-0 whitespace-nowrap px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70 text-white text-[11px] font-bold shadow-xs transition cursor-pointer active:scale-95 inline-flex items-center justify-center gap-1.5">
                   ${isRefining
-                    ? `<svg class="w-3 h-3 animate-spin shrink-0" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.3"/><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span id="planner-ai-refine-loading-label">${sanitizeHtml(refineLoadingLabel)}</span>`
-                    : `${renderPlannerAiIconSvg('w-3 h-3 shrink-0')}<span>اعمال اصلاح</span>`}
+                    ? `<svg class="w-3 h-3 animate-spin shrink-0" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.3"/><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span id="planner-ai-refine-loading-label" class="truncate">${sanitizeHtml(refineLoadingLabel)}</span>`
+                    : `${renderPlannerAiIconSvg('w-3 h-3 shrink-0')}<span class="truncate">اعمال اصلاح</span>`}
                 </button>
               </div>
             </div>
@@ -2059,11 +2619,11 @@
         `;
 
         footerHtml = `
-          <div class="flex items-center justify-between gap-2 pt-3.5 border-t border-slate-200/80 shrink-0 flex-wrap">
-            <button type="button" id="btn-planner-ai-back" ${isRefining ? 'disabled' : ''} class="planner-ai-secondary-btn px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 disabled:opacity-50 text-slate-700 text-xs font-semibold transition cursor-pointer active:scale-95">تولید مجدد از ابتدا</button>
-            <div class="flex items-center gap-2">
-              <button type="button" id="btn-planner-ai-cancel" class="planner-ai-secondary-btn px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-semibold transition cursor-pointer active:scale-95">انصراف</button>
-              <button type="button" id="btn-planner-ai-apply" ${isRefining ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition cursor-pointer active:scale-95 inline-flex items-center gap-1.5"><span>${isReviewReportOnly ? 'اعمال در صفحه ۴' : 'اعمال در برنامه'}</span></button>
+          <div class="flex flex-wrap-reverse sm:flex-nowrap items-center justify-between gap-2 pt-3.5 border-t border-slate-200/80 shrink-0">
+            <button type="button" id="btn-planner-ai-back" ${isRefining ? 'disabled' : ''} class="planner-ai-secondary-btn flex-auto sm:flex-none whitespace-nowrap inline-flex items-center justify-center px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 disabled:opacity-50 text-slate-700 text-xs font-semibold transition cursor-pointer active:scale-95">تولید مجدد از ابتدا</button>
+            <div class="flex flex-wrap-reverse sm:flex-nowrap items-center justify-end gap-2 flex-auto sm:flex-none">
+              <button type="button" id="btn-planner-ai-cancel" class="planner-ai-secondary-btn flex-auto sm:flex-none whitespace-nowrap inline-flex items-center justify-center px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-semibold transition cursor-pointer active:scale-95">انصراف</button>
+              <button type="button" id="btn-planner-ai-apply" ${isRefining ? 'disabled' : ''} class="flex-auto sm:flex-none max-w-full min-w-0 whitespace-nowrap px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition cursor-pointer active:scale-95 inline-flex items-center justify-center gap-1.5"><span class="truncate">${isReviewReportOnly ? 'اعمال در صفحه ۴' : 'اعمال در برنامه'}</span></button>
             </div>
           </div>
         `;
@@ -2108,9 +2668,8 @@
                 </span>
                 <span class="text-[10px] font-semibold text-amber-800 shrink-0">مشاهده</span>
               </summary>
-              <div class="px-3.5 py-2.5 border-t border-amber-200/80 space-y-1.5">
+              <div class="px-3.5 py-2.5 border-t border-amber-200/80">
                 <div class="text-[11px] text-amber-950/90 leading-relaxed whitespace-pre-line max-h-28 overflow-y-auto custom-scrollbar">${sanitizeHtml(toPersianDigits(st.counselorNotesText))}</div>
-                <p class="text-[10px] text-amber-800/90">فقط نکات مرتبط با برنامه‌ریزی از این یادداشت‌ها لحاظ می‌شوند؛ موارد نامرتبط، اداری، شخصی یا قدیمی نادیده گرفته شده و هیچ متنی وارد PDF دانش‌آموز نمی‌شود.</p>
               </div>
             </details>
           `
@@ -2163,12 +2722,12 @@
         });
 
         footerHtml = `
-          <div class="flex items-center justify-end gap-2 pt-3.5 border-t border-slate-200/80 shrink-0">
-            <button type="button" id="btn-planner-ai-cancel" class="planner-ai-secondary-btn px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-semibold transition cursor-pointer active:scale-95">${st.loading ? 'لغو درخواست' : 'انصراف'}</button>
-            <button type="button" id="btn-planner-ai-generate" ${st.loading ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70 text-white text-xs font-bold shadow-xs transition cursor-pointer active:scale-95 inline-flex items-center gap-1.5">
+          <div class="flex flex-wrap-reverse sm:flex-nowrap items-center justify-end gap-2 pt-3.5 border-t border-slate-200/80 shrink-0">
+            <button type="button" id="btn-planner-ai-cancel" class="planner-ai-secondary-btn flex-auto sm:flex-none whitespace-nowrap inline-flex items-center justify-center px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-semibold transition cursor-pointer active:scale-95">${st.loading ? 'لغو درخواست' : 'انصراف'}</button>
+            <button type="button" id="btn-planner-ai-generate" ${st.loading ? 'disabled' : ''} class="flex-auto sm:flex-none max-w-full min-w-0 whitespace-nowrap px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70 text-white text-xs font-bold shadow-xs transition cursor-pointer active:scale-95 inline-flex items-center justify-center gap-1.5">
               ${st.loading
-                ? `<svg class="w-3.5 h-3.5 animate-spin shrink-0" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.3"/><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span id="planner-ai-loading-label">${sanitizeHtml(formatLoadingLabel())}</span>`
-                : `${renderPlannerAiIconSvg('w-3.5 h-3.5 shrink-0')}<span id="planner-ai-generate-label">${isReportOnly ? 'تکمیل صفحه ۴ با هوش مصنوعی' : 'تولید پیش‌نویس هفته بعد'}</span>`}
+                ? `<svg class="w-3.5 h-3.5 animate-spin shrink-0" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.3"/><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span id="planner-ai-loading-label" class="truncate">${sanitizeHtml(formatLoadingLabel())}</span>`
+                : `${renderPlannerAiIconSvg('w-3.5 h-3.5 shrink-0')}<span id="planner-ai-generate-label" class="truncate">${isReportOnly ? 'تکمیل صفحه ۴ با هوش مصنوعی' : 'تولید پیش‌نویس هفته بعد'}</span>`}
             </button>
           </div>
         `;

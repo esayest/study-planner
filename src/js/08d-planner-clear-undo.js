@@ -143,8 +143,21 @@
       }
     }
     let reportMetaRestored = false;
+    let reportSettingsRestored = false;
     if (action.prevReportPatch && appState && appState.report) {
       const rp = action.prevReportPatch;
+      if (Array.isArray(rp.settings) && rp.settings.length > 0) {
+        rp.settings.forEach((item) => {
+          if (!item || !item.key) return;
+          if (item.hadOwnProp) {
+            appState.report[item.key] = item.prevValue;
+          } else {
+            delete appState.report[item.key];
+          }
+          reportSettingsRestored = true;
+          reportMetaRestored = true;
+        });
+      }
       if (rp.progressKey && Array.isArray(rp.progress) && appState.report[rp.progressKey]) {
         const matrix = appState.report[rp.progressKey];
         rp.progress.forEach((entry) => {
@@ -159,7 +172,15 @@
           }
         });
       }
-      if (Array.isArray(rp.books) && Array.isArray(appState.report.books)) {
+      if (Array.isArray(rp.prevBooksSnapshot)) {
+        appState.report.books = rp.prevBooksSnapshot.map((b) => ({
+          id: b.id,
+          name: b.name || '',
+          topicsCovered: b.topicsCovered || '',
+          notes: b.notes || '',
+        }));
+        reportMetaRestored = true;
+      } else if (Array.isArray(rp.books) && Array.isArray(appState.report.books)) {
         rp.books.forEach((item) => {
           const target = appState.report.books.find((b) => b && b.id === item.id);
           if (target) {
@@ -169,7 +190,15 @@
           }
         });
       }
-      if (Array.isArray(rp.videoClasses) && Array.isArray(appState.report.videoClasses)) {
+      if (Array.isArray(rp.prevVideoClassesSnapshot)) {
+        appState.report.videoClasses = rp.prevVideoClassesSnapshot.map((v) => ({
+          id: v.id,
+          subject: v.subject || '',
+          source: v.source || '',
+          progress: v.progress || '',
+        }));
+        reportMetaRestored = true;
+      } else if (Array.isArray(rp.videoClasses) && Array.isArray(appState.report.videoClasses)) {
         rp.videoClasses.forEach((item) => {
           const target = appState.report.videoClasses.find((v) => v && v.id === item.id);
           if (target) {
@@ -193,6 +222,14 @@
       }
     }
     if (reportMetaRestored) {
+      if (typeof resetReportBudgets === 'function') {
+        resetReportBudgets();
+      }
+      if (reportSettingsRestored && typeof resolveStreamActiveGrade === 'function' && Array.isArray(REPORT_STREAM_ORDER)) {
+        REPORT_STREAM_ORDER.forEach((key) => {
+          resolveStreamActiveGrade(key, appState);
+        });
+      }
       patchPreviewPage('report');
       if (activeTab === 'report' && typeof renderEditorPanel === 'function') {
         renderEditorPanel();

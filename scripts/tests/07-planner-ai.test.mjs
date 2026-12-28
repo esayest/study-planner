@@ -615,12 +615,16 @@ export const tests = [
     assert.match(modalWithNotes, /planner-ai-counselor-notes-box/);
     assert.match(modalWithNotes, /لحاظ شدن یادداشت‌های مشاور/);
     assert.match(modalWithNotes, /آرایه‌های فنون تقویت شود/);
+    assert.equal(modalWithNotes.includes('موارد نامرتبط، اداری'), false, 'Counselor notes disclaimer clutter should be removed from AI modal');
     assert.equal(modalWithNotes.includes('planner-ai-opt-report"'), false, 'Report progress toggle should be removed from modal (always enabled)');
     assert.equal(modalWithNotes.includes('پیشروی جدول پیشرفت و منابع'), false);
     assert.equal(modalWithNotes.includes('planner-ai-switch'), false, 'AI modal options should use standard checkboxes instead of switch toggles');
     assert.match(modalWithNotes, /type="checkbox"[^>]*accent-indigo-600[^>]*id="planner-ai-opt-advance"/);
     assert.match(modalWithNotes, /id="planner-ai-opt-rest"\s*\/>/, 'Preserve rest parts checkbox should be unchecked by default');
     assert.equal(/id="planner-ai-opt-rest"[^>]*\bchecked\b/.test(modalWithNotes), false);
+    assert.match(modalWithNotes, /flex-wrap-reverse[^"]*sm:flex-nowrap/);
+    assert.match(modalWithNotes, /id="btn-planner-ai-cancel"[^>]*whitespace-nowrap/);
+    assert.match(modalWithNotes, /id="btn-planner-ai-generate"[^>]*whitespace-nowrap/);
 
     const modalWithoutNotes = renderModalHtmlForNotes('   ');
     assert.equal(modalWithoutNotes.includes('planner-ai-counselor-notes-box'), false);
@@ -1428,6 +1432,354 @@ export const tests = [
     sandbox.document.activeElement = null;
     assert.equal(undo.handleMobileUndo(), true);
     assert.equal(app.getState().planner.blocks[0].mon.topic, origMonTopic);
+    app.cancelPendingSave();
+  }],
+
+  ['AI planner can add/delete/rename books & videoClasses, clear Page 4 fields safely, toggle visibility settings, and 1-click Undo restores all', (html) => {
+    const { app, undo, sandbox } = createUndoTestContext(html);
+    const state = app.getSampleState();
+    state.report.showGrade10 = true;
+    state.report.showGrade11 = false;
+    state.report.showGrade12 = true;
+    state.report.showFarhangian = false;
+    state.report.showVideoClasses = false;
+    state.report.humanitiesProgress.grade10.fonoun = { status: 'جلسه ۲ عطری', r1: 'ج۱', r2: 'مرور اشتباه', r3: '' };
+    state.report.books = [
+      { id: 'b1', name: 'کتاب قدیم', topicsCovered: 'فصل ۱', notes: 'یادداشت قدیم' },
+      { id: 'b2', name: 'کتاب حذفی', topicsCovered: 'فصل ۲', notes: '' },
+      { id: 'b_blank', name: '', topicsCovered: '', notes: '' },
+    ];
+    state.report.videoClasses = [
+      { id: 'vc1', subject: 'فنون', source: 'استاد قدیم', progress: 'جلسه ۱' },
+      { id: 'vc2', subject: 'عربی', source: 'استاد حذف', progress: 'جلسه ۲' },
+      { id: 'vc_blank', subject: '', source: '', progress: '' },
+    ];
+    app.setState(state);
+    undo.setActiveTab('report');
+
+    // 1. Payload includes settings, disabled grades' subjects (so AI can enable & edit), and blank book/video rows
+    const payload = app.buildAiNextPlanPayload(state, { reportOnly: true });
+    assert.equal(payload.report.settings.showGrade10, true);
+    assert.equal(payload.report.settings.showGrade11, false);
+    assert.equal(payload.report.settings.showFarhangian, false);
+    assert.equal(payload.report.settings.showVideoClasses, false);
+    assert.ok(payload.report.progress.some((p) => p.gradeKey === 'grade11' && p.subjectId === 'fonoun'));
+    assert.ok(payload.report.progress.some((p) => p.gradeKey === 'farhangian' && p.subjectId === 'hoosh'));
+    assert.ok(payload.report.books.some((b) => b.id === 'b_blank'), 'Blank book rows with id must be sent');
+    assert.ok(payload.report.videoClasses.some((v) => v.id === 'vc_blank'), 'Blank video rows with id must be sent');
+
+    // 2. Normalization supports settings, clearing via clearFields (without wiping accidental empty strings),
+    //    renaming book/video metadata, adding/deleting rows, and auto-enabling showVideoClasses on add
+    const draft = app.normalizeAiPlanDraft(
+      {
+        reportOnly: true,
+        summary: ['تغییرات کامل صفحه ۴ اعمال شد'],
+        reportUpdates: {
+          settings: {
+            showGrade11: true,
+            showGrade12: false,
+            showFarhangian: true,
+          },
+          progress: [
+            {
+              gradeKey: 'grade10',
+              subjectId: 'fonoun',
+              status: 'جلسه ۳ عطری',
+              r1: '', // accidental empty string without clearFields must NOT wipe existing r1
+              clearFields: ['r2'], // explicit clear MUST clear r2
+            },
+            {
+              gradeKey: 'farhangian',
+              subjectId: 'hoosh',
+              status: 'فصل ۱ کامل',
+            },
+          ],
+          books: [
+            { action: 'update', id: 'b1', name: 'کتاب ویرایش‌شده', clearFields: ['notes'] },
+            { action: 'update', id: 'b_blank', name: 'کتاب پرشده', topicsCovered: 'درس ۱' },
+            { action: 'delete', id: 'b2' },
+            { action: 'add', name: 'منبع جدید خیلی سبز', topicsCovered: 'فصل ۱ و ۲', notes: 'تست زوج' },
+            { action: 'update', id: 'nonexistent', name: 'نباید ثبت شود' },
+          ],
+          videoClasses: [
+            { action: 'update', id: 'vc1', subject: 'علوم و فنون ۱۰', source: 'استاد عطری', clearFields: ['progress'] },
+            { action: 'delete', id: 'vc2' },
+            { action: 'add', subject: 'فلسفه', source: 'استاد جعفری', progress: 'جلسات ۱ تا ۳' },
+          ],
+        },
+        model: 'gemini-helium',
+      },
+      state,
+      { reportOnly: true },
+    );
+
+    // Auto-enabled showVideoClasses because a new video class was added while hidden
+    assert.equal(draft.reportUpdates.settings.showGrade11, true);
+    assert.equal(draft.reportUpdates.settings.showGrade12, false);
+    assert.equal(draft.reportUpdates.settings.showFarhangian, true);
+    assert.equal(draft.reportUpdates.settings.showVideoClasses, true);
+    assert.equal(draft.reportUpdates.settingsList.length, 4);
+
+    // Progress: r1 untouched, r2 explicitly cleared
+    const fonounPatch = draft.reportUpdates.progress.find((p) => p.gradeKey === 'grade10' && p.subjectId === 'fonoun');
+    assert.equal(fonounPatch.fields.status, 'جلسه ۳ عطری');
+    assert.equal('r1' in fonounPatch.fields, false, 'Untouched field with empty string must not be cleared');
+    assert.equal(fonounPatch.fields.r2, '');
+    assert.deepEqual(Array.from(fonounPatch.clearedFields), ['r2']);
+
+    // Books: 2 updates + 1 delete + 1 add (nonexistent update ignored)
+    assert.equal(draft.reportUpdates.books.length, 4);
+    // Video classes: 1 update + 1 delete + 1 add
+    assert.equal(draft.reportUpdates.videoClasses.length, 3);
+
+    // Refinement serialization & diff handle settings, clearFields, adds, deletes, and metadata edits
+    const refinePayload = app.buildAiRefinePlanPayload(state, draft, 'پایه دوازدهم رو مخفی نکن', { reportOnly: true });
+    const serRu = refinePayload.refinement.draft.reportUpdates;
+    assert.equal(serRu.settings.showGrade12, false);
+    assert.deepEqual(Array.from(serRu.progress[0].clearFields), ['r2']);
+    assert.equal(serRu.books.some((b) => b.action === 'add' && b.name === 'منبع جدید خیلی سبز'), true);
+    assert.equal(serRu.books.some((b) => b.action === 'delete' && b.id === 'b2'), true);
+    assert.equal(serRu.videoClasses.some((v) => v.action === 'add' && v.subject === 'فلسفه'), true);
+
+    const draftV2 = app.normalizeAiPlanDraft(
+      {
+        reportOnly: true,
+        summary: ['پایه دوازدهم حفظ شد'],
+        reportUpdates: {
+          settings: { showGrade11: true, showFarhangian: true, showVideoClasses: true },
+          progress: [
+            { gradeKey: 'grade10', subjectId: 'fonoun', status: 'جلسه ۳ عطری', clearFields: ['r2'] },
+            { gradeKey: 'farhangian', subjectId: 'hoosh', status: 'فصل ۱ کامل' },
+          ],
+          books: [
+            { action: 'update', id: 'b1', name: 'کتاب ویرایش‌شده', clearFields: ['notes'] },
+            { action: 'update', id: 'b_blank', name: 'کتاب پرشده', topicsCovered: 'درس ۱' },
+            { action: 'delete', id: 'b2' },
+            { action: 'add', id: 'ai_book_1', name: 'منبع جدید خیلی سبز', topicsCovered: 'فصل ۱ تا ۳', notes: 'تست زوج' },
+          ],
+          videoClasses: [
+            { action: 'update', id: 'vc1', subject: 'علوم و فنون ۱۰', source: 'استاد عطری', clearFields: ['progress'] },
+            { action: 'delete', id: 'vc2' },
+            { action: 'add', id: 'ai_vc_1', subject: 'فلسفه', source: 'استاد جعفری', progress: 'جلسات ۱ تا ۳' },
+          ],
+        },
+      },
+      state,
+      { reportOnly: true },
+    );
+    const diff = app.computeAiDraftRefinementDiff(draft, draftV2);
+    assert.equal(diff.removedReportCount, 1, 'Removed showGrade12 setting change should be counted');
+    assert.deepEqual(Array.from(diff.changedReportBookIds), ['ai_book_1']);
+
+    // 3. Apply all Page 4 edits
+    assert.equal(app.applyAiNextPlanDraft(draft, { silent: true }), true);
+    const after = app.getState().report;
+    assert.equal(after.showGrade11, true);
+    assert.equal(after.showGrade12, false);
+    assert.equal(after.showFarhangian, true);
+    assert.equal(after.showVideoClasses, true);
+    assert.equal(after.humanitiesProgress.grade10.fonoun.status, 'جلسه ۳ عطری');
+    assert.equal(after.humanitiesProgress.grade10.fonoun.r1, 'ج۱');
+    assert.equal(after.humanitiesProgress.grade10.fonoun.r2, '');
+    assert.equal(after.humanitiesProgress.farhangian.hoosh.status, 'فصل ۱ کامل');
+    assert.equal(after.books.length, 3);
+    assert.equal(after.books.find((b) => b.id === 'b1').name, 'کتاب ویرایش‌شده');
+    assert.equal(after.books.find((b) => b.id === 'b1').notes, '');
+    assert.equal(after.books.find((b) => b.id === 'b_blank').name, 'کتاب پرشده');
+    assert.equal(after.books.some((b) => b.id === 'b2'), false);
+    assert.equal(after.books.some((b) => b.name === 'منبع جدید خیلی سبز' && b.topicsCovered === 'فصل ۱ و ۲'), true);
+    assert.equal(after.videoClasses.length, 3);
+    assert.equal(after.videoClasses.find((v) => v.id === 'vc1').subject, 'علوم و فنون ۱۰');
+    assert.equal(after.videoClasses.find((v) => v.id === 'vc1').source, 'استاد عطری');
+    assert.equal(after.videoClasses.find((v) => v.id === 'vc1').progress, '');
+    assert.equal(after.videoClasses.some((v) => v.id === 'vc2'), false);
+    assert.equal(after.videoClasses.some((v) => v.subject === 'فلسفه' && v.source === 'استاد جعفری'), true);
+
+    // 4. 1-click Undo restores toggles, cleared fields, renamed rows, deleted rows, and removes added rows
+    sandbox.document.activeElement = null;
+    assert.equal(undo.handleMobileUndo(), true);
+    const restored = app.getState().report;
+    assert.equal(restored.showGrade11, false);
+    assert.equal(restored.showGrade12, true);
+    assert.equal(restored.showFarhangian, false);
+    assert.equal(restored.showVideoClasses, false);
+    assert.equal(restored.humanitiesProgress.grade10.fonoun.status, 'جلسه ۲ عطری');
+    assert.equal(restored.humanitiesProgress.grade10.fonoun.r1, 'ج۱');
+    assert.equal(restored.humanitiesProgress.grade10.fonoun.r2, 'مرور اشتباه');
+    assert.equal(restored.humanitiesProgress.farhangian.hoosh.status, '');
+    assert.deepEqual(restored.books.map((b) => b.id), ['b1', 'b2', 'b_blank']);
+    assert.equal(restored.books[0].name, 'کتاب قدیم');
+    assert.equal(restored.books[0].notes, 'یادداشت قدیم');
+    assert.deepEqual(restored.videoClasses.map((v) => v.id), ['vc1', 'vc2', 'vc_blank']);
+    assert.equal(restored.videoClasses[0].subject, 'فنون');
+    assert.equal(restored.videoClasses[0].source, 'استاد قدیم');
+    assert.equal(restored.videoClasses[0].progress, 'جلسه ۱');
+
+    // 5. Stream toggle eligibility & minimum 1 book guard
+    const tiz = app.getInitialState();
+    tiz.student.fieldOfStudy = 'تیزهوشان';
+    tiz.report.books = [{ id: 'only_book', name: 'تک کتاب', topicsCovered: '', notes: '' }];
+    tiz.report.showVideoClasses = false;
+    const tizDraft = app.normalizeAiPlanDraft(
+      {
+        reportOnly: true,
+        summary: ['تیزهوشان'],
+        reportUpdates: {
+          settings: { showGrade10: false, showFarhangian: true, showVideoClasses: true },
+          progress: [],
+          books: [{ action: 'delete', id: 'only_book' }],
+          videoClasses: [],
+        },
+      },
+      tiz,
+      { reportOnly: true },
+    );
+    assert.equal('showGrade10' in tizDraft.reportUpdates.settings, false, 'Tizhooshan must ignore grade toggles');
+    assert.equal('showFarhangian' in tizDraft.reportUpdates.settings, false, 'Tizhooshan must ignore Farhangian toggle');
+    assert.equal(tizDraft.reportUpdates.settings.showVideoClasses, true);
+    assert.equal(tizDraft.reportUpdates.books.length, 0, 'Cannot delete the sole remaining book without adding a replacement');
+
+    // 6. Edge Function schema exposes full Page 4 edit controls
+    const fnSrc = fs.readFileSync(path.join(ROOT_DIR, 'supabase', 'functions', 'generate-next-plan', 'index.ts'), 'utf8');
+    assert.match(fnSrc, /function buildReportUpdatesSchema\(/);
+    assert.match(fnSrc, /showGrade10:\s*\{\s*type:\s*'boolean'\s*\}/);
+    assert.match(fnSrc, /clearFields:/);
+    assert.match(fnSrc, /enum:\s*\['update',\s*'add',\s*'delete'\]/);
+    app.cancelPendingSave();
+  }],
+
+  ['AI planner unlocks and utilizes previously rest parts and non-active hiddenDays when preserveRestParts is false, with 1-click Undo', (html) => {
+    const { app, undo, sandbox } = createUndoTestContext(html);
+    const state = app.getSampleState();
+    state.planner.hiddenDays = ['fri'];
+    state.planner.blocks[0].sat = { topic: '', tests: '', rest: true };
+    state.planner.blocks[0].fri = { topic: 'قدیمی جمعه', tests: '' };
+    app.setState(state);
+    undo.setActiveTab('planner');
+
+    // 1. Edge Function prompts & user payload explicitly unlock hiddenDays & rest parts when preserveRestParts is false
+    const fnPath = path.join(ROOT_DIR, 'supabase', 'functions', 'generate-next-plan', 'index.ts');
+    const src = fs.readFileSync(fnPath, 'utf8');
+    assert.match(src, /hiddenDays:\s*input\.constraints\.preserveRestParts\s*\?\s*input\.planner\.hiddenDays\s*:\s*\[\]/);
+
+    const sysFnStart = src.indexOf('function buildSystemPrompt(');
+    const sysFnEnd = src.indexOf('async function callOpenAiCompatibleModel(');
+    const promptBuildersJs = src
+      .slice(sysFnStart, sysFnEnd)
+      .replace(/:\s*ReturnType<[^>]+>/g, '')
+      .replace(/\):\s*(?:string|Record<string,\s*unknown>)\s*\{/g, ') {')
+      .replace(/const counselorNotesFields:\s*Record<string,\s*unknown>\s*=/g, 'const counselorNotesFields =');
+    const { buildSystemPrompt, buildUserPromptPayload } = new Function(
+      `${promptBuildersJs}\nreturn { buildSystemPrompt, buildUserPromptPayload };`,
+    )();
+
+    const makeMockInput = (preserveRestParts) => ({
+      profile: {
+        fieldOfStudy: 'ادبیات و علوم انسانی',
+        exams: 'قلم‌چی',
+        weeksPassed: '2',
+        timeframe: '۲۴ آبان تا ۳۰ آبان',
+        academicYear: '۱۴۰۵ - ۱۴۰۶',
+        extraNotes: '',
+        counselorPrivateNotes: '',
+      },
+      counselorPrivateNotes: '',
+      counselorHighlightedNotes: [],
+      planner: {
+        rowCount: 6,
+        dayCount: 7,
+        startDay: 'sat',
+        hasNightRoutine: false,
+        orderedDays: [
+          { key: 'sat', label: 'شنبه', cycle: 1 },
+          { key: 'fri', label: 'جمعه', cycle: 1 },
+        ],
+        hiddenDays: ['fri'],
+        blocks: [
+          { sat: { topic: '', tests: '', rest: true }, fri: { topic: '', tests: '', hidden: true } },
+        ],
+      },
+      constraints: {
+        topicMaxLength: 500,
+        testsMaxLength: 200,
+        preserveRestParts,
+        reportOnly: false,
+        advanceReportProgress: false,
+        nextWeeksPassed: '3',
+        nextTimeframe: '۱ آذر تا ۷ آذر',
+      },
+      instruction: '',
+      report: undefined,
+    });
+
+    const unlockedInput = makeMockInput(false);
+    const unlockedSys = buildSystemPrompt(unlockedInput);
+    assert.match(unlockedSys, /خاموش \(false\) است/);
+    assert.match(unlockedSys, /plannerSettings\.hiddenDays = \[\]/);
+    assert.match(unlockedSys, /هیچ‌یک از پارت‌های rest: true هفته قبل را تکرار نکن/);
+
+    const unlockedUser = buildUserPromptPayload(unlockedInput, { totalStudyPartsFilled: 10 });
+    assert.equal(unlockedUser.targetNextWeek.preserveRestAndHiddenDays, false);
+    assert.deepEqual(unlockedUser.targetNextWeek.defaultHiddenDays, []);
+    assert.deepEqual(unlockedUser.targetNextWeek.unlockedFromLastWeek, {
+      previouslyHiddenDaysToActivate: ['fri'],
+      previouslyRestSlotsToSchedule: 1,
+    });
+    assert.match(unlockedUser.counselorInstruction, /تمام روزهای تعطیل هفته قبل را فعال کن/);
+
+    const preservedInput = makeMockInput(true);
+    const preservedSys = buildSystemPrompt(preservedInput);
+    assert.match(preservedSys, /روشن است/);
+    const preservedUser = buildUserPromptPayload(preservedInput, { totalStudyPartsFilled: 10 });
+    assert.equal(preservedUser.targetNextWeek.preserveRestAndHiddenDays, true);
+    assert.equal('defaultHiddenDays' in preservedUser.targetNextWeek, false);
+
+    // 2. Client normalizeAiPlanDraft activates hiddenDays and replaces rest parts when preserveRestParts is false
+    const aiBlocks = Array.from({ length: 6 }, (_, r) => {
+      const row = {};
+      for (const dk of ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']) {
+        row[dk] = { topic: `مبحث فعال ${dk} پ${r + 1}`, tests: '۲۰ تست' };
+      }
+      return row;
+    });
+
+    // Even when rawResponse omits plannerSettings, preserveRestParts=false must default hiddenDays to []
+    const draftNoSettings = app.normalizeAiPlanDraft(
+      { blocks: aiBlocks, summary: ['همه روزها و پارت‌ها فعال شدند'], model: 'gemini-helium' },
+      state,
+      { preserveRestParts: false, advanceMetadata: false, includeReportContext: false },
+    );
+    assert.deepEqual(Array.from(draftNoSettings.hiddenDays), []);
+    assert.equal(draftNoSettings.layoutChanged, true);
+    assert.equal(draftNoSettings.blocks[0].sat.rest, undefined);
+    assert.equal(draftNoSettings.blocks[0].sat.topic, 'مبحث فعال sat پ1');
+    assert.equal(draftNoSettings.blocks[0].fri.topic, 'مبحث فعال fri پ1');
+
+    // Explicit plannerSettings.hiddenDays still respected when counselor asked for a different holiday day
+    const draftCustomHoliday = app.normalizeAiPlanDraft(
+      {
+        plannerSettings: { dayCount: 7, rowCount: 6, startDay: 'sun', hasNightRoutine: true, hiddenDays: ['thu'] },
+        blocks: aiBlocks,
+        summary: ['پنج‌شنبه تعطیل و جمعه فعال شد'],
+      },
+      state,
+      { preserveRestParts: false, advanceMetadata: false, includeReportContext: false },
+    );
+    assert.deepEqual(Array.from(draftCustomHoliday.hiddenDays), ['thu']);
+    assert.equal(draftCustomHoliday.blocks[0].fri.topic, 'مبحث فعال fri پ1');
+
+    // 3. Applying draftNoSettings clears hiddenDays, fills Friday & Saturday slot 0, and 1-click Undo restores both
+    assert.equal(app.applyAiNextPlanDraft(draftNoSettings, { advanceMetadata: false, applyReportUpdates: false, silent: true }), true);
+    assert.deepEqual(Array.from(app.getState().planner.hiddenDays), []);
+    assert.equal(app.getState().planner.blocks[0].sat.rest, undefined);
+    assert.equal(app.getState().planner.blocks[0].sat.topic, 'مبحث فعال sat پ1');
+    assert.equal(app.getState().planner.blocks[0].fri.topic, 'مبحث فعال fri پ1');
+
+    sandbox.document.activeElement = null;
+    assert.equal(undo.handleMobileUndo(), true);
+    assert.deepEqual(Array.from(app.getState().planner.hiddenDays), ['fri']);
+    assert.equal(app.getState().planner.blocks[0].sat.rest, true);
+    assert.equal(app.getState().planner.blocks[0].fri.topic, 'قدیمی جمعه');
     app.cancelPendingSave();
   }],
 ];
