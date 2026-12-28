@@ -465,24 +465,88 @@
       : selectedOrder.slice();
 
     const fetchedById = new Map();
-    if (idsToFetch.length > 0) {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        throw new Error('اتصال اینترنت برقرار نیست؛ برای دریافت پرونده سایر دانش‌آموزان باید آنلاین باشید.');
+    const remoteNeededIds = [];
+    for (const id of idsToFetch) {
+      const pendingLocal = typeof getOfflinePendingStudent === 'function' ? getOfflinePendingStudent(id) : null;
+      if (pendingLocal && pendingLocal.plan_data) {
+        fetchedById.set(id, {
+          id,
+          counselor_id: pendingLocal.counselor_id || null,
+          full_name: pendingLocal.originalName || '',
+          plan_data: pendingLocal.plan_data,
+        });
+      } else {
+        remoteNeededIds.push(id);
       }
-      const sb = initSupabaseClient();
-      if (!sb || !currentAuthSession || !currentAuthSession.user) {
-        throw new Error('نشست کاربری فعال نیست؛ لطفاً مجدداً وارد شوید.');
+    }
+
+    if (remoteNeededIds.length > 0) {
+      const resolveMissingFromOfflineSnapshots = () => {
+        const stillMissing = [];
+        for (const id of remoteNeededIds) {
+          if (fetchedById.has(id)) continue;
+          const snap = typeof getStudentSnapshotFromOfflineCache === 'function'
+            ? getStudentSnapshotFromOfflineCache(id)
+            : null;
+          if (snap && snap.plan_data) {
+            fetchedById.set(id, snap);
+          } else {
+            stillMissing.push(id);
+          }
+        }
+        return stillMissing;
+      };
+
+      if (isAppOffline()) {
+        const missingOffline = resolveMissingFromOfflineSnapshots();
+        if (missingOffline.length > 0) {
+          throw new Error('اتصال اینترنت برقرار نیست و نسخه آفلاین برخی پرونده‌های انتخابی در دستگاه ذخیره نشده است.');
+        }
+      } else {
+        const sb = initSupabaseClient();
+        if (!sb || !currentAuthSession || !currentAuthSession.user) {
+          const missingOffline = resolveMissingFromOfflineSnapshots();
+          if (missingOffline.length > 0) {
+            throw new Error('نشست کاربری فعال نیست؛ لطفاً مجدداً وارد شوید.');
+          }
+        } else {
+          try {
+            if (isAuthSessionTokenExpired(currentAuthSession, 30)) {
+              const refreshRes = await ensureFreshAuthSessionIfOnline();
+              if (refreshRes && refreshRes.authExpired) {
+                throw new Error('نشست کاربری منقضی شده است؛ لطفاً مجدداً وارد شوید.');
+              }
+            }
+            const { data, error } = await withNetworkTimeout(
+              sb
+                .from('students')
+                .select('id, counselor_id, full_name, weeks_passed, plan_data, updated_at, counselor:profiles(display_name)')
+                .in('id', remoteNeededIds),
+              15000
+            );
+            if (error) {
+              throw error;
+            }
+            (Array.isArray(data) ? data : []).forEach((row) => {
+              if (row && row.id) {
+                fetchedById.set(row.id, row);
+                if (row.plan_data && typeof saveStudentSnapshotToOfflineCache === 'function') {
+                  saveStudentSnapshotToOfflineCache(row);
+                }
+              }
+            });
+          } catch (fetchErr) {
+            if (isNetworkOrOfflineError(fetchErr)) {
+              const missingOffline = resolveMissingFromOfflineSnapshots();
+              if (missingOffline.length > 0) {
+                throw new Error('اتصال اینترنت برقرار نیست و نسخه آفلاین برخی پرونده‌های انتخابی در دستگاه ذخیره نشده است.');
+              }
+            } else {
+              throw new Error((fetchErr && fetchErr.message) || 'خطا در دریافت پرونده دانش‌آموزان از سرور.');
+            }
+          }
+        }
       }
-      const { data, error } = await sb
-        .from('students')
-        .select('id, counselor_id, full_name, weeks_passed, plan_data, counselor:profiles(display_name)')
-        .in('id', idsToFetch);
-      if (error) {
-        throw new Error(error.message || 'خطا در دریافت پرونده دانش‌آموزان از سرور.');
-      }
-      (Array.isArray(data) ? data : []).forEach((row) => {
-        if (row && row.id) fetchedById.set(row.id, row);
-      });
     }
 
     const cacheById = new Map(studentsListCache.map((s) => [s.id, s]));

@@ -523,6 +523,7 @@
       incrementWeeksPassed: (raw) => incrementWeeksPassed(raw),
       advanceJalaliTimeframe: (tf, days, opts) => advanceJalaliTimeframe(tf, days, opts),
       isPlannerAiEnabled: () => isPlannerAiEnabled(),
+      getAiModalPlaceholders: (fieldOfStudy) => getAiModalPlaceholders(fieldOfStudy),
       buildAiNextPlanPayload: (state, opts) => buildAiNextPlanPayload(state, opts),
       buildAiRefinePlanPayload: (state, draft, instr, opts) => buildAiRefinePlanPayload(state, draft, instr, opts),
       computeAiDraftRefinementDiff: (prevDraft, nextDraft) => computeAiDraftRefinementDiff(prevDraft, nextDraft),
@@ -564,6 +565,7 @@
       startBatchPdfExportFromSelection: () => startBatchPdfExportFromSelection(),
       closeBatchPdfModal: (opts) => closeBatchPdfModal(opts),
       resetStudentsBatchShareState: () => resetStudentsBatchShareState(),
+      isOfflineLocalStudentId: (id) => isOfflineLocalStudentId(id),
     };
   }
 

@@ -90,7 +90,7 @@ export const tests = [
     assert.equal(noReportPayload.constraints.advanceReportProgress, false);
   }],
 
-  ['AI next-week feature is strictly gated to admin users in UI and network requests', async (html) => {
+  ['AI next-week feature is strictly gated to admins and allowlisted users (diar) in UI and network requests', async (html) => {
     const { app, sandbox } = createAppTestContext({
       html,
       exposeUndoForTest: true,
@@ -130,16 +130,30 @@ export const tests = [
     const sample = app.getSampleState();
     app.setState(sample);
 
-    // Non-admin counselor: hidden UI & blocked request
+    // Non-admin regular counselor: hidden UI & blocked request
     sandbox.undoTest.setUserProfile({ id: 'u1', username: 'counselor1', role: 'counselor' });
     assert.equal(app.isPlannerAiEnabled(), false);
     const counselorHtml = sandbox.undoTest.renderPlannerEditorHtml();
     assert.match(counselorHtml, /id="btn-planner-ai-next-week"[^>]*class="hidden\b/);
     await assert.rejects(
       () => app.requestAiNextPlan({ planner: {} }),
-      /فقط برای مدیر سامانه/,
+      /فقط برای کاربران مجاز/,
     );
     assert.equal(fetchCalls, 0);
+
+    // Allowlisted counselor (diar, case-insensitive): visible UI & Edge Function call while staying non-admin
+    sandbox.undoTest.setUserProfile({ id: 'u-diar', username: 'diar', role: 'counselor' });
+    assert.equal(app.isPlannerAiEnabled(), true);
+    const diarHtml = sandbox.undoTest.renderPlannerEditorHtml();
+    assert.match(diarHtml, /id="btn-planner-ai-next-week"[^>]*class="inline-flex\b/);
+    const diarPayload = app.buildAiNextPlanPayload(sample);
+    const diarRes = await app.requestAiNextPlan(diarPayload);
+    assert.equal(fetchCalls, 1);
+    assert.equal(studentQueries, 0);
+    assert.match(diarRes.echoUrl, /\/functions\/v1\/generate-next-plan$/);
+
+    sandbox.undoTest.setUserProfile({ id: 'u-diar', username: ' Diar ', role: 'counselor' });
+    assert.equal(app.isPlannerAiEnabled(), true);
 
     // Admin user: visible UI & Edge Function call without touching students table
     sandbox.undoTest.setUserProfile({ id: 'u1', username: 'admin1', role: 'admin' });
@@ -160,7 +174,7 @@ export const tests = [
 
     const payload = app.buildAiNextPlanPayload(sample);
     const res = await app.requestAiNextPlan(payload);
-    assert.equal(fetchCalls, 1);
+    assert.equal(fetchCalls, 2);
     assert.equal(studentQueries, 0);
     assert.match(res.echoUrl, /\/functions\/v1\/generate-next-plan$/);
     assert.equal(res.echoAuth, 'Bearer admin-jwt-token');
@@ -410,11 +424,30 @@ export const tests = [
     assert.equal(app.getLastPlannerUndoAction(), null);
   }],
 
-  ['Edge Function enforces admin role, zero student table access, telemetry analysis, blueprint reasoning, and configurable secrets', () => {
+  ['Edge Function enforces admin or allowlisted user (diar), zero student table access, telemetry analysis, blueprint reasoning, and configurable secrets', () => {
     const fnPath = path.join(ROOT_DIR, 'supabase', 'functions', 'generate-next-plan', 'index.ts');
     const src = fs.readFileSync(fnPath, 'utf8');
-    assert.match(src, /callerProfile\.role !== 'admin'/);
+    assert.match(src, /\.select\(\s*['"]id,\s*username,\s*role['"]\s*\)/);
+    assert.match(src, /PLANNER_AI_ALLOWED_USERNAMES\s*=\s*new Set<string>\(\[\s*'diar',?\s*\]\)/);
+    assert.match(src, /if \(!isCallerAllowedForPlannerAi\(callerProfile\)\)/);
     assert.equal(/\.from\(\s*['"]students['"]\s*\)/.test(src), false, 'Edge Function must never query students table');
+
+    // Execute isCallerAllowedForPlannerAi extracted from index.ts to verify server-side allowlist behavior
+    const authHelperStart = src.indexOf('const PLANNER_AI_ALLOWED_USERNAMES');
+    const authHelperEnd = src.indexOf('const DAYS_OF_WEEK_LIST');
+    assert.ok(authHelperStart !== -1 && authHelperEnd > authHelperStart, 'Expected allowlist helper near top of index.ts');
+    const authHelperJs = src
+      .slice(authHelperStart, authHelperEnd)
+      .replace(/new Set<string>\(/g, 'new Set(')
+      .replace(/profile:\s*\{[^}]+\}\s*\|\s*null\s*\|\s*undefined,?/g, 'profile')
+      .replace(/\):\s*boolean\s*\{/g, ') {');
+    const { isCallerAllowedForPlannerAi } = new Function(`${authHelperJs}\nreturn { isCallerAllowedForPlannerAi };`)();
+    assert.equal(isCallerAllowedForPlannerAi(null), false);
+    assert.equal(isCallerAllowedForPlannerAi({ role: 'admin', username: 'admin1234' }), true);
+    assert.equal(isCallerAllowedForPlannerAi({ role: 'counselor', username: 'diar' }), true);
+    assert.equal(isCallerAllowedForPlannerAi({ role: 'counselor', username: ' Diar ' }), true);
+    assert.equal(isCallerAllowedForPlannerAi({ role: 'counselor', username: 'abolfathi' }), false);
+    assert.equal(isCallerAllowedForPlannerAi({ role: 'counselor', username: '' }), false);
     assert.match(src, /analyzeCurrentWeek/);
     assert.match(src, /planBlueprint/);
     assert.match(src, /plannerSettings/);
@@ -1014,14 +1047,15 @@ export const tests = [
     const fnPath = path.join(ROOT_DIR, 'supabase', 'functions', 'generate-next-plan', 'index.ts');
     const src = fs.readFileSync(fnPath, 'utf8');
 
-    assert.match(src, /TOTAL_REQUEST_BUDGET_MS\s*=\s*138000/);
-    assert.match(src, /PRIMARY_FIRST_TOKEN_TIMEOUT_MS\s*=\s*95000/);
-    assert.match(src, /FALLBACK_FIRST_TOKEN_TIMEOUT_MS\s*=\s*85000/);
-    assert.match(src, /UPSTREAM_TIMEOUT_MS\s*=\s*125000/);
-    assert.match(src, /STREAM_CHUNK_IDLE_TIMEOUT_MS\s*=\s*30000/);
+    assert.match(src, /TOTAL_REQUEST_BUDGET_MS\s*=\s*142000/);
+    assert.match(src, /PRIMARY_FIRST_TOKEN_TIMEOUT_MS\s*=\s*118000/);
+    assert.match(src, /FALLBACK_FIRST_TOKEN_TIMEOUT_MS\s*=\s*105000/);
+    assert.match(src, /UPSTREAM_TIMEOUT_MS\s*=\s*138000/);
+    assert.match(src, /STREAM_CHUNK_IDLE_TIMEOUT_MS\s*=\s*45000/);
     assert.match(src, /POST_FIRST_TOKEN_EXTENSION_MS\s*=\s*60000/);
-    assert.match(src, /CONTINUATION_MIN_BUDGET_MS\s*=\s*85000/);
+    assert.match(src, /CONTINUATION_MIN_BUDGET_MS\s*=\s*110000/);
     assert.match(src, /PASS2_MIN_BUDGET_MS\s*=\s*45000/);
+    assert.match(src, /isFirstInInvocation\s*=\s*passNumber\s*===\s*1\s*&&\s*idx\s*===\s*0/);
     assert.match(src, /CLIENT_HEARTBEAT_INTERVAL_MS/);
     assert.match(src, /MAX_STREAMED_CONTENT_CHARS/);
     assert.match(src, /application\/x-ndjson/);
@@ -1682,11 +1716,40 @@ export const tests = [
       .replace(/:\s*ReturnType<[^>]+>/g, '')
       .replace(/\):\s*(?:string|Record<string,\s*unknown>)\s*\{/g, ') {')
       .replace(/const counselorNotesFields:\s*Record<string,\s*unknown>\s*=/g, 'const counselorNotesFields =');
-    const { buildSystemPrompt, buildUserPromptPayload } = new Function(
-      `${promptBuildersJs}\nreturn { buildSystemPrompt, buildUserPromptPayload };`,
+    const { buildSystemPrompt, buildUserPromptPayload, getRestAndHolidayPolicy } = new Function(
+      `${promptBuildersJs}\nreturn { buildSystemPrompt, buildUserPromptPayload, getRestAndHolidayPolicy };`,
     )();
 
-    const makeMockInput = (preserveRestParts) => ({
+    // Also evaluate schema builder + server-side block resolver to verify hard rest/hidden enforcement
+    const schemaStart = src.indexOf('function buildReportUpdatesSchema(');
+    const schemaEnd = src.indexOf('function sanitizeIncomingPayload(');
+    assert.ok(schemaStart !== -1 && schemaEnd > schemaStart);
+    const schemaAndResolveJs = src
+      .slice(schemaStart, schemaEnd)
+      .replace(/:\s*ReturnType<[^>]+>/g, '')
+      .replace(/:\s*Record<string,\s*(?:unknown|PlanCell)>/g, '')
+      .replace(/:\s*Array<Record<string,\s*PlanCell>>/g, '')
+      .replace(/:\s*boolean\b/g, '')
+      .replace(/:\s*string\b/g, '')
+      .replace(/\s+as\s+Record<string,\s*unknown>/g, '')
+      .replace(/\(x\):\s*x\s+is\s+Record<string,\s*unknown>/g, '(x)')
+      .replace(/new Set<string>\(\)/g, 'new Set()');
+    const daysHelperStart = src.indexOf('const DAYS_OF_WEEK_LIST');
+    const daysHelperEnd = src.indexOf('interface OrderedDayInput');
+    const daysHelperJs = src
+      .slice(daysHelperStart, daysHelperEnd)
+      .replace(/\s+as\s+const/g, '')
+      .replace(/new Set<string>\(/g, 'new Set(')
+      .replace(/\):\s*(?:OrderedDayInput\[\]|string)\s*\{/g, ') {')
+      .replace(/(\b(?:startDayKey|rawKey))\s*:\s*string/g, '$1')
+      .replace(/\bdayCount\s*:\s*number/g, 'dayCount')
+      .replace(/const out:\s*OrderedDayInput\[\]\s*=/g, 'const out =');
+    const clampHelper = 'function clampText(val, maxLen) { return val == null ? "" : String(val).replace(/\\r\\n?/g, "\\n").trim().slice(0, maxLen); }';
+    const { buildResponseSchema, resolveAiSettingsAndBlocks } = new Function(
+      `${clampHelper}\n${daysHelperJs}\n${promptBuildersJs}\n${schemaAndResolveJs}\nreturn { buildResponseSchema, resolveAiSettingsAndBlocks };`,
+    )();
+
+    const makeMockInput = (preserveRestParts, overrides = {}) => ({
       profile: {
         fieldOfStudy: 'ادبیات و علوم انسانی',
         exams: 'قلم‌چی',
@@ -1696,11 +1759,11 @@ export const tests = [
         extraNotes: '',
         counselorPrivateNotes: '',
       },
-      counselorPrivateNotes: '',
+      counselorPrivateNotes: overrides.counselorPrivateNotes || '',
       counselorHighlightedNotes: [],
       planner: {
         rowCount: 6,
-        dayCount: 7,
+        dayCount: 2,
         startDay: 'sat',
         hasNightRoutine: false,
         orderedDays: [
@@ -1721,24 +1784,149 @@ export const tests = [
         nextWeeksPassed: '3',
         nextTimeframe: '۱ آذر تا ۷ آذر',
       },
-      instruction: '',
+      instruction: overrides.instruction || '',
       report: undefined,
+      refinement: overrides.refinement || null,
     });
 
     const unlockedInput = makeMockInput(false);
+    const unlockedPolicy = getRestAndHolidayPolicy(unlockedInput);
+    assert.equal(unlockedPolicy.allowRestInOutput, false);
+    assert.equal(unlockedPolicy.allowHiddenDaysInOutput, false);
+    assert.equal(unlockedPolicy.stripPreviousRestMarkers, true);
+
+    // Substring lookalikes ("درست", "آفرین", "درس آزاد", "پارت‌های خالی") must NOT false-positive
+    const falsePositivePolicy = getRestAndHolidayPolicy(makeMockInput(false, {
+      instruction: 'روش مطالعه درست باشد و آفرین به پیشرفت درس آزاد و پر کردن پارت‌های خالی هفته قبل',
+    }));
+    assert.equal(falsePositivePolicy.allowRestInOutput, false);
+    assert.equal(falsePositivePolicy.allowHiddenDaysInOutput, false);
+
+    // Negated rest/holiday instructions & between-part/sleep rest notes must NOT re-enable rest/hiddenDays
+    const negatedRestPolicy = getRestAndHolidayPolicy(makeMockInput(false, {
+      instruction: 'بدون پارت استراحت بچین و هیچ روزی تعطیل نباشد',
+      counselorPrivateNotes: 'بین پارت‌ها ۱۵ دقیقه استراحت کوتاه داشته باشه و شب‌ها خواب و استراحت کافی داشته باشد',
+    }));
+    assert.equal(negatedRestPolicy.allowRestInOutput, false);
+    assert.equal(negatedRestPolicy.allowHiddenDaysInOutput, false);
+
+    // Mixed clause: removing Saturday rest while explicitly requesting Friday rest enables rest output
+    const mixedClausePolicy = getRestAndHolidayPolicy(makeMockInput(false, {
+      instruction: 'استراحت شنبه رو بردار ولی پارت آخر جمعه استراحت باشه',
+    }));
+    assert.equal(mixedClausePolicy.allowRestInOutput, true);
+
+    // Explicit rest or holiday requests in instruction unlock only the requested capability
+    const explicitRestPolicy = getRestAndHolidayPolicy(makeMockInput(false, { instruction: 'پنج‌شنبه پارت ۶ استراحت باشه' }));
+    assert.equal(explicitRestPolicy.allowRestInOutput, true);
+    assert.equal(explicitRestPolicy.allowHiddenDaysInOutput, false);
+    assert.equal(explicitRestPolicy.stripPreviousRestMarkers, true);
+
+    const explicitHolidayPolicy = getRestAndHolidayPolicy(makeMockInput(false, { instruction: 'جمعه تعطیل باشه' }));
+    assert.equal(explicitHolidayPolicy.allowRestInOutput, false);
+    assert.equal(explicitHolidayPolicy.allowHiddenDaysInOutput, true);
+
+    // Stray rest:true alongside real study topic/tests must NOT wipe out the study content
+    const strayRestRaw = {
+      plannerSettings: { dayCount: 2, rowCount: 6, startDay: 'sat', hasNightRoutine: false, hiddenDays: [] },
+      days: [
+        { dayKey: 'sat', parts: [{ topic: 'فیزیک دهم فصل ۲', tests: '۲۰ تست', rest: true }, { topic: '', tests: '', rest: true }] },
+        { dayKey: 'sun', parts: [{ topic: 'تاریخ دهم', tests: '۱۵ تست' }] },
+      ],
+    };
+    const resolvedStray = resolveAiSettingsAndBlocks(
+      strayRestRaw,
+      makeMockInput(false, { instruction: 'شنبه پارت ۲ استراحت باشه' }),
+    );
+    assert.equal(resolvedStray.blocks[0].sat.rest, undefined);
+    assert.equal(resolvedStray.blocks[0].sat.topic, 'فیزیک دهم فصل ۲');
+    assert.equal(resolvedStray.blocks[1].sat.rest, true);
+
+    // Client buildAiNextPlanPayload omits nextWeeksPassed/nextTimeframe when advanceMetadata is false
+    const noAdvancePayload = app.buildAiNextPlanPayload(state, { advanceMetadata: false });
+    assert.equal(noAdvancePayload.constraints.advanceMetadata, false);
+    assert.equal(noAdvancePayload.constraints.nextWeeksPassed, '');
+    assert.equal(noAdvancePayload.constraints.nextTimeframe, '');
+
+    // Client normalizeAiPlanDraft protects real study content from stray rest:true and normalizes week-2 hiddenDays aliases
+    const strayClientDraft = app.normalizeAiPlanDraft(
+      {
+        plannerSettings: { dayCount: 10, rowCount: 6, startDay: 'sat', hasNightRoutine: false, hiddenDays: ['sat2', 'sun-2', 'mon_week2'] },
+        blocks: Array.from({ length: 6 }, (_, r) => ({
+          sat: r === 0 ? { topic: 'شیمی دهم', tests: '۱۵ تست', rest: true } : { topic: `مبحث ${r}`, tests: '' },
+          sun: { topic: 'زیست دهم', tests: '۲۰ تست' },
+          mon: { topic: 'ریاضی دهم', tests: '۱۰ تست' },
+          tue: { topic: 'فیزیک دهم', tests: '۱۰ تست' },
+          wed: { topic: 'عربی دهم', tests: '۱۰ تست' },
+          thu: { topic: 'ادبیات دهم', tests: '۱۰ تست' },
+          fri: { topic: 'مرور', tests: '۱۰ تست' },
+          sat_2: { topic: '', tests: '' },
+          sun_2: { topic: '', tests: '' },
+          mon_2: { topic: '', tests: '' },
+        })),
+        summary: ['بررسی استثناها'],
+      },
+      state,
+      { preserveRestParts: false, advanceMetadata: false, includeReportContext: false },
+    );
+    assert.equal(strayClientDraft.blocks[0].sat.rest, undefined);
+    assert.equal(strayClientDraft.blocks[0].sat.topic, 'شیمی دهم');
+    assert.deepEqual(Array.from(strayClientDraft.hiddenDays), ['sat_2', 'sun_2', 'mon_2']);
+
+    // Strict JSON schema omits `rest` property when preserveRestParts is false and no rest was requested
+    const schemaNoRest = buildResponseSchema(false, false);
+    assert.equal('rest' in schemaNoRest.properties.days.items.properties.parts.items.properties, false);
+    const schemaWithRest = buildResponseSchema(false, true);
+    assert.equal('rest' in schemaWithRest.properties.days.items.properties.parts.items.properties, true);
+
     const unlockedSys = buildSystemPrompt(unlockedInput);
     assert.match(unlockedSys, /خاموش \(false\) است/);
     assert.match(unlockedSys, /plannerSettings\.hiddenDays = \[\]/);
     assert.match(unlockedSys, /هیچ‌یک از پارت‌های rest: true هفته قبل را تکرار نکن/);
+    assert.match(unlockedSys, /بدون استثنا/);
 
     const unlockedUser = buildUserPromptPayload(unlockedInput, { totalStudyPartsFilled: 10 });
     assert.equal(unlockedUser.targetNextWeek.preserveRestAndHiddenDays, false);
     assert.deepEqual(unlockedUser.targetNextWeek.defaultHiddenDays, []);
+    assert.match(unlockedUser.targetNextWeek.restAndHolidayPolicy, /هیچ پارت استراحتی/);
     assert.deepEqual(unlockedUser.targetNextWeek.unlockedFromLastWeek, {
       previouslyHiddenDaysToActivate: ['fri'],
       previouslyRestSlotsToSchedule: 1,
     });
+    // Last week's rest/hidden markers are stripped from the input grid shown to the LLM when preserveRestParts is false
+    assert.deepEqual(unlockedUser.currentWeekPlanner.hiddenDays, []);
+    assert.deepEqual(unlockedUser.currentWeekPlanner.blocks[0].sat, { topic: '', tests: '' });
+    assert.deepEqual(unlockedUser.currentWeekPlanner.blocks[0].fri, { topic: '', tests: '' });
     assert.match(unlockedUser.counselorInstruction, /تمام روزهای تعطیل هفته قبل را فعال کن/);
+
+    // Non-empty custom instruction still carries restAndHolidayPolicy & stripped blocks
+    const unlockedCustomUser = buildUserPromptPayload(
+      makeMockInput(false, { instruction: 'زیست فصل ۲ بیشتر تمرین شود' }),
+      { totalStudyPartsFilled: 10 },
+    );
+    assert.match(unlockedCustomUser.targetNextWeek.restAndHolidayPolicy, /هیچ پارت استراحتی/);
+    assert.deepEqual(unlockedCustomUser.currentWeekPlanner.blocks[0].sat, { topic: '', tests: '' });
+
+    // Server-side resolveAiSettingsAndBlocks strips leaked rest:true & hiddenDays when disallowed
+    const leakedRaw = {
+      plannerSettings: { dayCount: 2, rowCount: 6, startDay: 'sat', hasNightRoutine: false, hiddenDays: ['sun'] },
+      days: [
+        { dayKey: 'sat', parts: [{ topic: '', tests: '', rest: true }, { topic: 'فنون دهم', tests: '۲۰ تست' }] },
+        { dayKey: 'sun', parts: [{ topic: 'تاریخ دهم', tests: '۱۵ تست' }] },
+      ],
+    };
+    const resolvedLockedOff = resolveAiSettingsAndBlocks(leakedRaw, unlockedInput);
+    assert.deepEqual(resolvedLockedOff.plannerSettings.hiddenDays, []);
+    assert.equal(resolvedLockedOff.blocks[0].sat.rest, undefined);
+    assert.equal(resolvedLockedOff.blocks[0].sun.topic, 'تاریخ دهم');
+
+    // When rest is explicitly requested (or preserveRestParts=true), rest:true is preserved
+    const resolvedExplicitRest = resolveAiSettingsAndBlocks(
+      leakedRaw,
+      makeMockInput(false, { instruction: 'شنبه پارت اول استراحت باشه' }),
+    );
+    assert.equal(resolvedExplicitRest.blocks[0].sat.rest, true);
+    assert.deepEqual(resolvedExplicitRest.plannerSettings.hiddenDays, []);
 
     const preservedInput = makeMockInput(true);
     const preservedSys = buildSystemPrompt(preservedInput);
@@ -1746,6 +1934,8 @@ export const tests = [
     const preservedUser = buildUserPromptPayload(preservedInput, { totalStudyPartsFilled: 10 });
     assert.equal(preservedUser.targetNextWeek.preserveRestAndHiddenDays, true);
     assert.equal('defaultHiddenDays' in preservedUser.targetNextWeek, false);
+    assert.equal(preservedUser.currentWeekPlanner.blocks[0].sat.rest, true);
+    assert.deepEqual(preservedUser.currentWeekPlanner.hiddenDays, ['fri']);
 
     // 2. Client normalizeAiPlanDraft activates hiddenDays and replaces rest parts when preserveRestParts is false
     const aiBlocks = Array.from({ length: 6 }, (_, r) => {
@@ -1794,5 +1984,202 @@ export const tests = [
     assert.equal(app.getState().planner.blocks[0].sat.rest, true);
     assert.equal(app.getState().planner.blocks[0].fri.topic, 'قدیمی جمعه');
     app.cancelPendingSave();
+  }],
+
+  ['AI helper modal example books and subjects adapt dynamically to every field of study across form, report-only, and review states', async (html) => {
+    const { app, sandbox } = createAppTestContext({
+      html,
+      innerWidth: 390,
+      innerHeight: 844,
+      exposeUndoForTest: true,
+      exposeCloudSyncForTest: true,
+    });
+    sandbox.undoTest.setUserProfile({ id: 'u1', username: 'admin1', role: 'admin' });
+    sandbox.cloudSyncTest.setMockClient({
+      auth: {
+        async getSession() {
+          return { data: { session: { access_token: 'admin-jwt' } }, error: null };
+        },
+      },
+    });
+    sandbox.cloudSyncTest.setAuthSession({ user: { id: 'u1' } });
+    sandbox.AbortController = AbortController;
+
+    // 1. Every canonical field of study + general fallback produces completely distinct placeholders in all 4 slots
+    const fieldExpectations = [
+      { field: 'ریاضی و فیزیک', normalRe: /حسابان/, reportRe: /هندسه/, refineNormalRe: /فیزیک.*هندسه/, refineReportRe: /حسابان.*گسسته/ },
+      { field: 'علوم تجربی', normalRe: /زیست/, reportRe: /شیمی/, refineNormalRe: /فیزیک.*زیست/, refineReportRe: /زیست.*شیمی/ },
+      { field: 'ادبیات و علوم انسانی', normalRe: /فنون/, reportRe: /اقتصاد/, refineNormalRe: /فلسفه.*اقتصاد/, refineReportRe: /فنون.*منطق/ },
+      { field: 'علوم و معارف اسلامی', normalRe: /اصول و عقاید/, reportRe: /احکام/, refineNormalRe: /علوم قرآنی.*احکام/, refineReportRe: /احکام.*علوم قرآنی/ },
+      { field: 'منحصرا زبان', normalRe: /گرامر/, reportRe: /واژگان ۵۰۴/, refineNormalRe: /درک مطلب.*کلوزتست/, refineReportRe: /گرامر مبتکران.*واژگان ۵۰۴/ },
+      { field: 'هنر', normalRe: /درک عمومی هنر/, reportRe: /خلاقیت تصویری/, refineNormalRe: /تاریخ هنر.*خلاقیت تصویری/, refineReportRe: /درک عمومی هنر.*خواص مواد/ },
+      { field: 'تیزهوشان', normalRe: /هوش منطقی/, reportRe: /علوم/, refineNormalRe: /هوش کلامی.*هوش ریاضی/, refineReportRe: /هوش تصویری.*هوش کمپلکس/ },
+      { field: 'ماده ۲۸', normalRe: /فنون تدریس/, reportRe: /اسناد بالادستی/, refineNormalRe: /روانشناسی تربیتی.*سنجش و ارزشیابی/, refineReportRe: /فنون تدریس.*اسناد بالادستی/ },
+      { field: '', normalRe: /مبحث جلسه ۲/, reportRe: /فصل ۱ مرور شد/, refineNormalRe: /درس دوشنبه.*مرور/, refineReportRe: /منبع اول.*کتاب دوم/ },
+    ];
+
+    const seenSlots = {
+      instructionNormal: new Set(),
+      instructionReportOnly: new Set(),
+      refineNormal: new Set(),
+      refineReportOnly: new Set(),
+    };
+
+    for (const item of fieldExpectations) {
+      const ph = app.getAiModalPlaceholders(item.field);
+      assert.match(ph.instructionNormal, item.normalRe, `instructionNormal mismatch for "${item.field}"`);
+      assert.match(ph.instructionReportOnly, item.reportRe, `instructionReportOnly mismatch for "${item.field}"`);
+      assert.match(ph.refineNormal, item.refineNormalRe, `refineNormal mismatch for "${item.field}"`);
+      assert.match(ph.refineReportOnly, item.refineReportRe, `refineReportOnly mismatch for "${item.field}"`);
+      seenSlots.instructionNormal.add(ph.instructionNormal);
+      seenSlots.instructionReportOnly.add(ph.instructionReportOnly);
+      seenSlots.refineNormal.add(ph.refineNormal);
+      seenSlots.refineReportOnly.add(ph.refineReportOnly);
+    }
+
+    // All 9 entries (8 fields + fallback) must be unique in every single placeholder slot
+    assert.equal(seenSlots.instructionNormal.size, fieldExpectations.length);
+    assert.equal(seenSlots.instructionReportOnly.size, fieldExpectations.length);
+    assert.equal(seenSlots.refineNormal.size, fieldExpectations.length);
+    assert.equal(seenSlots.refineReportOnly.size, fieldExpectations.length);
+
+    // Variant field labels normalize to the same field-specific examples
+    assert.equal(app.getAiModalPlaceholders('سمپاد').instructionNormal, app.getAiModalPlaceholders('تیزهوشان').instructionNormal);
+    assert.equal(app.getAiModalPlaceholders('ماده 28').instructionNormal, app.getAiModalPlaceholders('ماده ۲۸').instructionNormal);
+    assert.equal(app.getAiModalPlaceholders('علوم تجربي').instructionNormal, app.getAiModalPlaceholders('علوم تجربی').instructionNormal);
+
+    // 2. Live modal renders field-specific placeholders on open, in-place reportOnly toggle, and review step
+    const flushMicrotasks = async () => {
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 10));
+    };
+
+    const inspectModalForField = async (fieldOfStudy, { reportOnly = false } = {}) => {
+      const st = app.getSampleState();
+      st.student.fieldOfStudy = fieldOfStudy;
+      app.setState(st);
+
+      sandbox.fetch = async () => ({
+        ok: true,
+        status: 200,
+        headers: { get: () => 'application/json' },
+        async json() {
+          if (reportOnly) {
+            return {
+              reportOnly: true,
+              summary: ['صفحه ۴ آماده شد'],
+              reportUpdates: {
+                books: [{ action: 'update', id: 'b1', topicsCovered: 'فصل ۱ تا ۳' }],
+              },
+              model: 'gemini-helium',
+            };
+          }
+          return {
+            blocks: st.planner.blocks,
+            summary: ['پیش‌نویس آماده شد'],
+            model: 'gemini-helium',
+          };
+        },
+      });
+
+      const controls = {
+        instrEl: null,
+        reportOnlyInput: null,
+        generateBtn: null,
+      };
+      const rebind = () => {
+        controls.instrEl = createFakeElement('planner-ai-instruction');
+        controls.reportOnlyInput = createFakeElement('planner-ai-opt-report-only');
+        controls.generateBtn = createFakeElement('btn-planner-ai-generate');
+      };
+      rebind();
+
+      let createdOverlay = null;
+      let createdCard = null;
+      let cardHtml = '';
+      sandbox.document.createElement = () => {
+        const el = createFakeElement();
+        if (!createdOverlay) {
+          createdOverlay = el;
+          el.querySelector = () => null;
+        } else if (!createdCard) {
+          createdCard = el;
+          Object.defineProperty(el, 'innerHTML', {
+            get() { return cardHtml; },
+            set(val) {
+              cardHtml = String(val || '');
+              rebind();
+            },
+          });
+          el.querySelector = (sel) => {
+            if (sel === '#planner-ai-instruction') return controls.instrEl;
+            if (sel === '#planner-ai-opt-report-only') return controls.reportOnlyInput;
+            if (sel === '#btn-planner-ai-generate') return controls.generateBtn;
+            return null;
+          };
+          el.querySelectorAll = () => [];
+        }
+        return el;
+      };
+      sandbox.document.querySelectorAll = (sel) => (sel === '#planner-ai-modal-overlay' && createdOverlay ? [createdOverlay] : []);
+
+      assert.equal(app.openPlannerAiModal(), true);
+      const initialFormHtml = cardHtml;
+
+      // Toggle reportOnly ON in-place and capture dynamically updated placeholder
+      controls.reportOnlyInput.checked = true;
+      controls.reportOnlyInput.dispatchEvent({ type: 'change', target: controls.reportOnlyInput });
+      const inPlaceReportOnlyPlaceholder = controls.instrEl.placeholder;
+
+      // Toggle back if testing normal review
+      if (!reportOnly) {
+        controls.reportOnlyInput.checked = false;
+        controls.reportOnlyInput.dispatchEvent({ type: 'change', target: controls.reportOnlyInput });
+      }
+      const inPlaceAfterToggleBackPlaceholder = controls.instrEl.placeholder;
+
+      // Generate draft to inspect Review step refine placeholder
+      controls.generateBtn.dispatchEvent({ type: 'click', target: controls.generateBtn });
+      await flushMicrotasks();
+      const reviewHtml = cardHtml;
+
+      app.closePlannerAiModal();
+      app.cancelPendingSave();
+      return {
+        initialFormHtml,
+        inPlaceReportOnlyPlaceholder,
+        inPlaceAfterToggleBackPlaceholder,
+        reviewHtml,
+      };
+    };
+
+    // Check Tajrobi (normal review)
+    const tajrobiRes = await inspectModalForField('علوم تجربی', { reportOnly: false });
+    const tajrobiPh = app.getAiModalPlaceholders('علوم تجربی');
+    assert.ok(tajrobiRes.initialFormHtml.includes(`placeholder="${tajrobiPh.instructionNormal}"`));
+    assert.equal(tajrobiRes.inPlaceReportOnlyPlaceholder, tajrobiPh.instructionReportOnly);
+    assert.equal(tajrobiRes.inPlaceAfterToggleBackPlaceholder, tajrobiPh.instructionNormal);
+    assert.ok(tajrobiRes.reviewHtml.includes(`placeholder="${tajrobiPh.refineNormal}"`));
+
+    // Check Riyazi (normal review)
+    const riyaziRes = await inspectModalForField('ریاضی و فیزیک', { reportOnly: false });
+    const riyaziPh = app.getAiModalPlaceholders('ریاضی و فیزیک');
+    assert.ok(riyaziRes.initialFormHtml.includes(`placeholder="${riyaziPh.instructionNormal}"`));
+    assert.equal(riyaziRes.inPlaceReportOnlyPlaceholder, riyaziPh.instructionReportOnly);
+    assert.ok(riyaziRes.reviewHtml.includes(`placeholder="${riyaziPh.refineNormal}"`));
+
+    // Check Language (reportOnly review)
+    const langRes = await inspectModalForField('منحصرا زبان', { reportOnly: true });
+    const langPh = app.getAiModalPlaceholders('منحصرا زبان');
+    assert.ok(langRes.initialFormHtml.includes(`placeholder="${langPh.instructionNormal}"`));
+    assert.equal(langRes.inPlaceReportOnlyPlaceholder, langPh.instructionReportOnly);
+    assert.ok(langRes.reviewHtml.includes(`placeholder="${langPh.refineReportOnly}"`));
+
+    // Check Made 28 (reportOnly review)
+    const made28Res = await inspectModalForField('ماده ۲۸', { reportOnly: true });
+    const made28Ph = app.getAiModalPlaceholders('ماده ۲۸');
+    assert.ok(made28Res.initialFormHtml.includes(`placeholder="${made28Ph.instructionNormal}"`));
+    assert.equal(made28Res.inPlaceReportOnlyPlaceholder, made28Ph.instructionReportOnly);
+    assert.ok(made28Res.reviewHtml.includes(`placeholder="${made28Ph.refineReportOnly}"`));
   }],
 ];

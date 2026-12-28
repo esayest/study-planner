@@ -102,8 +102,12 @@ export const tests = [
     assert.ok(idxTheme > 0 && idxYear > idxTheme && idxQuote > idxYear, 'Cover editor must order sections as Theme -> Academic Year -> Quote');
     assert.ok(htmlOff.includes('role="radiogroup"'), 'Theme picker must expose radiogroup semantics');
     assert.ok(htmlOff.includes('cover-theme-preview-navy') && htmlOff.includes('cover-theme-preview-pink') && htmlOff.includes('cover-theme-preview-autumn') && htmlOff.includes('cover-theme-preview-winter'), 'All 4 miniature cover previews must render');
+    assert.equal((htmlOff.match(/class="cover-theme-preview-frame\b/g) || []).length, 4, 'All 4 themes (main and seasonal) must share the same inner preview frame geometry');
+    assert.ok(htmlOff.includes('theme-picker-btn relative flex flex-col w-full min-w-0'), 'Theme picker buttons must enforce uniform width inside the grid');
     assert.ok(htmlOff.includes('data-theme="navy" data-active="true"'), 'Active theme must set data-active="true"');
     assert.ok(htmlOff.includes('<span id="cover-theme-section-title"'), 'Theme chooser title must use span (Dana font) to match other editor section headers');
+    assert.ok(htmlOff.includes('id="cover-theme-section-title" class="cover-section-title text-[11px] font-bold text-slate-700 leading-snug"'), 'Theme chooser title must use compact 11px standard setup label styling');
+    assert.ok(htmlOff.includes('class="cover-section-dot w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0"'), 'Theme chooser section dot must match compact 11px label scale');
     assert.ok(!htmlOff.includes('<h3 id="cover-theme-section-title"'), 'Theme chooser title must not use heading tag that forces Peyda font');
     assert.ok(htmlOff.includes('dossier-field-label'), 'Academic year label must match Page 3 field label design');
     assert.ok(!htmlOff.includes('rounded-2xl'), 'Page 1 editor sections must use editor-standard rounded-xl instead of modal rounded-2xl');
@@ -172,7 +176,14 @@ export const tests = [
     sandbox.document.querySelectorAll = origQsa;
 
     // Responsive CSS rules expand theme grid to 4 columns on tablet/PC fullscreen while preserving 2x2 sidebar layout on PC split mode
+    const desktopCss = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', '03a-editor-desktop.css'), 'utf8');
+    const darkCss = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', '06-editor-dark-mode.css'), 'utf8');
     const mobileCss = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', '03b-editor-mobile.css'), 'utf8');
+    const previewRule = desktopCss.match(/\.cover-theme-preview\s*\{([^}]*)\}/);
+    assert.ok(previewRule && /border:\s*0\s*;/.test(previewRule[1]) && /flex-shrink:\s*0\s*;/.test(previewRule[1]), '.cover-theme-preview must disable outer CSS border (avoiding bottom-bar/corner bleed) and prevent flex shrinking');
+    assert.ok(desktopCss.includes('.cover-theme-preview::after') && desktopCss.includes('--cover-preview-ring'), '.cover-theme-preview must draw its crisp perimeter ring via ::after overlay');
+    assert.ok(!desktopCss.includes('height: 2.5px'), '.cover-theme-preview bars must use integer pixel heights for crisp rasterization');
+    assert.ok(darkCss.includes('--cover-preview-ring:'), 'Dark mode must theme the .cover-theme-preview inset ring via --cover-preview-ring');
     assert.ok(mobileCss.includes('body.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) .cover-theme-grid'), 'PC fullscreen must expand cover theme grid to 4 columns');
     assert.ok(mobileCss.includes('.cover-editor-root'), 'Tablet and PC fullscreen must constrain .cover-editor-root width cleanly');
     app.cancelPendingSave();

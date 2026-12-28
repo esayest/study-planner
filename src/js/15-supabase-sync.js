@@ -1,5 +1,24 @@
+  const SUPABASE_AUTH_STORAGE_KEY = (() => {
+    try {
+      const host = new URL(SUPABASE_URL).hostname;
+      const ref = host ? host.split('.')[0] : '';
+      return ref ? `sb-${ref}-auth-token` : '';
+    } catch (e) {
+      return '';
+    }
+  })();
+
+  let switchableAuthStorage = null;
+  let lastSeenSupabaseAuthKey = '';
+  let authRefreshInFlightPromise = null;
+
   function createSwitchableAuthStorage() {
     const memoryFallback = new Map();
+    const trackAuthKey = (key) => {
+      if (typeof key === 'string' && key.endsWith('-auth-token')) {
+        lastSeenSupabaseAuthKey = key;
+      }
+    };
     const getTabPersistMode = () => {
       try {
         const tabMode = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(AUTH_PERSIST_MODE_KEY) : null;
@@ -12,6 +31,7 @@
 
     return {
       getItem(key) {
+        trackAuthKey(key);
         try {
           const mode = getTabPersistMode();
           if (mode === 'session' && typeof sessionStorage !== 'undefined') {
@@ -27,6 +47,7 @@
         return memoryFallback.has(key) ? memoryFallback.get(key) : null;
       },
       setItem(key, value) {
+        trackAuthKey(key);
         memoryFallback.set(key, String(value));
         try {
           const mode = getTabPersistMode();
@@ -52,12 +73,77 @@
     };
   }
 
+  function getSwitchableAuthStorage() {
+    if (!switchableAuthStorage) {
+      switchableAuthStorage = createSwitchableAuthStorage();
+    }
+    return switchableAuthStorage;
+  }
+
+  function parseStoredSupabaseSession(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    try {
+      const parsed = JSON.parse(raw);
+      const candidate = (parsed && parsed.currentSession && typeof parsed.currentSession === 'object')
+        ? parsed.currentSession
+        : ((parsed && parsed.session && typeof parsed.session === 'object') ? parsed.session : parsed);
+      if (
+        candidate &&
+        typeof candidate === 'object' &&
+        candidate.user &&
+        typeof candidate.user === 'object' &&
+        candidate.user.id &&
+        (candidate.access_token || candidate.refresh_token)
+      ) {
+        return candidate;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function readPersistedAuthSession() {
+    const adapter = getSwitchableAuthStorage();
+    const candidateKeys = [];
+    if (lastSeenSupabaseAuthKey) candidateKeys.push(lastSeenSupabaseAuthKey);
+    if (SUPABASE_AUTH_STORAGE_KEY && !candidateKeys.includes(SUPABASE_AUTH_STORAGE_KEY)) {
+      candidateKeys.push(SUPABASE_AUTH_STORAGE_KEY);
+    }
+    for (let i = 0; i < candidateKeys.length; i++) {
+      const parsed = parseStoredSupabaseSession(adapter.getItem(candidateKeys[i]));
+      if (parsed) return parsed;
+    }
+    const scanStorage = (store) => {
+      if (!store || typeof store.length !== 'number' || typeof store.key !== 'function') return null;
+      try {
+        for (let i = 0; i < store.length; i++) {
+          const k = store.key(i);
+          if (k && /^sb-[a-z0-9_-]+-auth-token$/i.test(k)) {
+            const parsed = parseStoredSupabaseSession(store.getItem(k));
+            if (parsed) {
+              lastSeenSupabaseAuthKey = k;
+              return parsed;
+            }
+          }
+        }
+      } catch (e) {}
+      return null;
+    };
+    try {
+      const tabMode = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(AUTH_PERSIST_MODE_KEY) : null;
+      if (tabMode === 'session') {
+        return typeof sessionStorage !== 'undefined' ? scanStorage(sessionStorage) : null;
+      }
+    } catch (e) {}
+    return (typeof localStorage !== 'undefined' ? scanStorage(localStorage) : null) ||
+      (typeof sessionStorage !== 'undefined' ? scanStorage(sessionStorage) : null);
+  }
+
   function initSupabaseClient() {
     if (supabaseClient) return supabaseClient;
     if (typeof window !== 'undefined' && window.supabase && typeof window.supabase.createClient === 'function') {
       supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
         auth: {
-          storage: createSwitchableAuthStorage(),
+          storage: getSwitchableAuthStorage(),
           persistSession: true,
           autoRefreshToken: true,
           detectSessionInUrl: false,
@@ -65,6 +151,80 @@
       });
     }
     return supabaseClient;
+  }
+
+  async function ensureFreshAuthSessionIfOnline({ forceRefresh = false } = {}) {
+    if (!currentAuthSession || !currentAuthSession.user) {
+      return { ok: false, skipped: true };
+    }
+    if (isAppOffline()) {
+      return { ok: false, offline: true };
+    }
+    const sb = initSupabaseClient();
+    if (!sb || !sb.auth) {
+      return { ok: false, offline: true };
+    }
+    const tokenExpired = isAuthSessionTokenExpired(currentAuthSession, 30);
+    if (!forceRefresh && !tokenExpired) {
+      return { ok: true, session: currentAuthSession };
+    }
+    if (authRefreshInFlightPromise) {
+      return authRefreshInFlightPromise;
+    }
+
+    const startUid = currentAuthSession.user.id;
+    const startSeq = authTransitionSeq;
+    const isSame = () => Boolean(
+      authTransitionSeq === startSeq &&
+      currentAuthSession &&
+      currentAuthSession.user &&
+      currentAuthSession.user.id === startUid
+    );
+
+    const exec = (async () => {
+      try {
+        let res = null;
+        if (typeof sb.auth.refreshSession === 'function') {
+          res = await withNetworkTimeout(sb.auth.refreshSession(), 8000);
+        } else if (typeof sb.auth.getSession === 'function') {
+          res = await withNetworkTimeout(sb.auth.getSession(), 8000);
+        }
+        if (!isSame()) return { ok: false, skipped: true };
+        const nextSession = res && res.data ? res.data.session : null;
+        const err = res ? res.error : null;
+        if (nextSession && nextSession.access_token) {
+          currentAuthSession = nextSession;
+          return { ok: true, session: nextSession };
+        }
+        if (err && isDefinitiveAuthError(err)) {
+          try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+          if (isSame()) {
+            resetWorkspaceOnSignOut();
+            showToast('نشست کاربری منقضی شده است؛ تغییرات شما روی دستگاه محفوظ است، لطفاً مجدداً وارد شوید.', 'warning');
+          }
+          return { ok: false, authExpired: true, error: err };
+        }
+        return { ok: false, transient: true, error: err || null };
+      } catch (err) {
+        if (!isSame()) return { ok: false, skipped: true };
+        if (isDefinitiveAuthError(err)) {
+          try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+          if (isSame()) {
+            resetWorkspaceOnSignOut();
+            showToast('نشست کاربری منقضی شده است؛ تغییرات شما روی دستگاه محفوظ است، لطفاً مجدداً وارد شوید.', 'warning');
+          }
+          return { ok: false, authExpired: true, error: err };
+        }
+        return { ok: false, transient: true, error: err };
+      } finally {
+        if (authRefreshInFlightPromise === exec) {
+          authRefreshInFlightPromise = null;
+        }
+      }
+    })();
+
+    authRefreshInFlightPromise = exec;
+    return exec;
   }
 
   function resolveUserLoginEmail(rawInput) {
@@ -193,14 +353,31 @@
     const displayName = activeStudentId
       ? (liveName || (cachedRow && cachedRow.full_name) || 'دانش‌آموز بدون نام')
       : (liveName || 'دانش‌آموز بدون نام');
+    const offlineNow = isAppOffline();
+    const otherOfflinePendingCount = getOfflinePendingCount({ excludeStudentId: activeStudentId });
 
     if (nameEl && nameEl.textContent !== displayName) {
       nameEl.textContent = displayName;
     }
 
     if (statusEl) {
-      if (statusEl.textContent !== '') statusEl.textContent = '';
-      if (statusEl.className !== 'hidden') statusEl.className = 'hidden';
+      let nextStatusText = '';
+      let nextStatusClass = 'hidden';
+      let nextStatusTitle = '';
+      if (offlineNow) {
+        nextStatusText = 'آفلاین';
+        nextStatusClass = 'offline-status-pill inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300/90 text-[10px] font-bold shrink-0 select-none';
+        nextStatusTitle = (pendingCloudSync || otherOfflinePendingCount > 0)
+          ? 'حالت آفلاین — تغییرات روی دستگاه ذخیره شده و پس از اتصال به اینترنت ارسال می‌شوند'
+          : 'حالت آفلاین — می‌توانید به ویرایش و چاپ ادامه دهید؛ تغییرات به‌صورت محلی ذخیره می‌شوند';
+      } else if (otherOfflinePendingCount > 0) {
+        nextStatusText = `${toPersianDigits(otherOfflinePendingCount)} در انتظار ارسال`;
+        nextStatusClass = 'offline-status-pill inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/90 text-[10px] font-bold shrink-0 select-none';
+        nextStatusTitle = 'تغییرات آفلاین برخی پرونده‌ها در صف همگام‌سازی با سرور است';
+      }
+      if (statusEl.textContent !== nextStatusText) statusEl.textContent = nextStatusText;
+      if (statusEl.className !== nextStatusClass) statusEl.className = nextStatusClass;
+      if (statusEl.title !== nextStatusTitle) statusEl.title = nextStatusTitle;
     }
 
     if (dotEl) {
@@ -208,10 +385,18 @@
       let nextDotTitle = '';
       if (!activeStudentId) {
         nextDotClass = 'w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0 transition-colors duration-300';
-        nextDotTitle = 'ذخیره نشده';
+        nextDotTitle = offlineNow ? 'آفلاین — ذخیره محلی روی دستگاه' : 'ذخیره نشده';
       } else if (nameChanged) {
         nextDotClass = 'w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0 transition-colors duration-300';
         nextDotTitle = 'نام دانش‌آموز تغییر کرده و ذخیره نشده است';
+      } else if (offlineNow) {
+        if (pendingCloudSync) {
+          nextDotClass = 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0 transition-colors duration-300';
+          nextDotTitle = 'آفلاین — تغییرات روی دستگاه ذخیره شده و پس از اتصال ارسال می‌شوند';
+        } else {
+          nextDotClass = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0 shadow-2xs transition-colors duration-300';
+          nextDotTitle = 'آفلاین — نسخه ذخیره‌شده روی دستگاه فعال است';
+        }
       } else if (cloudSyncFailed && !isCloudSyncInFlight) {
         nextDotClass = 'w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0 transition-colors duration-300';
         nextDotTitle = 'خطا در همگام‌سازی با سرور؛ برای تلاش مجدد روی «اعمال» کلیک کنید';
@@ -532,6 +717,20 @@
       return { ok: false, offline: true };
     }
 
+    if (isAuthSessionTokenExpired(currentAuthSession, 30)) {
+      const refreshRes = await ensureFreshAuthSessionIfOnline();
+      if (!refreshRes || !refreshRes.ok) {
+        if (refreshRes && refreshRes.authExpired) {
+          return { ok: false, authExpired: true };
+        }
+        updateActiveStudentBarUI();
+        if (!silent) {
+          showToast('اتصال به سرور احراز هویت برقرار نشد؛ تغییرات به‌صورت محلی ذخیره شده‌اند.', 'warning');
+        }
+        return { ok: false, offline: true };
+      }
+    }
+
     if (cloudSaveTimeout) {
       clearTimeout(cloudSaveTimeout);
       cloudSaveTimeout = null;
@@ -575,16 +774,67 @@
         const expectedUpdatedAt = activeStudentUpdatedAt;
         let lockUpdatedAt = expectedUpdatedAt || null;
 
+        if (isOfflineLocalStudentId(syncStudentId)) {
+          const insertPayload = buildStudentRowPayload(appState, ownerId);
+          const { data: insertedRow, error: insertErr } = await withNetworkTimeout(
+            sb
+              .from('students')
+              .insert(insertPayload)
+              .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, updated_at, counselor:profiles(username, display_name)')
+              .single(),
+            15000
+          );
+          if (insertErr) throw insertErr;
+          if (!insertedRow || !insertedRow.id) {
+            throw new Error('خطا در ثبت پرونده آفلاین روی سرور');
+          }
+
+          studentsListCache = [
+            insertedRow,
+            ...studentsListCache.filter((item) => item.id !== syncStudentId && item.id !== insertedRow.id),
+          ];
+          saveStudentsListCacheToStorage(studentsListCache);
+          removeStudentSnapshotFromOfflineCache(syncStudentId);
+          removeOfflinePendingStudent(syncStudentId);
+          saveStudentSnapshotToOfflineCache({
+            ...insertedRow,
+            plan_data: insertPayload.plan_data,
+          });
+
+          if (activeStudentId === syncStudentId) {
+            cloudSyncRetryCount = 0;
+            cloudSyncFailed = false;
+            setActiveStudentTracking(insertedRow.id, insertedRow.counselor_id, insertedRow.full_name, insertedRow.updated_at);
+            lastSyncedEditVersion = Math.max(lastSyncedEditVersion, syncVersion);
+            if (localEditVersion === syncVersion || lastSyncedEditVersion >= localEditVersion) {
+              setCloudDirtyFlag(false);
+              if (!silent) {
+                showToast('پرونده آفلاین با موفقیت در سایت ثبت شد.', 'success');
+              }
+            } else {
+              setCloudDirtyFlag(true);
+              shouldFlushNewerLocalEdits = true;
+            }
+          }
+          return { ok: true, data: insertedRow, migratedFromOfflineId: syncStudentId };
+        }
+
         if (!forceOverwrite && expectedUpdatedAt) {
-          const { data: remoteMeta, error: remoteCheckErr } = await sb
-            .from('students')
-            .select('id, full_name, updated_at')
-            .eq('id', syncStudentId)
-            .maybeSingle();
+          const { data: remoteMeta, error: remoteCheckErr } = await withNetworkTimeout(
+            sb
+              .from('students')
+              .select('id, full_name, updated_at')
+              .eq('id', syncStudentId)
+              .maybeSingle(),
+            15000
+          );
 
           if (remoteCheckErr) throw remoteCheckErr;
           if (!remoteMeta) {
             studentsListCache = studentsListCache.filter(item => item.id !== syncStudentId);
+            saveStudentsListCacheToStorage(studentsListCache);
+            removeStudentSnapshotFromOfflineCache(syncStudentId);
+            removeOfflinePendingStudent(syncStudentId);
             if (activeStudentId === syncStudentId) {
               cloudSyncFailed = false;
               setActiveStudentTracking(null);
@@ -627,9 +877,12 @@
         if (!forceOverwrite && lockUpdatedAt) {
           updateQuery = updateQuery.eq('updated_at', lockUpdatedAt);
         }
-        const { data, error } = await updateQuery
-          .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, updated_at')
-          .maybeSingle();
+        const { data, error } = await withNetworkTimeout(
+          updateQuery
+            .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, updated_at')
+            .maybeSingle(),
+          15000
+        );
 
         if (error) throw error;
         if (!data) {
@@ -637,11 +890,14 @@
             if (activeStudentId === syncStudentId && lastSyncedEditVersion > syncVersion) {
               return { ok: true, superseded: true };
             }
-            const { data: latestMeta, error: latestCheckErr } = await sb
-              .from('students')
-              .select('id, full_name, updated_at')
-              .eq('id', syncStudentId)
-              .maybeSingle();
+            const { data: latestMeta, error: latestCheckErr } = await withNetworkTimeout(
+              sb
+                .from('students')
+                .select('id, full_name, updated_at')
+                .eq('id', syncStudentId)
+                .maybeSingle(),
+              15000
+            );
 
             if (latestCheckErr) throw latestCheckErr;
             if (latestMeta) {
@@ -666,6 +922,9 @@
           }
 
           studentsListCache = studentsListCache.filter(item => item.id !== syncStudentId);
+          saveStudentsListCacheToStorage(studentsListCache);
+          removeStudentSnapshotFromOfflineCache(syncStudentId);
+          removeOfflinePendingStudent(syncStudentId);
           // Clear tracking only if active student still matches the uploaded one
           if (activeStudentId === syncStudentId) {
             cloudSyncFailed = false;
@@ -681,7 +940,14 @@
           const idx = studentsListCache.findIndex(item => item.id === syncStudentId);
           if (idx >= 0) {
             studentsListCache[idx] = { ...studentsListCache[idx], ...data };
+            saveStudentsListCacheToStorage(studentsListCache);
           }
+          saveStudentSnapshotToOfflineCache({
+            ...(idx >= 0 ? studentsListCache[idx] : {}),
+            ...data,
+            plan_data: payload.plan_data,
+          });
+          removeOfflinePendingStudent(syncStudentId);
           const isUnnamedOriginal = normalizeStudentNameKey(activeStudentOriginalName) === normalizeStudentNameKey('دانش‌آموز بدون نام');
           const isTypingInitialFullName = Boolean(
             silent &&
@@ -726,13 +992,24 @@
           setCloudDirtyFlag(true);
         }
         const isDuplicateErr = Boolean(err && (err.code === '23505' || String(err.message || '').includes('duplicate key')));
+        const isNetErr = isNetworkOrOfflineError(err);
         const errStatus = Number(err && (err.status || err.statusCode)) || 0;
-        const isNonRetryableClientErr = errStatus >= 400 && errStatus < 500 && errStatus !== 408 && errStatus !== 429;
+        const isNonRetryableClientErr = !isNetErr && errStatus >= 400 && errStatus < 500 && errStatus !== 408 && errStatus !== 429;
         if (isDuplicateErr) {
           if (activeStudentId === syncStudentId) cloudSyncFailed = true;
           if (!silent) {
             showToast('دانش‌آموزی با این نام از قبل در لیست شما وجود دارد.', 'warning');
           }
+        } else if (isNetErr) {
+          if (!alreadySupersededByNewerSync && !isAppOffline() && cloudSyncRetryCount < 3) {
+            shouldScheduleRetry = true;
+          } else if (!alreadySupersededByNewerSync && activeStudentId === syncStudentId && !isAppOffline()) {
+            cloudSyncFailed = true;
+          }
+          if (!silent) {
+            showToast('اتصال اینترنت برقرار نیست؛ تغییرات به‌صورت محلی ذخیره شدند و پس از اتصال ارسال می‌شوند.', 'warning');
+          }
+          return { ok: false, offline: true, error: err };
         } else {
           if (!alreadySupersededByNewerSync && !isNonRetryableClientErr && cloudSyncRetryCount < 3) {
             shouldScheduleRetry = true;
@@ -811,5 +1088,189 @@
       updateActiveStudentBarUI();
     }
     return syncExecution;
+  }
+
+  async function drainOfflinePendingSyncQueue({ silent = true } = {}) {
+    if (offlinePendingDrainPromise) {
+      return offlinePendingDrainPromise;
+    }
+    if (isAppOffline() || !currentAuthSession || !currentAuthSession.user) {
+      return { synced: 0, conflicts: 0, remaining: getOfflinePendingCount() };
+    }
+    const sb = initSupabaseClient();
+    if (!sb) {
+      return { synced: 0, conflicts: 0, remaining: getOfflinePendingCount() };
+    }
+
+    const startUid = currentAuthSession.user.id;
+    const startSeq = authTransitionSeq;
+    const isSame = () => Boolean(
+      authTransitionSeq === startSeq &&
+      currentAuthSession &&
+      currentAuthSession.user &&
+      currentAuthSession.user.id === startUid
+    );
+
+    const exec = (async () => {
+      let synced = 0;
+      let conflicts = 0;
+      try {
+        const pendingMap = loadOfflinePendingMapFromStorage(startUid);
+        const studentIds = Object.keys(pendingMap).filter((id) => id && id !== activeStudentId);
+        if (studentIds.length === 0) {
+          return { synced: 0, conflicts: 0, remaining: getOfflinePendingCount() };
+        }
+
+        if (isAuthSessionTokenExpired(currentAuthSession, 30)) {
+          const refreshRes = await ensureFreshAuthSessionIfOnline();
+          if (!refreshRes || !refreshRes.ok || !isSame()) {
+            return { synced: 0, conflicts: 0, remaining: getOfflinePendingCount() };
+          }
+        }
+
+        for (let i = 0; i < studentIds.length; i++) {
+          if (!isSame() || isAppOffline()) break;
+          const sid = studentIds[i];
+          if (sid === activeStudentId) continue;
+          const entry = getOfflinePendingStudent(sid, startUid);
+          if (!entry || !entry.plan_data) {
+            removeOfflinePendingStudent(sid, startUid);
+            continue;
+          }
+
+          try {
+            const isLocalNewEntry = Boolean(entry.isNewLocal || isOfflineLocalStudentId(sid));
+            if (isLocalNewEntry) {
+              const ownerId = entry.counselor_id || startUid;
+              const insertPayload = buildStudentRowPayload(entry.plan_data, ownerId);
+              const dupServer = findDuplicateStudentByName(insertPayload.full_name, {
+                excludeStudentId: sid,
+                counselorId: ownerId,
+              });
+              if (dupServer && !isOfflineLocalStudentId(dupServer.id)) {
+                conflicts++;
+                continue;
+              }
+              const { data: insertedRow, error: insErr } = await withNetworkTimeout(
+                sb
+                  .from('students')
+                  .insert(insertPayload)
+                  .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, updated_at, counselor:profiles(username, display_name)')
+                  .single(),
+                12000
+              );
+              if (!isSame()) break;
+              if (insErr) {
+                const isDup = Boolean(insErr.code === '23505' || String(insErr.message || '').includes('duplicate key'));
+                if (isDup) {
+                  conflicts++;
+                  continue;
+                }
+                throw insErr;
+              }
+              if (!insertedRow || !insertedRow.id) {
+                conflicts++;
+                continue;
+              }
+              removeOfflinePendingStudent(sid, startUid);
+              removeStudentSnapshotFromOfflineCache(sid, startUid);
+              studentsListCache = [
+                insertedRow,
+                ...studentsListCache.filter((item) => item.id !== sid && item.id !== insertedRow.id),
+              ];
+              saveStudentsListCacheToStorage(studentsListCache, startUid);
+              saveStudentSnapshotToOfflineCache({
+                ...insertedRow,
+                plan_data: insertPayload.plan_data,
+              }, startUid);
+              synced++;
+              continue;
+            }
+
+            const payload = buildStudentRowPayload(entry.plan_data);
+            let lockUpdatedAt = entry.baseUpdatedAt || null;
+
+            if (lockUpdatedAt) {
+              const { data: remoteMeta, error: metaErr } = await withNetworkTimeout(
+                sb.from('students').select('id, full_name, updated_at').eq('id', sid).maybeSingle(),
+                12000
+              );
+              if (!isSame()) break;
+              if (metaErr) throw metaErr;
+              if (!remoteMeta) {
+                conflicts++;
+                continue;
+              }
+              if (hasRemoteTimestampChanged(remoteMeta.updated_at, lockUpdatedAt)) {
+                conflicts++;
+                continue;
+              }
+              if (remoteMeta.updated_at) lockUpdatedAt = remoteMeta.updated_at;
+            }
+
+            payload.updated_at = getNextSyncTimestamp(lockUpdatedAt);
+            let q = sb.from('students').update(payload).eq('id', sid);
+            if (lockUpdatedAt) q = q.eq('updated_at', lockUpdatedAt);
+            const { data, error } = await withNetworkTimeout(
+              q.select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, updated_at').maybeSingle(),
+              12000
+            );
+            if (!isSame()) break;
+            if (error) throw error;
+            if (!data) {
+              conflicts++;
+              continue;
+            }
+
+            removeOfflinePendingStudent(sid, startUid);
+            const idx = studentsListCache.findIndex((item) => item.id === sid);
+            if (idx >= 0) {
+              studentsListCache[idx] = { ...studentsListCache[idx], ...data };
+            }
+            saveStudentsListCacheToStorage(studentsListCache, startUid);
+            saveStudentSnapshotToOfflineCache({
+              ...(idx >= 0 ? studentsListCache[idx] : {}),
+              ...data,
+              plan_data: payload.plan_data,
+            }, startUid);
+            synced++;
+          } catch (itemErr) {
+            console.warn('[Offline Queue Drain]', sid, itemErr);
+            if (isNetworkOrOfflineError(itemErr)) {
+              break;
+            }
+          }
+        }
+
+        if (isSame()) {
+          updateActiveStudentBarUI();
+          if (typeof renderStudentsModalList === 'function') {
+            renderStudentsModalList();
+          }
+          if (!silent || synced > 0 || conflicts > 0) {
+            if (conflicts > 0 && synced > 0) {
+              showToast(`${toPersianDigits(synced)} تغییر آفلاین ذخیره شد؛ ${toPersianDigits(conflicts)} پرونده نیاز به بررسی تعارض دارد.`, 'warning');
+            } else if (conflicts > 0) {
+              showToast(`${toPersianDigits(conflicts)} پرونده آفلاین با نسخه سرور تعارض دارد؛ برای بررسی آن را از لیست «دانش‌آموزان» باز کنید.`, 'warning');
+            } else if (synced > 0) {
+              showToast(
+                synced === 1
+                  ? 'تغییرات آفلاین با موفقیت در سرور ذخیره شد.'
+                  : `تغییرات آفلاین ${toPersianDigits(synced)} پرونده با موفقیت در سرور ذخیره شد.`,
+                'success'
+              );
+            }
+          }
+        }
+        return { synced, conflicts, remaining: getOfflinePendingCount() };
+      } finally {
+        if (offlinePendingDrainPromise === exec) {
+          offlinePendingDrainPromise = null;
+        }
+      }
+    })();
+
+    offlinePendingDrainPromise = exec;
+    return exec;
   }
 

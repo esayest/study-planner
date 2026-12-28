@@ -1,25 +1,47 @@
   async function callManageCounselors(bodyPayload) {
+    if (isAppOffline()) {
+      throw new Error('اتصال اینترنت برقرار نیست؛ مدیریت مشاوران نیازمند اتصال آنلاین است.');
+    }
     const sb = initSupabaseClient();
     if (!sb || !currentAuthSession) throw new Error('نشست کاربری فعال نیست.');
+    if (isAuthSessionTokenExpired(currentAuthSession, 30)) {
+      const refreshed = await ensureFreshAuthSessionIfOnline();
+      if (!refreshed || !refreshed.ok) {
+        if (refreshed && refreshed.authExpired) {
+          throw new Error('نشست کاربری منقضی شده است؛ لطفاً مجدداً وارد شوید.');
+        }
+        throw new Error('اتصال به سرور برقرار نیست. لطفاً اتصال اینترنت خود را بررسی کنید.');
+      }
+    }
     const { data: sessionRes, error: sessionErr } = await sb.auth.getSession();
-    const token = sessionRes && sessionRes.session && sessionRes.session.access_token;
-    if (sessionErr || !token) {
+    const token = (sessionRes && sessionRes.session && sessionRes.session.access_token) || (currentAuthSession && currentAuthSession.access_token);
+    if ((sessionErr && !token) || !token) {
       throw new Error('نشست کاربری منقضی شده است؛ لطفاً مجدداً وارد شوید.');
     }
-    const res = await fetch(`${SUPABASE_URL}/functions/v1/manage-counselors`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'apikey': SUPABASE_PUBLISHABLE_KEY,
-        'Authorization': `Bearer ${token}`,
-      },
-      body: JSON.stringify(bodyPayload),
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(json.error || `HTTP ${res.status}`);
+    try {
+      const res = await withNetworkTimeout(
+        fetch(`${SUPABASE_URL}/functions/v1/manage-counselors`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SUPABASE_PUBLISHABLE_KEY,
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify(bodyPayload),
+        }),
+        15000
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json.error || `HTTP ${res.status}`);
+      }
+      return json;
+    } catch (err) {
+      if (isNetworkOrOfflineError(err)) {
+        throw new Error('اتصال اینترنت برقرار نیست یا سرور در دسترس نیست. لطفاً اتصال اینترنت خود را بررسی کنید.');
+      }
+      throw err;
     }
-    return json;
   }
 
   function setAdminCreatePanelOpen(open, { skipFocus = false } = {}) {
@@ -264,11 +286,55 @@
 
   function saveCurrentPlanAsStudent() {
     if (isCreatingCloudStudent || isDeletingCloudStudent) return;
-    if (activeStudentId && !hasActiveStudentNameChanged()) {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        showToast('اتصال اینترنت برقرار نیست؛ تغییرات به‌صورت محلی ذخیره شدند و پس از اتصال ارسال می‌شوند.', 'warning');
+    if (isAppOffline()) {
+      cancelPendingSave();
+      saveCurrentToLocalStorage(appState);
+      if (activeStudentId && !hasActiveStudentNameChanged()) {
+        const clean = normalizeState(appState);
+        stashStudentToOfflinePendingQueue({
+          id: activeStudentId,
+          counselorId: activeStudentCounselorId,
+          originalName: activeStudentOriginalName,
+          baseUpdatedAt: activeStudentUpdatedAt,
+          planData: clean,
+          isNewLocal: isOfflineLocalStudentId(activeStudentId),
+        });
+        setCloudDirtyFlag(true);
+        updateActiveStudentBarUI();
+        renderStudentsModalList();
+        closeStudentsModal();
+        showToast('تغییرات به‌صورت آفلاین در دستگاه ذخیره شد و پس از اتصال به سرور ارسال می‌شود.', 'success');
         return;
       }
+      const liveName = appState && appState.student ? getStudentFullName(appState.student).trim() : '';
+      if (!liveName) {
+        showToast('لطفاً ابتدا نام و نام خانوادگی دانش‌آموز را وارد کنید.', 'warning');
+        return;
+      }
+      const dupStudent = findDuplicateStudentByName(liveName, {
+        excludeStudentId: activeStudentId,
+        counselorId: currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : undefined,
+      });
+      if (dupStudent) {
+        showConfirmModal({
+          title: 'ذخیره آفلاین با نام تکراری',
+          message: ['دانش‌آموزی با نام ', { strong: `«${liveName}»` }, ' از قبل در لیست شما وجود دارد. آیا نسخه آفلاین فعلی جایگزین پرونده او شود؟'],
+          subMessage: 'تغییرات روی همین دستگاه ذخیره می‌شود و پس از اتصال به اینترنت با سرور همگام‌سازی خواهد شد.',
+          subMessageType: 'warning',
+          confirmText: 'بله، ذخیره آفلاین',
+          cancelText: 'انصراف',
+          type: 'warning',
+          icon: '⚠️',
+          onConfirm: async () => {
+            await createNewCloudStudent({ fromCurrentState: true });
+          },
+        });
+        return;
+      }
+      createNewCloudStudent({ fromCurrentState: true });
+      return;
+    }
+    if (activeStudentId && !hasActiveStudentNameChanged()) {
       if (lastSyncedEditVersion >= localEditVersion) {
         localEditVersion++;
       }
@@ -320,7 +386,7 @@
         updateStudentsModalCopyBanner();
       }
     });
-    document.getElementById('btn-refresh-students')?.addEventListener('click', () => fetchStudentsList());
+    document.getElementById('btn-refresh-students')?.addEventListener('click', () => fetchStudentsList(null, { manual: true }));
     document.getElementById('btn-create-new-student')?.addEventListener('click', () => {
       if (confirmDiscardUnsavedRenameIfNeeded(() => createNewCloudStudent({ fromCurrentState: false }))) return;
       createNewCloudStudent({ fromCurrentState: false });
@@ -668,43 +734,141 @@
     });
 
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      const retryFailedOrPendingSync = () => {
+      const retryFailedOrPendingSync = async ({ fromOnlineEvent = false } = {}) => {
+        if (fromOnlineEvent && typeof clearFailedPdfInlineAssetCache === 'function') {
+          clearFailedPdfInlineAssetCache();
+        }
+        if (typeof syncAuthOfflineNoticeUI === 'function') {
+          syncAuthOfflineNoticeUI();
+        }
+        if (typeof updateStudentsModalOfflineBanner === 'function') {
+          updateStudentsModalOfflineBanner();
+        }
+        updateActiveStudentBarUI();
+
+        if (!currentAuthSession || !currentAuthSession.user || isAppOffline()) {
+          return;
+        }
+
+        const startUid = currentAuthSession.user.id;
+        const startSeq = authTransitionSeq;
+        const isStillSame = () => Boolean(
+          authTransitionSeq === startSeq &&
+          currentAuthSession &&
+          currentAuthSession.user &&
+          currentAuthSession.user.id === startUid
+        );
+
+        if (isAuthSessionTokenExpired(currentAuthSession, 30) || needsOnlineAuthVerification) {
+          const refreshRes = await ensureFreshAuthSessionIfOnline();
+          if (!isStillSame() || (refreshRes && refreshRes.authExpired)) {
+            return;
+          }
+          if (needsOnlineAuthVerification) {
+            const sb = initSupabaseClient();
+            if (sb && sb.auth && typeof sb.auth.getUser === 'function') {
+              try {
+                const { data: userCheck, error: userErr } = await withNetworkTimeout(sb.auth.getUser(), 6000);
+                if (!isStillSame()) return;
+                if (userErr && isDefinitiveAuthError(userErr)) {
+                  try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+                  if (isStillSame()) {
+                    resetWorkspaceOnSignOut();
+                    showToast('نشست کاربری منقضی شده است؛ لطفاً مجدداً وارد شوید.', 'warning');
+                  }
+                  return;
+                }
+                if (!userErr && userCheck && userCheck.user) {
+                  needsOnlineAuthVerification = false;
+                }
+              } catch (e) {}
+            }
+          }
+        }
+
+        if (!isStillSame() || isAppOffline()) return;
+
         const hasDeferredConflictForActive = Boolean(
           deferredSyncConflictKey && activeStudentId && deferredSyncConflictKey.startsWith(`${activeStudentId}|`)
         );
-        if (
-          currentAuthSession &&
+        const shouldFlushActive = Boolean(
           activeStudentId &&
           (pendingCloudSync || cloudSyncFailed) &&
           !isCloudSyncInFlight &&
           !isSyncConflictModalOpen &&
-          !hasDeferredConflictForActive
-        ) {
+          !hasDeferredConflictForActive &&
+          !hasActiveStudentNameChanged()
+        );
+        const queuedCount = getOfflinePendingCount({ excludeStudentId: activeStudentId });
+
+        if (fromOnlineEvent && !document.body?.classList?.contains('auth-locked')) {
+          if (shouldFlushActive || queuedCount > 0) {
+            showToast('اتصال اینترنت برقرار شد؛ در حال همگام‌سازی تغییرات با سرور...', 'info');
+          } else {
+            showToast('اتصال اینترنت مجدداً برقرار شد.', 'success');
+          }
+        }
+
+        if (shouldFlushActive) {
           cloudSyncRetryCount = 0;
           cloudSyncFailed = false;
-          flushCloudSync({ silent: true });
+          await flushCloudSync({ silent: true });
+        }
+
+        if (isStillSame() && !isAppOffline() && getOfflinePendingCount({ excludeStudentId: activeStudentId }) > 0) {
+          await drainOfflinePendingSyncQueue({ silent: !fromOnlineEvent });
+        }
+
+        if (isStillSame() && !isAppOffline()) {
+          const studentsModal = typeof document !== 'undefined' ? document.getElementById('students-manager-modal') : null;
+          const isStudentsModalOpen = Boolean(studentsModal && !studentsModal.classList.contains('hidden'));
+          if (!lastStudentsFetchSucceeded || isStudentsModalOpen) {
+            fetchStudentsList();
+          }
+          if (isStudentsModalOpen) {
+            renderStudentsModalList();
+          }
         }
         updateActiveStudentBarUI();
       };
-      window.addEventListener('online', retryFailedOrPendingSync);
+
+      window.addEventListener('online', () => {
+        retryFailedOrPendingSync({ fromOnlineEvent: true });
+      });
       window.addEventListener('focus', () => {
         const hasDeferredConflictForActive = Boolean(
           deferredSyncConflictKey && activeStudentId && deferredSyncConflictKey.startsWith(`${activeStudentId}|`)
         );
+        const hasOfflineQueued = getOfflinePendingCount({ excludeStudentId: activeStudentId }) > 0;
         if (
-          cloudSyncFailed &&
+          !isAppOffline() &&
           currentAuthSession &&
-          activeStudentId &&
-          pendingCloudSync &&
-          !isCloudSyncInFlight &&
-          !isSyncConflictModalOpen &&
-          !hasDeferredConflictForActive
+          (
+            (cloudSyncFailed && activeStudentId && pendingCloudSync && !isCloudSyncInFlight && !isSyncConflictModalOpen && !hasDeferredConflictForActive) ||
+            hasOfflineQueued
+          )
         ) {
-          retryFailedOrPendingSync();
+          retryFailedOrPendingSync({ fromOnlineEvent: false });
         }
       });
       window.addEventListener('offline', () => {
+        if (cloudSaveTimeout) {
+          clearTimeout(cloudSaveTimeout);
+          cloudSaveTimeout = null;
+        }
+        if (typeof syncAuthOfflineNoticeUI === 'function') {
+          syncAuthOfflineNoticeUI();
+        }
         updateActiveStudentBarUI();
+        if (typeof updateStudentsModalOfflineBanner === 'function') {
+          updateStudentsModalOfflineBanner();
+        }
+        if (typeof renderStudentsModalList === 'function') {
+          renderStudentsModalList();
+        }
+        if (currentAuthSession && !(typeof document !== 'undefined' && document.body && document.body.classList.contains('auth-locked'))) {
+          showToast('اتصال اینترنت قطع شد؛ می‌توانید به کار ادامه دهید، تغییرات به‌صورت محلی ذخیره می‌شوند.', 'warning');
+        }
       });
     }
   }

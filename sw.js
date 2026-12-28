@@ -2,10 +2,11 @@
  * Service Worker for Study Planner PWA
  * آکادمی دکتر شهروز فروتن کیا
  * طراح و توسعه‌دهنده: محمد شکیبا (Mohammad Shakiba)
- * نسخه: 3.0.10
+ * نسخه: 3.1.0
  */
 
-const CACHE_NAME = 'study-planner-pwa-v3.0.10';
+const CACHE_NAME = 'study-planner-pwa-v3.1.0';
+const NAVIGATE_NETWORK_TIMEOUT_MS = 4500;
 
 // Critical offline shell assets
 const CORE_ASSETS = [
@@ -65,6 +66,18 @@ function getAppCache() {
     });
   }
   return appCachePromise;
+}
+
+async function matchCachedNavigation(cache, request, isShellRoute) {
+  const cached = isShellRoute
+    ? ((await cache.match('./index.html')) || (await cache.match('./')))
+    : (
+        (await cache.match(request)) ||
+        (await cache.match(request, { ignoreSearch: true })) ||
+        (await cache.match('./index.html')) ||
+        (await cache.match('./'))
+      );
+  return cached ? cleanRedirectedResponse(cached) : null;
 }
 
 self.addEventListener('install', (event) => {
@@ -131,55 +144,86 @@ self.addEventListener('fetch', (event) => {
   if (!url.protocol.startsWith('http')) return;
   if (url.origin !== self.location.origin) return;
 
-  // Network-First with Navigation Preload for HTML shell
+  // Network-First with Navigation Preload + Lie-Fi timeout fallback for HTML shell
   if (event.request.mode === 'navigate') {
     const rootPath = new URL('./', self.location).pathname;
     const indexPath = new URL('./index.html', self.location).pathname;
     const isShellRoute = url.pathname === rootPath || url.pathname === indexPath;
+    let cacheUpdatePromise = Promise.resolve();
     let backgroundWork = Promise.resolve();
     const preloadPromise = event.preloadResponse
       ? Promise.resolve(event.preloadResponse).catch(() => null)
       : Promise.resolve(null);
-    const responsePromise = preloadPromise.then((preloaded) => preloaded || fetch(event.request)).then((networkResponse) => {
-      if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-        const responseToCache = networkResponse.clone();
-        backgroundWork = (async () => {
-          try {
-            const cache = await getAppCache();
-            const clean = await cleanRedirectedResponse(responseToCache);
-            if (isShellRoute) {
-              await cache.put('./', clean.clone());
-              await cache.put('./index.html', clean);
-            } else {
-              await cache.put(event.request, clean);
-            }
-          } catch (err) {
-            console.warn('[SW] Navigate cache update failed:', err);
-          }
-        })();
-      }
-      return networkResponse;
-    }).catch(async () => {
-      const cache = await getAppCache();
-      const cached = isShellRoute
-        ? ((await cache.match('./index.html')) || (await cache.match('./')))
-        : (
-            (await cache.match(event.request)) ||
-            (await cache.match(event.request, { ignoreSearch: true })) ||
-            (await cache.match('./index.html')) ||
-            (await cache.match('./'))
-          );
 
+    const cacheLookupPromise = getAppCache()
+      .then((cache) => matchCachedNavigation(cache, event.request, isShellRoute))
+      .catch(() => null);
+
+    const networkPromise = preloadPromise
+      .then((preloaded) => preloaded || fetch(event.request))
+      .then((networkResponse) => {
+        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+          const responseToCache = networkResponse.clone();
+          cacheUpdatePromise = (async () => {
+            try {
+              const cache = await getAppCache();
+              const clean = await cleanRedirectedResponse(responseToCache);
+              if (isShellRoute) {
+                await cache.put('./', clean.clone());
+                await cache.put('./index.html', clean);
+              } else {
+                await cache.put(event.request, clean);
+              }
+            } catch (err) {
+              console.warn('[SW] Navigate cache update failed:', err);
+            }
+          })();
+        }
+        return networkResponse;
+      });
+
+    const responsePromise = (async () => {
+      const cached = await cacheLookupPromise;
       if (cached) {
-        return cleanRedirectedResponse(cached);
+        let timeoutId = null;
+        const timedOut = Symbol('timeout');
+        try {
+          const winner = await Promise.race([
+            networkPromise.catch(() => null),
+            new Promise((resolve) => {
+              timeoutId = setTimeout(() => resolve(timedOut), NAVIGATE_NETWORK_TIMEOUT_MS);
+            }),
+          ]);
+          if (timeoutId !== null) clearTimeout(timeoutId);
+          if (winner === timedOut) {
+            backgroundWork = networkPromise.then(() => cacheUpdatePromise, () => {});
+            return cached;
+          }
+          if (winner && winner.ok) {
+            backgroundWork = cacheUpdatePromise;
+            return winner;
+          }
+          return cached;
+        } catch (err) {
+          if (timeoutId !== null) clearTimeout(timeoutId);
+          return cached;
+        }
       }
+
+      try {
+        const res = await networkPromise;
+        if (res) {
+          backgroundWork = cacheUpdatePromise;
+          return res;
+        }
+      } catch (err) {}
 
       return new Response('در حالت آفلاین، نسخه ذخیره‌شده صفحه در دسترس نیست.', {
         status: 503,
         statusText: 'Service Unavailable',
         headers: { 'Content-Type': 'text/plain; charset=utf-8' }
       });
-    });
+    })();
 
     event.respondWith(responsePromise);
     event.waitUntil(responsePromise.then(() => backgroundWork, () => {}));
@@ -210,7 +254,11 @@ self.addEventListener('fetch', (event) => {
         return cachedResponse;
       }
 
-      return fetch(event.request).then((networkResponse) => {
+      return fetch(event.request).then(async (networkResponse) => {
+        if (!networkResponse || networkResponse.status >= 500) {
+          const fallback = await cache.match(event.request, { ignoreSearch: true });
+          if (fallback) return fallback;
+        }
         if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
           return networkResponse;
         }

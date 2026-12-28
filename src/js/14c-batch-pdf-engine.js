@@ -9,9 +9,17 @@
 
   const pdfInlineAssetCache = new Map();
   let cachedPdfCaptureCssPromise = null;
+  let pdfCaptureCssHadAssetFallback = false;
   let cachedPdfCaptureEncodedCssSource = '';
   let cachedPdfCaptureEncodedCss = '';
   const PDF_CSS_SLOT_TOKEN = '__SP_PDF_CAPTURE_CSS_SLOT__';
+
+  function clearFailedPdfInlineAssetCache() {
+    if (pdfCaptureCssHadAssetFallback) {
+      cachedPdfCaptureCssPromise = null;
+      pdfCaptureCssHadAssetFallback = false;
+    }
+  }
 
   function getEncodedPdfCaptureCss(inlineCss) {
     if (inlineCss === cachedPdfCaptureEncodedCssSource && cachedPdfCaptureEncodedCss) {
@@ -226,10 +234,16 @@
     }
 
     const promise = (async () => {
-      if (typeof fetch !== 'function') return trimmed;
+      if (typeof fetch !== 'function') {
+        pdfInlineAssetCache.delete(cacheKey);
+        return trimmed;
+      }
       try {
         const res = await fetch(trimmed, { cache: 'force-cache' });
-        if (!res || !res.ok) return trimmed;
+        if (!res || !res.ok) {
+          pdfInlineAssetCache.delete(cacheKey);
+          return trimmed;
+        }
         const buf = await res.arrayBuffer();
         const headerType = (res.headers && typeof res.headers.get === 'function')
           ? String(res.headers.get('content-type') || '').split(';')[0].trim()
@@ -240,6 +254,7 @@
         const b64 = uint8ArrayToBase64(new Uint8Array(buf));
         return `data:${mime};base64,${b64}`;
       } catch (err) {
+        pdfInlineAssetCache.delete(cacheKey);
         return trimmed;
       }
     })();
@@ -283,12 +298,18 @@
     }
 
     const resolvedMap = new Map();
+    let hadFallback = false;
     if (refsToInline.size > 0) {
       await Promise.all(Array.from(refsToInline).map(async (ref) => {
         const dataUri = await fetchUrlAsDataUri(ref, guessAssetMimeFromUrl(ref));
-        if (dataUri) resolvedMap.set(ref, dataUri);
+        if (dataUri && /^data:/i.test(dataUri)) {
+          resolvedMap.set(ref, dataUri);
+        } else {
+          hadFallback = true;
+        }
       }));
     }
+    pdfCaptureCssHadAssetFallback = hadFallback;
 
     const inlinedCss = rawCss.replace(urlPattern, (full, _q, rawRef) => {
       const ref = String(rawRef || '').trim();

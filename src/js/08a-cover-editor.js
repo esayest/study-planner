@@ -36,7 +36,7 @@
     }, {})
   );
 
-  const COVER_THEME_BTN_BASE_CLS = 'theme-picker-btn relative flex flex-col gap-2 p-2 rounded-xl border-[1.5px] cursor-pointer text-right';
+  const COVER_THEME_BTN_BASE_CLS = 'theme-picker-btn relative flex flex-col w-full min-w-0 gap-2 p-2 rounded-xl border-[1.5px] cursor-pointer text-right';
   const COVER_THEME_BTN_INACTIVE_CLS = 'border-slate-200/95 bg-white hover:border-slate-300 hover:bg-slate-50/70';
   const COVER_THEME_INDICATOR_BASE_CLS = 'theme-picker-indicator w-4 h-4 rounded-full border-[1.5px] inline-flex items-center justify-center shrink-0 transition-colors';
   const COVER_THEME_INDICATOR_INACTIVE_CLS = 'border-slate-300 bg-white';
@@ -45,9 +45,11 @@
     if (opt.layout === 'editorial') {
       return `
         <span class="cover-theme-preview cover-theme-preview-${opt.key}" aria-hidden="true">
-          <span class="cover-theme-preview-folio">
-            <span class="cover-theme-preview-bar cover-theme-preview-bar-ink"></span>
-            <span class="cover-theme-preview-bar cover-theme-preview-bar-muted"></span>
+          <span class="cover-theme-preview-frame cover-theme-preview-frame-editorial">
+            <span class="cover-theme-preview-folio">
+              <span class="cover-theme-preview-bar cover-theme-preview-bar-ink"></span>
+              <span class="cover-theme-preview-bar cover-theme-preview-bar-muted"></span>
+            </span>
           </span>
           <span class="cover-theme-preview-bottom"></span>
         </span>
@@ -103,10 +105,10 @@
 
     return `
       <div class="cover-editor-root editor-form-constrained space-y-4">
-        <section class="cover-setup-card rounded-xl border border-slate-200/90 bg-slate-50/90 p-2.5 sm:p-3 shadow-2xs space-y-2.5" aria-labelledby="cover-theme-section-title">
+        <section class="cover-setup-card rounded-xl border border-slate-200/90 bg-slate-50/90 p-2.5 sm:p-3 shadow-2xs space-y-2" aria-labelledby="cover-theme-section-title">
           <div class="flex items-center gap-1.5 px-0.5">
-            <span class="cover-section-dot w-2 h-2 rounded-full bg-indigo-600 shrink-0" aria-hidden="true"></span>
-            <span id="cover-theme-section-title" class="cover-section-title text-xs font-bold text-slate-800">تم رنگی پی‌دی‌اف</span>
+            <span class="cover-section-dot w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0" aria-hidden="true"></span>
+            <span id="cover-theme-section-title" class="cover-section-title text-[11px] font-bold text-slate-700 leading-snug">تم رنگی پی‌دی‌اف</span>
           </div>
           <div class="cover-theme-grid grid grid-cols-2 gap-2 sm:gap-2.5" role="radiogroup" aria-labelledby="cover-theme-section-title">
             ${themeButtonsHtml}

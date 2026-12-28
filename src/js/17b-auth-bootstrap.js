@@ -28,7 +28,8 @@
       activeTab = 'planner';
       updateEditorTabButtons('planner');
     }
-    studentsListCache = [];
+    syncOfflineCacheIdSets(uid);
+    studentsListCache = loadStudentsListCacheFromStorage(uid);
 
     updateHeaderAccountUI();
 
@@ -77,6 +78,20 @@
     if (hadRealDraft && savedDraft) {
       const draftSchemaVersion = savedDraft.meta && savedDraft.meta.schemaVersion;
       appState = normalizeState(savedDraft);
+      if (activeStudentId && !getStudentSnapshotFromOfflineCache(activeStudentId, uid)) {
+        const cachedMeta = studentsListCache.find(s => s.id === activeStudentId);
+        saveStudentSnapshotToOfflineCache({
+          ...(cachedMeta || {}),
+          id: activeStudentId,
+          counselor_id: activeStudentCounselorId || (cachedMeta && cachedMeta.counselor_id) || uid,
+          full_name: getStudentFullName(appState.student) || activeStudentOriginalName || (cachedMeta && cachedMeta.full_name) || '',
+          field_of_study: (appState.student && appState.student.fieldOfStudy) || '',
+          weeks_passed: (appState.student && appState.student.weeksPassed) || '',
+          school_name: (appState.student && appState.student.schoolName) || '',
+          updated_at: activeStudentUpdatedAt || (cachedMeta && cachedMeta.updated_at) || null,
+          plan_data: appState,
+        }, uid);
+      }
       renderAll({
         skipLocalSave: draftSchemaVersion === CURRENT_SCHEMA_VERSION,
         preserveCrossStudentClipboard: isCrossStudentPasteMode(),
@@ -100,8 +115,13 @@
       : null;
 
     if (hadRealDraft && pendingCloudSync && activeStudentId) {
-      await flushCloudSync({ silent: true });
-      await waitForInFlightCloudSync();
+      if (!isAppOffline()) {
+        await flushCloudSync({ silent: true });
+        await waitForInFlightCloudSync();
+        if (currentAuthSession && currentAuthSession.user.id === uid && getOfflinePendingCount({ excludeStudentId: activeStudentId }) > 0) {
+          drainOfflinePendingSyncQueue({ silent: true }).catch(() => {});
+        }
+      }
       if (pushTarget && currentAuthSession && currentAuthSession.user.id === uid) {
         if (pushTarget.studentId && list.some(s => s.id === pushTarget.studentId)) {
           if (
@@ -118,6 +138,10 @@
         }
       }
       return;
+    }
+
+    if (!isAppOffline() && getOfflinePendingCount({ excludeStudentId: activeStudentId }) > 0) {
+      drainOfflinePendingSyncQueue({ silent: true }).catch(() => {});
     }
 
     if (pushTarget) {
@@ -151,7 +175,7 @@
 
     const activeRow = activeStudentId ? list.find(s => s.id === activeStudentId) : null;
     if (activeRow) {
-      const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+      const isOnline = !isAppOffline();
       const userEditedDuringStartup = localEditVersion !== startupEditVersion;
       const localDraftMatchesServerVersion = Boolean(
         hadRealDraft &&
@@ -160,10 +184,11 @@
         activeRow.updated_at &&
         !hasRemoteTimestampChanged(activeRow.updated_at, activeStudentUpdatedAt)
       );
-      if (!userEditedDuringStartup && !localDraftMatchesServerVersion && (!hadRealDraft || (isOnline && !pendingCloudSync))) {
+      if (!userEditedDuringStartup && !localDraftMatchesServerVersion && ((!hadRealDraft && (isOnline || hasStudentOfflineSnapshot(activeStudentId))) || (isOnline && !pendingCloudSync))) {
         const opened = await openStudentById(activeStudentId, {
           abortOnLocalEdit: true,
           skipRenderIfUnchanged: workspaceRendered,
+          silent: true,
         });
         if (opened) {
           workspaceRendered = true;
@@ -177,9 +202,14 @@
     }
 
     if (!activeStudentId && !hadRealDraft && localEditVersion === startupEditVersion && list.length > 0) {
-      const opened = await openStudentById(list[0].id, { abortOnLocalEdit: true });
-      if (opened) {
-        workspaceRendered = true;
+      const targetStudent = !isAppOffline()
+        ? list[0]
+        : list.find((s) => s && hasStudentOfflineSnapshot(s.id));
+      if (targetStudent) {
+        const opened = await openStudentById(targetStudent.id, { abortOnLocalEdit: true, silent: true });
+        if (opened) {
+          workspaceRendered = true;
+        }
       }
     }
 
@@ -203,9 +233,17 @@
     }
   }
 
+  function syncAuthOfflineNoticeUI() {
+    if (typeof document === 'undefined') return;
+    const notice = document.getElementById('auth-offline-notice');
+    if (!notice) return;
+    notice.classList.toggle('hidden', !isAppOffline());
+  }
+
   function syncAuthColorScheme() {
     try {
       syncThemeSurfaceClasses(editorDarkMode);
+      syncAuthOfflineNoticeUI();
     } catch (e) {
       console.warn('[Auth Theme]', e);
     }
@@ -334,6 +372,15 @@
           return;
         }
 
+        if (isAppOffline()) {
+          syncAuthOfflineNoticeUI();
+          if (errAlert && errText) {
+            errText.textContent = 'اتصال اینترنت برقرار نیست. برای ورود به حساب کاربری ابتدا به اینترنت متصل شوید.';
+            errAlert.classList.remove('hidden');
+          }
+          return;
+        }
+
         const sb = initSupabaseClient();
         if (!sb) {
           if (errAlert && errText) {
@@ -381,33 +428,41 @@
             if (status === 429 || /rate limit|too many/i.test(msg)) {
               return 'RATE_LIMITED';
             }
-            if (
-              status >= 500 ||
-              errObj.name === 'AuthRetryableFetchError' ||
-              (status === 0 && /fetch|network|timeout|abort/i.test(msg))
-            ) {
+            if (isNetworkOrOfflineError(errObj)) {
+              return 'OFFLINE_ERROR';
+            }
+            if (status >= 500) {
               return 'SERVER_ERROR';
             }
             return null;
           };
 
-          let { data, error } = await sb.auth.signInWithPassword({ email, password: authPassword });
+          let { data, error } = await withNetworkTimeout(
+            sb.auth.signInWithPassword({ email, password: authPassword }),
+            15000
+          );
           const primaryErrKind = classifyAuthError(error);
 
           if (primaryErrKind) {
             error = { message: primaryErrKind };
           } else if (error && !usernameVal.includes('@')) {
             try {
-              const legRes = await fetch(`${SUPABASE_URL}/functions/v1/legacy-login`, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'apikey': SUPABASE_PUBLISHABLE_KEY,
-                },
-                body: JSON.stringify({ username: usernameVal.toLowerCase(), password: passwordVal }),
-              });
+              const legRes = await withNetworkTimeout(
+                fetch(`${SUPABASE_URL}/functions/v1/legacy-login`, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'apikey': SUPABASE_PUBLISHABLE_KEY,
+                  },
+                  body: JSON.stringify({ username: usernameVal.toLowerCase(), password: passwordVal }),
+                }),
+                12000
+              );
               if (legRes.ok) {
-                const retry = await sb.auth.signInWithPassword({ email, password: authPassword });
+                const retry = await withNetworkTimeout(
+                  sb.auth.signInWithPassword({ email, password: authPassword }),
+                  15000
+                );
                 data = retry.data;
                 const retryErrKind = classifyAuthError(retry.error);
                 error = retryErrKind ? { message: retryErrKind } : retry.error;
@@ -418,6 +473,9 @@
               }
             } catch (legFetchErr) {
               console.warn('[Auth] Legacy login fallback failed:', legFetchErr);
+              if (isNetworkOrOfflineError(legFetchErr)) {
+                error = { message: 'OFFLINE_ERROR' };
+              }
             }
           }
 
@@ -427,6 +485,7 @@
             if (persistMode === 'local') {
               try { localStorage.setItem(AUTH_PERSIST_MODE_KEY, 'local'); } catch (errStorage) {}
             }
+            needsOnlineAuthVerification = false;
             if (errAlert) errAlert.classList.add('hidden');
             if (btnText) btnText.textContent = 'ورود موفقیت‌آمیز...';
             await applyAuthenticatedUI(data.session, loginSeq);
@@ -435,6 +494,8 @@
             if (errAlert && errText) {
               if (error && error.message === 'RATE_LIMITED') {
                 errText.textContent = 'تلاش‌های ناموفق زیاد بوده است. لطفاً ۱۵ دقیقه دیگر تلاش کنید.';
+              } else if (error && error.message === 'OFFLINE_ERROR') {
+                errText.textContent = 'اتصال به اینترنت برقرار نیست یا سرور در دسترس نیست. لطفاً اتصال اینترنت خود را بررسی کرده و دوباره تلاش کنید.';
               } else if (error && error.message === 'SERVER_ERROR') {
                 errText.textContent = 'خطا در سرور احراز هویت رخ داد. لطفاً چند لحظه دیگر مجدداً تلاش کنید.';
               } else {
@@ -456,7 +517,9 @@
           restoreTabPersistMode();
           console.error('[Auth Error]', err);
           if (errAlert && errText) {
-            errText.textContent = 'خطا در برقراری ارتباط با سرور احراز هویت.';
+            errText.textContent = isNetworkOrOfflineError(err)
+              ? 'اتصال به اینترنت برقرار نیست یا سرور در دسترس نیست. لطفاً اتصال اینترنت خود را بررسی کرده و دوباره تلاش کنید.'
+              : 'خطا در برقراری ارتباط با سرور احراز هویت.';
             errAlert.classList.remove('hidden');
           }
         } finally {
@@ -471,8 +534,11 @@
     bindSystemThemeListeners();
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('storage', handleThemeStorageEvent);
+      window.addEventListener('online', syncAuthOfflineNoticeUI);
+      window.addEventListener('offline', syncAuthOfflineNoticeUI);
     }
     syncEditorDarkModeUI(editorDarkMode);
+    syncAuthOfflineNoticeUI();
 
     const sb = initSupabaseClient();
     if (sb && sb.auth) {
@@ -500,82 +566,108 @@
 
     authReadyPromise = (async () => {
       const startupSeq = ++authTransitionSeq;
+      const cachedPersistedSession = readPersistedAuthSession();
+
       if (!sb || !sb.auth) {
+        if (cachedPersistedSession) {
+          needsOnlineAuthVerification = true;
+          return await applyAuthenticatedUI(cachedPersistedSession, startupSeq);
+        }
         if (startupSeq === authTransitionSeq) applyLockedUI();
         return false;
       }
+
       try {
-        const { data } = await sb.auth.getSession();
+        let session = null;
+        if (isAppOffline() && cachedPersistedSession && isAuthSessionTokenExpired(cachedPersistedSession, 10)) {
+          // Offline with expired access token: avoid doomed network refresh that returns session: null
+          session = cachedPersistedSession;
+          needsOnlineAuthVerification = true;
+        } else {
+          try {
+            const sessionRes = await withNetworkTimeout(
+              sb.auth.getSession(),
+              cachedPersistedSession ? 4500 : 10000
+            );
+            if (startupSeq !== authTransitionSeq) return false;
+            session = sessionRes && sessionRes.data && sessionRes.data.session ? sessionRes.data.session : null;
+            if (!session && cachedPersistedSession) {
+              const sessionErr = sessionRes ? sessionRes.error : null;
+              if (isAppOffline() || !sessionErr || !isDefinitiveAuthError(sessionErr)) {
+                session = cachedPersistedSession;
+                needsOnlineAuthVerification = true;
+              }
+            }
+          } catch (sessionFetchErr) {
+            if (startupSeq !== authTransitionSeq) return false;
+            if (cachedPersistedSession && !isDefinitiveAuthError(sessionFetchErr)) {
+              console.warn('[Auth] Session fetch timed out or failed offline; using cached session:', sessionFetchErr);
+              session = cachedPersistedSession;
+              needsOnlineAuthVerification = true;
+            } else {
+              throw sessionFetchErr;
+            }
+          }
+        }
+
         if (startupSeq !== authTransitionSeq) return false;
-        const session = data && data.session ? data.session : null;
         if (!session) {
           applyLockedUI();
           return false;
         }
+
         let prefetchedProfilePromise = null;
         let prefetchedStudentsPromise = null;
-        if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+        if (!isAppOffline()) {
           // Prefetch profile & students in parallel with getUser() to eliminate sequential startup RTTs
           prefetchedProfilePromise = prefetchCurrentUserProfile(session.user);
           prefetchedStudentsPromise = prefetchStudentsList(session.user);
           let userCheck = null;
           let userErr = null;
           try {
-            const res = await sb.auth.getUser();
-            userCheck = res.data;
-            userErr = res.error;
+            const res = await withNetworkTimeout(sb.auth.getUser(), 5000);
+            userCheck = res && res.data ? res.data : null;
+            userErr = res ? res.error : null;
           } catch (fetchErr) {
             userErr = fetchErr;
           }
           if (startupSeq !== authTransitionSeq) return false;
 
           if (userErr) {
-            // Distinguish definitive 401/403 auth errors from transient network/5xx errors
-            const isRetryable = Boolean(
-              (typeof window !== 'undefined' && window.supabase && typeof window.supabase.isAuthRetryableFetchError === 'function' && window.supabase.isAuthRetryableFetchError(userErr)) ||
-              userErr.name === 'AuthRetryableFetchError'
-            );
-            const status = Number(userErr.status) || 0;
-            const isServer5xx = status >= 500 && status < 600;
-            const isNetworkError = status === 0 || !userErr.status || (() => {
-              const msg = String(userErr.message || '').toLowerCase();
-              const name = String(userErr.name || '').toLowerCase();
-              return msg.includes('fetch') || msg.includes('network') || msg.includes('abort') || msg.includes('timeout') || name.includes('abort') || name.includes('typeerror');
-            })();
-
-            const isDefinitiveAuth = !isRetryable && !isServer5xx && !isNetworkError && (
-              status === 401 ||
-              status === 403 ||
-              (status === 400 && (() => {
-                const code = String(userErr.code || userErr.error_description || userErr.message || '').toLowerCase();
-                return code.includes('invalid') || code.includes('expired') || code.includes('not_found') || code.includes('token') || code.includes('jwt') || code.includes('grant');
-              })())
-            );
-
-            if (isDefinitiveAuth) {
+            if (isDefinitiveAuthError(userErr)) {
               console.warn('[Auth] Definitive authentication error:', userErr);
-              try { await sb.auth.signOut(); } catch (e) {}
+              try { await withNetworkTimeout(sb.auth.signOut({ scope: 'local' }), 4000); } catch (e) {}
               if (startupSeq !== authTransitionSeq) return false;
               applyLockedUI();
               return false;
             } else {
-              // Transient error: keep cached session for offline access
+              // Transient error or Lie-Fi timeout: keep cached session for offline access
+              needsOnlineAuthVerification = true;
               console.warn('[Auth] Transient network/server error verifying session. Keeping cached session for offline mode:', userErr);
             }
           } else if (!userCheck || !userCheck.user) {
             console.warn('[Auth] User object missing from server response. Signing out.');
-            try { await sb.auth.signOut(); } catch (e) {}
+            try { await withNetworkTimeout(sb.auth.signOut({ scope: 'local' }), 4000); } catch (e) {}
             if (startupSeq !== authTransitionSeq) return false;
             applyLockedUI();
             return false;
+          } else {
+            needsOnlineAuthVerification = false;
           }
+        } else {
+          needsOnlineAuthVerification = true;
         }
         return await applyAuthenticatedUI(session, startupSeq, { prefetchedProfilePromise, prefetchedStudentsPromise });
       } catch (e) {
         if (startupSeq !== authTransitionSeq) return false;
         console.warn('[Auth] Unexpected error during authentication startup:', e);
+        const fallbackSession = readPersistedAuthSession();
+        if (fallbackSession && !isDefinitiveAuthError(e)) {
+          needsOnlineAuthVerification = true;
+          return await applyAuthenticatedUI(fallbackSession, startupSeq);
+        }
         try {
-          const { data } = await sb.auth.getSession();
+          const { data } = await withNetworkTimeout(sb.auth.getSession(), 3000);
           if (startupSeq !== authTransitionSeq) return false;
           if (data && data.session) {
             return await applyAuthenticatedUI(data.session, startupSeq);

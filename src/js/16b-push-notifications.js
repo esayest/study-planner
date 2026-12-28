@@ -615,7 +615,7 @@
     } catch (err) {
       console.warn('[Push Enable]', err);
       isPushSubscribedLocal = false;
-      showToast('خطا در فعال‌سازی اعلان‌ها: ' + ((err && err.message) || err), 'error');
+      showToast(formatFriendlyNetworkError(err, 'خطا در فعال‌سازی اعلان‌ها: '), 'error');
       return false;
     } finally {
       isPushBusy = false;

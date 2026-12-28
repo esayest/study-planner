@@ -14,18 +14,28 @@ const ALLOWED_AI_MODELS = [
 ] as const;
 const DEFAULT_AI_MODELS = ALLOWED_AI_MODELS.join(',');
 const DEFAULT_REASONING_EFFORT = 'high';
-const TOTAL_REQUEST_BUDGET_MS = 138000;
-const PRIMARY_FIRST_TOKEN_TIMEOUT_MS = 95000;
-const FALLBACK_FIRST_TOKEN_TIMEOUT_MS = 85000;
-const UPSTREAM_TIMEOUT_MS = 125000;
-const STREAM_CHUNK_IDLE_TIMEOUT_MS = 30000;
+const TOTAL_REQUEST_BUDGET_MS = 142000;
+const PRIMARY_FIRST_TOKEN_TIMEOUT_MS = 118000;
+const FALLBACK_FIRST_TOKEN_TIMEOUT_MS = 105000;
+const UPSTREAM_TIMEOUT_MS = 138000;
+const STREAM_CHUNK_IDLE_TIMEOUT_MS = 45000;
 const POST_FIRST_TOKEN_EXTENSION_MS = 60000;
 const MIN_ATTEMPT_BUDGET_MS = 25000;
-const CONTINUATION_MIN_BUDGET_MS = 85000;
+const CONTINUATION_MIN_BUDGET_MS = 110000;
 const PASS2_MIN_BUDGET_MS = 45000;
 const MAX_STREAMED_CONTENT_CHARS = 80000;
 const CLIENT_HEARTBEAT_INTERVAL_MS = 4500;
 const RETRYABLE_UPSTREAM_STATUSES = new Set([404, 408, 429, 500, 502, 503, 504, 520, 522, 524]);
+const PLANNER_AI_ALLOWED_USERNAMES = new Set<string>(['diar']);
+
+function isCallerAllowedForPlannerAi(
+  profile: { role?: string | null; username?: string | null } | null | undefined,
+): boolean {
+  if (!profile) return false;
+  if (profile.role === 'admin') return true;
+  const username = String(profile.username || '').trim().toLowerCase();
+  return Boolean(username && PLANNER_AI_ALLOWED_USERNAMES.has(username));
+}
 
 const DAYS_OF_WEEK_LIST = [
   { key: 'sat', label: 'شنبه' },
@@ -55,9 +65,10 @@ function buildOrderedDays(startDayKey: string, dayCount: number): OrderedDayInpu
 }
 
 function normalizeDayKeyAlias(rawKey: string): string {
-  const clean = clampText(rawKey, 16).toLowerCase();
-  if (/^[a-z]{3}_w2$/.test(clean)) {
-    return `${clean.slice(0, 3)}_2`;
+  const clean = clampText(rawKey, 16).toLowerCase().replace(/\s+/g, '');
+  const week2Match = clean.match(/^([a-z]{3})(?:[_-]?(?:w|week)?2)$/);
+  if (week2Match && VALID_BASE_DAY_KEYS.has(week2Match[1])) {
+    return `${week2Match[1]}_2`;
   }
   return clean;
 }
@@ -278,28 +289,44 @@ function extractTestNumbers(text: string): { total: number; educational: number;
   return { total, educational, review };
 }
 
-function analyzeCurrentWeek(planner: {
-  rowCount: number;
-  hasNightRoutine: boolean;
-  orderedDays: OrderedDayInput[];
-  hiddenDays: string[];
-  blocks: Array<Record<string, PlanCell>>;
-}) {
+function analyzeCurrentWeek(
+  planner: {
+    rowCount: number;
+    hasNightRoutine: boolean;
+    orderedDays: OrderedDayInput[];
+    hiddenDays: string[];
+    blocks: Array<Record<string, PlanCell>>;
+  },
+  options: { preserveRestParts?: boolean } = {},
+) {
+  const keepRestMarkers = options.preserveRestParts !== false;
   const hiddenSet = new Set(planner.hiddenDays);
   const studyRows = planner.hasNightRoutine ? planner.rowCount - 1 : planner.rowCount;
   const subjectTrails = new Map<string, { parts: number; entries: string[] }>();
   const pairedSessions: string[] = [];
-  const dailyLoad: Array<{ dayKey: string; label: string; studyParts: number; restParts: number; emptyParts: number }> = [];
+  const dailyLoad: Array<Record<string, unknown>> = [];
   const nightRoutineTrail: Array<{ dayKey: string; label: string; topic: string; tests: string }> = [];
 
   let totalFilledStudyParts = 0;
+  let totalRestParts = 0;
   let totalTests = 0;
   let totalEduTests = 0;
   let totalReviewTests = 0;
   let testTaggedParts = 0;
 
   for (const day of planner.orderedDays) {
-    if (hiddenSet.has(day.key)) continue;
+    const isHidden = hiddenSet.has(day.key);
+    if (isHidden) {
+      if (!keepRestMarkers) {
+        dailyLoad.push({
+          dayKey: day.key,
+          label: day.label,
+          lastWeekStudyParts: 0,
+          nextWeekTargetStudyParts: studyRows,
+        });
+      }
+      continue;
+    }
     let studyParts = 0;
     let restParts = 0;
     let emptyParts = 0;
@@ -312,6 +339,7 @@ function analyzeCurrentWeek(planner: {
       }
       if (cell.rest === true) {
         restParts++;
+        totalRestParts++;
         continue;
       }
       const topic = cell.topic || '';
@@ -352,13 +380,22 @@ function analyzeCurrentWeek(planner: {
       }
     }
 
-    dailyLoad.push({
-      dayKey: day.key,
-      label: day.label,
-      studyParts,
-      restParts,
-      emptyParts,
-    });
+    if (keepRestMarkers) {
+      dailyLoad.push({
+        dayKey: day.key,
+        label: day.label,
+        studyParts,
+        restParts,
+        emptyParts,
+      });
+    } else {
+      dailyLoad.push({
+        dayKey: day.key,
+        label: day.label,
+        lastWeekStudyParts: studyParts,
+        nextWeekTargetStudyParts: studyRows,
+      });
+    }
 
     if (planner.hasNightRoutine && planner.rowCount > 0) {
       const nightCell = planner.blocks[planner.rowCount - 1]?.[day.key];
@@ -382,8 +419,21 @@ function analyzeCurrentWeek(planner: {
       chronologicalTrail: info.entries,
     }));
 
+  const activeDaysCount = keepRestMarkers
+    ? Math.max(0, planner.orderedDays.length - hiddenSet.size)
+    : planner.orderedDays.length;
+  const totalTargetStudyParts = keepRestMarkers
+    ? Math.max(0, activeDaysCount * studyRows - totalRestParts)
+    : activeDaysCount * studyRows;
+
   return {
     totalStudyPartsFilled: totalFilledStudyParts,
+    nextWeekCapacity: {
+      activeDays: activeDaysCount,
+      studyPartsPerDay: studyRows,
+      totalTargetStudyParts,
+      hasNightRoutine: planner.hasNightRoutine,
+    },
     testVolumeSummary: {
       totalDetectedTests: totalTests,
       educationalTests: totalEduTests,
@@ -550,7 +600,7 @@ function buildReportOnlyRefineSystemPrompt(hasCounselorNotes = false): string {
   ].filter(Boolean).join('\n');
 }
 
-function buildResponseSchema(includeReportUpdates: boolean) {
+function buildResponseSchema(includeReportUpdates: boolean, allowRestInOutput = true) {
   const properties: Record<string, unknown> = {
     plannerSettings: {
       type: 'object',
@@ -597,6 +647,13 @@ function buildResponseSchema(includeReportUpdates: boolean) {
   }
 
   // Day-by-day structure supports any dynamic dayCount (2-14), startDay, and rowCount (3-11)
+  const partProperties: Record<string, unknown> = {
+    topic: { type: 'string' },
+    tests: { type: 'string' },
+  };
+  if (allowRestInOutput) {
+    partProperties.rest = { type: 'boolean' };
+  }
   properties.days = {
     type: 'array',
     items: {
@@ -607,11 +664,7 @@ function buildResponseSchema(includeReportUpdates: boolean) {
           type: 'array',
           items: {
             type: 'object',
-            properties: {
-              topic: { type: 'string' },
-              tests: { type: 'string' },
-              rest: { type: 'boolean' },
-            },
+            properties: partProperties,
             required: ['topic', 'tests'],
             additionalProperties: false,
           },
@@ -635,6 +688,7 @@ function resolveAiSettingsAndBlocks(
   rawData: Record<string, unknown>,
   input: ReturnType<typeof sanitizeIncomingPayload>,
 ) {
+  const restPolicy = getRestAndHolidayPolicy(input);
   const rawSettings = (rawData.plannerSettings && typeof rawData.plannerSettings === 'object')
     ? (rawData.plannerSettings as Record<string, unknown>)
     : {};
@@ -656,7 +710,9 @@ function resolveAiSettingsAndBlocks(
 
   const targetOrderedDays = buildOrderedDays(nextStartDay, nextDayCount);
   const validTargetKeys = new Set(targetOrderedDays.map((d) => d.key));
-  const rawHidden = Array.isArray(rawSettings.hiddenDays) ? rawSettings.hiddenDays : fallbackSettings.hiddenDays;
+  const rawHidden = restPolicy.allowHiddenDaysInOutput
+    ? (Array.isArray(rawSettings.hiddenDays) ? rawSettings.hiddenDays : fallbackSettings.hiddenDays)
+    : [];
   let nextHiddenDays = Array.from(
     new Set(
       rawHidden
@@ -704,9 +760,12 @@ function resolveAiSettingsAndBlocks(
       const parts = Array.isArray(dayEntry.parts) ? dayEntry.parts : [];
       for (let r = 0; r < Math.min(nextRowCount, parts.length); r++) {
         const part = (parts[r] && typeof parts[r] === 'object') ? (parts[r] as Record<string, unknown>) : {};
-        const isRest = part.rest === true;
-        const topic = isRest ? '' : clampText(part.topic, topicMax);
-        const tests = isRest ? '' : clampText(part.tests, testsMax);
+        const rawTopic = clampText(part.topic, topicMax);
+        const rawTests = clampText(part.tests, testsMax);
+        const isRestLabelOnly = !rawTopic || /^(?:پارت\s*)?(?:استراحت|تفریح|وقت\s*آزاد|تایم\s*آزاد)$/i.test(rawTopic);
+        const isRest = restPolicy.allowRestInOutput && part.rest === true && isRestLabelOnly && !rawTests;
+        const topic = isRest ? '' : rawTopic;
+        const tests = isRest ? '' : rawTests;
         blocks[r][resolvedKey] = isRest ? { topic: '', tests: '', rest: true } : { topic, tests };
         if (isRest || topic || tests) populatedAny = true;
       }
@@ -721,9 +780,12 @@ function resolveAiSettingsAndBlocks(
         const cell = (srcRow[d.key] && typeof srcRow[d.key] === 'object')
           ? (srcRow[d.key] as Record<string, unknown>)
           : {};
-        const isRest = cell.rest === true;
-        const topic = isRest ? '' : clampText(cell.topic, topicMax);
-        const tests = isRest ? '' : clampText(cell.tests, testsMax);
+        const rawTopic = clampText(cell.topic, topicMax);
+        const rawTests = clampText(cell.tests, testsMax);
+        const isRestLabelOnly = !rawTopic || /^(?:پارت\s*)?(?:استراحت|تفریح|وقت\s*آزاد|تایم\s*آزاد)$/i.test(rawTopic);
+        const isRest = restPolicy.allowRestInOutput && cell.rest === true && isRestLabelOnly && !rawTests;
+        const topic = isRest ? '' : rawTopic;
+        const tests = isRest ? '' : rawTests;
         blocks[r][d.key] = isRest ? { topic: '', tests: '', rest: true } : { topic, tests };
         if (isRest || topic || tests) populatedAny = true;
       }
@@ -843,7 +905,7 @@ function sanitizeIncomingPayload(rawBody: Record<string, unknown>) {
   };
 
   let report: SanitizedReportInput | undefined;
-  if (rawBody.report && typeof rawBody.report === 'object') {
+  if (rawBody.report && typeof rawBody.report === 'object' && !Array.isArray(rawBody.report)) {
     const rr = rawBody.report as Record<string, unknown>;
     const streamKey = clampText(rr.streamKey, 30);
     let settings: ReportSettingsInput | undefined;
@@ -899,15 +961,13 @@ function sanitizeIncomingPayload(rawBody: Record<string, unknown>) {
           }))
           .filter((v) => v.id || v.subject || v.source || v.progress)
       : [];
-    if (progress.length > 0 || books.length > 0 || videoClasses.length > 0 || settings || streamKey) {
-      report = {
-        streamKey,
-        ...(settings ? { settings } : {}),
-        progress,
-        books,
-        videoClasses,
-      };
-    }
+    report = {
+      streamKey,
+      ...(settings ? { settings } : {}),
+      progress,
+      books,
+      videoClasses,
+    };
   }
 
   let refinement: SanitizedRefinementInput | null = null;
@@ -1152,19 +1212,24 @@ function sanitizeIncomingPayload(rawBody: Record<string, unknown>) {
 
 function buildSystemPrompt(input: ReturnType<typeof sanitizeIncomingPayload>): string {
   const hasCounselorNotes = Boolean(input.counselorPrivateNotes);
-  const preserveRest = input.constraints.preserveRestParts;
+  const restPolicy = getRestAndHolidayPolicy(input);
+  const preserveRest = restPolicy.preserveRest;
   const structureLine = preserveRest
     ? `- ساختار فعلی جدول: dayCount=${input.planner.dayCount} (مجاز: ۲ تا ۱۴)، rowCount=${input.planner.rowCount} (مجاز: ۳ تا ۱۱)، startDay="${input.planner.startDay}" (شنبه=sat، یکشنبه=sun، دوشنبه=mon، سه‌شنبه=tue، چهارشنبه=wed، پنج‌شنبه=thu، جمعه=fri)، hasNightRoutine=${input.planner.hasNightRoutine}، hiddenDays=${JSON.stringify(input.planner.hiddenDays)}.`
     : `- ساختار فعلی جدول: dayCount=${input.planner.dayCount} (مجاز: ۲ تا ۱۴)، rowCount=${input.planner.rowCount} (مجاز: ۳ تا ۱۱)، startDay="${input.planner.startDay}" (شنبه=sat، یکشنبه=sun، دوشنبه=mon، سه‌شنبه=tue، چهارشنبه=wed، پنج‌شنبه=thu، جمعه=fri)، hasNightRoutine=${input.planner.hasNightRoutine}. توجه: گزینه «حفظ پارت‌های استراحت و روزهای تعطیل فعلی» خاموش (false) است؛ روزهای تعطیل هفته قبل (${JSON.stringify(input.planner.hiddenDays)}) و پارت‌های استراحت هفته قبل نباید به هفته بعد منتقل شوند و پیش‌فرض plannerSettings.hiddenDays برای هفته بعد باید [] (همه روزها فعال) باشد.`;
   const defaultStructureRule = preserveRest
     ? '- به‌طور پیش‌فرض دقیقاً همین ساختار، تعداد روز، تعداد پارت، روز شروع، روتین شبانه، روزهای تعطیل فعلی (hiddenDays)، ریتم و سبک برنامه هفته فعلی را حفظ کن و هر درس/کلاس را یک گام طبیعی و منطقی جلو ببر.'
-    : '- به‌طور پیش‌فرض تعداد روز، تعداد پارت، روز شروع، روتین شبانه و سبک نگارش هفته فعلی را حفظ کن، اما تمام روزهای غیرفعال/تعطیل هفته قبل (hiddenDays) را فعال کن (plannerSettings.hiddenDays = []) و به جای پارت‌های استراحت هفته قبل (rest: true) نیز پارت درسی کامل بچین و از ظرفیت کامل جدول هفته بعد استفاده کن — مگر اینکه مشاور صراحتاً در counselorInstruction یا یک قید فعال و جاری در counselorPrivateNotes تعطیلی روز خاص یا پارت استراحت مشخصی را برای هفته بعد خواسته باشد.';
+    : (restPolicy.allowRestInOutput || restPolicy.allowHiddenDaysInOutput
+        ? '- به‌طور پیش‌فرض تعداد روز، تعداد پارت، روز شروع، روتین شبانه و سبک نگارش هفته فعلی را حفظ کن، اما تمام روزهای غیرفعال/تعطیل هفته قبل (hiddenDays) را فعال کن (plannerSettings.hiddenDays = []) و به جای پارت‌های استراحت هفته قبل (rest: true) نیز پارت درسی کامل بچین و از ظرفیت کامل جدول هفته بعد (مطابق nextWeekCapacity) استفاده کن — مگر اینکه مشاور صراحتاً در counselorInstruction یا یک قید فعال و جاری در counselorPrivateNotes تعطیلی روز خاص یا پارت استراحت مشخصی را برای هفته بعد خواسته باشد.'
+        : '- به‌طور پیش‌فرض تعداد روز، تعداد پارت، روز شروع، روتین شبانه و سبک نگارش هفته فعلی را حفظ کن، اما تمام روزهای غیرفعال/تعطیل هفته قبل (hiddenDays) را فعال کن (plannerSettings.hiddenDays = []) و به جای پارت‌های استراحت هفته قبل نیز پارت درسی کامل بچین تا تمام ظرفیت جدول هفته بعد (مطابق nextWeekCapacity) با مباحث درسی پر شود.');
   const blueprintCapacityHint = preserveRest
     ? ''
-    : ' ظرفیت کل targetParts را بر اساس همه روزهای فعال هفته بعد (شامل روزهای تعطیل و پارت‌های استراحت هفته قبل که اکنون آزاد شده‌اند) تنظیم کن تا هیچ روز یا پارت آزادشده‌ای خالی یا استراحت نماند.';
+    : ' ظرفیت کل targetParts را بر اساس همه روزهای فعال هفته بعد و کلید nextWeekCapacity (شامل روزهای تعطیل و پارت‌های استراحت هفته قبل که اکنون آزاد شده‌اند) تنظیم کن تا هیچ روز یا پارت آزادشده‌ای خالی یا استراحت نماند.';
   const restRule = preserveRest
     ? `گزینه «حفظ پارت‌های استراحت و روزهای تعطیل فعلی» روشن است: روزهای تعطیل هفته قبل (${JSON.stringify(input.planner.hiddenDays)}) را در plannerSettings.hiddenDays حفظ کن و اگر ساختار روزها و پارت‌ها تغییر نکرد، سلول‌هایی که در هفته فعلی rest: true دارند را به شکل { "topic": "", "tests": "", "rest": true } حفظ کن (مگر اینکه مشاور صراحتاً در counselorInstruction یا یک قید فعالِ برنامه‌ریزی در counselorPrivateNotes تغییر آن‌ها را بخواهد).`
-    : `⚠️ قانون قطعی (گزینه حفظ استراحت و روزهای تعطیل خاموش است): روزهای تعطیل/غیرفعال هفته قبل (${JSON.stringify(input.planner.hiddenDays)}) را به هیچ وجه به plannerSettings.hiddenDays منتقل نکن (مقدار پیش‌فرض plannerSettings.hiddenDays حتماً [] باشد تا همه روزها فعال و برنامه‌ریزی شوند) و هیچ‌یک از پارت‌های rest: true هفته قبل را تکرار نکن؛ همه آن‌ها را با مباحث درسی، مرور و تست پر کن. فقط و فقط اگر مشاور صراحتاً در counselorInstruction یا یک قید فعالِ برنامه‌ریزی در counselorPrivateNotes برای هفته بعد روز تعطیل یا پارت استراحت مشخصی خواست، آن را اعمال کن.`;
+    : (restPolicy.allowRestInOutput || restPolicy.allowHiddenDaysInOutput
+        ? `⚠️ قانون قطعی (گزینه حفظ استراحت و روزهای تعطیل خاموش است): روزهای تعطیل/غیرفعال هفته قبل (${JSON.stringify(input.planner.hiddenDays)}) را به هیچ وجه به plannerSettings.hiddenDays منتقل نکن (مقدار پیش‌فرض plannerSettings.hiddenDays حتماً [] باشد تا همه روزها فعال و برنامه‌ریزی شوند) و هیچ‌یک از پارت‌های rest: true هفته قبل را تکرار نکن؛ همه آن‌ها را با مباحث درسی، مرور و تست پر کن. فقط و فقط اگر مشاور صراحتاً در counselorInstruction یا یک قید فعال و مستقیمِ برنامه‌ریزی در counselorPrivateNotes برای هفته بعد روز تعطیل یا پارت استراحت مشخصی خواسته باشد (نه اشاره به استراحت کوتاه بین پارت‌ها یا یادداشت‌های قدیمی)، صرفاً همان مورد جدید را اعمال کن.`
+        : `⚠️ قانون قطعی و بدون استثنا (گزینه حفظ استراحت و روزهای تعطیل خاموش است): روزهای تعطیل/غیرفعال هفته قبل (${JSON.stringify(input.planner.hiddenDays)}) را به هیچ وجه به plannerSettings.hiddenDays منتقل نکن (مقدار plannerSettings.hiddenDays حتماً باید [] باشد تا همه روزها فعال شوند) و هیچ‌یک از پارت‌های rest: true هفته قبل را تکرار نکن. در هفته بعد به هیچ وجه هیچ پارت استراحتی (نه با فیلد rest و نه به‌صورت متنی مانند «استراحت»، «وقت آزاد» یا «تفریح») قرار نده و تمام پارت‌های درسی هفته بعد را مطابق nextWeekCapacity با مباحث درسی، مرور و تست پر کن.`);
 
   const reportRule = input.constraints.advanceReportProgress
     ? [
@@ -1370,6 +1435,7 @@ function buildUserPromptPayload(
     };
   }
 
+  const restPolicy = getRestAndHolidayPolicy(input);
   let prevRestSlotCount = 0;
   if (Array.isArray(input.planner.blocks)) {
     const hiddenSet = new Set(Array.isArray(input.planner.hiddenDays) ? input.planner.hiddenDays : []);
@@ -1387,6 +1453,22 @@ function buildUserPromptPayload(
   const unlockDirective = hasUnlockedSlots
     ? ' همچنین چون گزینه حفظ پارت‌های استراحت و روزهای تعطیل خاموش است، تمام روزهای تعطیل هفته قبل را فعال کن (hiddenDays: []) و به جای پارت‌های استراحت هفته قبل نیز پارت درسی کامل بچین.'
     : '';
+  const promptBlocks = restPolicy.stripPreviousRestMarkers && Array.isArray(input.planner.blocks)
+    ? input.planner.blocks.map((row) => Object.fromEntries(
+        input.planner.orderedDays.map((d) => {
+          const cell = row && row[d.key];
+          if (!cell || cell.rest === true || cell.hidden === true) {
+            return [d.key, { topic: '', tests: '' }];
+          }
+          return [d.key, { topic: cell.topic || '', tests: cell.tests || '' }];
+        }),
+      ))
+    : input.planner.blocks;
+  const restAndHolidayPolicyText = !restPolicy.preserveRest
+    ? (restPolicy.allowRestInOutput || restPolicy.allowHiddenDaysInOutput
+        ? 'گزینه حفظ پارت‌های استراحت و روزهای تعطیل خاموش است: هیچ‌یک از پارت‌های استراحت یا روزهای تعطیل هفته قبل را منتقل نکن و به صورت پیش‌فرض hiddenDays=[] و تمام پارت‌ها را درسی بچین؛ تنها در صورتی که در counselorInstruction یا قید فعال counselorPrivateNotes برای هفته بعد صراحتاً استراحت یا تعطیلی جدیدی خواسته شده، فقط همان مورد را اعمال کن.'
+        : 'گزینه حفظ پارت‌های استراحت و روزهای تعطیل خاموش است: هیچ پارت استراحتی (نه با rest و نه به‌صورت متنی مثل «استراحت» یا «وقت آزاد») در هفته بعد قرار نده، plannerSettings.hiddenDays را حتماً [] بگذار و تمام روزها و پارت‌های آزادشده را با برنامه درسی کامل پر کن.')
+    : '';
 
   return {
     academicProfile,
@@ -1396,8 +1478,8 @@ function buildUserPromptPayload(
       dayCount: input.planner.dayCount,
       hasNightRoutine: input.planner.hasNightRoutine,
       orderedDays: input.planner.orderedDays,
-      hiddenDays: input.planner.hiddenDays,
-      blocks: input.planner.blocks,
+      hiddenDays: restPolicy.stripPreviousRestMarkers ? [] : input.planner.hiddenDays,
+      blocks: promptBlocks,
     },
     reportContext: compactReport,
     targetNextWeek: {
@@ -1407,6 +1489,7 @@ function buildUserPromptPayload(
       ...(!input.constraints.preserveRestParts
         ? {
             defaultHiddenDays: [],
+            restAndHolidayPolicy: restAndHolidayPolicyText,
             ...(hasUnlockedSlots
               ? {
                   unlockedFromLastWeek: {
@@ -1424,6 +1507,33 @@ function buildUserPromptPayload(
         ? `برنامه را به شکل حرفه‌ای، متوازن و منطبق با سبک همین مشاور یک هفته جلو ببر؛ از «یادداشت خصوصی مشاور» (counselorPrivateNotes) تنها نکات فعال و مستقیمِ مرتبط با برنامه‌ریزی درسی هفته بعد را لحاظ کن و موارد نامرتبط، اداری، شخصی یا قدیمی را کاملاً نادیده بگیر.${unlockDirective}`
         : `برنامه را به شکل حرفه‌ای، متوازن و منطبق با سبک همین مشاور یک هفته جلو ببر.${unlockDirective}`
     ),
+  };
+}
+
+function getRestAndHolidayPolicy(input: ReturnType<typeof sanitizeIncomingPayload>) {
+  const preserveRest = input.constraints.preserveRestParts;
+  const isRefinement = Boolean(input.refinement);
+  const isReportOnly = input.constraints.reportOnly;
+  const combined = `${input.instruction || ''}\n${input.counselorPrivateNotes || ''}`
+    .replace(/[\u064A\u0649]/g, 'ی')
+    .replace(/\u0643/g, 'ک');
+  const clauses = combined
+    .split(/[\n.!؟؛،]+|\s+(?:ولی|اما|به\s*جز|بجز)\s+/)
+    .map((c) => c.trim())
+    .filter(Boolean);
+  const negationRe = /(?:بدون|نذار|نگذار|نباشه|نباشد|بردار|حذف|پاک|نداشت|نداره|نداریم|لغو|لازم\s*نیست|نیاز\s*نیست|هیچ\s*(?:پارت\s*)?(?:استراحت|تفریح)|هیچ\s*روز(?:ی)?\s*تعطیل|همه\s*روز(?:ها)?\s*فعال|\bno\s+(?:rest|break|holiday|off\s*day)|\bwithout\s+(?:rest|break|holiday))/i;
+  const nonPlannerRestRe = /(?:بین\s*(?:هر\s*)?پارت|خواب\s*و\s*استراحت|استراحت\s*(?:کوتاه|کافی|شبانه|بین\s*پارت))/i;
+  const restRe = /(?:استراحت|تفریح|تایم\s*آزاد|وقت\s*آزاد|پارت(?:\s+[^\s،.,!؟]{1,12})?\s*(?:آزاد|رست|آف)|(?:^|[\s،.,!؟\-:])رست(?:\s|$|[،.,!؟])|\brest\b|\bbreak\b)/i;
+  const holidayRe = /(?:تعطیل|مرخصی|استراحت\s*کامل|روز\s*(?:آف|آزاد|خالی|استراحت|مخفی|غیرفعال)|حذف\s*روز|مخفی\s*(?:کن|شه|شود|بمونه|بماند|باشه|باشد)|(?:^|[\s،.,!؟\-:])آف(?:\s|$|[،.,!؟])|\bholiday\b|\boff\s*day\b|\bday\s*off\b)/i;
+  const explicitRestMentioned = clauses.some((c) => restRe.test(c) && !negationRe.test(c) && !nonPlannerRestRe.test(c));
+  const explicitHolidayMentioned = clauses.some((c) => holidayRe.test(c) && !negationRe.test(c));
+  return {
+    preserveRest,
+    explicitRestMentioned,
+    explicitHolidayMentioned,
+    allowRestInOutput: isRefinement || preserveRest || explicitRestMentioned,
+    allowHiddenDaysInOutput: isRefinement || preserveRest || explicitHolidayMentioned,
+    stripPreviousRestMarkers: !isReportOnly && !isRefinement && !preserveRest,
   };
 }
 
@@ -1630,7 +1740,7 @@ async function callOpenAiCompatibleModel({
             clearTimer(firstTokenTimer);
             firstTokenTimer = null;
             // Model finished thinking and is actively streaming JSON: allow bounded completion time
-            const remainingNow = Math.max(5000, overallDeadlineMs - Date.now());
+            const remainingNow = Math.max(3000, overallDeadlineMs - Date.now());
             const extensionMs = Math.min(POST_FIRST_TOKEN_EXTENSION_MS, remainingNow);
             clearTimer(hardTimer);
             hardTimer = setTimeout(() => triggerAbort('attempt_timeout'), extensionMs);
@@ -1988,6 +2098,7 @@ async function runAiGeneration({
       }
 
       const isPrimaryModel = passNumber === 1 && entry.globalIndex === 0;
+      const isFirstInInvocation = passNumber === 1 && idx === 0;
       const isLastInPass = idx === passEntries.length - 1;
       globalAttemptCounter++;
 
@@ -2000,7 +2111,7 @@ async function runAiGeneration({
         elapsedMs: Date.now() - requestStartedAt,
       });
 
-      const baseFirstTokenMs = (isPrimaryModel || isLastInPass)
+      const baseFirstTokenMs = (isFirstInInvocation || isLastInPass)
         ? Math.min(PRIMARY_FIRST_TOKEN_TIMEOUT_MS, remainingMs)
         : Math.min(FALLBACK_FIRST_TOKEN_TIMEOUT_MS, remainingMs);
       const baseAttemptMaxMs = isLastInPass
@@ -2132,6 +2243,8 @@ async function runAiGeneration({
           totalMs: Date.now() - requestStartedAt,
           dayCount: resolved.plannerSettings.dayCount,
           rowCount: resolved.plannerSettings.rowCount,
+          preserveRestParts: input.constraints.preserveRestParts,
+          hiddenDaysCount: resolved.plannerSettings.hiddenDays.length,
         });
         return {
           status: 200,
@@ -2308,12 +2421,12 @@ Deno.serve(async (req: Request) => {
 
     const { data: callerProfile } = await admin
       .from('profiles')
-      .select('id, role')
+      .select('id, username, role')
       .eq('id', userRes.user.id)
       .maybeSingle();
 
-    if (!callerProfile || callerProfile.role !== 'admin') {
-      return jsonResp({ error: 'این قابلیت آزمایشی فعلاً فقط برای مدیر سامانه فعال است.' }, 403);
+    if (!isCallerAllowedForPlannerAi(callerProfile)) {
+      return jsonResp({ error: 'این قابلیت آزمایشی فعلاً فقط برای کاربران مجاز فعال است.' }, 403);
     }
 
     const { data: vaultSecrets } = await admin.rpc('get_ai_runtime_secrets');
@@ -2375,7 +2488,10 @@ Deno.serve(async (req: Request) => {
       Math.min(Math.max(0, modelsList.length - 1), input.constraints.startModelIndex),
     );
 
-    const currentWeekAnalysis = analyzeCurrentWeek(input.planner);
+    const restPolicy = getRestAndHolidayPolicy(input);
+    const currentWeekAnalysis = analyzeCurrentWeek(input.planner, {
+      preserveRestParts: !restPolicy.stripPreviousRestMarkers,
+    });
     const systemPrompt = input.refinement
       ? (isReportOnly
           ? buildReportOnlyRefineSystemPrompt(Boolean(input.counselorPrivateNotes))
@@ -2387,7 +2503,7 @@ Deno.serve(async (req: Request) => {
 
     const schema = isReportOnly
       ? buildReportOnlySchema()
-      : buildResponseSchema(input.constraints.advanceReportProgress);
+      : buildResponseSchema(input.constraints.advanceReportProgress, restPolicy.allowRestInOutput);
 
     const requestAbort = new AbortController();
     const onReqAbort = () => {

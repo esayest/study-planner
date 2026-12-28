@@ -131,6 +131,12 @@
     color: var(--dm-text-strong);
   }
 
+  body.editor-dark:not(.is-printing) #active-student-bar .offline-status-pill {
+    background-color: rgba(245, 158, 11, 0.16);
+    border-color: rgba(251, 191, 36, 0.34);
+    color: #fde68a;
+  }
+
   body.editor-dark:not(.is-printing) #btn-save-student-cloud {
     background-color: #4f46e5;
     box-shadow: none;
@@ -318,7 +324,7 @@
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel .cover-setup-card .cover-section-title {
-    color: var(--dm-text-strong);
+    color: var(--dm-text-secondary);
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel .cover-setup-card .cover-section-dot.bg-indigo-600 {
@@ -341,7 +347,7 @@
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn .cover-theme-preview {
-    border-color: rgba(255, 255, 255, 0.10);
+    --cover-preview-ring: rgba(255, 255, 255, 0.18);
   }
 
   body.editor-dark:not(.is-printing) #editor-content-panel .theme-picker-btn .theme-picker-indicator {
@@ -1697,6 +1703,24 @@
     background-color: rgba(16, 185, 129, 0.15);
     border-bottom-color: rgba(52, 211, 153, 0.24);
     color: #d1fae5;
+  }
+
+  body.editor-dark:not(.is-printing) #students-modal-offline-banner {
+    background-color: rgba(245, 158, 11, 0.14);
+    border-bottom-color: rgba(251, 191, 36, 0.26);
+    color: #fde68a;
+  }
+
+  body.editor-dark:not(.is-printing) #students-modal-list .students-offline-pending-badge {
+    background-color: rgba(245, 158, 11, 0.18);
+    border-color: rgba(251, 191, 36, 0.34);
+    color: #fde68a;
+  }
+
+  body.editor-dark:not(.is-printing) #students-modal-list .students-offline-ready-badge {
+    background-color: rgba(16, 185, 129, 0.16);
+    border-color: rgba(52, 211, 153, 0.32);
+    color: #a7f3d0;
   }
 
   body.editor-dark:not(.is-printing) #btn-students-modal-cancel-copy {

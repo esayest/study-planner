@@ -1,13 +1,14 @@
-  // Admin-only AI Next-Week Planner (single open week only, PII-stripped)
+  // AI Next-Week Planner (admin + allowlisted users, single open week only, PII-stripped)
   const PLANNER_AI_EDGE_FUNCTION = 'generate-next-plan';
+  const PLANNER_AI_ALLOWED_USERNAMES = new Set(['diar']);
   const PLANNER_AI_MAX_INSTRUCTION_LEN = 1000;
   const PLANNER_AI_MAX_EXTRA_NOTES_LEN = 1200;
   const PLANNER_AI_MAX_PRIVATE_NOTES_LEN = 4000;
   const PLANNER_AI_MAX_HIGHLIGHTED_NOTES = 10;
   const PLANNER_AI_MAX_HIGHLIGHTED_NOTE_LEN = 200;
-  const PLANNER_AI_CLIENT_ATTEMPT_TIMEOUT_MS = 155000;
-  const PLANNER_AI_CLIENT_TOTAL_TIMEOUT_MS = 360000;
-  const PLANNER_AI_STREAM_STALL_TIMEOUT_MS = 30000;
+  const PLANNER_AI_CLIENT_ATTEMPT_TIMEOUT_MS = 160000;
+  const PLANNER_AI_CLIENT_TOTAL_TIMEOUT_MS = 450000;
+  const PLANNER_AI_STREAM_STALL_TIMEOUT_MS = 45000;
   const PLANNER_AI_MAX_CONTINUATIONS = 2;
   let plannerAiAbortController = null;
   let plannerAiElapsedTimer = null;
@@ -110,7 +111,10 @@
   }
 
   function isPlannerAiEnabled() {
-    return Boolean(currentUserProfile && currentUserProfile.role === 'admin');
+    if (!currentUserProfile) return false;
+    if (currentUserProfile.role === 'admin') return true;
+    const username = String(currentUserProfile.username || '').trim().toLowerCase();
+    return Boolean(username && PLANNER_AI_ALLOWED_USERNAMES.has(username));
   }
 
   function renderPlannerAiIconSvg(className = 'w-3.5 h-3.5 shrink-0') {
@@ -133,6 +137,74 @@
     showFarhangian: 'جدول فرهنگیان',
     showVideoClasses: 'جدول پیشروی کلاس‌ها',
   });
+
+  // Field-of-study-specific example placeholders for the AI helper modal (form & review steps)
+  const AI_MODAL_FIELD_EXAMPLES = Object.freeze({
+    riyazi: Object.freeze({
+      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، حسابان جلسه ۲ تکرار شود، جمعه تعطیل باشد...',
+      instructionReportOnly: 'مثلاً: حسابان جلسه ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، هندسه فصل ۱ مرور شد...',
+      refineNormal: 'مثلاً: فیزیک دوشنبه رو بیار سه‌شنبه، تست‌های هندسه رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
+      refineReportOnly: 'مثلاً: حسابان یازدهم به جلسه ۳ تغییر کنه، کتاب نشر الگو گسسته رو به‌روز نکن...',
+    }),
+    tajrobi: Object.freeze({
+      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، زیست جلسه ۲ تکرار شود، جمعه تعطیل باشد...',
+      instructionReportOnly: 'مثلاً: زیست جلسه ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، شیمی فصل ۱ مرور شد...',
+      refineNormal: 'مثلاً: فیزیک دوشنبه رو بیار سه‌شنبه، تست‌های زیست رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
+      refineReportOnly: 'مثلاً: زیست دهم به فصل ۳ تغییر کنه، کتاب خیلی سبز شیمی رو به‌روز نکن...',
+    }),
+    humanities: Object.freeze({
+      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، فنون جلسه ۲ تکرار شود، جمعه تعطیل باشد...',
+      instructionReportOnly: 'مثلاً: فنون جلسه ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، اقتصاد درس ۱ مرور شد...',
+      refineNormal: 'مثلاً: فلسفه دوشنبه رو بیار سه‌شنبه، تست‌های اقتصاد رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
+      refineReportOnly: 'مثلاً: فنون دهم به جلسه ۳ تغییر کنه، کتاب خیلی سبز منطق رو به‌روز نکن...',
+    }),
+    maaref: Object.freeze({
+      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، اصول و عقاید درس ۲ تکرار شود، جمعه تعطیل باشد...',
+      instructionReportOnly: 'مثلاً: اصول و عقاید درس ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، احکام درس ۱ مرور شد...',
+      refineNormal: 'مثلاً: علوم قرآنی دوشنبه رو بیار سه‌شنبه، تست‌های احکام رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
+      refineReportOnly: 'مثلاً: احکام دهم به درس ۳ تغییر کنه، کتاب علوم قرآنی رو به‌روز نکن...',
+    }),
+    language: Object.freeze({
+      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، گرامر فصل ۲ تکرار شود، جمعه تعطیل باشد...',
+      instructionReportOnly: 'مثلاً: گرامر فصل ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، واژگان ۵۰۴ درس ۱ مرور شد...',
+      refineNormal: 'مثلاً: درک مطلب دوشنبه رو بیار سه‌شنبه، تست‌های کلوزتست رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
+      refineReportOnly: 'مثلاً: گرامر مبتکران به فصل ۳ تغییر کنه، کتاب واژگان ۵۰۴ رو به‌روز نکن...',
+    }),
+    art: Object.freeze({
+      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، درک عمومی هنر فصل ۲ تکرار شود، جمعه تعطیل باشد...',
+      instructionReportOnly: 'مثلاً: درک عمومی هنر فصل ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، خلاقیت تصویری درس ۱ مرور شد...',
+      refineNormal: 'مثلاً: تاریخ هنر دوشنبه رو بیار سه‌شنبه، تست‌های خلاقیت تصویری رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
+      refineReportOnly: 'مثلاً: درک عمومی هنر به فصل ۳ تغییر کنه، کتاب خواص مواد رو به‌روز نکن...',
+    }),
+    tizhooshan: Object.freeze({
+      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، هوش منطقی فصل ۲ تکرار شود، جمعه تعطیل باشد...',
+      instructionReportOnly: 'مثلاً: هوش منطقی فصل ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، علوم فصل ۱ مرور شد...',
+      refineNormal: 'مثلاً: هوش کلامی دوشنبه رو بیار سه‌شنبه، تست‌های هوش ریاضی رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
+      refineReportOnly: 'مثلاً: هوش تصویری به فصل ۳ تغییر کنه، کتاب هوش کمپلکس رو به‌روز نکن...',
+    }),
+    made28: Object.freeze({
+      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، فنون تدریس فصل ۲ تکرار شود، جمعه تعطیل باشد...',
+      instructionReportOnly: 'مثلاً: فنون تدریس فصل ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، اسناد بالادستی بخش ۱ مرور شد...',
+      refineNormal: 'مثلاً: روانشناسی تربیتی دوشنبه رو بیار سه‌شنبه، تست‌های سنجش و ارزشیابی رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
+      refineReportOnly: 'مثلاً: فنون تدریس به فصل ۳ تغییر کنه، کتاب اسناد بالادستی رو به‌روز نکن...',
+    }),
+    general: Object.freeze({
+      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، مبحث جلسه ۲ تکرار شود، جمعه تعطیل باشد...',
+      instructionReportOnly: 'مثلاً: جلسه ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، فصل ۱ مرور شد...',
+      refineNormal: 'مثلاً: درس دوشنبه رو بیار سه‌شنبه، تست‌های مرور رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
+      refineReportOnly: 'مثلاً: پیشرفت منبع اول به فصل ۳ تغییر کنه، کتاب دوم رو به‌روز نکن...',
+    }),
+  });
+
+  function getAiModalPlaceholders(fieldOfStudy) {
+    const rawField = fieldOfStudy === undefined
+      ? ((appState && appState.student && appState.student.fieldOfStudy) || '')
+      : fieldOfStudy;
+    const key = typeof getCoverDoodleKeyForField === 'function'
+      ? getCoverDoodleKeyForField(rawField)
+      : 'general';
+    return AI_MODAL_FIELD_EXAMPLES[key] || AI_MODAL_FIELD_EXAMPLES.general;
+  }
 
   function collectSanitizedReportContext(state) {
     const report = state && state.report;
@@ -262,10 +334,10 @@
     const currentWeeksPassed = String(student.weeksPassed || '').trim();
     const currentTimeframe = String(student.timeframe || '').trim();
     const academicYear = String(meta.academicYear || '').trim();
-    const nextWeeksPassed = typeof incrementWeeksPassed === 'function'
+    const nextWeeksPassed = advanceMetadata && typeof incrementWeeksPassed === 'function'
       ? incrementWeeksPassed(currentWeeksPassed)
       : '';
-    const nextTimeframeInfo = typeof advanceJalaliTimeframe === 'function'
+    const nextTimeframeInfo = advanceMetadata && typeof advanceJalaliTimeframe === 'function'
       ? advanceJalaliTimeframe(currentTimeframe, dayCount, { academicYear })
       : null;
 
@@ -1209,7 +1281,7 @@
       nextHiddenDays = Array.from(
         new Set(
           rawSettings.hiddenDays
-            .map((k) => String(k || '').trim().toLowerCase().replace(/^([a-z]{3})_w2$/, '$1_2'))
+            .map((k) => String(k || '').trim().toLowerCase().replace(/\s+/g, '').replace(/^([a-z]{3})(?:[_-]?(?:w|week)?2)$/, '$1_2'))
             .filter((k) => validOrderedKeys.has(k))
         )
       );
@@ -1292,9 +1364,10 @@
         }
 
         const aiCell = (aiRow[dayKey] && typeof aiRow[dayKey] === 'object') ? aiRow[dayKey] : {};
-        const nextRest = Boolean(aiCell.rest === true);
         const rawTopic = stripHighlightMarkup(String(aiCell.topic ?? '')).replace(/\r\n?/g, '\n').trim();
         const rawTests = stripHighlightMarkup(String(aiCell.tests ?? '')).replace(/\r\n?/g, '\n').trim();
+        const isRestLabelOnly = !rawTopic || /^(?:پارت\s*)?(?:استراحت|تفریح|وقت\s*آزاد|تایم\s*آزاد)$/i.test(rawTopic);
+        const nextRest = Boolean(aiCell.rest === true && isRestLabelOnly && !rawTests);
         const nextTopic = nextRest ? '' : rawTopic.slice(0, topicMax);
         const nextTests = nextRest ? '' : rawTests.slice(0, testsMax);
 
@@ -1814,10 +1887,10 @@
   function buildAiHttpError(status, serverMsg = '') {
     const cleanMsg = typeof serverMsg === 'string' ? serverMsg.trim() : '';
     if (status === 401) return new Error(cleanMsg || 'نشست کاربری معتبر نیست؛ لطفاً مجدداً وارد شوید.');
-    if (status === 403) return new Error(cleanMsg || 'دسترسی به این قابلیت فقط برای مدیر سامانه مجاز است.');
+    if (status === 403) return new Error(cleanMsg || 'دسترسی به این قابلیت فقط برای کاربران مجاز فعال است.');
     if (status === 429) return new Error(cleanMsg || 'محدودیت سهمیه موقت هوش مصنوعی تکمیل شده است؛ لطفاً چند لحظه بعد دوباره تلاش کنید.');
     if (status === 503) return new Error(cleanMsg || 'سرویس هوش مصنوعی موقتاً شلوغ است؛ لطفاً چند لحظه بعد دوباره تلاش کنید.');
-    if (status === 504) return new Error(cleanMsg || 'زمان پاسخ‌دهی سرویس هوش مصنوعی به پایان رسید؛ لطفاً دوباره تلاش کنید.');
+    if (status === 504 || status === 524 || status === 546) return new Error(cleanMsg || 'زمان پاسخ‌دهی سرویس هوش مصنوعی به پایان رسید؛ لطفاً دوباره تلاش کنید.');
     return new Error(cleanMsg || `خطا در ارتباط با سرویس هوش مصنوعی (HTTP ${status})`);
   }
 
@@ -1848,7 +1921,7 @@
 
   async function requestAiNextPlan(payload, { signal, onProgress, totalTimeoutMs, stallTimeoutMs } = {}) {
     if (!isPlannerAiEnabled()) {
-      throw new Error('این قابلیت فعلاً فقط برای مدیر سامانه فعال است.');
+      throw new Error('این قابلیت فعلاً فقط برای کاربران مجاز فعال است.');
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       throw new Error('اتصال اینترنت برقرار نیست؛ برای ساخت برنامه با هوش مصنوعی باید آنلاین باشید.');
@@ -2390,7 +2463,7 @@
   function openPlannerAiModal() {
     if (typeof document === 'undefined') return false;
     if (!isPlannerAiEnabled()) {
-      showToast('این قابلیت فعلاً فقط برای مدیر سامانه فعال است.', 'warning');
+      showToast('این قابلیت فعلاً فقط برای کاربران مجاز فعال است.', 'warning');
       return false;
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -2500,6 +2573,7 @@
 
       const isReview = st.step === 'review' && Boolean(st.draft);
       const isReviewReportOnly = Boolean(isReview && st.draft && st.draft.reportOnly);
+      const modalPlaceholders = getAiModalPlaceholders(st.fieldOfStudy);
       if (hasRenderedOnce) {
         card.classList.remove('animate-scale-up');
       }
@@ -2512,9 +2586,11 @@
       const tfTransitionText = st.currentTimeframe && st.nextTimeframe
         ? `${toPersianDigits(st.currentTimeframe)} ← ${toPersianDigits(st.nextTimeframe)}`
         : (st.currentTimeframe ? toPersianDigits(st.currentTimeframe) : '');
+      const headerDayCount = (isReview && !isReviewReportOnly && st.draft && st.draft.dayCount) ? st.draft.dayCount : st.dayCount;
+      const headerRowCount = (isReview && !isReviewReportOnly && st.draft && st.draft.rowCount) ? st.draft.rowCount : st.rowCount;
       const subtitleParts = [
         st.fieldOfStudy || '',
-        `${toPersianDigits(st.dayCount)} روز، ${toPersianDigits(st.rowCount)} پارت`,
+        `${toPersianDigits(headerDayCount)} روز، ${toPersianDigits(headerRowCount)} پارت`,
       ].filter(Boolean);
 
       const headerHtml = `
@@ -2567,8 +2643,8 @@
           : '';
 
         const refinePlaceholder = isReviewReportOnly
-          ? 'مثلاً: فنون دهم به جلسه ۳ تغییر کنه، کتاب خیلی سبز رو به‌روز نکن...'
-          : 'مثلاً: فیزیک دوشنبه رو بیار سه‌شنبه، تست‌های زیست رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...';
+          ? modalPlaceholders.refineReportOnly
+          : modalPlaceholders.refineNormal;
         const refineLoadingLabel = formatAiLoadingLabelText(st.loadingStage, st.loadingStartedAt, {
           isReportOnly: isReviewReportOnly,
           isRefine: true,
@@ -2584,7 +2660,7 @@
                 ${hasPrevRevision ? `<button type="button" id="btn-planner-ai-revert-draft" ${isRefining ? 'disabled' : ''} class="planner-ai-revert-btn text-[10.5px] font-semibold text-indigo-700 hover:text-indigo-900 hover:underline disabled:opacity-50 cursor-pointer transition">بازگشت به نسخه قبل</button>` : '<span class="text-[10px] text-slate-500">فقط بخش درخواستی تغییر می‌کند</span>'}
               </div>
             </div>
-            <textarea id="planner-ai-refine-instruction" rows="2" maxlength="${PLANNER_AI_MAX_INSTRUCTION_LEN}" ${isRefining ? 'disabled' : ''} placeholder="${refinePlaceholder}" class="w-full rounded-lg border border-slate-200/90 bg-white px-3 py-2 text-xs text-slate-800 leading-5 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 focus:outline-none resize-none transition disabled:opacity-60">${sanitizeHtml(st.refineInstruction || '')}</textarea>
+            <textarea id="planner-ai-refine-instruction" rows="2" maxlength="${PLANNER_AI_MAX_INSTRUCTION_LEN}" ${isRefining ? 'disabled' : ''} placeholder="${sanitizeHtml(refinePlaceholder)}" class="w-full rounded-lg border border-slate-200/90 bg-white px-3 py-2 text-xs text-slate-800 leading-5 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 focus:outline-none resize-none transition disabled:opacity-60">${sanitizeHtml(st.refineInstruction || '')}</textarea>
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="text-[10.5px] font-medium text-indigo-700 planner-ai-diff-summary min-w-0">${diffSummaryText ? sanitizeHtml(diffSummaryText) : ''}</div>
               <div class="flex flex-wrap-reverse sm:flex-nowrap items-center justify-end gap-1.5 mr-auto max-w-full">
@@ -2656,8 +2732,8 @@
           </div>
         `;
 
-        const instrPlaceholderNormal = 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، فنون جلسه ۲ تکرار شود، جمعه تعطیل باشد...';
-        const instrPlaceholderReportOnly = 'مثلاً: فنون جلسه ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، اقتصاد درس ۱ مرور شد...';
+        const instrPlaceholderNormal = modalPlaceholders.instructionNormal;
+        const instrPlaceholderReportOnly = modalPlaceholders.instructionReportOnly;
         const counselorNotesBoxHtml = st.counselorNotesText
           ? `
             <details class="planner-ai-counselor-notes-box rounded-xl border border-amber-300/80 bg-amber-50/55 overflow-hidden">
@@ -2687,7 +2763,7 @@
                 <label id="planner-ai-instruction-label" for="planner-ai-instruction" class="text-[11.5px] font-bold text-slate-800">${isReportOnly ? 'نکات تکمیل صفحه ۴' : 'نکات و تغییرات هفته بعد'}</label>
                 <span class="text-[10px] font-medium text-slate-400">اختیاری</span>
               </div>
-              <textarea id="planner-ai-instruction" rows="3" maxlength="${PLANNER_AI_MAX_INSTRUCTION_LEN}" ${st.loading ? 'disabled' : ''} placeholder="${isReportOnly ? instrPlaceholderReportOnly : instrPlaceholderNormal}" class="w-full rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 text-xs text-slate-800 leading-6 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 focus:outline-none resize-none transition disabled:opacity-60">${sanitizeHtml(st.instruction)}</textarea>
+              <textarea id="planner-ai-instruction" rows="3" maxlength="${PLANNER_AI_MAX_INSTRUCTION_LEN}" ${st.loading ? 'disabled' : ''} placeholder="${sanitizeHtml(isReportOnly ? instrPlaceholderReportOnly : instrPlaceholderNormal)}" class="w-full rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 text-xs text-slate-800 leading-6 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 focus:outline-none resize-none transition disabled:opacity-60">${sanitizeHtml(st.instruction)}</textarea>
             </div>
 
             <div class="planner-ai-options-card rounded-xl border border-slate-200/80 bg-white divide-y divide-slate-100 overflow-hidden">
@@ -2778,8 +2854,8 @@
         if (labelEl) labelEl.textContent = reportOnly ? 'نکات تکمیل صفحه ۴' : 'نکات و تغییرات هفته بعد';
         if (instrEl) {
           instrEl.placeholder = reportOnly
-            ? 'مثلاً: فنون جلسه ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، اقتصاد درس ۱ مرور شد...'
-            : 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، فنون جلسه ۲ تکرار شود، جمعه تعطیل باشد...';
+            ? modalPlaceholders.instructionReportOnly
+            : modalPlaceholders.instructionNormal;
         }
         const genLabel = card.querySelector('#planner-ai-generate-label');
         if (genLabel) genLabel.textContent = reportOnly ? 'تکمیل صفحه ۴ با هوش مصنوعی' : 'تولید پیش‌نویس هفته بعد';

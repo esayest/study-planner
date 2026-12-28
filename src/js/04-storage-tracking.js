@@ -15,6 +15,20 @@
   let lastSyncedEditVersion = -1;
   const STORAGE_KEY_PROFILE_PREFIX = 'forootan_kia_profile_';
   const STORAGE_KEY_DIRTY_CLOUD_PREFIX = 'forootan_kia_dirty_cloud_';
+  const STORAGE_KEY_STUDENTS_CACHE_PREFIX = 'forootan_kia_students_cache_';
+  const STORAGE_KEY_STUDENT_SNAPSHOTS_PREFIX = 'forootan_kia_student_snapshots_';
+  const STORAGE_KEY_OFFLINE_PENDING_PREFIX = 'forootan_kia_offline_pending_';
+  const OFFLINE_SNAPSHOT_MAX_ITEMS = 25;
+  const OFFLINE_SNAPSHOT_MAX_BYTES = 1200000;
+  const OFFLINE_LOCAL_STUDENT_PREFIX = 'offline_';
+
+  function isOfflineLocalStudentId(id) {
+    return typeof id === 'string' && id.startsWith(OFFLINE_LOCAL_STUDENT_PREFIX);
+  }
+
+  function generateOfflineLocalStudentId() {
+    return `${OFFLINE_LOCAL_STUDENT_PREFIX}${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  }
 
   const SUPABASE_URL = 'https://ovdkgboxpiretvhfeuzq.supabase.co';
   const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_KMo98gJWgfFIyg7ZydErAw_VSmZ2FJr';
@@ -25,6 +39,11 @@
   let supabaseClient = null;
   let currentAuthSession = null;
   let currentUserProfile = null;
+  let needsOnlineAuthVerification = false;
+  let offlinePendingDrainPromise = null;
+  const offlineSnapshotIdsCache = new Set();
+  const offlinePendingIdsCache = new Set();
+  let offlineCachesHydratedUid = '';
   let activeStudentId = null;
   let activeStudentCounselorId = null;
   let activeStudentOriginalName = null;
@@ -133,6 +152,420 @@
   function getDirtyCloudStorageKey() {
     const uid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : '';
     return uid ? `${STORAGE_KEY_DIRTY_CLOUD_PREFIX}${uid}` : '';
+  }
+
+  function isAppOffline() {
+    return typeof navigator !== 'undefined' && navigator.onLine === false;
+  }
+
+  function withNetworkTimeout(promise, timeoutMs, timeoutCode = 'OFFLINE_TIMEOUT') {
+    if (!timeoutMs || timeoutMs <= 0) return Promise.resolve(promise);
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const timerId = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        const err = new Error('زمان انتظار ارتباط با سرور به پایان رسید.');
+        err.code = timeoutCode;
+        err.name = 'TimeoutError';
+        reject(err);
+      }, timeoutMs);
+      Promise.resolve(promise).then(
+        (val) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timerId);
+          resolve(val);
+        },
+        (err) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timerId);
+          reject(err);
+        }
+      );
+    });
+  }
+
+  function isNetworkOrOfflineError(err) {
+    if (isAppOffline()) return true;
+    if (!err) return false;
+    if (
+      typeof window !== 'undefined' &&
+      window.supabase &&
+      typeof window.supabase.isAuthRetryableFetchError === 'function' &&
+      window.supabase.isAuthRetryableFetchError(err)
+    ) {
+      return true;
+    }
+    const code = String(err.code || '').toUpperCase();
+    if (code === 'OFFLINE_TIMEOUT' || code === 'ECONNABORTED' || code === 'ENOTFOUND' || code === 'NETWORK_ERROR') {
+      return true;
+    }
+    const name = String(err.name || '').toLowerCase();
+    if (name === 'authretryablefetcherror' || name === 'timeouterror' || name === 'aborterror' || name === 'typeerror') {
+      return true;
+    }
+    const status = Number(err.status || err.statusCode) || 0;
+    const msg = String(err.message || err || '').toLowerCase();
+    if (status === 0 && /failed to fetch|load failed|networkerror|network request failed|network|fetch|offline|timeout|timed out|abort|internet|err_internet|err_name_not_resolved/.test(msg)) {
+      return true;
+    }
+    return /failed to fetch|load failed|networkerror|network request failed|err_internet_disconnected|err_name_not_resolved|offline/.test(msg);
+  }
+
+  function isDefinitiveAuthError(err) {
+    if (!err) return false;
+    if (isNetworkOrOfflineError(err)) return false;
+    const status = Number(err.status || err.statusCode) || 0;
+    if (status >= 500 && status < 600) return false;
+    if (status === 401 || status === 403) return true;
+    if (status === 400) {
+      const code = String(err.code || err.error_description || err.message || '').toLowerCase();
+      return code.includes('invalid') || code.includes('expired') || code.includes('not_found') || code.includes('token') || code.includes('jwt') || code.includes('grant');
+    }
+    return false;
+  }
+
+  function formatFriendlyNetworkError(err, prefix = '') {
+    if (isAppOffline() || isNetworkOrOfflineError(err)) {
+      return 'اتصال اینترنت برقرار نیست یا سرور در دسترس نیست. لطفاً اتصال اینترنت خود را بررسی کنید.';
+    }
+    const rawMsg = (err && err.message) ? String(err.message) : String(err || '');
+    return prefix ? `${prefix}${rawMsg}` : rawMsg;
+  }
+
+  function resolveOfflineCacheUid(uidOverride = null) {
+    return uidOverride !== null
+      ? String(uidOverride || '')
+      : (currentAuthSession && currentAuthSession.user ? String(currentAuthSession.user.id || '') : '');
+  }
+
+  function getStudentsCacheStorageKey(uidOverride = null) {
+    const uid = resolveOfflineCacheUid(uidOverride);
+    return uid ? `${STORAGE_KEY_STUDENTS_CACHE_PREFIX}${uid}` : '';
+  }
+
+  function getStudentSnapshotsStorageKey(uidOverride = null) {
+    const uid = resolveOfflineCacheUid(uidOverride);
+    return uid ? `${STORAGE_KEY_STUDENT_SNAPSHOTS_PREFIX}${uid}` : '';
+  }
+
+  function getOfflinePendingStorageKey(uidOverride = null) {
+    const uid = resolveOfflineCacheUid(uidOverride);
+    return uid ? `${STORAGE_KEY_OFFLINE_PENDING_PREFIX}${uid}` : '';
+  }
+
+  function syncOfflineCacheIdSets(uidOverride = null) {
+    const uid = resolveOfflineCacheUid(uidOverride);
+    offlineSnapshotIdsCache.clear();
+    offlinePendingIdsCache.clear();
+    offlineCachesHydratedUid = uid;
+    if (!uid) return;
+    const snapMap = loadStudentSnapshotsMapFromStorage(uid);
+    Object.keys(snapMap).forEach((id) => offlineSnapshotIdsCache.add(id));
+    const pendingMap = loadOfflinePendingMapFromStorage(uid);
+    Object.keys(pendingMap).forEach((id) => offlinePendingIdsCache.add(id));
+  }
+
+  function ensureOfflineCacheIdSetsSynced() {
+    const uid = resolveOfflineCacheUid();
+    if (uid !== offlineCachesHydratedUid) {
+      syncOfflineCacheIdSets(uid);
+    }
+  }
+
+  function loadStudentsListCacheFromStorage(uidOverride = null) {
+    const key = getStudentsCacheStorageKey(uidOverride);
+    if (!key) return [];
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter((item) => item && typeof item === 'object' && item.id);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveStudentsListCacheToStorage(list, uidOverride = null) {
+    const key = getStudentsCacheStorageKey(uidOverride);
+    if (!key || !Array.isArray(list)) return false;
+    try {
+      const compact = list
+        .filter((item) => item && typeof item === 'object' && item.id)
+        .map((item) => ({
+          id: item.id,
+          counselor_id: item.counselor_id || null,
+          full_name: item.full_name || '',
+          field_of_study: item.field_of_study || '',
+          weeks_passed: item.weeks_passed || '',
+          school_name: item.school_name || '',
+          updated_at: item.updated_at || null,
+          ...(item.counselor && typeof item.counselor === 'object'
+            ? {
+                counselor: {
+                  username: item.counselor.username || '',
+                  display_name: item.counselor.display_name || '',
+                },
+              }
+            : {}),
+        }));
+      localStorage.setItem(key, JSON.stringify(compact));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function loadStudentSnapshotsMapFromStorage(uidOverride = null) {
+    const key = getStudentSnapshotsStorageKey(uidOverride);
+    if (!key) return {};
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+      return parsed;
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function persistStudentSnapshotsMap(map, uidOverride = null) {
+    const uid = resolveOfflineCacheUid(uidOverride);
+    const key = getStudentSnapshotsStorageKey(uid);
+    if (!key) return false;
+    const entries = Object.entries(map || {}).filter(([, val]) => val && typeof val === 'object' && val.id && val.plan_data);
+    entries.sort((a, b) => (Number(b[1].cachedAt) || 0) - (Number(a[1].cachedAt) || 0));
+    const trimmed = entries.slice(0, OFFLINE_SNAPSHOT_MAX_ITEMS);
+    let working = trimmed.slice();
+    while (working.length > 0) {
+      const obj = Object.fromEntries(working);
+      let serialized = '';
+      try {
+        serialized = JSON.stringify(obj);
+      } catch (e) {
+        return false;
+      }
+      if (serialized.length <= OFFLINE_SNAPSHOT_MAX_BYTES || working.length === 1) {
+        try {
+          localStorage.setItem(key, serialized);
+          if (uid === resolveOfflineCacheUid()) {
+            offlineSnapshotIdsCache.clear();
+            working.forEach(([id]) => offlineSnapshotIdsCache.add(id));
+            offlineCachesHydratedUid = uid;
+          }
+          return true;
+        } catch (err) {
+          // Drop oldest entry on quota pressure
+          working.pop();
+          continue;
+        }
+      }
+      working.pop();
+    }
+    try {
+      localStorage.removeItem(key);
+      if (uid === resolveOfflineCacheUid()) {
+        offlineSnapshotIdsCache.clear();
+        offlineCachesHydratedUid = uid;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function saveStudentSnapshotToOfflineCache(row, uidOverride = null) {
+    if (!row || typeof row !== 'object' || !row.id || !row.plan_data) return false;
+    const uid = resolveOfflineCacheUid(uidOverride);
+    if (!uid) return false;
+    const map = loadStudentSnapshotsMapFromStorage(uid);
+    map[row.id] = {
+      id: row.id,
+      counselor_id: row.counselor_id || null,
+      full_name: row.full_name || '',
+      field_of_study: row.field_of_study || '',
+      weeks_passed: row.weeks_passed || '',
+      school_name: row.school_name || '',
+      updated_at: row.updated_at || null,
+      ...(row.counselor && typeof row.counselor === 'object'
+        ? {
+            counselor: {
+              username: row.counselor.username || '',
+              display_name: row.counselor.display_name || '',
+            },
+          }
+        : {}),
+      plan_data: row.plan_data,
+      cachedAt: Date.now(),
+    };
+    return persistStudentSnapshotsMap(map, uid);
+  }
+
+  function getStudentSnapshotFromOfflineCache(studentId, uidOverride = null) {
+    if (!studentId) return null;
+    const map = loadStudentSnapshotsMapFromStorage(uidOverride);
+    const snap = map[studentId];
+    return (snap && typeof snap === 'object' && snap.plan_data) ? snap : null;
+  }
+
+  function hasStudentOfflineSnapshot(studentId) {
+    if (!studentId) return false;
+    ensureOfflineCacheIdSetsSynced();
+    return offlineSnapshotIdsCache.has(studentId) || offlinePendingIdsCache.has(studentId);
+  }
+
+  function removeStudentSnapshotFromOfflineCache(studentId, uidOverride = null) {
+    if (!studentId) return;
+    const uid = resolveOfflineCacheUid(uidOverride);
+    if (!uid) return;
+    const map = loadStudentSnapshotsMapFromStorage(uid);
+    if (Object.prototype.hasOwnProperty.call(map, studentId)) {
+      delete map[studentId];
+      persistStudentSnapshotsMap(map, uid);
+    }
+  }
+
+  function pruneStudentSnapshotsCache(validIdsSet, uidOverride = null) {
+    if (!(validIdsSet instanceof Set)) return;
+    const uid = resolveOfflineCacheUid(uidOverride);
+    if (!uid) return;
+    const map = loadStudentSnapshotsMapFromStorage(uid);
+    let changed = false;
+    Object.keys(map).forEach((id) => {
+      if (!validIdsSet.has(id)) {
+        delete map[id];
+        changed = true;
+      }
+    });
+    if (changed) {
+      persistStudentSnapshotsMap(map, uid);
+    }
+  }
+
+  function loadOfflinePendingMapFromStorage(uidOverride = null) {
+    const key = getOfflinePendingStorageKey(uidOverride);
+    if (!key) return {};
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+      return parsed;
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveOfflinePendingMapToStorage(map, uidOverride = null) {
+    const uid = resolveOfflineCacheUid(uidOverride);
+    const key = getOfflinePendingStorageKey(uid);
+    if (!key) return false;
+    const cleanEntries = Object.entries(map || {}).filter(([, val]) => val && typeof val === 'object' && val.id && val.plan_data);
+    try {
+      if (cleanEntries.length === 0) {
+        localStorage.removeItem(key);
+      } else {
+        localStorage.setItem(key, JSON.stringify(Object.fromEntries(cleanEntries)));
+      }
+      if (uid === resolveOfflineCacheUid()) {
+        offlinePendingIdsCache.clear();
+        cleanEntries.forEach(([id]) => offlinePendingIdsCache.add(id));
+        offlineCachesHydratedUid = uid;
+      }
+      return true;
+    } catch (e) {
+      // Retry after freeing non-dirty offline caches
+      try {
+        localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS);
+        const snapKey = getStudentSnapshotsStorageKey(uid);
+        if (snapKey) localStorage.removeItem(snapKey);
+        if (uid === resolveOfflineCacheUid()) offlineSnapshotIdsCache.clear();
+        pruneStorageBackups(1);
+        localStorage.setItem(key, JSON.stringify(Object.fromEntries(cleanEntries)));
+        if (uid === resolveOfflineCacheUid()) {
+          offlinePendingIdsCache.clear();
+          cleanEntries.forEach(([id]) => offlinePendingIdsCache.add(id));
+          offlineCachesHydratedUid = uid;
+        }
+        return true;
+      } catch (retryErr) {
+        return false;
+      }
+    }
+  }
+
+  function hasStudentOfflinePending(studentId) {
+    if (!studentId) return false;
+    ensureOfflineCacheIdSetsSynced();
+    return offlinePendingIdsCache.has(studentId);
+  }
+
+  function getOfflinePendingCount({ excludeStudentId = null } = {}) {
+    ensureOfflineCacheIdSetsSynced();
+    if (!excludeStudentId) return offlinePendingIdsCache.size;
+    return offlinePendingIdsCache.has(excludeStudentId)
+      ? Math.max(0, offlinePendingIdsCache.size - 1)
+      : offlinePendingIdsCache.size;
+  }
+
+  function getOfflinePendingStudent(studentId, uidOverride = null) {
+    if (!studentId) return null;
+    const map = loadOfflinePendingMapFromStorage(uidOverride);
+    const item = map[studentId];
+    return (item && typeof item === 'object' && item.plan_data) ? item : null;
+  }
+
+  function removeOfflinePendingStudent(studentId, uidOverride = null) {
+    if (!studentId) return false;
+    const uid = resolveOfflineCacheUid(uidOverride);
+    if (!uid) return false;
+    const map = loadOfflinePendingMapFromStorage(uid);
+    if (!Object.prototype.hasOwnProperty.call(map, studentId)) return false;
+    delete map[studentId];
+    return saveOfflinePendingMapToStorage(map, uid);
+  }
+
+  function stashStudentToOfflinePendingQueue({ id, counselorId, originalName, baseUpdatedAt, planData, isNewLocal = false }) {
+    if (!id || !planData) return false;
+    const uid = resolveOfflineCacheUid();
+    if (!uid) return false;
+    const clean = normalizeState(planData);
+    const liveName = getStudentFullName(clean.student) || originalName || 'دانش‌آموز بدون نام';
+    const localNewFlag = Boolean(isNewLocal || isOfflineLocalStudentId(id));
+    const map = loadOfflinePendingMapFromStorage(uid);
+    map[id] = {
+      id,
+      counselor_id: counselorId || uid,
+      originalName: String(originalName || liveName).trim() || liveName,
+      baseUpdatedAt: localNewFlag ? null : (baseUpdatedAt || null),
+      isNewLocal: localNewFlag,
+      plan_data: clean,
+      savedAt: Date.now(),
+    };
+    const saved = saveOfflinePendingMapToStorage(map, uid);
+    if (!saved) return false;
+    const existingMeta = studentsListCache.find((s) => s.id === id);
+    const nextMeta = {
+      ...(existingMeta || {}),
+      id,
+      counselor_id: counselorId || (existingMeta && existingMeta.counselor_id) || uid,
+      full_name: liveName,
+      field_of_study: (clean.student && clean.student.fieldOfStudy ? String(clean.student.fieldOfStudy) : '').trim(),
+      weeks_passed: (clean.student && clean.student.weeksPassed ? String(clean.student.weeksPassed) : '').trim(),
+      school_name: (clean.student && clean.student.schoolName ? String(clean.student.schoolName) : '').trim(),
+      updated_at: localNewFlag ? null : (baseUpdatedAt || (existingMeta && existingMeta.updated_at) || null),
+    };
+    const idx = studentsListCache.findIndex((s) => s.id === id);
+    if (idx >= 0) {
+      studentsListCache[idx] = nextMeta;
+    } else {
+      studentsListCache = [nextMeta, ...studentsListCache];
+    }
+    saveStudentsListCacheToStorage(studentsListCache, uid);
+    saveStudentSnapshotToOfflineCache({ ...nextMeta, plan_data: clean }, uid);
+    return true;
   }
 
   function getActiveStudentCounselorStorageKey() {
@@ -358,10 +791,15 @@
       return true;
     } catch (err) {
       console.warn('خطا در ذخیره‌سازی اولیه محلی:', err);
-      // Quota fallback: drop measured heights cache and prune old backups
+      // Quota fallback: drop measured heights cache, evict non-dirty offline snapshots, and prune old backups
       try {
         cancelPendingMeasuredHeightsSave();
         localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS);
+        const snapKey = getStudentSnapshotsStorageKey();
+        if (snapKey) {
+          localStorage.removeItem(snapKey);
+          offlineSnapshotIdsCache.clear();
+        }
         pruneStorageBackups(1);
         const serialized = JSON.stringify(state);
         localStorage.setItem(targetKey, serialized);
@@ -416,8 +854,8 @@
         clearTimeout(cloudSaveTimeout);
         cloudSaveTimeout = null;
       }
-      // Skip cloud autosave if student was renamed to avoid overwriting original record
-      if (!hasActiveStudentNameChanged()) {
+      // Skip cloud autosave if offline or student was renamed to avoid unnecessary failures / overwriting original record
+      if (!isAppOffline() && !hasActiveStudentNameChanged()) {
         cloudSaveTimeout = setTimeout(() => {
           cloudSaveTimeout = null;
           flushCloudSync({ silent: true });
@@ -431,6 +869,9 @@
   function flushCloudSyncKeepalive() {
     if (!activeStudentId || !pendingCloudSync || !currentAuthSession || !currentAuthSession.access_token) {
       return { sent: false, reason: 'none' };
+    }
+    if (isOfflineLocalStudentId(activeStudentId)) {
+      return { sent: false, reason: 'offlineLocal' };
     }
     if (isAuthSessionTokenExpired(currentAuthSession)) {
       return { sent: false, reason: 'tokenExpired' };
@@ -551,7 +992,20 @@
                     school_name: payload.school_name,
                     updated_at: updatedRow.updated_at || payload.updated_at,
                   };
+                  saveStudentsListCacheToStorage(studentsListCache);
                 }
+                saveStudentSnapshotToOfflineCache({
+                  ...(idx >= 0 ? studentsListCache[idx] : {}),
+                  id: syncStudentId,
+                  counselor_id: ownerId,
+                  full_name: updatedRow.full_name || payload.full_name,
+                  field_of_study: payload.field_of_study,
+                  weeks_passed: payload.weeks_passed,
+                  school_name: payload.school_name,
+                  updated_at: updatedRow.updated_at || payload.updated_at,
+                  plan_data: payload.plan_data,
+                });
+                removeOfflinePendingStudent(syncStudentId);
                 const isUnnamedOriginal = normalizeStudentNameKey(activeStudentOriginalName) === getUnnamedStudentNameKey();
                 if (activeStudentId === syncStudentId && !isUnnamedOriginal && (updatedRow.full_name || payload.full_name)) {
                   activeStudentOriginalName = updatedRow.full_name || payload.full_name;
@@ -649,6 +1103,16 @@
     }
     if (activeStudentId && pendingCloudSync && currentAuthSession) {
       if (forUnload) {
+        if (isOfflineLocalStudentId(activeStudentId)) {
+          stashStudentToOfflinePendingQueue({
+            id: activeStudentId,
+            counselorId: activeStudentCounselorId,
+            originalName: activeStudentOriginalName,
+            baseUpdatedAt: null,
+            planData: appState,
+            isNewLocal: true,
+          });
+        }
         const res = flushCloudSyncKeepalive();
         if (!res.sent && res.reason === 'tooLarge') {
           flushCloudSync({ silent: true });

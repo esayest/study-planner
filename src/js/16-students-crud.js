@@ -20,16 +20,27 @@
     const targetUid = user.id;
     const isStillCurrentUser = () => Boolean(currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === targetUid);
     const cacheKey = `${STORAGE_KEY_PROFILE_PREFIX}${targetUid}`;
+    let cachedProfile = null;
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        cachedProfile = JSON.parse(cached);
+      }
+    } catch (e) {}
+
     const sb = initSupabaseClient();
-    if (sb && !(typeof navigator !== 'undefined' && navigator.onLine === false)) {
-      try {
-        const res = prefetchedResultPromise
-          ? await prefetchedResultPromise
-          : await sb
+    if (sb && !isAppOffline()) {
+      const profileQueryPromise = prefetchedResultPromise
+        ? Promise.resolve(prefetchedResultPromise)
+        : Promise.resolve(
+            sb
               .from('profiles')
               .select('id, username, display_name, role')
               .eq('id', targetUid)
-              .maybeSingle();
+              .maybeSingle()
+          );
+      try {
+        const res = await withNetworkTimeout(profileQueryPromise, cachedProfile ? 3500 : 6000);
         if (!isStillCurrentUser()) return null;
         if (res && !res.error && res.data) {
           currentUserProfile = res.data;
@@ -38,17 +49,25 @@
         }
       } catch (e) {
         if (!isStillCurrentUser()) return null;
+        // If timed out on Lie-Fi with cached profile, allow late response to refresh profile silently
+        if (cachedProfile && e && e.code === 'OFFLINE_TIMEOUT') {
+          profileQueryPromise.then((lateRes) => {
+            if (!isStillCurrentUser()) return;
+            if (lateRes && !lateRes.error && lateRes.data) {
+              currentUserProfile = lateRes.data;
+              try { localStorage.setItem(cacheKey, JSON.stringify(lateRes.data)); } catch (err) {}
+              updateHeaderAccountUI();
+            }
+          }).catch(() => {});
+        }
       }
     }
 
     if (!isStillCurrentUser()) return null;
-    try {
-      const cached = localStorage.getItem(cacheKey);
-      if (cached) {
-        currentUserProfile = JSON.parse(cached);
-        return currentUserProfile;
-      }
-    } catch (e) {}
+    if (cachedProfile) {
+      currentUserProfile = cachedProfile;
+      return currentUserProfile;
+    }
 
     const emailStr = String(user.email || '');
     const fallbackUsername = emailStr.includes('@') ? emailStr.split('@')[0] : emailStr;
@@ -77,15 +96,35 @@
     }
   }
 
-  async function fetchStudentsList(prefetchedResultPromise = null) {
+  async function fetchStudentsList(prefetchedResultPromise = null, { manual = false } = {}) {
     const sb = initSupabaseClient();
     if (!sb || !currentAuthSession || !currentAuthSession.user) {
       lastStudentsFetchSucceeded = false;
       return [];
     }
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (isAppOffline()) {
       lastStudentsFetchSucceeded = false;
+      if (studentsListCache.length === 0) {
+        studentsListCache = loadStudentsListCacheFromStorage(currentAuthSession.user.id);
+      }
+      populateStudentsCounselorFilter();
+      renderStudentsModalList();
+      if (manual) {
+        showToast('اتصال اینترنت برقرار نیست؛ بروزرسانی فهرست پس از اتصال امکان‌پذیر است.', 'warning');
+      }
       return studentsListCache;
+    }
+
+    if (isAuthSessionTokenExpired(currentAuthSession, 30)) {
+      const refreshRes = await ensureFreshAuthSessionIfOnline();
+      if (!refreshRes || !refreshRes.ok) {
+        lastStudentsFetchSucceeded = false;
+        if (manual && !(refreshRes && refreshRes.authExpired)) {
+          showToast('اتصال به سرور برقرار نشد؛ نمایش فهرست ذخیره‌شده روی دستگاه.', 'warning');
+        }
+        renderStudentsModalList();
+        return studentsListCache;
+      }
     }
 
     const fetchSeq = ++studentsFetchSeq;
@@ -109,20 +148,41 @@
     try {
       let res = null;
       if (prefetchedResultPromise) {
-        res = await prefetchedResultPromise;
+        res = await withNetworkTimeout(prefetchedResultPromise, 12000).catch(() => null);
       }
       if (!isCurrentFetchValid()) return studentsListCache;
       if (!res || res.error) {
-        res = await sb
-          .from('students')
-          .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, updated_at, counselor:profiles(username, display_name)')
-          .order('updated_at', { ascending: false });
+        res = await withNetworkTimeout(
+          sb
+            .from('students')
+            .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, updated_at, counselor:profiles(username, display_name)')
+            .order('updated_at', { ascending: false }),
+          12000
+        );
       }
       if (!isCurrentFetchValid()) return studentsListCache;
       const { data, error } = res;
       if (error) throw error;
       lastStudentsFetchSucceeded = true;
       studentsListCache = Array.isArray(data) ? data : [];
+      const validIds = new Set(studentsListCache.map((s) => s.id));
+      const pendingMap = loadOfflinePendingMapFromStorage(authUid);
+      Object.values(pendingMap).forEach((entry) => {
+        if (!entry || !entry.id || validIds.has(entry.id)) return;
+        validIds.add(entry.id);
+        const st = entry.plan_data && entry.plan_data.student ? entry.plan_data.student : {};
+        studentsListCache.unshift({
+          id: entry.id,
+          counselor_id: entry.counselor_id || authUid,
+          full_name: entry.originalName || getStudentFullName(st) || 'دانش‌آموز بدون نام',
+          field_of_study: String(st.fieldOfStudy || '').trim(),
+          weeks_passed: String(st.weeksPassed || '').trim(),
+          school_name: String(st.schoolName || '').trim(),
+          updated_at: entry.baseUpdatedAt || null,
+        });
+      });
+      saveStudentsListCacheToStorage(studentsListCache, authUid);
+      pruneStudentSnapshotsCache(validIds, authUid);
       if (activeStudentId) {
         const activeRow = studentsListCache.find(s => s.id === activeStudentId);
         if (activeRow) {
@@ -153,6 +213,9 @@
     } catch (err) {
       if (isCurrentFetchValid()) {
         lastStudentsFetchSucceeded = false;
+        if (manual) {
+          showToast(formatFriendlyNetworkError(err, 'خطا در بروزرسانی فهرست دانش‌آموزان: '), 'warning');
+        }
       }
       console.warn('[Students Fetch]', err);
       return studentsListCache;
@@ -252,9 +315,35 @@
     return meta;
   }
 
+  function updateStudentsModalOfflineBanner() {
+    if (typeof document === 'undefined') return;
+    const banner = document.getElementById('students-modal-offline-banner');
+    const textEl = document.getElementById('students-modal-offline-banner-text');
+    if (!banner) return;
+    const offlineNow = isAppOffline();
+    const pendingCount = getOfflinePendingCount();
+    if (offlineNow) {
+      if (textEl) {
+        textEl.textContent = pendingCount > 0
+          ? `حالت آفلاین • ${toPersianDigits(pendingCount)} پرونده در انتظار ارسال — پرونده‌های دارای برچسب «آفلاین» باز می‌شوند`
+          : 'حالت آفلاین — پرونده‌های دارای برچسب «آفلاین» بدون اینترنت قابل باز کردن هستند';
+      }
+      banner.classList.remove('hidden');
+    } else if (pendingCount > 0) {
+      if (textEl) {
+        textEl.textContent = `${toPersianDigits(pendingCount)} پرونده دارای تغییرات آفلاین در انتظار همگام‌سازی با سرور است`;
+      }
+      banner.classList.remove('hidden');
+    } else {
+      if (textEl) textEl.textContent = '';
+      banner.classList.add('hidden');
+    }
+  }
+
   function renderStudentsModalList() {
     const modal = document.getElementById('students-manager-modal');
     if (modal && modal.classList && modal.classList.contains('hidden')) return;
+    updateStudentsModalOfflineBanner();
     const listEl = document.getElementById('students-modal-list');
     if (!listEl) return;
 
@@ -313,10 +402,13 @@
     }
 
     if (filtered.length === 0) {
+      const emptyOfflineMsg = isAppOffline()
+        ? 'اتصال اینترنت برقرار نیست و فهرست دانش‌آموزان هنوز در این دستگاه ذخیره نشده است.'
+        : 'هنوز دانش‌آموزی ثبت نشده است.';
       setListHtmlIfChanged(studentsListCache.length === 0
         ? `
-          <div class="text-center py-7 px-3 bg-white rounded-xl border border-dashed border-slate-300 text-xs text-slate-500">
-            هنوز دانش‌آموزی ثبت نشده است.
+          <div class="text-center py-7 px-3 bg-white rounded-xl border border-dashed border-slate-300 text-xs text-slate-500 leading-relaxed">
+            ${emptyOfflineMsg}
           </div>
         `
         : `
@@ -337,11 +429,22 @@
     const delDisabledAttr = actionsLocked ? 'disabled' : '';
     const delDisabledCls = actionsLocked ? ' opacity-60 pointer-events-none' : '';
     const batchMode = Boolean(typeof isStudentsBatchSelectMode !== 'undefined' && isStudentsBatchSelectMode);
+    const offlineNow = isAppOffline();
 
     setListHtmlIfChanged(filtered.map(item => {
       const isCurrent = item.id === activeStudentId;
       const fullName = item.full_name || 'دانش‌آموز بدون نام';
       const weekText = getStudentSearchMeta(item).weekText;
+      const isLocalOnlyOffline = isOfflineLocalStudentId(item.id);
+      const hasPendingOffline = hasStudentOfflinePending(item.id);
+      const isAvailableOffline = isCurrent || hasPendingOffline || hasStudentOfflineSnapshot(item.id);
+      const offlineBadgeHtml = isLocalOnlyOffline
+        ? '<span class="students-offline-pending-badge text-[9.5px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300/80 font-bold shrink-0">آفلاین جدید</span>'
+        : (hasPendingOffline
+            ? '<span class="students-offline-pending-badge text-[9.5px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300/80 font-bold shrink-0">در انتظار ارسال</span>'
+            : (offlineNow && isAvailableOffline && !isCurrent
+                ? '<span class="students-offline-ready-badge text-[9.5px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/90 font-bold shrink-0">آفلاین</span>'
+                : ''));
 
       if (batchMode) {
         const isSelected = typeof selectedBatchStudentIds !== 'undefined' && selectedBatchStudentIds.has(item.id);
@@ -369,6 +472,7 @@
                   <strong class="text-xs sm:text-[13px] font-bold text-slate-900 truncate">${sanitizeHtml(fullName)}</strong>
                   <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80 font-medium text-[10px] shrink-0">${sanitizeHtml(weekText)}</span>
                   ${isCurrent ? '<span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-indigo-600 text-white font-bold shrink-0">فعال</span>' : ''}
+                  ${offlineBadgeHtml}
                 </div>
               </div>
               ${invalidInfo ? `<button type="button" data-student-action="fix-invalid" data-student-id="${sanitizeHtml(item.id)}" class="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10.5px] font-bold transition cursor-pointer shrink-0 active:scale-95">اصلاح</button>` : ''}
@@ -381,6 +485,8 @@
       const cardBorder = isCurrent
         ? 'border-indigo-500 bg-indigo-50/40 ring-1 ring-indigo-500/20'
         : 'border-slate-200/90 bg-white hover:border-indigo-300';
+      const offlineOpenDimCls = (!openLocked && offlineNow && !isAvailableOffline) ? ' opacity-60' : '';
+      const offlineDelDimCls = (!actionsLocked && offlineNow && !isLocalOnlyOffline) ? ' opacity-50' : '';
 
       return `
         <div class="rounded-xl border ${cardBorder} px-2.5 py-2 transition flex items-center justify-between gap-2">
@@ -388,10 +494,11 @@
             <strong class="text-xs sm:text-[13px] font-bold text-slate-900 truncate">${sanitizeHtml(fullName)}</strong>
             <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80 font-medium text-[10px] shrink-0">${sanitizeHtml(weekText)}</span>
             ${isCurrent ? '<span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-indigo-600 text-white font-bold shrink-0">فعال</span>' : ''}
+            ${offlineBadgeHtml}
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <button type="button" data-student-action="open" data-student-id="${sanitizeHtml(item.id)}" ${openDisabledAttr} class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer active:scale-95${openDisabledCls}">باز کردن</button>
-            <button type="button" data-student-action="delete" data-student-id="${sanitizeHtml(item.id)}" ${delDisabledAttr} class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-[11px] font-bold transition cursor-pointer active:scale-95${delDisabledCls}" title="حذف">حذف</button>
+            <button type="button" data-student-action="open" data-student-id="${sanitizeHtml(item.id)}" ${openDisabledAttr} class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer active:scale-95${openDisabledCls}${offlineOpenDimCls}">باز کردن</button>
+            <button type="button" data-student-action="delete" data-student-id="${sanitizeHtml(item.id)}" ${delDisabledAttr} class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-[11px] font-bold transition cursor-pointer active:scale-95${delDisabledCls}${offlineDelDimCls}" title="حذف">حذف</button>
           </div>
         </div>
       `;
@@ -426,8 +533,12 @@
     }
     const modal = document.getElementById('students-manager-modal');
     if (!modal) return;
+    if (studentsListCache.length === 0 && currentAuthSession && currentAuthSession.user) {
+      studentsListCache = loadStudentsListCacheFromStorage(currentAuthSession.user.id);
+    }
     populateStudentsCounselorFilter();
     updateStudentsModalCopyBanner();
+    updateStudentsModalOfflineBanner();
     modal.classList.remove('hidden');
     renderStudentsModalList();
     fetchStudentsList();
@@ -486,7 +597,7 @@
 
   async function openStudentById(studentId, { silent = false, abortOnLocalEdit = false, skipRenderIfUnchanged = false, skipPreFlush = false } = {}) {
     const sb = initSupabaseClient();
-    if (!sb || !studentId) return false;
+    if (!studentId) return false;
     const isExplicitOpen = !abortOnLocalEdit;
     if (isCreatingCloudStudent || isDeletingCloudStudent || isImportingJson || isResettingPlan) {
       if (isExplicitOpen) {
@@ -501,39 +612,8 @@
     const reqSeq = ++openStudentRequestSeq;
     const authUid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null;
     const initialEditVersion = localEditVersion;
-    if (isExplicitOpen) {
-      isOpeningCloudStudent = true;
-      setStudentsModalOpenButtonsDisabled(true);
-    }
 
-    try {
-      const canProceed = skipPreFlush ? true : await flushActiveStudentBeforeReset();
-      if (reqSeq !== openStudentRequestSeq) return false;
-      if (authUid && (!currentAuthSession || !currentAuthSession.user || currentAuthSession.user.id !== authUid)) {
-        return false;
-      }
-      if (!canProceed) return false;
-      if (abortOnLocalEdit && (localEditVersion !== initialEditVersion || pendingCloudSync)) {
-        return false;
-      }
-
-      const preFetchEditVersion = localEditVersion;
-      const { data, error } = await sb
-        .from('students')
-        .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at')
-        .eq('id', studentId)
-        .single();
-
-      if (reqSeq !== openStudentRequestSeq) return false;
-      if (authUid && (!currentAuthSession || !currentAuthSession.user || currentAuthSession.user.id !== authUid)) {
-        return false;
-      }
-      if (error || !data) throw error || new Error('پرونده یافت نشد');
-      if (abortOnLocalEdit && (localEditVersion !== preFetchEditVersion || pendingCloudSync)) {
-        // Preserve local edits typed while remote fetch was in flight
-        return false;
-      }
-
+    const applyOpenedStudentData = (data, { markDirtyFromPending = false, toastMessage = null } = {}) => {
       const nextState = normalizeState(data.plan_data);
       const previewContainer = typeof document !== 'undefined' ? document.getElementById('pdf-pages-wrapper') : null;
       const hasRenderedPreview = Boolean(
@@ -560,7 +640,10 @@
       cancelPendingSave();
       appState = nextState;
       setActiveStudentTracking(data.id, data.counselor_id, data.full_name, data.updated_at);
-      setCloudDirtyFlag(false);
+      setCloudDirtyFlag(Boolean(markDirtyFromPending));
+      if (markDirtyFromPending) {
+        localEditVersion++;
+      }
       const hasCrossClipboard = isCrossStudentPasteMode();
       if (!canSkipRender) {
         cachedMeasuredHeights = {};
@@ -613,12 +696,168 @@
       updateActiveStudentBarUI();
       closeStudentsModal();
       if (!silent) {
-        showToast(`پرونده «${data.full_name || 'دانش‌آموز'}» بارگذاری شد.`, 'success');
+        showToast(toastMessage || `پرونده «${data.full_name || 'دانش‌آموز'}» بارگذاری شد.`, 'success');
       }
       return true;
+    };
+
+    const resolveOfflineStudentRecord = () => {
+      const pendingEntry = getOfflinePendingStudent(studentId, authUid);
+      if (pendingEntry && pendingEntry.plan_data) {
+        const metaRow = studentsListCache.find(s => s.id === studentId);
+        return {
+          isPending: true,
+          row: {
+            id: pendingEntry.id,
+            counselor_id: pendingEntry.counselor_id || (metaRow && metaRow.counselor_id) || authUid,
+            full_name: pendingEntry.originalName || getStudentFullName(pendingEntry.plan_data.student) || (metaRow && metaRow.full_name) || 'دانش‌آموز بدون نام',
+            updated_at: pendingEntry.baseUpdatedAt || (metaRow && metaRow.updated_at) || null,
+            plan_data: pendingEntry.plan_data,
+          },
+        };
+      }
+      const snap = getStudentSnapshotFromOfflineCache(studentId, authUid);
+      if (snap && snap.plan_data) {
+        return { isPending: false, row: snap };
+      }
+      return null;
+    };
+
+    if (isExplicitOpen) {
+      isOpeningCloudStudent = true;
+      setStudentsModalOpenButtonsDisabled(true);
+    }
+
+    try {
+      // Explicit reopen of already-active student while offline
+      if (isAppOffline() && isExplicitOpen && studentId === activeStudentId && appState && appState.student && !hasActiveStudentNameChanged()) {
+        closeStudentsModal();
+        if (!silent) {
+          showToast('این پرونده هم‌اکنون باز است.', 'info');
+        }
+        return true;
+      }
+
+      // If offline or client unavailable, serve from offline pending queue or snapshot cache
+      if (isAppOffline() || !sb) {
+        const offlineRecord = resolveOfflineStudentRecord();
+        if (!offlineRecord) {
+          if (!silent) {
+            showToast('اتصال اینترنت برقرار نیست و نسخه آفلاین این پرونده در این دستگاه ذخیره نشده است.', 'warning');
+          }
+          return false;
+        }
+        const canProceedOffline = skipPreFlush ? true : await flushActiveStudentBeforeReset();
+        if (reqSeq !== openStudentRequestSeq) return false;
+        if (authUid && (!currentAuthSession || !currentAuthSession.user || currentAuthSession.user.id !== authUid)) {
+          return false;
+        }
+        if (!canProceedOffline) return false;
+        if (abortOnLocalEdit && (localEditVersion !== initialEditVersion || pendingCloudSync)) {
+          return false;
+        }
+        if (offlineRecord.isPending) {
+          removeOfflinePendingStudent(studentId, authUid);
+        }
+        return applyOpenedStudentData(offlineRecord.row, {
+          markDirtyFromPending: offlineRecord.isPending,
+          toastMessage: offlineRecord.isPending
+            ? `پرونده «${offlineRecord.row.full_name || 'دانش‌آموز'}» همراه با تغییرات آفلاین بارگذاری شد.`
+            : `پرونده «${offlineRecord.row.full_name || 'دانش‌آموز'}» از حافظه آفلاین بارگذاری شد.`,
+        });
+      }
+
+      // If user clicked "Load server version" from conflict modal, discard queued local offline copy for this student
+      if (skipPreFlush) {
+        removeOfflinePendingStudent(studentId, authUid);
+      }
+
+      // When online and target student has queued offline edits, restore them first and sync/resolve conflict instead of overwriting
+      const queuedPendingForTarget = !skipPreFlush ? getOfflinePendingStudent(studentId, authUid) : null;
+      if (queuedPendingForTarget && queuedPendingForTarget.plan_data) {
+        const canProceedPending = await flushActiveStudentBeforeReset();
+        if (reqSeq !== openStudentRequestSeq) return false;
+        if (authUid && (!currentAuthSession || !currentAuthSession.user || currentAuthSession.user.id !== authUid)) {
+          return false;
+        }
+        if (!canProceedPending) return false;
+        removeOfflinePendingStudent(studentId, authUid);
+        const metaRow = studentsListCache.find(s => s.id === studentId);
+        const pendingData = {
+          id: queuedPendingForTarget.id,
+          counselor_id: queuedPendingForTarget.counselor_id || (metaRow && metaRow.counselor_id) || authUid,
+          full_name: queuedPendingForTarget.originalName || getStudentFullName(queuedPendingForTarget.plan_data.student) || (metaRow && metaRow.full_name) || 'دانش‌آموز بدون نام',
+          updated_at: queuedPendingForTarget.baseUpdatedAt || (metaRow && metaRow.updated_at) || null,
+          plan_data: queuedPendingForTarget.plan_data,
+        };
+        const applied = applyOpenedStudentData(pendingData, {
+          markDirtyFromPending: true,
+          toastMessage: `پرونده «${pendingData.full_name}» همراه با تغییرات آفلاین بارگذاری شد؛ در حال همگام‌سازی...`,
+        });
+        if (applied) {
+          flushCloudSync({ silent: false });
+        }
+        return applied;
+      }
+
+      const canProceed = skipPreFlush ? true : await flushActiveStudentBeforeReset();
+      if (reqSeq !== openStudentRequestSeq) return false;
+      if (authUid && (!currentAuthSession || !currentAuthSession.user || currentAuthSession.user.id !== authUid)) {
+        return false;
+      }
+      if (!canProceed) return false;
+      if (abortOnLocalEdit && (localEditVersion !== initialEditVersion || pendingCloudSync)) {
+        return false;
+      }
+
+      if (isAuthSessionTokenExpired(currentAuthSession, 30)) {
+        const refreshRes = await ensureFreshAuthSessionIfOnline();
+        if (reqSeq !== openStudentRequestSeq) return false;
+        if (refreshRes && refreshRes.authExpired) return false;
+      }
+
+      const preFetchEditVersion = localEditVersion;
+      const { data, error } = await withNetworkTimeout(
+        sb
+          .from('students')
+          .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at')
+          .eq('id', studentId)
+          .single(),
+        15000
+      );
+
+      if (reqSeq !== openStudentRequestSeq) return false;
+      if (authUid && (!currentAuthSession || !currentAuthSession.user || currentAuthSession.user.id !== authUid)) {
+        return false;
+      }
+      if (error || !data) throw error || new Error('پرونده یافت نشد');
+      if (abortOnLocalEdit && (localEditVersion !== preFetchEditVersion || pendingCloudSync)) {
+        // Preserve local edits typed while remote fetch was in flight
+        return false;
+      }
+
+      saveStudentSnapshotToOfflineCache(data, authUid);
+      return applyOpenedStudentData(data);
     } catch (err) {
-      if (reqSeq === openStudentRequestSeq && !silent) {
-        showToast('خطا در بارگذاری پرونده دانش‌آموز: ' + (err.message || err), 'error');
+      if (reqSeq !== openStudentRequestSeq) return false;
+      if (authUid && (!currentAuthSession || !currentAuthSession.user || currentAuthSession.user.id !== authUid)) {
+        return false;
+      }
+      // Lie-Fi fallback: serve cached offline snapshot when network request failed/timed out
+      if (isNetworkOrOfflineError(err)) {
+        const offlineRecord = resolveOfflineStudentRecord();
+        if (offlineRecord && !(abortOnLocalEdit && (localEditVersion !== initialEditVersion || pendingCloudSync))) {
+          if (offlineRecord.isPending) {
+            removeOfflinePendingStudent(studentId, authUid);
+          }
+          return applyOpenedStudentData(offlineRecord.row, {
+            markDirtyFromPending: offlineRecord.isPending,
+            toastMessage: `ارتباط با سرور برقرار نشد؛ پرونده «${offlineRecord.row.full_name || 'دانش‌آموز'}» از حافظه آفلاین بارگذاری شد.`,
+          });
+        }
+      }
+      if (!silent) {
+        showToast(formatFriendlyNetworkError(err, 'خطا در بارگذاری پرونده دانش‌آموز: '), 'error');
       }
       return false;
     } finally {
@@ -631,15 +870,89 @@
 
   async function createNewCloudStudent({ fromCurrentState = false } = {}) {
     const sb = initSupabaseClient();
-    if (!sb || !currentAuthSession || !currentAuthSession.user || isCreatingCloudStudent || isDeletingCloudStudent || isImportingJson || isOpeningCloudStudent || isResettingPlan) return null;
+    if (!currentAuthSession || !currentAuthSession.user || isCreatingCloudStudent || isDeletingCloudStudent || isImportingJson || isOpeningCloudStudent || isResettingPlan) return null;
 
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      showToast('اتصال اینترنت برقرار نیست؛ امکان ذخیره پرونده در سایت وجود ندارد.', 'warning');
-      return null;
+    const authUid = currentAuthSession.user.id;
+    if (isAppOffline() || !sb) {
+      if (!fromCurrentState) {
+        const canProceed = await flushActiveStudentBeforeReset();
+        if (!canProceed) return null;
+        openStudentRequestSeq++;
+        localEditVersion++;
+        cancelPendingSave();
+        cachedMeasuredHeights = {};
+        resetPlannerBudgets();
+        resetStudentBudgets();
+        resetReportBudgets();
+        try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
+        if (!isCrossStudentPasteMode() && isCopyMode && selectedParts.size > 0) {
+          snapshotSelectionToCrossStudentClipboard();
+        }
+        const preserveCross = isCrossStudentPasteMode();
+        resetPlannerCopying(false, { preserveCrossStudent: preserveCross });
+        appState = getInitialState();
+        if (currentUserProfile && currentUserProfile.role === 'counselor' && appState.student) {
+          appState.student.counselorName = currentUserProfile.display_name || '';
+        }
+        if (appState.student && !appState.student.supervisorCounselor) {
+          appState.student.supervisorCounselor = 'دکتر شهروز فروتن کیا';
+        }
+        setActiveStudentTracking(null);
+        renderAll({ preserveCrossStudentClipboard: preserveCross });
+        switchTab('student');
+        closeStudentsModal();
+        showToast('فرم دانش‌آموز جدید به‌صورت آفلاین باز شد؛ پس از ثبت نام و مشخصات روی «ذخیره» کلیک کنید.', 'info');
+        return null;
+      }
+
+      const clean = normalizeState(appState);
+      const liveName = getStudentFullName(clean.student).trim() || 'دانش‌آموز بدون نام';
+      const dupOffline = findDuplicateStudentByName(liveName, {
+        excludeStudentId: activeStudentId,
+        counselorId: authUid,
+      });
+      const targetId = (dupOffline && dupOffline.id) ? dupOffline.id : generateOfflineLocalStudentId();
+      const targetBaseUpdatedAt = (dupOffline && !isOfflineLocalStudentId(dupOffline.id)) ? (dupOffline.updated_at || null) : null;
+      const targetIsNewLocal = isOfflineLocalStudentId(targetId);
+
+      if (activeStudentId && activeStudentId !== targetId && pendingCloudSync && !hasActiveStudentNameChanged()) {
+        stashStudentToOfflinePendingQueue({
+          id: activeStudentId,
+          counselorId: activeStudentCounselorId,
+          originalName: activeStudentOriginalName,
+          baseUpdatedAt: activeStudentUpdatedAt,
+          planData: appState,
+          isNewLocal: isOfflineLocalStudentId(activeStudentId),
+        });
+      }
+
+      const stashed = stashStudentToOfflinePendingQueue({
+        id: targetId,
+        counselorId: (dupOffline && dupOffline.counselor_id) || authUid,
+        originalName: liveName,
+        baseUpdatedAt: targetBaseUpdatedAt,
+        planData: clean,
+        isNewLocal: targetIsNewLocal,
+      });
+      if (!stashed) {
+        showToast('حافظه محلی مرورگر پر است؛ لطفاً با دکمه «خروجی فایل JSON» فایل را ذخیره کنید.', 'error');
+        return null;
+      }
+
+      cancelPendingSave();
+      appState = clean;
+      setActiveStudentTracking(targetId, (dupOffline && dupOffline.counselor_id) || authUid, liveName, targetBaseUpdatedAt);
+      setCloudDirtyFlag(true);
+      saveCurrentToLocalStorage(appState);
+      updateActiveStudentBarUI();
+      populateStudentsCounselorFilter();
+      renderStudentsModalList();
+      closeStudentsModal();
+      showToast(`پرونده «${liveName}» به‌صورت آفلاین ذخیره شد؛ پس از اتصال به اینترنت خودکار به سرور ارسال می‌شود.`, 'success');
+      return { id: targetId, full_name: liveName, plan_data: clean, offlineLocal: true };
     }
 
     const startAuthSeq = authTransitionSeq;
-    const authUid = currentAuthSession.user.id;
     const isSameSession = () => Boolean(
       authTransitionSeq === startAuthSeq &&
       currentAuthSession &&
@@ -675,6 +988,9 @@
         openStudentRequestSeq++;
         cloudSyncFailed = false;
         studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
+        saveStudentsListCacheToStorage(studentsListCache, authUid);
+        saveStudentSnapshotToOfflineCache(data, authUid);
+        removeOfflinePendingStudent(data.id, authUid);
         const userEditedDuringSave = Boolean(fromCurrentState && localEditVersion !== createStartEditVersion);
         if (!fromCurrentState && !isCrossStudentPasteMode() && isCopyMode && selectedParts.size > 0) {
           snapshotSelectionToCrossStudentClipboard();
@@ -709,6 +1025,11 @@
         return data;
       };
 
+      if (isAuthSessionTokenExpired(currentAuthSession, 30)) {
+        const refreshRes = await ensureFreshAuthSessionIfOnline();
+        if (!isSameSession() || (refreshRes && refreshRes.authExpired)) return null;
+      }
+
       const insertPayload = buildStudentRowPayload(baseState, authUid);
       const dupStudent = findDuplicateStudentByName(insertPayload.full_name, { counselorId: authUid });
       if (dupStudent) {
@@ -718,12 +1039,15 @@
 
           const updatePayload = buildStudentRowPayload(baseState);
           updatePayload.updated_at = getNextSyncTimestamp(dupStudent.updated_at);
-          const { data, error } = await sb
-            .from('students')
-            .update(updatePayload)
-            .eq('id', dupStudent.id)
-            .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
-            .single();
+          const { data, error } = await withNetworkTimeout(
+            sb
+              .from('students')
+              .update(updatePayload)
+              .eq('id', dupStudent.id)
+              .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
+              .single(),
+            15000
+          );
           if (!isSameSession()) return null;
           if (error || !data) throw error || new Error('خطا در به‌روزرسانی دانش‌آموز');
 
@@ -738,11 +1062,14 @@
 
       const canProceed = await flushActiveStudentBeforeReset();
       if (!canProceed || !isSameSession()) return null;
-      const { data, error } = await sb
-        .from('students')
-        .insert(insertPayload)
-        .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
-        .single();
+      const { data, error } = await withNetworkTimeout(
+        sb
+          .from('students')
+          .insert(insertPayload)
+          .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
+          .single(),
+        15000
+      );
       if (!isSameSession()) return null;
       if (error || !data) throw error || new Error('خطا در ثبت دانش‌آموز');
 
@@ -753,7 +1080,12 @@
     } catch (err) {
       if (isSameSession()) {
         const isDupErr = err && (err.code === '23505' || String(err.message || '').includes('duplicate key'));
-        showToast(isDupErr ? 'دانش‌آموزی با این نام از قبل در لیست شما وجود دارد.' : ('خطا در ایجاد دانش‌آموز جدید: ' + (err.message || err)), 'error');
+        showToast(
+          isDupErr
+            ? 'دانش‌آموزی با این نام از قبل در لیست شما وجود دارد.'
+            : formatFriendlyNetworkError(err, 'خطا در ایجاد دانش‌آموز جدید: '),
+          'error'
+        );
       }
       return null;
     } finally {
@@ -770,7 +1102,7 @@
 
   async function syncImportedJsonWithServer(importedState, { confirmOverwrite = true } = {}) {
     const sb = initSupabaseClient();
-    if (!sb || !currentAuthSession || !currentAuthSession.user) {
+    if (!currentAuthSession || !currentAuthSession.user) {
       setActiveStudentTracking(null);
       updateActiveStudentBarUI();
       return null;
@@ -789,40 +1121,109 @@
       if (!isSameSession()) return null;
 
       setActiveStudentTracking(null);
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      const clean = normalizeState(importedState);
+      const studentName = getStudentFullName(clean.student) || 'دانش‌آموز بدون نام';
+      const isCounselor = !currentUserProfile || currentUserProfile.role === 'counselor';
+
+      const findImportDuplicateInCache = () => {
+        let dup = findDuplicateStudentByName(studentName, {
+          counselorId: ownerId,
+        });
+        if (!dup && !isCounselor) {
+          const importedCounselorKey = normalizeStudentNameKey(clean.student && clean.student.counselorName);
+          if (importedCounselorKey) {
+            const targetNameKey = normalizeStudentNameKey(studentName);
+            dup = studentsListCache.find(item =>
+              normalizeStudentNameKey(item.full_name) === targetNameKey &&
+              item.counselor &&
+              normalizeStudentNameKey(item.counselor.display_name) === importedCounselorKey
+            ) || null;
+          }
+        }
+        return dup;
+      };
+
+      const saveImportedPlanOffline = async () => {
+        if (studentsListCache.length === 0) {
+          studentsListCache = loadStudentsListCacheFromStorage(ownerId);
+        }
+        const dupOffline = findImportDuplicateInCache();
+        if (dupOffline && confirmOverwrite) {
+          const ownerLabel = (dupOffline.counselor_id && dupOffline.counselor_id !== ownerId && dupOffline.counselor && dupOffline.counselor.display_name)
+            ? ` (متعلق به مشاور «${dupOffline.counselor.display_name}»)`
+            : '';
+          const approved = await new Promise((resolve) => {
+            showConfirmModal({
+              title: 'تأیید جایگزینی پرونده (ذخیره آفلاین)',
+              message: [
+                'دانش‌آموزی با نام ',
+                { strong: `«${dupOffline.full_name || studentName}»${ownerLabel}` },
+                ' از قبل در لیست شما وجود دارد. آیا اطلاعات فایل ورودی به‌صورت آفلاین جایگزین این پرونده شود؟',
+              ],
+              subMessage: 'در صورت تأیید، تغییرات روی همین دستگاه ذخیره شده و پس از اتصال به اینترنت خودکار با سرور همگام‌سازی می‌شوند.',
+              subMessageType: 'warning',
+              confirmText: 'بله، جایگزین شود (آفلاین)',
+              cancelText: 'انصراف (فقط نمایش محلی)',
+              type: 'warning',
+              icon: '⚠️',
+              onConfirm: () => resolve(true),
+              onCancel: () => resolve(false),
+            });
+          });
+          if (!isSameSession()) return null;
+          if (!approved) {
+            setActiveStudentTracking(null);
+            updateActiveStudentBarUI();
+            showToast('برنامه فقط به‌صورت محلی بارگذاری شد و پرونده موجود بدون تغییر ماند.', 'info');
+            return null;
+          }
+        }
+
+        const targetId = dupOffline ? dupOffline.id : generateOfflineLocalStudentId();
+        const targetCounselorId = (dupOffline && dupOffline.counselor_id) || ownerId;
+        const targetIsNewLocal = !dupOffline || isOfflineLocalStudentId(targetId);
+        const targetBaseUpdatedAt = (dupOffline && !isOfflineLocalStudentId(dupOffline.id)) ? (dupOffline.updated_at || null) : null;
+        const stashed = stashStudentToOfflinePendingQueue({
+          id: targetId,
+          counselorId: targetCounselorId,
+          originalName: studentName,
+          baseUpdatedAt: targetBaseUpdatedAt,
+          planData: clean,
+          isNewLocal: targetIsNewLocal,
+        });
+        if (!stashed) {
+          setActiveStudentTracking(null);
+          updateActiveStudentBarUI();
+          showToast('برنامه در مرورگر بارگذاری شد؛ به دلیل پر بودن حافظه محلی، پس از اتصال به اینترنت با دکمه «ذخیره» آن را در سرور ذخیره کنید.', 'warning');
+          return null;
+        }
+        setActiveStudentTracking(targetId, targetCounselorId, studentName, targetBaseUpdatedAt);
+        setCloudDirtyFlag(true);
+        saveCurrentToLocalStorage(appState);
         updateActiveStudentBarUI();
-        showToast('برنامه در مرورگر بارگذاری شد؛ به دلیل آفلاین بودن، پس از اتصال به اینترنت با دکمه «ذخیره» آن را در سایت ذخیره کنید.', 'info');
-        return null;
+        populateStudentsCounselorFilter();
+        renderStudentsModalList();
+        showToast(
+          dupOffline
+            ? `برنامه «${studentName}» به‌صورت آفلاین جایگزین شد؛ پس از اتصال به اینترنت خودکار به سرور ارسال می‌شود.`
+            : `پرونده «${studentName}» به‌صورت آفلاین ذخیره شد؛ پس از اتصال به اینترنت خودکار به سرور ارسال می‌شود.`,
+          'success'
+        );
+        return { id: targetId, full_name: studentName, plan_data: clean, offlineLocal: targetIsNewLocal };
+      };
+
+      if (isAppOffline() || !sb) {
+        return await saveImportedPlanOffline();
       }
 
       // Refresh students list first for accurate duplicate detection
       await fetchStudentsList();
       if (!isSameSession()) return null;
       if (!lastStudentsFetchSucceeded) {
-        setActiveStudentTracking(null);
-        updateActiveStudentBarUI();
-        showToast('برنامه در مرورگر بارگذاری شد، اما ارتباط با سرور برقرار نشد. پس از اتصال، روی «ذخیره» کلیک کنید.', 'warning');
-        return null;
+        return await saveImportedPlanOffline();
       }
 
-      const clean = normalizeState(importedState);
-      const studentName = getStudentFullName(clean.student) || 'دانش‌آموز بدون نام';
-      const isCounselor = !currentUserProfile || currentUserProfile.role === 'counselor';
-
-      let dupStudent = findDuplicateStudentByName(studentName, {
-        counselorId: ownerId,
-      });
-      if (!dupStudent && !isCounselor) {
-        const importedCounselorKey = normalizeStudentNameKey(clean.student && clean.student.counselorName);
-        if (importedCounselorKey) {
-          const targetNameKey = normalizeStudentNameKey(studentName);
-          dupStudent = studentsListCache.find(item =>
-            normalizeStudentNameKey(item.full_name) === targetNameKey &&
-            item.counselor &&
-            normalizeStudentNameKey(item.counselor.display_name) === importedCounselorKey
-          ) || null;
-        }
-      }
+      const dupStudent = findImportDuplicateInCache();
 
       if (dupStudent && confirmOverwrite) {
         const ownerLabel = (dupStudent.counselor_id && dupStudent.counselor_id !== ownerId && dupStudent.counselor && dupStudent.counselor.display_name)
@@ -859,6 +1260,9 @@
       const applySyncedImportResult = (data, successMsg) => {
         cloudSyncFailed = false;
         studentsListCache = [data, ...studentsListCache.filter(s => s.id !== data.id)];
+        saveStudentsListCacheToStorage(studentsListCache, ownerId);
+        saveStudentSnapshotToOfflineCache(data, ownerId);
+        removeOfflinePendingStudent(data.id, ownerId);
         setActiveStudentTracking(data.id, data.counselor_id, data.full_name, data.updated_at);
         const userEditedDuringImport = localEditVersion !== importStartEditVersion;
         if (!userEditedDuringImport) {
@@ -890,12 +1294,15 @@
       if (dupStudent) {
         const updatePayload = buildStudentRowPayload(clean);
         updatePayload.updated_at = getNextSyncTimestamp(dupStudent.updated_at);
-        const { data, error } = await sb
-          .from('students')
-          .update(updatePayload)
-          .eq('id', dupStudent.id)
-          .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
-          .single();
+        const { data, error } = await withNetworkTimeout(
+          sb
+            .from('students')
+            .update(updatePayload)
+            .eq('id', dupStudent.id)
+            .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
+            .single(),
+          15000
+        );
 
         if (!isSameSession()) return null;
         if (error || !data) throw error || new Error('خطا در به‌روزرسانی پرونده دانش‌آموز در سرور');
@@ -903,11 +1310,14 @@
         return applySyncedImportResult(data, `برنامه «${data.full_name || studentName}» در سایت به‌روزرسانی و بارگذاری شد.`);
       } else {
         const insertPayload = buildStudentRowPayload(clean, ownerId);
-        const { data, error } = await sb
-          .from('students')
-          .insert(insertPayload)
-          .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
-          .single();
+        const { data, error } = await withNetworkTimeout(
+          sb
+            .from('students')
+            .insert(insertPayload)
+            .select('id, counselor_id, full_name, field_of_study, weeks_passed, school_name, plan_data, updated_at, counselor:profiles(username, display_name)')
+            .single(),
+          15000
+        );
 
         if (!isSameSession()) return null;
         if (error || !data) throw error || new Error('خطا در ایجاد پرونده جدید در سرور');
@@ -918,7 +1328,12 @@
       console.warn('[Sync Imported JSON]', err);
       if (isSameSession()) {
         updateActiveStudentBarUI();
-        showToast('برنامه در مرورگر اعمال شد؛ خطا در ذخیره سرور: ' + (err.message || err), 'warning');
+        showToast(
+          isNetworkOrOfflineError(err)
+            ? 'برنامه در مرورگر اعمال شد؛ ارتباط با سرور برقرار نشد. پس از اتصال روی «ذخیره» کلیک کنید.'
+            : ('برنامه در مرورگر اعمال شد؛ خطا در ذخیره سرور: ' + (err.message || err)),
+          'warning'
+        );
       }
       return null;
     } finally {
@@ -934,11 +1349,18 @@
     if (isOpeningCloudStudent) {
       return;
     }
+    const isLocalOnly = isOfflineLocalStudentId(studentId);
+    if (isAppOffline() && !isLocalOnly) {
+      showToast('اتصال اینترنت برقرار نیست؛ برای حذف پرونده از سرور ابتدا آنلاین شوید.', 'warning');
+      return;
+    }
     const item = studentsListCache.find(s => s.id === studentId);
     const label = (item && item.full_name) ? item.full_name : 'این دانش‌آموز';
     showConfirmModal({
       title: `حذف پرونده «${label}»`,
-      message: ['آیا از حذف کامل پرونده ', { strong: `«${label}»` }, ' از سرور اطمینان دارید؟ این عملیات قابل بازگشت نیست.'],
+      message: isLocalOnly
+        ? ['آیا از حذف کامل پرونده آفلاین ', { strong: `«${label}»` }, ' از این دستگاه اطمینان دارید؟ این عملیات قابل بازگشت نیست.']
+        : ['آیا از حذف کامل پرونده ', { strong: `«${label}»` }, ' از سرور اطمینان دارید؟ این عملیات قابل بازگشت نیست.'],
       confirmText: 'بله، حذف شود',
       cancelText: 'انصراف',
       type: 'danger',
@@ -948,6 +1370,39 @@
           showToast('لطفاً تا پایان عملیات فعلی صبر کنید.', 'warning');
           return;
         }
+        if (isLocalOnly) {
+          const authUid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null;
+          studentsListCache = studentsListCache.filter(s => s.id !== studentId);
+          if (authUid) {
+            saveStudentsListCacheToStorage(studentsListCache, authUid);
+            removeStudentSnapshotFromOfflineCache(studentId, authUid);
+            removeOfflinePendingStudent(studentId, authUid);
+          }
+          if (typeof pruneDeletedBatchSelections === 'function') {
+            pruneDeletedBatchSelections();
+          }
+          if (activeStudentId === studentId) {
+            cancelPendingSave();
+            cloudSyncFailed = false;
+            cachedMeasuredHeights = {};
+            try { localStorage.removeItem(STORAGE_KEY_MEASURED_HEIGHTS); } catch (e) {}
+            appState = getInitialState();
+            if (currentUserProfile && currentUserProfile.role === 'counselor' && appState.student) {
+              appState.student.counselorName = currentUserProfile.display_name || '';
+            }
+            setActiveStudentTracking(null);
+            renderAll();
+          }
+          updateActiveStudentBarUI();
+          populateStudentsCounselorFilter();
+          renderStudentsModalList();
+          showToast(`پرونده آفلاین «${label}» حذف شد.`, 'info');
+          return;
+        }
+        if (isAppOffline()) {
+          showToast('اتصال اینترنت برقرار نیست؛ برای حذف پرونده از سرور ابتدا آنلاین شوید.', 'warning');
+          return;
+        }
         const sb = initSupabaseClient();
         if (!sb || !currentAuthSession || !currentAuthSession.user) return;
         const authUid = currentAuthSession.user.id;
@@ -955,22 +1410,32 @@
         isDeletingCloudStudent = true;
         setStudentsModalActionsDisabled(true);
         try {
+          if (isAuthSessionTokenExpired(currentAuthSession, 30)) {
+            const refreshRes = await ensureFreshAuthSessionIfOnline();
+            if (!isSameSession() || (refreshRes && refreshRes.authExpired)) return;
+          }
           if (activeStudentId === studentId) {
             cancelPendingSave();
             await waitForInFlightCloudSync();
             if (!isSameSession()) return;
           }
-          const { data: deletedRows, error } = await sb
-            .from('students')
-            .delete()
-            .eq('id', studentId)
-            .select('id');
+          const { data: deletedRows, error } = await withNetworkTimeout(
+            sb
+              .from('students')
+              .delete()
+              .eq('id', studentId)
+              .select('id'),
+            15000
+          );
           if (!isSameSession()) return;
           if (error) throw error;
           if (!Array.isArray(deletedRows) || deletedRows.length === 0) {
             throw new Error('حذف پرونده در سرور تأیید نشد (ممکن است دسترسی کافی نداشته باشید یا پرونده قبلاً حذف شده باشد).');
           }
           studentsListCache = studentsListCache.filter(s => s.id !== studentId);
+          saveStudentsListCacheToStorage(studentsListCache, authUid);
+          removeStudentSnapshotFromOfflineCache(studentId, authUid);
+          removeOfflinePendingStudent(studentId, authUid);
           if (typeof pruneDeletedBatchSelections === 'function') {
             pruneDeletedBatchSelections();
           }
@@ -992,7 +1457,7 @@
           showToast(`پرونده «${label}» حذف شد.`, 'info');
         } catch (err) {
           if (isSameSession()) {
-            showToast('خطا در حذف دانش‌آموز: ' + (err.message || err), 'error');
+            showToast(formatFriendlyNetworkError(err, 'خطا در حذف دانش‌آموز: '), 'error');
           }
         } finally {
           isDeletingCloudStudent = false;

@@ -15,6 +15,10 @@
     }
     currentAuthSession = null;
     currentUserProfile = null;
+    needsOnlineAuthVerification = false;
+    offlineSnapshotIdsCache.clear();
+    offlinePendingIdsCache.clear();
+    offlineCachesHydratedUid = '';
     activeStudentId = null;
     activeStudentCounselorId = null;
     activeStudentOriginalName = null;
@@ -164,14 +168,23 @@
     if (isLoggingOut) return;
     setMobileHeaderMenuOpen(false);
     const displayName = (currentUserProfile && (currentUserProfile.display_name || currentUserProfile.username)) || '';
+    const offlineNow = isAppOffline();
+    const hasUnsyncedChanges = Boolean(
+      (activeStudentId && pendingCloudSync) || getOfflinePendingCount() > 0
+    );
+    const logoutSubMessage = offlineNow
+      ? (hasUnsyncedChanges
+          ? 'در حال حاضر آفلاین هستید: تغییرات ذخیره‌نشده شما روی همین دستگاه محفوظ می‌ماند، اما برای ورود مجدد به سامانه و همگام‌سازی به اتصال اینترنت نیاز خواهید داشت.'
+          : 'در حال حاضر آفلاین هستید؛ در صورت خروج، برای ورود مجدد به سامانه به اتصال اینترنت نیاز خواهید داشت.')
+      : 'برای دسترسی مجدد به سامانه نیاز به وارد کردن نام کاربری و رمز عبور خواهید داشت.';
 
     showConfirmModal({
       title: 'خروج از حساب کاربری',
       message: displayName
         ? ['آیا از خروج از حساب کاربری ', { strong: `«${displayName}»` }, ' اطمینان دارید؟']
         : 'آیا از خروج از حساب کاربری خود اطمینان دارید؟',
-      subMessage: 'برای دسترسی مجدد به سامانه نیاز به وارد کردن نام کاربری و رمز عبور خواهید داشت.',
-      subMessageType: 'info',
+      subMessage: logoutSubMessage,
+      subMessageType: offlineNow ? 'warning' : 'info',
       confirmText: 'خروج از حساب',
       cancelText: 'انصراف',
       type: 'danger',
@@ -188,11 +201,11 @@
             activeStudentId &&
             (pendingCloudSync || isCloudSyncInFlight || cloudSyncInFlightPromise) &&
             !hasActiveStudentNameChanged() &&
-            !(typeof navigator !== 'undefined' && navigator.onLine === false)
+            !isAppOffline()
           ) {
             try {
-              await flushCloudSync({ silent: true });
-              await waitForInFlightCloudSync();
+              await withNetworkTimeout(flushCloudSync({ silent: true }), 5000);
+              await withNetworkTimeout(waitForInFlightCloudSync(), 5000);
             } catch (syncErr) {
               console.warn('[Logout Sync]', syncErr);
             }
@@ -206,7 +219,7 @@
           try {
             if (typeof cleanupPushSubscriptionOnLogout === 'function') {
               try {
-                await cleanupPushSubscriptionOnLogout();
+                await withNetworkTimeout(cleanupPushSubscriptionOnLogout(), 4000);
               } catch (pushErr) {
                 console.warn('[Logout Push Cleanup]', pushErr);
               }
@@ -214,7 +227,7 @@
 
             const sb = initSupabaseClient();
             if (sb && sb.auth) {
-              const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+              const isOffline = isAppOffline();
               if (isOffline) {
                 try {
                   await sb.auth.signOut({ scope: 'local' });
@@ -224,7 +237,7 @@
               } else {
                 let needsLocalSignOut = false;
                 try {
-                  const { error } = await sb.auth.signOut();
+                  const { error } = await withNetworkTimeout(sb.auth.signOut(), 5000);
                   if (error) {
                     needsLocalSignOut = true;
                     console.warn('[Logout] signOut error, falling back to local sign-out:', error);
@@ -292,6 +305,18 @@
         const nameChangedSkip = Boolean(syncRes && syncRes.nameChanged);
         if (!nameChangedSkip && activeStudentId && (pendingCloudSync || (syncRes && !syncRes.ok && !syncRes.skipped && !syncRes.notFound))) {
           if (syncRes && syncRes.offline) {
+            const stashed = stashStudentToOfflinePendingQueue({
+              id: activeStudentId,
+              counselorId: activeStudentCounselorId,
+              originalName: activeStudentOriginalName,
+              baseUpdatedAt: activeStudentUpdatedAt,
+              planData: appState,
+            });
+            if (stashed) {
+              setCloudDirtyFlag(false);
+              showToast('تغییرات پرونده فعلی به‌صورت آفلاین ذخیره شد و پس از اتصال به سرور ارسال می‌شود.', 'info');
+              return isSameSession();
+            }
             showToast('اتصال اینترنت برقرار نیست؛ تغییرات دانش‌آموز فعلی هنوز در سرور ذخیره نشده است. برای جلوگیری از حذف تغییرات، ابتدا آنلاین شوید یا خروجی JSON بگیرید.', 'warning');
           } else if (!(syncRes && syncRes.duplicateName)) {
             showToast('ذخیره تغییرات دانش‌آموز فعلی در سرور ناموفق بود؛ برای جلوگیری از از دست رفتن اطلاعات، برنامه فعلی پاک نشد.', 'error');

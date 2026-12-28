@@ -50,6 +50,13 @@
         <p id="auth-subtitle" class="text-xs sm:text-sm text-amber-400/90 font-medium mt-1">آکادمی مشاوره دکتر شهروز فروتن کیا</p>
       </div>
 
+      <div id="auth-offline-notice" class="hidden mb-4 p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs flex items-center gap-2 transition-opacity" role="status" aria-live="polite">
+        <svg class="w-4 h-4 shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636a9 9 0 010 12.728M5.636 18.364a9 9 0 010-12.728M15.536 8.464a5 5 0 010 7.072M8.464 15.536a5 5 0 010-7.072M3 3l18 18"/>
+        </svg>
+        <span>اتصال اینترنت برقرار نیست؛ برای ورود به حساب کاربری ابتدا به اینترنت متصل شوید.</span>
+      </div>
+
       <div id="auth-error-alert" class="hidden mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs sm:text-sm flex items-center gap-2 transition-opacity">
         <svg class="w-4 h-4 shrink-0 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
@@ -114,7 +121,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 sm:gap-2">
             <h1 class="text-sm sm:text-base font-bold text-white tracking-wide truncate">سامانه برنامه‌ریزی</h1>
-            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۳.۰.۱۰</span>
+            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۳.۱.۰</span>
           </div>
           <p class="text-[10px] sm:text-xs text-slate-400 font-medium hidden sm:block">آکادمی مشاوره دکتر فروتن کیا</p>
         </div>
@@ -408,6 +415,11 @@
           <span id="students-modal-copy-banner-text" class="font-bold truncate"></span>
         </div>
         <button type="button" id="btn-students-modal-cancel-copy" class="px-2 py-0.5 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-300/80 hover:border-rose-300 text-[10.5px] font-bold transition cursor-pointer shrink-0 active:scale-95">لغو کپی</button>
+      </div>
+
+      <div id="students-modal-offline-banner" class="hidden px-3 py-2 border-b border-amber-200/90 bg-amber-50/90 text-amber-950 flex items-center gap-2 text-[11px] shrink-0" role="status" aria-live="polite">
+        <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0" aria-hidden="true"></span>
+        <span id="students-modal-offline-banner-text" class="font-bold leading-snug"></span>
       </div>
 
       <div class="p-2.5 border-b border-slate-200/90 flex flex-col gap-2 bg-white shrink-0">
