@@ -863,21 +863,22 @@
     border-color: rgba(251, 113, 133, 0.38);
   }
 
-  /* Night routine card (placed after day rules so it takes precedence cleanly) */
+  /* Night routine card (opaque solid fill so day row tints never bleed through and vary across rows) */
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.border-indigo-300 {
-    background-color: rgba(67, 56, 202, 0.19);
+    background-color: #1c224a;
     border-color: rgba(129, 140, 248, 0.34);
     box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.16);
   }
 
   body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.border-indigo-300:hover {
-    background-color: rgba(79, 70, 229, 0.25);
+    background-color: #232a5a;
     border-color: rgba(165, 180, 252, 0.48);
   }
 
-  /* Selected card in copy mode (crisp ring matching light mode, without blurred glow) */
-  body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.border-indigo-600 {
-    background-color: rgba(79, 70, 229, 0.24);
+  /* Selected card in copy mode (opaque fill + crisp ring matching light mode, without blurred glow) */
+  body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.border-indigo-600,
+  body.editor-dark:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.border-indigo-600:hover {
+    background-color: #242b61;
     border-width: 1.5px;
     border-color: rgba(129, 140, 248, 0.78);
     box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.22);
@@ -2357,14 +2358,6 @@
 
   body.editor-dark:not(.is-printing) #planner-ai-modal-card textarea:focus {
     border-color: rgba(129, 140, 248, 0.65);
-  }
-
-  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-switch-track {
-    background-color: #334155;
-  }
-
-  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-switch input:checked + .planner-ai-switch-track {
-    background-color: #6366f1;
   }
 
   body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-warning-box,

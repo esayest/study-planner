@@ -510,67 +510,6 @@ body {
   display: none;
 }
 
-/* AI Next-Week Modal Toggle Switch */
-.planner-ai-switch {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  width: 34px;
-  height: 20px;
-}
-
-.planner-ai-switch input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  margin: 0;
-  cursor: pointer;
-  z-index: 1;
-}
-
-.planner-ai-switch-track {
-  width: 34px;
-  height: 20px;
-  border-radius: 9999px;
-  background-color: #cbd5e1;
-  padding: 2px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  transition: background-color 160ms ease;
-  box-sizing: border-box;
-}
-
-.planner-ai-switch-thumb {
-  width: 16px;
-  height: 16px;
-  border-radius: 9999px;
-  background-color: #ffffff;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.22);
-  transform: translateX(0);
-  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.planner-ai-switch input:checked + .planner-ai-switch-track {
-  background-color: #4f46e5;
-}
-
-.planner-ai-switch input:checked + .planner-ai-switch-track .planner-ai-switch-thumb {
-  transform: translateX(-14px);
-}
-
-.planner-ai-switch input:focus-visible + .planner-ai-switch-track {
-  outline: 2px solid #6366f1;
-  outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .planner-ai-switch-track,
-  .planner-ai-switch-thumb {
-    transition: none;
-  }
-}
-
 .planner-ai-blueprint-details summary,
 .planner-ai-counselor-notes-box summary {
   list-style: none;

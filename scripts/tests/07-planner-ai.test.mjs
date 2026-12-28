@@ -478,6 +478,9 @@ export const tests = [
     const reportPromptSrc = src.slice(promptFnStart, promptFnEnd);
     assert.match(reportPromptSrc, /counselorPrivateNotes/);
     assert.match(reportPromptSrc, /counselorHighlightedNotes/);
+    assert.match(reportPromptSrc, /اطلاعات نامرتبط/);
+    assert.match(reportPromptSrc, /۱۰۰٪ نادیده بگیر/);
+    assert.match(src, /scrubIrrelevantSensitiveTokens/);
 
     const sysFnStart = src.indexOf('function buildSystemPrompt(');
     const sysFnEnd = src.indexOf('async function callOpenAiCompatibleModel(');
@@ -531,12 +534,16 @@ export const tests = [
     assert.match(sysPrompt, /counselorPrivateNotes/);
     assert.match(sysPrompt, /counselorHighlightedNotes/);
     assert.match(sysPrompt, /خارج از PDF/);
+    assert.match(sysPrompt, /فیلتر ارتباط/);
+    assert.match(sysPrompt, /موارد نامرتبط/);
+    assert.match(sysPrompt, /هیچ تغییر مصنوعی ایجاد نکن/);
 
     const normalUserPayload = buildUserPromptPayload(mockInput, { totalStudyPartsFilled: 10 });
     assert.equal(normalUserPayload.counselorPrivateNotes, mockInput.counselorPrivateNotes);
     assert.deepEqual(normalUserPayload.counselorHighlightedNotes, mockInput.counselorHighlightedNotes);
     assert.equal('counselorPrivateNotes' in normalUserPayload.academicProfile, false, 'counselorPrivateNotes should be hoisted to top level instead of buried in academicProfile');
     assert.match(normalUserPayload.counselorInstruction, /counselorPrivateNotes/);
+    assert.match(normalUserPayload.counselorInstruction, /نامرتبط، اداری، شخصی یا قدیمی را کاملاً نادیده بگیر/);
 
     const reportOnlyInput = {
       ...mockInput,
@@ -546,6 +553,7 @@ export const tests = [
     assert.equal(reportUserPayload.counselorPrivateNotes, mockInput.counselorPrivateNotes);
     assert.deepEqual(reportUserPayload.counselorHighlightedNotes, mockInput.counselorHighlightedNotes);
     assert.match(reportUserPayload.counselorInstruction, /counselorPrivateNotes/);
+    assert.match(reportUserPayload.counselorInstruction, /نامرتبط، اداری، شخصی یا قدیمی را کاملاً نادیده بگیر/);
   }],
 
   ['AI payload preserves long/highlighted counselor-only notes, scrubs phone numbers, and surfaces notes indicator in AI modal', (html) => {
@@ -555,7 +563,7 @@ export const tests = [
     const state = app.getSampleState();
     const headRule = 'قانون دائمی ابتدا: پنج‌شنبه‌ها کلاس مدرسه دارد، حداکثر ۳ پارت.';
     const filler = `\n${'یادداشت هفتگی تستی برای بررسی ظرفیت بالاتر از ۸۰۰ کاراکتر. '.repeat(85)}`;
-    const tailRule = '\nآخرین یادداشت هفته ۴: [[hl]]فنون آرایه‌ها دو پارت اضافه شود[[/hl]] — تماس والدین 09123456789 یا ۰۹۱۶۰۱۷۴۸۱۲';
+    const tailRule = '\nآخرین یادداشت هفته ۴: [[hl]]فنون آرایه‌ها دو پارت اضافه شود[[/hl]] — تماس والدین 09123456789 یا ۰۹۱۶۰۱۷۴۸۱۲ — کارت 6037-9918-1234-5678 شبا IR120560080180000123456789 ایمیل parent@example.com لینک https://t.me/counselor_group';
     state.student.counselorPrivateNotes = `${headRule}${filler}${tailRule}`;
     app.setState(state);
 
@@ -567,6 +575,10 @@ export const tests = [
     assert.equal(plainNotes.includes('[[hl]]'), false, 'Highlight markup must be stripped');
     assert.equal(plainNotes.includes('09123456789'), false, 'Latin mobile phone numbers must be scrubbed');
     assert.equal(plainNotes.includes('۰۹۱۶۰۱۷۴۸۱۲'), false, 'Persian mobile phone numbers must be scrubbed');
+    assert.equal(plainNotes.includes('6037-9918-1234-5678'), false, 'Bank card numbers must be scrubbed');
+    assert.equal(plainNotes.includes('IR120560080180000123456789'), false, 'Sheba/IBAN numbers must be scrubbed');
+    assert.equal(plainNotes.includes('parent@example.com'), false, 'Email addresses must be scrubbed');
+    assert.equal(plainNotes.includes('https://t.me/counselor_group'), false, 'URLs must be scrubbed');
     assert.deepEqual(Array.from(payload.profile.counselorHighlightedNotes), ['فنون آرایه‌ها دو پارت اضافه شود']);
 
     // Report-only mode also carries counselor-only notes
@@ -603,13 +615,15 @@ export const tests = [
     assert.match(modalWithNotes, /آرایه‌های فنون تقویت شود/);
     assert.equal(modalWithNotes.includes('planner-ai-opt-report"'), false, 'Report progress toggle should be removed from modal (always enabled)');
     assert.equal(modalWithNotes.includes('پیشروی جدول پیشرفت و منابع'), false);
-    assert.match(modalWithNotes, /id="planner-ai-opt-rest"\s*\/>/, 'Preserve rest parts toggle should be unchecked by default');
+    assert.equal(modalWithNotes.includes('planner-ai-switch'), false, 'AI modal options should use standard checkboxes instead of switch toggles');
+    assert.match(modalWithNotes, /type="checkbox"[^>]*accent-indigo-600[^>]*id="planner-ai-opt-advance"/);
+    assert.match(modalWithNotes, /id="planner-ai-opt-rest"\s*\/>/, 'Preserve rest parts checkbox should be unchecked by default');
     assert.equal(/id="planner-ai-opt-rest"[^>]*\bchecked\b/.test(modalWithNotes), false);
 
     const modalWithoutNotes = renderModalHtmlForNotes('   ');
     assert.equal(modalWithoutNotes.includes('planner-ai-counselor-notes-box'), false);
 
-    // Toggling reportOnly ON visually switches other options OFF & disabled; toggling OFF restores them
+    // Toggling reportOnly or advanceMetadata updates options and hides/shows next-week & next-date indicators
     const reportOnlyInput = createFakeElement('planner-ai-opt-report-only');
     const advanceRow = createFakeElement('planner-ai-row-advance');
     const advanceInput = createFakeElement('planner-ai-opt-advance');
@@ -617,12 +631,22 @@ export const tests = [
     const restRow = createFakeElement('planner-ai-row-rest');
     const restInput = createFakeElement('planner-ai-opt-rest');
     restInput.checked = true;
+    const nextWeekPart = createFakeElement('next-week-part');
+    const nextDatePart = createFakeElement('next-date-part');
+    const currentWeekPart = createFakeElement('current-week-part');
+    currentWeekPart.classList.add('text-slate-500', 'font-semibold');
+    const currentDatePart = createFakeElement('current-date-part');
+    currentDatePart.classList.add('text-slate-500', 'font-semibold');
     const bySelector = {
       '#planner-ai-opt-report-only': reportOnlyInput,
       '#planner-ai-row-advance': advanceRow,
       '#planner-ai-opt-advance': advanceInput,
       '#planner-ai-row-rest': restRow,
       '#planner-ai-opt-rest': restInput,
+    };
+    const bySelectorAll = {
+      '.planner-ai-next-part': [nextWeekPart, nextDatePart],
+      '.planner-ai-current-part': [currentWeekPart, currentDatePart],
     };
     let toggleOverlay = null;
     let toggleCard = null;
@@ -633,13 +657,45 @@ export const tests = [
       } else if (!toggleCard) {
         toggleCard = el;
         el.querySelector = (sel) => bySelector[sel] || null;
-        el.querySelectorAll = () => [];
+        el.querySelectorAll = (sel) => bySelectorAll[sel] || [];
       }
       return el;
     };
     sandbox.document.querySelectorAll = (sel) => (sel === '#planner-ai-modal-overlay' && toggleOverlay ? [toggleOverlay] : []);
 
     assert.equal(app.openPlannerAiModal(), true);
+    // Initially advanceMetadata is ON: next-week and next-date indicators are visible
+    assert.equal(nextWeekPart.classList.contains('hidden'), false);
+    assert.equal(nextDatePart.classList.contains('hidden'), false);
+
+    // Turning advanceMetadata OFF hides next-week & next-date indicators and promotes current text to bold
+    advanceInput.checked = false;
+    advanceInput.dispatchEvent({ type: 'change', target: advanceInput });
+    assert.equal(nextWeekPart.classList.contains('hidden'), true);
+    assert.equal(nextDatePart.classList.contains('hidden'), true);
+    assert.equal(currentWeekPart.classList.contains('text-slate-800'), true);
+    assert.equal(currentWeekPart.classList.contains('font-bold'), true);
+    assert.equal(currentDatePart.classList.contains('text-slate-800'), true);
+
+    // Toggling reportOnly ON then OFF while advanceMetadata is OFF must keep next-week & next-date hidden
+    reportOnlyInput.checked = true;
+    reportOnlyInput.dispatchEvent({ type: 'change', target: reportOnlyInput });
+    assert.equal(nextWeekPart.classList.contains('hidden'), true);
+    assert.equal(nextDatePart.classList.contains('hidden'), true);
+    reportOnlyInput.checked = false;
+    reportOnlyInput.dispatchEvent({ type: 'change', target: reportOnlyInput });
+    assert.equal(advanceInput.checked, false);
+    assert.equal(nextWeekPart.classList.contains('hidden'), true);
+    assert.equal(nextDatePart.classList.contains('hidden'), true);
+
+    // Turning advanceMetadata back ON shows next-week & next-date indicators again
+    advanceInput.checked = true;
+    advanceInput.dispatchEvent({ type: 'change', target: advanceInput });
+    assert.equal(nextWeekPart.classList.contains('hidden'), false);
+    assert.equal(nextDatePart.classList.contains('hidden'), false);
+    assert.equal(currentWeekPart.classList.contains('text-slate-500'), true);
+    assert.equal(currentDatePart.classList.contains('text-slate-500'), true);
+
     // Simulate user turning rest ON first, then toggling reportOnly ON
     restInput.checked = true;
     restInput.dispatchEvent({ type: 'change', target: restInput });
@@ -650,14 +706,18 @@ export const tests = [
     assert.equal(advanceInput.checked, false);
     assert.equal(restInput.disabled, true);
     assert.equal(restInput.checked, false);
+    assert.equal(nextWeekPart.classList.contains('hidden'), true);
+    assert.equal(nextDatePart.classList.contains('hidden'), true);
 
-    // Turning reportOnly OFF restores previous choices
+    // Turning reportOnly OFF restores previous choices and next-week/date indicators
     reportOnlyInput.checked = false;
     reportOnlyInput.dispatchEvent({ type: 'change', target: reportOnlyInput });
     assert.equal(advanceInput.disabled, false);
     assert.equal(advanceInput.checked, true);
     assert.equal(restInput.disabled, false);
     assert.equal(restInput.checked, true);
+    assert.equal(nextWeekPart.classList.contains('hidden'), false);
+    assert.equal(nextDatePart.classList.contains('hidden'), false);
 
     app.closePlannerAiModal();
     app.cancelPendingSave();

@@ -21,6 +21,14 @@
     );
     out = out.replace(mobileRe, '$1');
 
+    // Strip non-study sensitive/administrative tokens (16-digit bank card, IR Sheba/IBAN, email, URLs)
+    const cardRe = new RegExp(`${nonDigitStart}(?:${digit}{4}${sep}){3}${digit}{4}(?!${digit})`, 'g');
+    out = out.replace(cardRe, '$1');
+    const shebaRe = new RegExp(`(^|[^A-Za-z0-9\\u06F0-\\u06F9\\u0660-\\u0669])IR(?:[\\s\\u200C\\-\\u2013\\u2014]?${digit}){24}(?!${digit})`, 'gi');
+    out = out.replace(shebaRe, '$1');
+    out = out.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '');
+    out = out.replace(/(?:https?:\/\/|www\.|t\.me\/)\S+/gi, '');
+
     const normalizedStudentDigits = toLatinDigits(String(studentPhone || '')).replace(/\D/g, '');
     if (normalizedStudentDigits.length >= 7) {
       const digitPattern = normalizedStudentDigits
@@ -1103,17 +1111,12 @@
 
     return `
       <div class="planner-ai-report-box rounded-xl border border-slate-200/80 bg-white overflow-hidden">
-        <label ${hideToggle ? '' : 'for="planner-ai-apply-report"'} class="planner-ai-preview-day-head px-3.5 py-2 bg-slate-50/80 border-b border-slate-200/70 flex items-center justify-between gap-3 ${hideToggle ? '' : 'cursor-pointer'} select-none">
+        <label ${hideToggle ? '' : 'for="planner-ai-apply-report"'} class="planner-ai-preview-day-head px-3.5 py-2 bg-slate-50/80 border-b border-slate-200/70 flex items-center gap-2.5 ${hideToggle ? '' : 'cursor-pointer'} select-none">
+          ${hideToggle ? '' : `<input type="checkbox" class="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 transition cursor-pointer accent-indigo-600 shrink-0" id="planner-ai-apply-report" ${applyChecked ? 'checked' : ''} />`}
           <div class="min-w-0">
             <span class="text-[11px] font-bold text-slate-800 block">ثبت پیشرفت هفته گذشته در صفحه ۴ (${toPersianDigits(reportUpdates.totalCount)} مورد)</span>
             <span class="text-[10px] text-slate-400">فقط مباحث تکمیل‌شده هفته گذشته (بدون تغییر در برنامه هفته بعد)</span>
           </div>
-          ${hideToggle ? '' : `
-            <span class="planner-ai-switch shrink-0">
-              <input type="checkbox" id="planner-ai-apply-report" ${applyChecked ? 'checked' : ''} />
-              <span class="planner-ai-switch-track" aria-hidden="true"><span class="planner-ai-switch-thumb"></span></span>
-            </span>
-          `}
         </label>
         <ul id="planner-ai-report-list" class="list-disc pr-6 pl-3.5 py-2.5 space-y-1 transition-opacity ${applyChecked ? '' : 'opacity-45'}">${lines.join('')}</ul>
       </div>
@@ -1145,12 +1148,9 @@
 
   function renderAiToggleRowHtml({ id, label, checked, disabled, rowId = '' }) {
     return `
-      <label ${rowId ? `id="${rowId}"` : ''} for="${id}" class="planner-ai-option-row flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer select-none transition-all hover:bg-slate-50/80 ${disabled ? 'opacity-50 pointer-events-none' : ''}">
+      <label ${rowId ? `id="${rowId}"` : ''} for="${id}" class="planner-ai-option-row flex items-center gap-2.5 px-3.5 py-2.5 cursor-pointer select-none transition-all hover:bg-slate-50/80 ${disabled ? 'opacity-50 pointer-events-none' : ''}">
+        <input type="checkbox" class="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300 transition cursor-pointer accent-indigo-600 shrink-0" id="${id}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} />
         <span class="text-[11.5px] font-medium text-slate-700 leading-snug">${label}</span>
-        <span class="planner-ai-switch shrink-0">
-          <input type="checkbox" id="${id}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} />
-          <span class="planner-ai-switch-track" aria-hidden="true"><span class="planner-ai-switch-thumb"></span></span>
-        </span>
       </label>
     `;
   }
@@ -1348,13 +1348,16 @@
         `;
       } else {
         const isReportOnly = Boolean(st.reportOnly);
+        const showNextMeta = !isReportOnly && Boolean(st.advanceMetadata);
+        const currentPartCls = showNextMeta ? 'text-slate-500 font-semibold' : 'text-slate-800 font-bold';
+        const nextPartHiddenCls = showNextMeta ? '' : 'hidden';
         const hasTfTransition = Boolean(st.currentTimeframe && st.nextTimeframe);
         const tfDisplayHtml = hasTfTransition
-          ? `<span class="whitespace-nowrap text-slate-500 font-semibold">${sanitizeHtml(toPersianDigits(st.currentTimeframe))}</span><span class="planner-ai-next-part text-slate-400 shrink-0 ${isReportOnly ? 'hidden' : ''}" aria-hidden="true">←</span><span class="planner-ai-next-part whitespace-nowrap text-slate-900 font-bold ${isReportOnly ? 'hidden' : ''}">${sanitizeHtml(toPersianDigits(st.nextTimeframe))}</span>`
+          ? `<span class="planner-ai-current-part whitespace-nowrap ${currentPartCls}">${sanitizeHtml(toPersianDigits(st.currentTimeframe))}</span><span class="planner-ai-next-part text-slate-400 shrink-0 ${nextPartHiddenCls}" aria-hidden="true">←</span><span class="planner-ai-next-part whitespace-nowrap text-slate-900 font-bold ${nextPartHiddenCls}">${sanitizeHtml(toPersianDigits(st.nextTimeframe))}</span>`
           : `<span class="text-slate-800 font-bold">${sanitizeHtml(toPersianDigits(st.currentTimeframe))}</span>`;
         const hasWeekTransition = Boolean(st.currentWeeks && st.nextWeeks && st.nextWeeks !== st.currentWeeks);
         const weekDisplayHtml = hasWeekTransition
-          ? `<span class="whitespace-nowrap text-slate-500 font-semibold">هفته ${toPersianDigits(st.currentWeeks)}</span><span class="planner-ai-next-part text-slate-400 shrink-0 ${isReportOnly ? 'hidden' : ''}" aria-hidden="true">←</span><span class="planner-ai-next-part whitespace-nowrap text-slate-900 font-bold ${isReportOnly ? 'hidden' : ''}">هفته ${toPersianDigits(st.nextWeeks)}</span>`
+          ? `<span class="planner-ai-current-part whitespace-nowrap ${currentPartCls}">هفته ${toPersianDigits(st.currentWeeks)}</span><span class="planner-ai-next-part text-slate-400 shrink-0 ${nextPartHiddenCls}" aria-hidden="true">←</span><span class="planner-ai-next-part whitespace-nowrap text-slate-900 font-bold ${nextPartHiddenCls}">هفته ${toPersianDigits(st.nextWeeks)}</span>`
           : `<span class="whitespace-nowrap text-slate-800 font-bold">${sanitizeHtml(weekTransitionText)}</span>`;
 
         const metaStripHtml = `
@@ -1386,7 +1389,7 @@
               </summary>
               <div class="px-3.5 py-2.5 border-t border-amber-200/80 space-y-1.5">
                 <div class="text-[11px] text-amber-950/90 leading-relaxed whitespace-pre-line max-h-28 overflow-y-auto custom-scrollbar">${sanitizeHtml(toPersianDigits(st.counselorNotesText))}</div>
-                <p class="text-[10px] text-amber-800/90">این یادداشت‌ها در طراحی برنامه لحاظ می‌شوند اما متن محرمانه آن‌ها وارد PDF دانش‌آموز نمی‌شود.</p>
+                <p class="text-[10px] text-amber-800/90">فقط نکات مرتبط با برنامه‌ریزی از این یادداشت‌ها لحاظ می‌شوند؛ موارد نامرتبط، اداری، شخصی یا قدیمی نادیده گرفته شده و هیچ متنی وارد PDF دانش‌آموز نمی‌شود.</p>
               </div>
             </details>
           `
@@ -1456,10 +1459,21 @@
           if (plannerAiModalState) plannerAiModalState.instruction = e.target.value;
         });
       }
-      const syncReportOnlyUiInPlace = (reportOnly) => {
+      const syncMetaNextIndicatorsInPlace = () => {
+        const showNextMeta = Boolean(plannerAiModalState && !plannerAiModalState.reportOnly && plannerAiModalState.advanceMetadata);
         card.querySelectorAll('.planner-ai-next-part').forEach((el) => {
-          el.classList.toggle('hidden', reportOnly);
+          el.classList.toggle('hidden', !showNextMeta);
         });
+        card.querySelectorAll('.planner-ai-current-part').forEach((el) => {
+          el.classList.toggle('text-slate-500', showNextMeta);
+          el.classList.toggle('font-semibold', showNextMeta);
+          el.classList.toggle('text-slate-800', !showNextMeta);
+          el.classList.toggle('font-bold', !showNextMeta);
+        });
+      };
+
+      const syncReportOnlyUiInPlace = (reportOnly) => {
+        syncMetaNextIndicatorsInPlace();
         [
           ['#planner-ai-row-advance', '#planner-ai-opt-advance', 'advanceMetadata'],
           ['#planner-ai-row-rest', '#planner-ai-opt-rest', 'preserveRestParts'],
@@ -1493,7 +1507,9 @@
         syncReportOnlyUiInPlace(checked);
       });
       card.querySelector('#planner-ai-opt-advance')?.addEventListener('change', (e) => {
-        if (plannerAiModalState) plannerAiModalState.advanceMetadata = Boolean(e.target.checked);
+        if (!plannerAiModalState) return;
+        plannerAiModalState.advanceMetadata = Boolean(e.target.checked);
+        syncMetaNextIndicatorsInPlace();
       });
       card.querySelector('#planner-ai-opt-rest')?.addEventListener('change', (e) => {
         if (plannerAiModalState) plannerAiModalState.preserveRestParts = Boolean(e.target.checked);
