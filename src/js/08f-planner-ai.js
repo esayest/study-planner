@@ -5,7 +5,10 @@
   const PLANNER_AI_MAX_PRIVATE_NOTES_LEN = 4000;
   const PLANNER_AI_MAX_HIGHLIGHTED_NOTES = 10;
   const PLANNER_AI_MAX_HIGHLIGHTED_NOTE_LEN = 200;
+  const PLANNER_AI_CLIENT_TOTAL_TIMEOUT_MS = 140000;
+  const PLANNER_AI_STREAM_STALL_TIMEOUT_MS = 28000;
   let plannerAiAbortController = null;
+  let plannerAiElapsedTimer = null;
   let plannerAiModalState = null;
 
   function scrubPhoneNumbersForAi(text, studentPhone = '') {
@@ -1008,7 +1011,42 @@
     return true;
   }
 
-  async function requestAiNextPlan(payload, { signal } = {}) {
+  function buildAiHttpError(status, serverMsg = '') {
+    const cleanMsg = typeof serverMsg === 'string' ? serverMsg.trim() : '';
+    if (status === 401) return new Error(cleanMsg || 'نشست کاربری معتبر نیست؛ لطفاً مجدداً وارد شوید.');
+    if (status === 403) return new Error(cleanMsg || 'دسترسی به این قابلیت فقط برای مدیر سامانه مجاز است.');
+    if (status === 429) return new Error(cleanMsg || 'محدودیت سهمیه موقت هوش مصنوعی تکمیل شده است؛ لطفاً چند لحظه بعد دوباره تلاش کنید.');
+    if (status === 503) return new Error(cleanMsg || 'سرویس هوش مصنوعی موقتاً شلوغ است؛ لطفاً چند لحظه بعد دوباره تلاش کنید.');
+    if (status === 504) return new Error(cleanMsg || 'زمان پاسخ‌دهی سرویس هوش مصنوعی به پایان رسید؛ لطفاً دوباره تلاش کنید.');
+    return new Error(cleanMsg || `خطا در ارتباط با سرویس هوش مصنوعی (HTTP ${status})`);
+  }
+
+  async function resolveFreshAiAccessToken(sb, { forceRefresh = false } = {}) {
+    const { data: sessionRes, error: sessionErr } = await sb.auth.getSession();
+    let session = sessionRes && sessionRes.session;
+    const isExpired = !session || !session.access_token ||
+      (typeof isAuthSessionTokenExpired === 'function' && isAuthSessionTokenExpired(session, 60));
+
+    if ((forceRefresh || isExpired) && typeof sb.auth.refreshSession === 'function') {
+      try {
+        const refreshed = await sb.auth.refreshSession();
+        if (refreshed && !refreshed.error && refreshed.data && refreshed.data.session && refreshed.data.session.access_token) {
+          session = refreshed.data.session;
+          if (typeof currentAuthSession !== 'undefined') {
+            currentAuthSession = session;
+          }
+        }
+      } catch (e) {}
+    }
+
+    const token = session && session.access_token;
+    if ((sessionErr && !token) || !token) {
+      throw new Error('نشست کاربری منقضی شده است؛ لطفاً مجدداً وارد شوید.');
+    }
+    return token;
+  }
+
+  async function requestAiNextPlan(payload, { signal, onProgress, totalTimeoutMs, stallTimeoutMs } = {}) {
     if (!isPlannerAiEnabled()) {
       throw new Error('این قابلیت فعلاً فقط برای مدیر سامانه فعال است.');
     }
@@ -1019,35 +1057,222 @@
     if (!sb || !currentAuthSession) {
       throw new Error('نشست کاربری فعال نیست؛ لطفاً ابتدا وارد سامانه شوید.');
     }
-    const { data: sessionRes, error: sessionErr } = await sb.auth.getSession();
-    const token = sessionRes && sessionRes.session && sessionRes.session.access_token;
-    if (sessionErr || !token) {
-      throw new Error('نشست کاربری منقضی شده است؛ لطفاً مجدداً وارد شوید.');
-    }
 
-    const res = await fetch(`${SUPABASE_URL}/functions/v1/${PLANNER_AI_EDGE_FUNCTION}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'apikey': SUPABASE_PUBLISHABLE_KEY,
-        'Authorization': `Bearer ${token}`,
-      },
-      body: JSON.stringify(payload),
-      signal,
-    });
+    const effectiveTotalTimeoutMs = Math.max(50, Number(totalTimeoutMs) || PLANNER_AI_CLIENT_TOTAL_TIMEOUT_MS);
+    const effectiveStallTimeoutMs = Math.max(50, Number(stallTimeoutMs) || PLANNER_AI_STREAM_STALL_TIMEOUT_MS);
+    const endpoint = `${SUPABASE_URL}/functions/v1/${PLANNER_AI_EDGE_FUNCTION}`;
 
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const serverMsg = typeof json.error === 'string' ? json.error.trim() : '';
-      if (res.status === 401) throw new Error(serverMsg || 'نشست کاربری معتبر نیست؛ لطفاً مجدداً وارد شوید.');
-      if (res.status === 403) throw new Error(serverMsg || 'دسترسی به این قابلیت فقط برای مدیر سامانه مجاز است.');
-      if (res.status === 429) throw new Error(serverMsg || 'محدودیت سهمیه رایگان هوش مصنوعی تکمیل شده است؛ لطفاً کمی بعد دوباره تلاش کنید.');
-      throw new Error(serverMsg || `خطا در ارتباط با سرویس هوش مصنوعی (HTTP ${res.status})`);
+    const executeRequest = async (accessToken, allowAuthRetry) => {
+      const hasAbortController = typeof AbortController !== 'undefined';
+      const internalController = hasAbortController ? new AbortController() : null;
+      let abortReason = '';
+      let reader = null;
+      let totalTimer = null;
+      let stallTimer = null;
+
+      const triggerInternalAbort = (reason) => {
+        if (!abortReason) abortReason = reason;
+        if (reader && typeof reader.cancel === 'function') {
+          try { reader.cancel().catch(() => {}); } catch (e) {}
+        }
+        if (internalController) {
+          try { internalController.abort(); } catch (e) {}
+        }
+      };
+
+      const onExternalAbort = () => triggerInternalAbort('user');
+      if (signal) {
+        if (signal.aborted) {
+          const cancelledErr = new Error('درخواست لغو شد.');
+          cancelledErr.name = 'AbortError';
+          cancelledErr.userCancelled = true;
+          throw cancelledErr;
+        }
+        if (typeof signal.addEventListener === 'function') {
+          signal.addEventListener('abort', onExternalAbort, { once: true });
+        }
+      }
+
+      const clearTimers = () => {
+        if (totalTimer !== null) {
+          clearTimeout(totalTimer);
+          totalTimer = null;
+        }
+        if (stallTimer !== null) {
+          clearTimeout(stallTimer);
+          stallTimer = null;
+        }
+      };
+
+      const resetStallTimer = () => {
+        if (stallTimer !== null) clearTimeout(stallTimer);
+        stallTimer = setTimeout(() => triggerInternalAbort('stall'), effectiveStallTimeoutMs);
+      };
+
+      totalTimer = setTimeout(() => triggerInternalAbort('timeout'), effectiveTotalTimeoutMs);
+
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/x-ndjson, application/json',
+            'apikey': SUPABASE_PUBLISHABLE_KEY,
+            'Authorization': `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify(payload),
+          signal: internalController ? internalController.signal : signal,
+        });
+
+        if (res.status === 401 && allowAuthRetry && typeof sb.auth.refreshSession === 'function') {
+          clearTimers();
+          if (signal && typeof signal.removeEventListener === 'function') {
+            signal.removeEventListener('abort', onExternalAbort);
+          }
+          const refreshedToken = await resolveFreshAiAccessToken(sb, { forceRefresh: true });
+          return executeRequest(refreshedToken, false);
+        }
+
+        const contentType = res.headers && typeof res.headers.get === 'function'
+          ? String(res.headers.get('content-type') || '').toLowerCase()
+          : '';
+        const isNdjsonStream = Boolean(
+          res.ok &&
+          contentType.includes('application/x-ndjson') &&
+          res.body &&
+          typeof res.body.getReader === 'function'
+        );
+
+        if (isNdjsonStream) {
+          reader = res.body.getReader();
+          const decoder = typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-8') : null;
+          let buffer = '';
+          let finalResult = null;
+          let streamError = null;
+
+          const decodeBytes = (chunk, isFinal) => {
+            if (typeof chunk === 'string') return chunk;
+            if (decoder) return decoder.decode(chunk, { stream: !isFinal });
+            let out = '';
+            for (let i = 0; i < chunk.length; i++) out += String.fromCharCode(chunk[i]);
+            return out;
+          };
+
+          const handleNdjsonLine = (rawLine) => {
+            const line = String(rawLine || '').trim();
+            if (!line) return;
+            let evt = null;
+            try {
+              evt = JSON.parse(line);
+            } catch (e) {
+              return;
+            }
+            if (!evt || typeof evt !== 'object') return;
+            if (evt.type === 'status' || evt.type === 'heartbeat') {
+              if (typeof onProgress === 'function') {
+                try { onProgress(evt); } catch (e) {}
+              }
+            } else if (evt.type === 'result') {
+              finalResult = evt.data;
+            } else if (evt.type === 'error') {
+              streamError = buildAiHttpError(Number(evt.status) || 502, evt.error || '');
+            }
+          };
+
+          resetStallTimer();
+
+          while (true) {
+            const step = await reader.read();
+            if (step.done) break;
+            resetStallTimer();
+            if (step.value) {
+              buffer += decodeBytes(step.value, false);
+              const lines = buffer.split(/\r?\n/);
+              buffer = lines.pop() || '';
+              for (let i = 0; i < lines.length; i++) {
+                handleNdjsonLine(lines[i]);
+                if (streamError || finalResult !== null) break;
+              }
+              if (streamError || finalResult !== null) break;
+            }
+          }
+
+          if (decoder) {
+            buffer += decoder.decode();
+          }
+          if (!streamError && finalResult === null && buffer.trim()) {
+            handleNdjsonLine(buffer);
+          }
+
+          if (streamError) throw streamError;
+          if (finalResult !== null && typeof finalResult === 'object') {
+            return finalResult;
+          }
+          if (abortReason === 'stall') {
+            throw new Error('ارتباط شبکه با سرویس هوش مصنوعی متوقف یا قطع شد؛ اتصال اینترنت یا فیلترشکن را بررسی کرده و دوباره تلاش کنید.');
+          }
+          if (abortReason === 'timeout') {
+            throw new Error('زمان پاسخ‌دهی سرویس هوش مصنوعی به پایان رسید؛ لطفاً دوباره تلاش کنید.');
+          }
+          throw new Error('ارتباط با سرویس هوش مصنوعی پیش از دریافت پاسخ کامل قطع شد؛ لطفاً دوباره تلاش کنید.');
+        }
+
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw buildAiHttpError(res.status, json && json.error);
+        }
+        return json;
+      } catch (err) {
+        if (abortReason === 'user' || (signal && signal.aborted)) {
+          const cancelledErr = new Error('درخواست لغو شد.');
+          cancelledErr.name = 'AbortError';
+          cancelledErr.userCancelled = true;
+          throw cancelledErr;
+        }
+        if (abortReason === 'stall') {
+          const stallErr = new Error('ارتباط شبکه با سرویس هوش مصنوعی متوقف یا قطع شد؛ اتصال اینترنت یا فیلترشکن را بررسی کرده و دوباره تلاش کنید.');
+          stallErr.code = 'PLANNER_AI_STALL';
+          throw stallErr;
+        }
+        if (abortReason === 'timeout') {
+          const timeoutErr = new Error('زمان پاسخ‌دهی سرویس هوش مصنوعی به پایان رسید؛ لطفاً دوباره تلاش کنید.');
+          timeoutErr.code = 'PLANNER_AI_TIMEOUT';
+          throw timeoutErr;
+        }
+        if (
+          err &&
+          (
+            err.name === 'TypeError' ||
+            /failed to fetch|load failed|networkerror|network request failed/i.test(String(err.message || ''))
+          )
+        ) {
+          throw new Error('خطا در برقراری ارتباط با سرور هوش مصنوعی؛ اتصال اینترنت یا فیلترشکن خود را بررسی کرده و دوباره تلاش کنید.');
+        }
+        throw err;
+      } finally {
+        clearTimers();
+        if (signal && typeof signal.removeEventListener === 'function') {
+          signal.removeEventListener('abort', onExternalAbort);
+        }
+        if (reader && typeof reader.cancel === 'function') {
+          try { reader.cancel().catch(() => {}); } catch (e) {}
+        }
+      }
+    };
+
+    const token = await resolveFreshAiAccessToken(sb, { forceRefresh: false });
+    return executeRequest(token, true);
+  }
+
+  function stopPlannerAiElapsedTimer() {
+    if (plannerAiElapsedTimer !== null) {
+      clearInterval(plannerAiElapsedTimer);
+      plannerAiElapsedTimer = null;
     }
-    return json;
   }
 
   function closePlannerAiModal() {
+    stopPlannerAiElapsedTimer();
     if (plannerAiAbortController) {
       try { plannerAiAbortController.abort(); } catch (e) {}
       plannerAiAbortController = null;
@@ -1210,6 +1435,8 @@
     plannerAiModalState = {
       step: 'form',
       loading: false,
+      loadingStage: '',
+      loadingStartedAt: 0,
       error: '',
       instruction: '',
       reportOnly: false,
@@ -1436,12 +1663,26 @@
           </div>
         `;
 
+        const formatLoadingLabel = () => {
+          const baseLabel = st.loadingStage === 'fallback'
+            ? 'تلاش با مدل جایگزین...'
+            : (st.loadingStage === 'retry'
+                ? 'تلاش مجدد خودکار...'
+                : (isReportOnly ? 'در حال تکمیل صفحه ۴...' : 'در حال طراحی هفته بعد...'));
+          const elapsedSec = st.loadingStartedAt
+            ? Math.max(0, Math.floor((Date.now() - st.loadingStartedAt) / 1000))
+            : 0;
+          return elapsedSec >= 3
+            ? `${baseLabel} (${toPersianDigits(elapsedSec)} ثانیه)`
+            : baseLabel;
+        };
+
         footerHtml = `
           <div class="flex items-center justify-end gap-2 pt-3.5 border-t border-slate-200/80 shrink-0">
             <button type="button" id="btn-planner-ai-cancel" class="planner-ai-secondary-btn px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-semibold transition cursor-pointer active:scale-95">${st.loading ? 'لغو درخواست' : 'انصراف'}</button>
             <button type="button" id="btn-planner-ai-generate" ${st.loading ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70 text-white text-xs font-bold shadow-xs transition cursor-pointer active:scale-95 inline-flex items-center gap-1.5">
               ${st.loading
-                ? `<svg class="w-3.5 h-3.5 animate-spin shrink-0" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.3"/><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span>${isReportOnly ? 'در حال تکمیل صفحه ۴...' : 'در حال طراحی هفته بعد...'}</span>`
+                ? `<svg class="w-3.5 h-3.5 animate-spin shrink-0" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.3"/><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span id="planner-ai-loading-label">${sanitizeHtml(formatLoadingLabel())}</span>`
                 : `${renderPlannerAiIconSvg('w-3.5 h-3.5 shrink-0')}<span id="planner-ai-generate-label">${isReportOnly ? 'تکمیل صفحه ۴ با هوش مصنوعی' : 'تولید پیش‌نویس هفته بعد'}</span>`}
             </button>
           </div>
@@ -1525,8 +1766,32 @@
       card.querySelector('#btn-planner-ai-generate')?.addEventListener('click', async () => {
         if (!plannerAiModalState || plannerAiModalState.loading) return;
         plannerAiModalState.loading = true;
+        plannerAiModalState.loadingStage = 'starting';
+        plannerAiModalState.loadingStartedAt = Date.now();
         plannerAiModalState.error = '';
         renderModal();
+
+        const updateLoadingLabelInPlace = () => {
+          const stNow = plannerAiModalState;
+          if (!stNow || !stNow.loading) return;
+          const labelEl = card.querySelector('#planner-ai-loading-label');
+          if (!labelEl) return;
+          const isRep = Boolean(stNow.reportOnly);
+          const baseLabel = stNow.loadingStage === 'fallback'
+            ? 'تلاش با مدل جایگزین...'
+            : (stNow.loadingStage === 'retry'
+                ? 'تلاش مجدد خودکار...'
+                : (isRep ? 'در حال تکمیل صفحه ۴...' : 'در حال طراحی هفته بعد...'));
+          const elapsedSec = stNow.loadingStartedAt
+            ? Math.max(0, Math.floor((Date.now() - stNow.loadingStartedAt) / 1000))
+            : 0;
+          labelEl.textContent = elapsedSec >= 3
+            ? `${baseLabel} (${toPersianDigits(elapsedSec)} ثانیه)`
+            : baseLabel;
+        };
+
+        stopPlannerAiElapsedTimer();
+        plannerAiElapsedTimer = setInterval(updateLoadingLabelInPlace, 1000);
 
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
         plannerAiAbortController = controller;
@@ -1540,7 +1805,16 @@
             preserveRestParts: isReportOnly ? true : plannerAiModalState.preserveRestParts,
             includeReportContext: true,
           });
-          const rawRes = await requestAiNextPlan(payload, { signal: controller ? controller.signal : undefined });
+          const rawRes = await requestAiNextPlan(payload, {
+            signal: controller ? controller.signal : undefined,
+            onProgress: (evt) => {
+              if (!plannerAiModalState || !plannerAiModalState.loading) return;
+              if (evt && typeof evt.stage === 'string' && evt.stage) {
+                plannerAiModalState.loadingStage = evt.stage;
+              }
+              updateLoadingLabelInPlace();
+            },
+          });
           if (!plannerAiModalState) return;
           const draft = normalizeAiPlanDraft(rawRes, appState, {
             reportOnly: isReportOnly,
@@ -1554,14 +1828,22 @@
             : Boolean(draft.reportUpdates && draft.reportUpdates.totalCount > 0);
           plannerAiModalState.step = 'review';
           plannerAiModalState.loading = false;
+          plannerAiModalState.loadingStage = '';
+          stopPlannerAiElapsedTimer();
           renderModal();
         } catch (err) {
+          stopPlannerAiElapsedTimer();
           if (!plannerAiModalState) return;
-          if (err && err.name === 'AbortError') return;
+          const isUserCancelled = Boolean(
+            err && (err.userCancelled || (err.name === 'AbortError' && controller && controller.signal && controller.signal.aborted))
+          );
+          if (isUserCancelled) return;
           plannerAiModalState.loading = false;
+          plannerAiModalState.loadingStage = '';
           plannerAiModalState.error = (err && err.message) ? err.message : 'خطای غیرمنتظره در تولید برنامه.';
           renderModal();
         } finally {
+          stopPlannerAiElapsedTimer();
           if (plannerAiAbortController === controller) {
             plannerAiAbortController = null;
           }

@@ -782,4 +782,235 @@ export const tests = [
     // Desktop with fine pointer: still focuses instruction textarea for fast typing
     assert.deepEqual(runOpenModalCase({ innerWidth: 1280, coarsePointer: false }), { focusCount: 1, blurCount: 0 });
   }],
+
+  ['AI client handles NDJSON streaming heartbeats, stall/total timeouts, network errors, and 401 token refresh', async (html) => {
+    const { app, sandbox } = createAppTestContext({
+      html,
+      exposeUndoForTest: true,
+      exposeCloudSyncForTest: true,
+    });
+    sandbox.undoTest.setUserProfile({ id: 'u1', username: 'admin1', role: 'admin' });
+    sandbox.cloudSyncTest.setAuthSession({ user: { id: 'u1' } });
+    sandbox.AbortController = AbortController;
+    sandbox.TextDecoder = TextDecoder;
+    const sample = app.getSampleState();
+    app.setState(sample);
+    const payload = app.buildAiNextPlanPayload(sample);
+
+    const enc = new TextEncoder();
+    const makeChunkedNdjsonResponse = (chunks) => {
+      let idx = 0;
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'application/x-ndjson; charset=utf-8' : null) },
+        body: {
+          getReader() {
+            return {
+              async read() {
+                if (idx >= chunks.length) return { done: true, value: undefined };
+                return { done: false, value: enc.encode(chunks[idx++]) };
+              },
+              async cancel() {},
+            };
+          },
+        },
+      };
+    };
+
+    // 1. NDJSON stream delivers status + heartbeat + fallback progress events and resolves final result
+    let refreshCalls = 0;
+    let currentToken = 'expired-token';
+    sandbox.cloudSyncTest.setMockClient({
+      auth: {
+        async getSession() {
+          return {
+            data: { session: { access_token: currentToken, expires_at: Math.floor(Date.now() / 1000) - 30 } },
+            error: null,
+          };
+        },
+        async refreshSession() {
+          refreshCalls++;
+          currentToken = `fresh-token-${refreshCalls}`;
+          return {
+            data: { session: { access_token: currentToken, expires_at: Math.floor(Date.now() / 1000) + 3600 } },
+            error: null,
+          };
+        },
+      },
+    });
+
+    const seenProgress = [];
+    let lastAcceptHeader = '';
+    let lastAuthHeader = '';
+    sandbox.fetch = async (_url, init) => {
+      lastAcceptHeader = init.headers.Accept;
+      lastAuthHeader = init.headers.Authorization;
+      return makeChunkedNdjsonResponse([
+        '{"type":"status","stage":"starting","model":"gemini-helium"}\n{"type":"heartbeat","stage":"starting",',
+        '"elapsedMs":4500}\n{"type":"status","stage":"fallback","model":"gemini-4-hydrogen"}\n',
+        `${JSON.stringify({ type: 'result', status: 200, data: { blocks: sample.planner.blocks, summary: ['OK'], model: 'gemini-4-hydrogen' } })}\n`,
+      ]);
+    };
+
+    const streamRes = await app.requestAiNextPlan(payload, {
+      onProgress: (ev) => seenProgress.push(ev),
+    });
+    assert.equal(refreshCalls, 1, 'Expired JWT should be refreshed before sending request');
+    assert.equal(lastAuthHeader, 'Bearer fresh-token-1');
+    assert.match(lastAcceptHeader, /application\/x-ndjson/);
+    assert.equal(streamRes.model, 'gemini-4-hydrogen');
+    assert.equal(seenProgress.length, 3);
+    assert.equal(seenProgress[2].stage, 'fallback');
+
+    // 2. HTTP 401 triggers one automatic session refresh and retry
+    let authAttempts = 0;
+    sandbox.cloudSyncTest.setMockClient({
+      auth: {
+        async getSession() {
+          return {
+            data: { session: { access_token: 'stale-token', expires_at: Math.floor(Date.now() / 1000) + 3600 } },
+            error: null,
+          };
+        },
+        async refreshSession() {
+          refreshCalls++;
+          return {
+            data: { session: { access_token: 'retried-fresh-token', expires_at: Math.floor(Date.now() / 1000) + 3600 } },
+            error: null,
+          };
+        },
+      },
+    });
+    sandbox.fetch = async (_url, init) => {
+      authAttempts++;
+      if (authAttempts === 1) {
+        return { ok: false, status: 401, headers: { get: () => 'application/json' }, async json() { return { error: 'expired' }; } };
+      }
+      assert.equal(init.headers.Authorization, 'Bearer retried-fresh-token');
+      return { ok: true, status: 200, headers: { get: () => 'application/json' }, async json() { return { blocks: sample.planner.blocks, model: 'gemini-helium' }; } };
+    };
+    const retriedRes = await app.requestAiNextPlan(payload);
+    assert.equal(authAttempts, 2);
+    assert.equal(retriedRes.model, 'gemini-helium');
+
+    // 3. NDJSON stream error event maps cleanly to Persian error
+    sandbox.fetch = async () => makeChunkedNdjsonResponse([
+      '{"type":"status","stage":"starting"}\n',
+      '{"type":"error","status":503,"error":"سرویس شلوغ است"}\n',
+    ]);
+    await assert.rejects(() => app.requestAiNextPlan(payload), /سرویس شلوغ است/);
+
+    // 4. Prematurely closed NDJSON stream without result fails cleanly instead of returning empty data
+    sandbox.fetch = async () => makeChunkedNdjsonResponse([
+      '{"type":"status","stage":"starting"}\n',
+    ]);
+    await assert.rejects(() => app.requestAiNextPlan(payload), /پیش از دریافت پاسخ کامل قطع شد/);
+
+    // 5. Silent stalled NDJSON stream aborts via stallTimeoutMs (never spins infinitely)
+    sandbox.fetch = async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/x-ndjson; charset=utf-8' },
+      body: {
+        getReader() {
+          let cancelReject = null;
+          return {
+            read() {
+              return new Promise((_resolve, reject) => {
+                cancelReject = reject;
+              });
+            },
+            async cancel() {
+              if (cancelReject) {
+                const e = new Error('aborted');
+                e.name = 'AbortError';
+                cancelReject(e);
+              }
+            },
+          };
+        },
+      },
+    });
+    await assert.rejects(
+      () => app.requestAiNextPlan(payload, { stallTimeoutMs: 60, totalTimeoutMs: 500 }),
+      /ارتباط شبکه با سرویس هوش مصنوعی متوقف یا قطع شد/,
+    );
+
+    // 6. Hanging fetch() (before headers) aborts cleanly via totalTimeoutMs
+    sandbox.fetch = (_url, init) => new Promise((_resolve, reject) => {
+      init.signal.addEventListener('abort', () => {
+        const e = new Error('aborted');
+        e.name = 'AbortError';
+        reject(e);
+      });
+    });
+    await assert.rejects(
+      () => app.requestAiNextPlan(payload, { totalTimeoutMs: 60 }),
+      /زمان پاسخ‌دهی سرویس هوش مصنوعی به پایان رسید/,
+    );
+
+    // 7. Browser TypeError: Failed to fetch maps to clear Persian network message
+    sandbox.fetch = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    await assert.rejects(
+      () => app.requestAiNextPlan(payload),
+      /خطا در برقراری ارتباط با سرور هوش مصنوعی/,
+    );
+  }],
+
+  ['Edge Function implements NDJSON keep-alive streaming, upstream SSE, per-model timeout fallback, and effort/temperature compatibility', () => {
+    const fnPath = path.join(ROOT_DIR, 'supabase', 'functions', 'generate-next-plan', 'index.ts');
+    const src = fs.readFileSync(fnPath, 'utf8');
+
+    assert.match(src, /TOTAL_REQUEST_BUDGET_MS/);
+    assert.match(src, /PRIMARY_FIRST_TOKEN_TIMEOUT_MS/);
+    assert.match(src, /STREAM_CHUNK_IDLE_TIMEOUT_MS/);
+    assert.match(src, /CLIENT_HEARTBEAT_INTERVAL_MS/);
+    assert.match(src, /MAX_STREAMED_CONTENT_CHARS/);
+    assert.match(src, /application\/x-ndjson/);
+    assert.match(src, /X-Accel-Buffering/);
+    assert.match(src, /text\/event-stream/);
+    assert.match(src, /shouldOmitTemperatureForModel/);
+    assert.match(src, /normalizeEffortForModel/);
+    assert.match(src, /lowerEffortForFallback/);
+    assert.match(src, /sleepAbortable/);
+    assert.match(src, /runAiGeneration/);
+
+    // Verify helper behavior for Gemini 4 / Helium compatibility
+    const hStart = src.indexOf('function getBareModelName(');
+    const hEnd = src.indexOf('function sleepAbortable(');
+    assert.ok(hStart !== -1 && hEnd > hStart);
+    const compatJs = src
+      .slice(hStart, hEnd)
+      .replace(/\):\s*(?:boolean|string\s*\|\s*null|string)\s*\{/g, ') {')
+      .replace(/(\b(?:model|effort|rawText))\s*:\s*(?:string\s*\|\s*null|string)/g, '$1');
+    const {
+      shouldOmitTemperatureForModel,
+      normalizeEffortForModel,
+      lowerEffortForFallback,
+      extractUpstreamErrorMessage,
+    } = new Function(`${compatJs}\nreturn { shouldOmitTemperatureForModel, normalizeEffortForModel, lowerEffortForFallback, extractUpstreamErrorMessage };`)();
+
+    assert.equal(shouldOmitTemperatureForModel('gemini-helium'), true);
+    assert.equal(shouldOmitTemperatureForModel('google/gemini-4-hydrogen'), true);
+    assert.equal(shouldOmitTemperatureForModel('gemini-3.8-flash'), true);
+    assert.equal(shouldOmitTemperatureForModel('gpt-4o'), false);
+
+    assert.equal(normalizeEffortForModel('gemini-4-hydrogen', 'minimal'), 'low');
+    assert.equal(normalizeEffortForModel('google/gemini-4-hydrogen', 'minimal'), 'low');
+    assert.equal(normalizeEffortForModel('gemini-helium', 'minimal'), 'minimal');
+    assert.equal(normalizeEffortForModel('gemini-helium', 'medium'), 'medium');
+    assert.equal(normalizeEffortForModel('gemini-helium', null), null);
+
+    assert.equal(lowerEffortForFallback('medium'), 'low');
+    assert.equal(lowerEffortForFallback('high'), 'low');
+    assert.equal(lowerEffortForFallback('low'), 'low');
+    assert.equal(lowerEffortForFallback('minimal'), 'minimal');
+    assert.equal(lowerEffortForFallback(null), null);
+
+    assert.equal(extractUpstreamErrorMessage('{"error":{"message":"Model overloaded"}}'), 'Model overloaded');
+    assert.equal(extractUpstreamErrorMessage('<html><body><h1>524 A timeout occurred</h1></body></html>'), '524 A timeout occurred');
+  }],
 ];

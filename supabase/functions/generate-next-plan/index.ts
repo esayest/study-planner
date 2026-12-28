@@ -2,7 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, accept',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
@@ -14,7 +14,16 @@ const ALLOWED_AI_MODELS = [
 ] as const;
 const DEFAULT_AI_MODELS = ALLOWED_AI_MODELS.join(',');
 const DEFAULT_REASONING_EFFORT = 'medium';
-const UPSTREAM_TIMEOUT_MS = 95000;
+const TOTAL_REQUEST_BUDGET_MS = 128000;
+const PRIMARY_FIRST_TOKEN_TIMEOUT_MS = 45000;
+const FALLBACK_FIRST_TOKEN_TIMEOUT_MS = 38000;
+const UPSTREAM_TIMEOUT_MS = 55000;
+const STREAM_CHUNK_IDLE_TIMEOUT_MS = 22000;
+const POST_FIRST_TOKEN_EXTENSION_MS = 35000;
+const MIN_ATTEMPT_BUDGET_MS = 12000;
+const MAX_STREAMED_CONTENT_CHARS = 80000;
+const CLIENT_HEARTBEAT_INTERVAL_MS = 4500;
+const RETRYABLE_UPSTREAM_STATUSES = new Set([404, 408, 429, 500, 502, 503, 504, 520, 522, 524]);
 
 const DAYS_OF_WEEK_LIST = [
   { key: 'sat', label: 'شنبه' },
@@ -898,6 +907,33 @@ function buildUserPromptPayload(
     counselorNotesFields.counselorHighlightedNotes = input.counselorHighlightedNotes;
   }
 
+  const compactReport = input.report
+    ? {
+        streamKey: input.report.streamKey,
+        progress: Array.isArray(input.report.progress)
+          ? input.report.progress.map((p) => ({
+              gradeKey: p.gradeKey,
+              gradeTitle: p.gradeTitle,
+              subjectId: p.subjectId,
+              subject: p.subject,
+              ...(p.status ? { status: p.status } : {}),
+              ...(p.r1 ? { r1: p.r1 } : {}),
+              ...(p.r2 ? { r2: p.r2 } : {}),
+              ...(p.r3 ? { r3: p.r3 } : {}),
+            }))
+          : [],
+        books: Array.isArray(input.report.books)
+          ? input.report.books.map((b) => ({
+              id: b.id,
+              name: b.name,
+              ...(b.topicsCovered ? { topicsCovered: b.topicsCovered } : {}),
+              ...(b.notes ? { notes: b.notes } : {}),
+            }))
+          : [],
+        videoClasses: Array.isArray(input.report.videoClasses) ? input.report.videoClasses : [],
+      }
+    : null;
+
   if (input.constraints.reportOnly) {
     return {
       academicProfile,
@@ -910,7 +946,7 @@ function buildUserPromptPayload(
         hiddenDays: input.planner.hiddenDays,
         blocks: input.planner.blocks,
       },
-      reportContext: input.report,
+      reportContext: compactReport,
       ...counselorNotesFields,
       counselorInstruction: input.instruction || (
         hasCounselorNotes
@@ -931,7 +967,7 @@ function buildUserPromptPayload(
       hiddenDays: input.planner.hiddenDays,
       blocks: input.planner.blocks,
     },
-    reportContext: input.report || null,
+    reportContext: compactReport,
     targetNextWeek: {
       weeksPassed: input.constraints.nextWeeksPassed || null,
       timeframe: input.constraints.nextTimeframe || null,
@@ -954,6 +990,12 @@ async function callOpenAiCompatibleModel({
   schema,
   useJsonSchema,
   reasoningEffort,
+  useStream = true,
+  omitTemperature = false,
+  firstTokenTimeoutMs = PRIMARY_FIRST_TOKEN_TIMEOUT_MS,
+  totalAttemptTimeoutMs = UPSTREAM_TIMEOUT_MS,
+  overallDeadlineMs = Date.now() + TOTAL_REQUEST_BUDGET_MS,
+  parentSignal,
 }: {
   baseUrl: string;
   apiKey: string;
@@ -963,15 +1005,68 @@ async function callOpenAiCompatibleModel({
   schema: Record<string, unknown>;
   useJsonSchema: boolean;
   reasoningEffort: string | null;
-}) {
+  useStream?: boolean;
+  omitTemperature?: boolean;
+  firstTokenTimeoutMs?: number;
+  totalAttemptTimeoutMs?: number;
+  overallDeadlineMs?: number;
+  parentSignal?: AbortSignal;
+}): Promise<ModelAttemptResult> {
+  const startedAt = Date.now();
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  let abortReason: '' | 'client_abort' | 'first_token_timeout' | 'attempt_timeout' | 'chunk_idle_timeout' | 'length_guard' = '';
+
+  const triggerAbort = (reason: typeof abortReason) => {
+    if (!abortReason) abortReason = reason;
+    try {
+      controller.abort();
+    } catch {
+      // ignore
+    }
+  };
+
+  if (parentSignal?.aborted) {
+    return {
+      ok: false,
+      status: 499,
+      errorMessage: 'درخواست لغو شد.',
+      retryable: false,
+      cancelled: true,
+      elapsedMs: 0,
+    };
+  }
+
+  const onParentAbort = () => triggerAbort('client_abort');
+  parentSignal?.addEventListener('abort', onParentAbort, { once: true });
+
+  const remainingGlobalMs = Math.max(1000, overallDeadlineMs - startedAt);
+  const effectiveHardMs = Math.min(totalAttemptTimeoutMs, remainingGlobalMs);
+  const effectiveFirstTokenMs = Math.min(firstTokenTimeoutMs, effectiveHardMs);
+
+  let firstTokenTimer: ReturnType<typeof setTimeout> | null = setTimeout(
+    () => triggerAbort('first_token_timeout'),
+    effectiveFirstTokenMs,
+  );
+  let hardTimer: ReturnType<typeof setTimeout> | null = setTimeout(
+    () => triggerAbort('attempt_timeout'),
+    effectiveHardMs,
+  );
+  let chunkIdleTimer: ReturnType<typeof setTimeout> | null = null;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+
+  const clearTimer = (t: ReturnType<typeof setTimeout> | null) => {
+    if (t !== null) clearTimeout(t);
+  };
+  const resetChunkIdleTimer = () => {
+    clearTimer(chunkIdleTimer);
+    chunkIdleTimer = setTimeout(() => triggerAbort('chunk_idle_timeout'), STREAM_CHUNK_IDLE_TIMEOUT_MS);
+  };
 
   try {
     const endpoint = `${baseUrl.replace(/\/+$/, '')}/chat/completions`;
+    const effectiveEffort = normalizeEffortForModel(model, reasoningEffort);
     const bodyPayload: Record<string, unknown> = {
       model,
-      temperature: 0.35,
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt },
@@ -988,56 +1083,674 @@ async function callOpenAiCompatibleModel({
         : { type: 'json_object' },
     };
 
-    if (reasoningEffort) {
-      bodyPayload.reasoning_effort = reasoningEffort;
+    if (!omitTemperature && !shouldOmitTemperatureForModel(model)) {
+      bodyPayload.temperature = 0.35;
+    }
+    if (useStream) {
+      bodyPayload.stream = true;
+    }
+    if (effectiveEffort) {
+      bodyPayload.reasoning_effort = effectiveEffort;
     }
 
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'Accept': useStream ? 'text/event-stream, application/json' : 'application/json',
         'Authorization': `Bearer ${apiKey}`,
       },
       body: JSON.stringify(bodyPayload),
       signal: controller.signal,
     });
 
-    const text = await res.text();
-    let parsedErr = '';
-    try {
-      const errJson = JSON.parse(text);
-      parsedErr = errJson?.error?.message || errJson?.message || '';
-    } catch {
-      parsedErr = text.slice(0, 260);
-    }
-
     if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      const parsedErr = extractUpstreamErrorMessage(text);
       return {
-        ok: false as const,
+        ok: false,
         status: res.status,
         errorMessage: parsedErr || `Upstream HTTP ${res.status}`,
+        retryable: RETRYABLE_UPSTREAM_STATUSES.has(res.status),
+        elapsedMs: Date.now() - startedAt,
       };
     }
 
-    const data = JSON.parse(text);
-    const content = data?.choices?.[0]?.message?.content;
-    if (typeof content !== 'string' || !content.trim()) {
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    let content = '';
+    let resolvedModel = model;
+    let finishReason = '';
+
+    if (useStream && contentType.includes('text/event-stream') && res.body) {
+      reader = res.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      const parts: string[] = [];
+      let totalChars = 0;
+      let receivedFirstContent = false;
+      let lineBuf = '';
+      let streamErrorStatus = 0;
+      let streamErrorMsg = '';
+
+      const processLine = (rawLine: string): boolean => {
+        const line = rawLine.trim();
+        if (!line || line.startsWith(':')) return false;
+        if (!line.startsWith('data:')) return false;
+        const payloadStr = line.slice(5).trim();
+        if (!payloadStr) return false;
+        if (payloadStr === '[DONE]') return true;
+
+        let parsed: Record<string, unknown>;
+        try {
+          parsed = JSON.parse(payloadStr) as Record<string, unknown>;
+        } catch {
+          return false;
+        }
+
+        if (parsed.error && typeof parsed.error === 'object') {
+          const errObj = parsed.error as Record<string, unknown>;
+          streamErrorStatus = Number(errObj.code) || 502;
+          streamErrorMsg = typeof errObj.message === 'string' && errObj.message
+            ? errObj.message.slice(0, 240)
+            : 'خطای استریم از سرویس هوش مصنوعی.';
+          return true;
+        }
+
+        if (typeof parsed.model === 'string' && parsed.model) {
+          resolvedModel = parsed.model;
+        }
+
+        const choices = Array.isArray(parsed.choices) ? parsed.choices : [];
+        const firstChoice = (choices[0] && typeof choices[0] === 'object')
+          ? (choices[0] as Record<string, unknown>)
+          : null;
+        if (!firstChoice) return false;
+
+        if (typeof firstChoice.finish_reason === 'string' && firstChoice.finish_reason) {
+          finishReason = firstChoice.finish_reason;
+        }
+
+        const delta = (firstChoice.delta && typeof firstChoice.delta === 'object')
+          ? (firstChoice.delta as Record<string, unknown>)
+          : null;
+        const message = (firstChoice.message && typeof firstChoice.message === 'object')
+          ? (firstChoice.message as Record<string, unknown>)
+          : null;
+        const deltaText = typeof delta?.content === 'string'
+          ? delta.content
+          : (parts.length === 0 && typeof message?.content === 'string' ? message.content : '');
+
+        if (deltaText) {
+          if (!receivedFirstContent) {
+            receivedFirstContent = true;
+            clearTimer(firstTokenTimer);
+            firstTokenTimer = null;
+            // Model finished thinking and is actively streaming JSON: allow bounded completion time
+            const remainingNow = Math.max(5000, overallDeadlineMs - Date.now());
+            const extensionMs = Math.min(POST_FIRST_TOKEN_EXTENSION_MS, remainingNow);
+            clearTimer(hardTimer);
+            hardTimer = setTimeout(() => triggerAbort('attempt_timeout'), extensionMs);
+          }
+          resetChunkIdleTimer();
+          parts.push(deltaText);
+          totalChars += deltaText.length;
+          if (totalChars > MAX_STREAMED_CONTENT_CHARS) {
+            triggerAbort('length_guard');
+            return true;
+          }
+        }
+        return false;
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (receivedFirstContent) resetChunkIdleTimer();
+        lineBuf += decoder.decode(value, { stream: true });
+        const lines = lineBuf.split(/\r?\n/);
+        lineBuf = lines.pop() || '';
+        let stopStream = false;
+        for (const line of lines) {
+          if (processLine(line)) {
+            stopStream = true;
+            break;
+          }
+        }
+        if (stopStream) break;
+      }
+
+      lineBuf += decoder.decode();
+      if (lineBuf.trim() && !streamErrorMsg) {
+        processLine(lineBuf);
+      }
+
+      if (streamErrorMsg) {
+        return {
+          ok: false,
+          status: streamErrorStatus >= 400 && streamErrorStatus < 600 ? streamErrorStatus : 502,
+          errorMessage: streamErrorMsg,
+          retryable: true,
+          elapsedMs: Date.now() - startedAt,
+        };
+      }
+      if (abortReason === 'length_guard') {
+        return {
+          ok: false,
+          status: 502,
+          errorMessage: 'پاسخ مدل هوش مصنوعی بیش از حد طولانی شد.',
+          retryable: true,
+          elapsedMs: Date.now() - startedAt,
+        };
+      }
+
+      content = parts.join('');
+    } else {
+      const text = await res.text();
+      let data: Record<string, unknown>;
+      try {
+        data = JSON.parse(text) as Record<string, unknown>;
+      } catch {
+        return {
+          ok: false,
+          status: 502,
+          errorMessage: 'پاسخ غیرمعتبر از سرور هوش مصنوعی دریافت شد.',
+          retryable: true,
+          elapsedMs: Date.now() - startedAt,
+        };
+      }
+      const choices = Array.isArray(data?.choices) ? data.choices : [];
+      const firstChoice = (choices[0] && typeof choices[0] === 'object')
+        ? (choices[0] as Record<string, unknown>)
+        : null;
+      const msg = (firstChoice?.message && typeof firstChoice.message === 'object')
+        ? (firstChoice.message as Record<string, unknown>)
+        : null;
+      content = typeof msg?.content === 'string' ? msg.content : '';
+      finishReason = typeof firstChoice?.finish_reason === 'string' ? firstChoice.finish_reason : '';
+      if (typeof data?.model === 'string' && data.model) {
+        resolvedModel = data.model;
+      }
+    }
+
+    if (!content.trim()) {
       return {
-        ok: false as const,
+        ok: false,
         status: 502,
-        errorMessage: 'مدل هوش مصنوعی پاسخ متنی خالی برگرداند.',
+        errorMessage: finishReason === 'length'
+          ? 'پاسخ مدل به دلیل محدودیت طول ناقص ماند.'
+          : 'مدل هوش مصنوعی پاسخ متنی خالی برگرداند.',
+        retryable: true,
+        finishReason,
+        elapsedMs: Date.now() - startedAt,
       };
     }
 
-    const parsedPlan = parseJsonLoose(content);
+    try {
+      const parsedPlan = parseJsonLoose(content);
+      return {
+        ok: true,
+        data: parsedPlan,
+        model: resolvedModel,
+        elapsedMs: Date.now() - startedAt,
+        finishReason,
+      };
+    } catch {
+      return {
+        ok: false,
+        status: 502,
+        errorMessage: finishReason === 'length'
+          ? 'پاسخ مدل هوش مصنوعی ناتمام ماند.'
+          : 'پاسخ هوش مصنوعی قالب JSON معتبر نداشت.',
+        retryable: true,
+        finishReason,
+        elapsedMs: Date.now() - startedAt,
+      };
+    }
+  } catch (err) {
+    if (abortReason === 'client_abort' || parentSignal?.aborted) {
+      return {
+        ok: false,
+        status: 499,
+        errorMessage: 'درخواست لغو شد.',
+        retryable: false,
+        cancelled: true,
+        elapsedMs: Date.now() - startedAt,
+      };
+    }
+    const isAbort = (err instanceof Error && err.name === 'AbortError') || Boolean(abortReason);
+    if (isAbort) {
+      return {
+        ok: false,
+        status: 504,
+        errorMessage: abortReason === 'chunk_idle_timeout'
+          ? 'جریان پاسخ مدل متوقف شد.'
+          : 'زمان پاسخ‌دهی این مدل به پایان رسید.',
+        retryable: true,
+        timedOut: true,
+        elapsedMs: Date.now() - startedAt,
+      };
+    }
+    const msg = err instanceof Error ? err.message : 'خطای شبکه در ارتباط با سرویس هوش مصنوعی.';
     return {
-      ok: true as const,
-      data: parsedPlan,
-      model: typeof data?.model === 'string' && data.model ? data.model : model,
+      ok: false,
+      status: 502,
+      errorMessage: msg.slice(0, 220),
+      retryable: true,
+      elapsedMs: Date.now() - startedAt,
     };
   } finally {
-    clearTimeout(timeoutId);
+    clearTimer(firstTokenTimer);
+    clearTimer(hardTimer);
+    clearTimer(chunkIdleTimer);
+    parentSignal?.removeEventListener('abort', onParentAbort);
+    if (reader) {
+      reader.cancel().catch(() => {});
+    }
   }
+}
+
+interface ModelAttemptSuccess {
+  ok: true;
+  data: Record<string, unknown>;
+  model: string;
+  elapsedMs: number;
+  finishReason: string;
+}
+
+interface ModelAttemptFailure {
+  ok: false;
+  status: number;
+  errorMessage: string;
+  retryable: boolean;
+  timedOut?: boolean;
+  cancelled?: boolean;
+  finishReason?: string;
+  elapsedMs: number;
+}
+
+type ModelAttemptResult = ModelAttemptSuccess | ModelAttemptFailure;
+
+function getBareModelName(model: string): string {
+  const slashIdx = model.lastIndexOf('/');
+  return (slashIdx >= 0 ? model.slice(slashIdx + 1) : model).trim().toLowerCase();
+}
+
+function shouldOmitTemperatureForModel(model: string): boolean {
+  const bare = getBareModelName(model);
+  return (
+    bare === 'gemini-helium' ||
+    bare.startsWith('gemini-4') ||
+    bare.startsWith('gemini-3.8') ||
+    bare.startsWith('gemini-3.6') ||
+    bare.startsWith('gemini-3.5')
+  );
+}
+
+function normalizeEffortForModel(model: string, effort: string | null): string | null {
+  if (!effort) return null;
+  const bare = getBareModelName(model);
+  // gemini-4-hydrogen supports low/medium/high/xhigh, not minimal
+  if (bare === 'gemini-4-hydrogen' && effort === 'minimal') {
+    return 'low';
+  }
+  return effort;
+}
+
+function lowerEffortForFallback(effort: string | null): string | null {
+  if (!effort) return null;
+  if (effort === 'high' || effort === 'medium') return 'low';
+  return effort;
+}
+
+function extractUpstreamErrorMessage(rawText: string): string {
+  try {
+    const errJson = JSON.parse(rawText);
+    const msg = errJson?.error?.message || errJson?.message || '';
+    if (typeof msg === 'string' && msg.trim()) return msg.trim().slice(0, 260);
+  } catch {
+    // non-JSON upstream error (e.g., HTML gateway error page)
+  }
+  const stripped = rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  return stripped.slice(0, 200);
+}
+
+function sleepAbortable(ms: number, signal?: AbortSignal): Promise<boolean> {
+  if (ms <= 0) return Promise.resolve(!signal?.aborted);
+  if (signal?.aborted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+interface GenerationOutcome {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+interface GenerationProgressEvent {
+  stage: 'starting' | 'fallback' | 'retry';
+  model: string;
+  attempt: number;
+  totalModels: number;
+  pass: number;
+  elapsedMs: number;
+}
+
+async function runAiGeneration({
+  input,
+  baseUrl,
+  apiKey,
+  modelsList,
+  configuredEffort,
+  systemPrompt,
+  userPrompt,
+  schema,
+  parentSignal,
+  onProgress,
+}: {
+  input: ReturnType<typeof sanitizeIncomingPayload>;
+  baseUrl: string;
+  apiKey: string;
+  modelsList: string[];
+  configuredEffort: string | null;
+  systemPrompt: string;
+  userPrompt: string;
+  schema: Record<string, unknown>;
+  parentSignal?: AbortSignal;
+  onProgress?: (ev: GenerationProgressEvent) => void;
+}): Promise<GenerationOutcome> {
+  const startedAt = Date.now();
+  const overallDeadlineMs = startedAt + TOTAL_REQUEST_BUDGET_MS;
+  const isReportOnly = input.constraints.reportOnly;
+
+  let lastStatus = 502;
+  let lastError = 'سرویس هوش مصنوعی پاسخ نداد.';
+  let sawAnyTimeout = false;
+  let sawAnyNonTimeoutTransient = false;
+  let globalAttemptCounter = 0;
+
+  const tryPass = async (
+    passNumber: number,
+    passModels: string[],
+    forceFastEffort: boolean,
+  ): Promise<GenerationOutcome | null> => {
+    let previousTimedOut = forceFastEffort;
+
+    for (let idx = 0; idx < passModels.length; idx++) {
+      if (parentSignal?.aborted) {
+        return { status: 499, body: { error: 'درخواست توسط کاربر لغو شد.' } };
+      }
+
+      const remainingMs = overallDeadlineMs - Date.now();
+      if (remainingMs < MIN_ATTEMPT_BUDGET_MS) {
+        sawAnyTimeout = true;
+        lastStatus = 504;
+        lastError = 'زمان پاسخ‌دهی هوش مصنوعی به پایان رسید.';
+        console.warn('[generate-next-plan] Budget exhausted before model', {
+          pass: passNumber,
+          model: passModels[idx],
+          remainingMs,
+        });
+        break;
+      }
+
+      const model = passModels[idx];
+      const isLastInPass = idx === passModels.length - 1;
+      globalAttemptCounter++;
+
+      onProgress?.({
+        stage: passNumber > 1 ? 'retry' : (idx === 0 ? 'starting' : 'fallback'),
+        model,
+        attempt: idx + 1,
+        totalModels: passModels.length,
+        pass: passNumber,
+        elapsedMs: Date.now() - startedAt,
+      });
+
+      const baseFirstTokenMs = isLastInPass
+        ? Math.min(50000, remainingMs)
+        : (idx === 0 && passNumber === 1 ? PRIMARY_FIRST_TOKEN_TIMEOUT_MS : FALLBACK_FIRST_TOKEN_TIMEOUT_MS);
+      const baseAttemptMaxMs = isLastInPass
+        ? Math.min(65000, remainingMs)
+        : Math.min(UPSTREAM_TIMEOUT_MS, remainingMs);
+
+      let useJsonSchema = true;
+      let useStream = true;
+      let omitTemperature = shouldOmitTemperatureForModel(model);
+      // Lower effort after a timeout or on final speed fallback so reasoning doesn't stall the whole request
+      let effort: string | null = (previousTimedOut || (isLastInPass && idx > 0))
+        ? lowerEffortForFallback(configuredEffort)
+        : configuredEffort;
+
+      let attempt: ModelAttemptResult | null = null;
+      for (let compatStep = 0; compatStep < 4; compatStep++) {
+        const rem = overallDeadlineMs - Date.now();
+        if (rem < 5000) break;
+
+        attempt = await callOpenAiCompatibleModel({
+          baseUrl,
+          apiKey,
+          model,
+          systemPrompt,
+          userPrompt,
+          schema,
+          useJsonSchema,
+          reasoningEffort: effort,
+          useStream,
+          omitTemperature,
+          firstTokenTimeoutMs: Math.min(baseFirstTokenMs, rem),
+          totalAttemptTimeoutMs: Math.min(baseAttemptMaxMs, rem),
+          overallDeadlineMs,
+          parentSignal,
+        });
+
+        if (attempt.ok || attempt.cancelled) break;
+
+        // Gracefully relax provider-specific 400 incompatibilities on the same model
+        if (attempt.status === 400) {
+          const msg = attempt.errorMessage || '';
+          if (effort && /reasoning|thinking|effort|unsupported|invalid/i.test(msg)) {
+            console.warn('[generate-next-plan] 400 retry without reasoning_effort', { model, msg: msg.slice(0, 120) });
+            effort = null;
+            continue;
+          }
+          if (!omitTemperature && /temperature/i.test(msg)) {
+            console.warn('[generate-next-plan] 400 retry without temperature', { model, msg: msg.slice(0, 120) });
+            omitTemperature = true;
+            continue;
+          }
+          if (useStream && /stream/i.test(msg)) {
+            console.warn('[generate-next-plan] 400 retry without stream', { model, msg: msg.slice(0, 120) });
+            useStream = false;
+            continue;
+          }
+          if (useJsonSchema && /schema|response_format|additionalProperties|json_schema|constraint|states|structured/i.test(msg)) {
+            console.warn('[generate-next-plan] 400 retry with json_object', { model, msg: msg.slice(0, 120) });
+            useJsonSchema = false;
+            continue;
+          }
+        }
+        break;
+      }
+
+      if (!attempt) {
+        sawAnyTimeout = true;
+        lastStatus = 504;
+        lastError = 'زمان پاسخ‌دهی هوش مصنوعی به پایان رسید.';
+        break;
+      }
+
+      if (attempt.cancelled) {
+        return { status: 499, body: { error: 'درخواست توسط کاربر لغو شد.' } };
+      }
+
+      if (attempt.ok) {
+        const rawSummary = Array.isArray(attempt.data.summary) ? attempt.data.summary : [];
+        const rawReportUpdates = (attempt.data.reportUpdates && typeof attempt.data.reportUpdates === 'object')
+          ? (attempt.data.reportUpdates as Record<string, unknown>)
+          : null;
+
+        if (isReportOnly) {
+          if (!rawReportUpdates) {
+            console.warn('[generate-next-plan] Missing reportUpdates from model', { model: attempt.model, elapsedMs: attempt.elapsedMs });
+            lastStatus = 502;
+            lastError = 'پاسخ هوش مصنوعی فاقد اطلاعات صفحه ۴ بود.';
+            sawAnyNonTimeoutTransient = true;
+            continue;
+          }
+          console.log('[generate-next-plan] Success', {
+            mode: 'reportOnly',
+            pass: passNumber,
+            model: attempt.model,
+            effort,
+            elapsedMs: attempt.elapsedMs,
+            totalMs: Date.now() - startedAt,
+          });
+          return {
+            status: 200,
+            body: {
+              reportOnly: true,
+              blocks: [],
+              planBlueprint: [],
+              summary: rawSummary,
+              reportUpdates: rawReportUpdates,
+              model: attempt.model,
+            },
+          };
+        }
+
+        const resolved = resolveAiSettingsAndBlocks(attempt.data, input);
+        const rawBlueprint = Array.isArray(attempt.data.planBlueprint) ? attempt.data.planBlueprint : [];
+
+        if (resolved.blocks.length === 0) {
+          console.warn('[generate-next-plan] Empty blocks from model', { model: attempt.model, elapsedMs: attempt.elapsedMs });
+          lastStatus = 502;
+          lastError = 'پاسخ هوش مصنوعی فاقد جدول برنامه بود.';
+          sawAnyNonTimeoutTransient = true;
+          continue;
+        }
+
+        console.log('[generate-next-plan] Success', {
+          mode: 'plan',
+          pass: passNumber,
+          model: attempt.model,
+          effort,
+          elapsedMs: attempt.elapsedMs,
+          totalMs: Date.now() - startedAt,
+          dayCount: resolved.plannerSettings.dayCount,
+          rowCount: resolved.plannerSettings.rowCount,
+        });
+        return {
+          status: 200,
+          body: {
+            reportOnly: false,
+            plannerSettings: resolved.plannerSettings,
+            planBlueprint: rawBlueprint,
+            blocks: resolved.blocks,
+            summary: rawSummary,
+            reportUpdates: input.constraints.advanceReportProgress ? rawReportUpdates : null,
+            model: attempt.model,
+          },
+        };
+      }
+
+      lastStatus = attempt.status;
+      lastError = attempt.errorMessage;
+      if (attempt.timedOut) {
+        sawAnyTimeout = true;
+        previousTimedOut = true;
+      } else if (attempt.retryable) {
+        sawAnyNonTimeoutTransient = true;
+      }
+
+      console.warn('[generate-next-plan] Model attempt failed', {
+        pass: passNumber,
+        attempt: globalAttemptCounter,
+        model,
+        effort,
+        status: attempt.status,
+        timedOut: Boolean(attempt.timedOut),
+        finishReason: attempt.finishReason || '',
+        elapsedMs: attempt.elapsedMs,
+        err: attempt.errorMessage.slice(0, 140),
+      });
+
+      if (!attempt.retryable) {
+        return null;
+      }
+    }
+
+    return null;
+  };
+
+  // Pass 1: canonical order (helium -> hydrogen -> 3.8 flash)
+  const pass1Outcome = await tryPass(1, modelsList, false);
+  if (pass1Outcome) return pass1Outcome;
+
+  // Pass 2: if all models failed fast with transient overload/network errors and budget remains, back off and retry fast-first
+  const remainingAfterPass1 = overallDeadlineMs - Date.now();
+  if (
+    !parentSignal?.aborted &&
+    sawAnyNonTimeoutTransient &&
+    RETRYABLE_UPSTREAM_STATUSES.has(lastStatus) &&
+    remainingAfterPass1 >= 30000
+  ) {
+    const backoffMs = 1800 + Math.floor(Math.random() * 700);
+    console.log('[generate-next-plan] Transient failure across pass 1; retrying after backoff', {
+      lastStatus,
+      backoffMs,
+      remainingMs: remainingAfterPass1,
+    });
+    const stayedAlive = await sleepAbortable(backoffMs, parentSignal);
+    if (!stayedAlive) {
+      return { status: 499, body: { error: 'درخواست توسط کاربر لغو شد.' } };
+    }
+    const fastFirstModels = modelsList.length >= 3
+      ? [modelsList[2], modelsList[0], modelsList[1]]
+      : modelsList.slice().reverse();
+    const pass2Outcome = await tryPass(2, fastFirstModels, true);
+    if (pass2Outcome) return pass2Outcome;
+  }
+
+  if (parentSignal?.aborted) {
+    return { status: 499, body: { error: 'درخواست توسط کاربر لغو شد.' } };
+  }
+  if (lastStatus === 429) {
+    return {
+      status: 429,
+      body: { error: 'سهمیه موقت هوش مصنوعی تکمیل شده است؛ چند لحظه بعد دوباره تلاش کنید.' },
+    };
+  }
+  if (lastStatus === 503) {
+    return {
+      status: 503,
+      body: { error: 'سرویس هوش مصنوعی موقتاً شلوغ است (503)؛ لطفاً چند لحظه بعد دوباره تلاش کنید.' },
+    };
+  }
+  if (lastStatus === 504 || (sawAnyTimeout && !sawAnyNonTimeoutTransient)) {
+    return {
+      status: 504,
+      body: { error: 'زمان پاسخ‌دهی سرویس هوش مصنوعی به پایان رسید؛ لطفاً دوباره تلاش کنید.' },
+    };
+  }
+  if (lastStatus === 401 || lastStatus === 403) {
+    return {
+      status: 502,
+      body: { error: 'کلید API هوش مصنوعی نامعتبر است یا دسترسی به مدل انتخابی ندارد.' },
+    };
+  }
+
+  return {
+    status: lastStatus >= 400 && lastStatus < 600 ? lastStatus : 502,
+    body: { error: `خطا در تولید برنامه از سرویس هوش مصنوعی: ${lastError}` },
+  };
 }
 
 function parseModelsList(raw: string): string[] {
@@ -1171,124 +1884,163 @@ Deno.serve(async (req: Request) => {
     const schema = isReportOnly
       ? buildReportOnlySchema()
       : buildResponseSchema(input.constraints.advanceReportProgress);
-    let lastStatus = 502;
-    let lastError = 'سرویس هوش مصنوعی پاسخ نداد.';
 
-    for (const model of modelsList) {
-      let useJsonSchema = true;
-      let effort: string | null = configuredEffort;
-      let attempt = await callOpenAiCompatibleModel({
+    const requestAbort = new AbortController();
+    const onReqAbort = () => {
+      try {
+        requestAbort.abort();
+      } catch {
+        // ignore
+      }
+    };
+    req.signal?.addEventListener('abort', onReqAbort, { once: true });
+
+    const wantsNdjsonStream = (req.headers.get('accept') || '').toLowerCase().includes('application/x-ndjson');
+
+    if (wantsNdjsonStream) {
+      const encoder = new TextEncoder();
+      const streamStartedAt = Date.now();
+      let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+      let latestProgress: GenerationProgressEvent = {
+        stage: 'starting',
+        model: modelsList[0] || '',
+        attempt: 1,
+        totalModels: modelsList.length,
+        pass: 1,
+        elapsedMs: 0,
+      };
+      let closed = false;
+
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          const emit = (payload: Record<string, unknown>) => {
+            if (closed) return;
+            try {
+              controller.enqueue(encoder.encode(`${JSON.stringify(payload)}\n`));
+            } catch {
+              closed = true;
+              onReqAbort();
+            }
+          };
+
+          const cleanup = () => {
+            if (heartbeatTimer !== null) {
+              clearInterval(heartbeatTimer);
+              heartbeatTimer = null;
+            }
+            req.signal?.removeEventListener('abort', onReqAbort);
+          };
+
+          emit({
+            type: 'status',
+            ...latestProgress,
+          });
+
+          heartbeatTimer = setInterval(() => {
+            emit({
+              type: 'heartbeat',
+              stage: latestProgress.stage,
+              model: latestProgress.model,
+              attempt: latestProgress.attempt,
+              totalModels: latestProgress.totalModels,
+              pass: latestProgress.pass,
+              elapsedMs: Date.now() - streamStartedAt,
+            });
+          }, CLIENT_HEARTBEAT_INTERVAL_MS);
+
+          runAiGeneration({
+            input,
+            baseUrl,
+            apiKey,
+            modelsList,
+            configuredEffort,
+            systemPrompt,
+            userPrompt,
+            schema,
+            parentSignal: requestAbort.signal,
+            onProgress(ev) {
+              const isDuplicateInitial = ev.stage === 'starting' && ev.attempt === 1 && ev.pass === 1;
+              latestProgress = ev;
+              if (!isDuplicateInitial) {
+                emit({ type: 'status', ...ev });
+              }
+            },
+          })
+            .then((outcome) => {
+              if (outcome.status >= 200 && outcome.status < 300) {
+                emit({ type: 'result', status: outcome.status, data: outcome.body });
+              } else {
+                emit({
+                  type: 'error',
+                  status: outcome.status,
+                  error: typeof outcome.body.error === 'string'
+                    ? outcome.body.error
+                    : 'خطا در تولید برنامه از سرویس هوش مصنوعی.',
+                });
+              }
+            })
+            .catch((err) => {
+              const msg = err instanceof Error ? err.message : 'خطای سرور';
+              console.error('[generate-next-plan] Unhandled stream error', msg);
+              emit({ type: 'error', status: 500, error: msg });
+            })
+            .finally(() => {
+              cleanup();
+              if (!closed) {
+                closed = true;
+                try {
+                  controller.close();
+                } catch {
+                  // ignore already closed
+                }
+              }
+            });
+        },
+        cancel() {
+          closed = true;
+          if (heartbeatTimer !== null) {
+            clearInterval(heartbeatTimer);
+            heartbeatTimer = null;
+          }
+          req.signal?.removeEventListener('abort', onReqAbort);
+          onReqAbort();
+        },
+      });
+
+      return new Response(stream, {
+        status: 200,
+        headers: {
+          ...CORS,
+          'Content-Type': 'application/x-ndjson; charset=utf-8',
+          'Cache-Control': 'no-cache, no-store, no-transform',
+          'X-Accel-Buffering': 'no',
+        },
+      });
+    }
+
+    try {
+      const outcome = await runAiGeneration({
+        input,
         baseUrl,
         apiKey,
-        model,
+        modelsList,
+        configuredEffort,
         systemPrompt,
         userPrompt,
         schema,
-        useJsonSchema,
-        reasoningEffort: effort,
+        parentSignal: requestAbort.signal,
       });
-
-      // Retry gracefully if provider/model rejects reasoning_effort or strict json_schema with HTTP 400
-      if (!attempt.ok && attempt.status === 400 && effort && /reasoning|thinking|effort|unsupported|invalid/i.test(attempt.errorMessage)) {
-        effort = null;
-        attempt = await callOpenAiCompatibleModel({
-          baseUrl,
-          apiKey,
-          model,
-          systemPrompt,
-          userPrompt,
-          schema,
-          useJsonSchema,
-          reasoningEffort: null,
-        });
-      }
-
-      if (!attempt.ok && attempt.status === 400 && useJsonSchema && /schema|response_format|additionalProperties/i.test(attempt.errorMessage)) {
-        useJsonSchema = false;
-        attempt = await callOpenAiCompatibleModel({
-          baseUrl,
-          apiKey,
-          model,
-          systemPrompt,
-          userPrompt,
-          schema,
-          useJsonSchema: false,
-          reasoningEffort: effort,
-        });
-      }
-
-      if (attempt.ok) {
-        const rawSummary = Array.isArray(attempt.data.summary) ? attempt.data.summary : [];
-        const rawReportUpdates = (attempt.data.reportUpdates && typeof attempt.data.reportUpdates === 'object')
-          ? (attempt.data.reportUpdates as Record<string, unknown>)
-          : null;
-
-        if (isReportOnly) {
-          if (!rawReportUpdates) {
-            lastStatus = 502;
-            lastError = 'پاسخ هوش مصنوعی فاقد اطلاعات صفحه ۴ بود.';
-            continue;
-          }
-          return jsonResp({
-            reportOnly: true,
-            blocks: [],
-            planBlueprint: [],
-            summary: rawSummary,
-            reportUpdates: rawReportUpdates,
-            model: attempt.model,
-          });
-        }
-
-        const resolved = resolveAiSettingsAndBlocks(attempt.data, input);
-        const rawBlueprint = Array.isArray(attempt.data.planBlueprint) ? attempt.data.planBlueprint : [];
-
-        if (resolved.blocks.length === 0) {
-          lastStatus = 502;
-          lastError = 'پاسخ هوش مصنوعی فاقد جدول برنامه بود.';
-          continue;
-        }
-        return jsonResp({
-          reportOnly: false,
-          plannerSettings: resolved.plannerSettings,
-          planBlueprint: rawBlueprint,
-          blocks: resolved.blocks,
-          summary: rawSummary,
-          reportUpdates: input.constraints.advanceReportProgress ? rawReportUpdates : null,
-          model: attempt.model,
-        });
-      }
-
-      lastStatus = attempt.status;
-      lastError = attempt.errorMessage;
-      // Only try next fallback model on rate limits, overload, or unavailable model IDs
-      if (![404, 429, 500, 502, 503, 504].includes(attempt.status)) {
-        break;
-      }
+      return jsonResp(outcome.body, outcome.status);
+    } finally {
+      req.signal?.removeEventListener('abort', onReqAbort);
     }
-
-    if (lastStatus === 429) {
-      return jsonResp(
-        { error: 'سهمیه موقت هوش مصنوعی تکمیل شده است؛ چند لحظه بعد دوباره تلاش کنید.' },
-        429,
-      );
-    }
-    if (lastStatus === 401 || lastStatus === 403) {
-      return jsonResp(
-        { error: 'کلید API هوش مصنوعی نامعتبر است یا دسترسی به مدل انتخابی ندارد.' },
-        502,
-      );
-    }
-
-    return jsonResp(
-      { error: `خطا در تولید برنامه از سرویس هوش مصنوعی: ${lastError}` },
-      lastStatus >= 400 && lastStatus < 600 ? lastStatus : 502,
-    );
   } catch (err) {
     const isAbort = err instanceof Error && err.name === 'AbortError';
     if (isAbort) {
       return jsonResp({ error: 'زمان پاسخ‌دهی هوش مصنوعی به پایان رسید؛ لطفاً دوباره تلاش کنید.' }, 504);
     }
     const msg = err instanceof Error ? err.message : 'خطای سرور';
+    console.error('[generate-next-plan] Top-level error', msg);
     return jsonResp({ error: msg }, 500);
   }
 });
