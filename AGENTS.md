@@ -13,15 +13,16 @@
 - `npm run dev` — builds `dist/` and starts local server on port 3000 (`scripts/serve.mjs`)
 
 ## Test Suite Map (`scripts/tests/`)
-- `scripts/tests/harness.mjs` — Shared VM sandbox, DOM mocks (`createFakeElement`, `createAppTestContext`, `createUndoTestContext`)
+- `scripts/tests/harness.mjs` — Shared VM sandbox (cached `vm.Script`, auto-cleaned timers, Web globals), DOM mocks (`createFakeElement`, `createAppTestContext`, `createUndoTestContext`, `wireAutoConfirm`, `createMockAiModal`)
 - `scripts/tests/01-core-state.test.mjs` — Version bump, schema migration, validation, dossier isolation, Jalali dates, Safari compat
-- `scripts/tests/02-planner-undo.test.mjs` — Mobile/desktop Undo, planner clipboard, copy controls, bidi arrow navigation
-- `scripts/tests/03-empty-units-rest.test.mjs` — Empty-unit detector & live UI sync, legacy Yalda migration, Rest parts
-- `scripts/tests/04-report-themes.test.mjs` — Planner test badges, seasonal themes (winter), report grade toggles, app-wide dark/light theme sync & flat dark-mode CSS checks
-- `scripts/tests/05-cloud-sync-auth.test.mjs` — Optimistic-locked sync, keepalive, conflicts, logout fallback, SW push deep links
-- `scripts/tests/06-perf-server.test.mjs` — `serve.mjs` security/gzip/caching, isolated dark CSS & zero `:has()` checks, build minifier/compactor, direct patch & single-page overflow fast paths, modal/PDF caches, prefetch & SW install dedup/preload
-- `scripts/tests/07-batch-pdf-share.test.mjs` — Multi-plan batch PDF export engine & messaging share modal
-- `scripts/tests/07-planner-ai.test.mjs` — Admin AI next-week planner, PII stripping, Page 4 completion, dynamic layout, phone autofocus guard, 1-click Undo
+- `scripts/tests/02-planner-undo.test.mjs` — Mobile/desktop Undo, planner clipboard, bidi arrow navigation, cross-student copy/paste
+- `scripts/tests/03-empty-units-rest.test.mjs` — Empty-unit detector & live UI sync, Rest parts & legacy Yalda migration
+- `scripts/tests/04-report-themes.test.mjs` — Planner test badges, seasonal themes, report grade toggles, app-wide dark/light theme sync & print isolation
+- `scripts/tests/05-cloud-sync-auth.test.mjs` — Optimistic-locked sync, keepalive, conflicts, logout fallback, SW push deep links, sign-out race guards
+- `scripts/tests/06-perf-server.test.mjs` — `serve.mjs` path-traversal guard, build minifiers, isolated dark CSS & zero `:has()`, hidden-preview flush, duplicate-name cache, PDF CSS escaping & students prefetch fallback
+- `scripts/tests/07-batch-pdf-share.test.mjs` — Multi-plan batch PDF export engine, Web Share, print CSS & iOS client-side PDF routing
+- `scripts/tests/07-planner-ai.test.mjs` — Admin/`diar` AI next-week planner, PII stripping, Page 4 CRUD, dynamic layout, refinement modal, NDJSON streaming, 1-click Undo
+- `scripts/tests/08-offline-resilience.test.mjs` — SW navigate fallback/Lie-Fi timeouts, expired-JWT offline launch, offline multi-student stash/drain, local `offline_*` migration & JSON import
 
 ## Source File Map (`src/`)
 - `src/template.html` — HTML shell, `<head>`, modals, and `/* @INJECT_STYLES */` / `/* @INJECT_DARK_STYLES */` / `/* @INJECT_APP_SCRIPT */` markers
@@ -46,7 +47,7 @@
 - `src/js/02e-rest-part.js` — Rest planner part presets, shared special-parts registry (`SPECIAL_PLANNER_PARTS`), segment merger (`getPlannerDaySegments`), inline SVG artwork, and A4 preview banner renderer (`renderPlannerRestPreviewBannerHtml`)
 - `src/js/03a-state-migration.js` — Legacy schema migration (`CURRENT_SCHEMA_VERSION`, `MIGRATIONS`), `getInitialState`
 - `src/js/03b-sample-state.js` — Sample Persian plan payload (`getSampleState`)
-- `src/js/04-storage-tracking.js` — Active student tracking (`activeStudentId`, `activeStudentUpdatedAt`), `localStorage`, debounced save, dirty-flag persistence caching, conditional `flushPendingSave`, serialized keepalive sync & JWT expiry check
+- `src/js/04-storage-tracking.js` — Active student tracking (`activeStudentId`, `activeStudentUpdatedAt`), `localStorage`, debounced save, dirty-flag persistence caching, conditional `flushPendingSave`, serialized keepalive sync, JWT expiry check, offline student snapshots & multi-student pending sync queue
 - `src/js/05-validation-mutations.js` — `validateState`, planner row/day/nightRoutine mutations, books & video classes mutations
 - `src/js/06a-layout-undo-modes.js` — UI mode state, app-wide dark/light theme sync (`isEditorDarkMode`, `toggleEditorDarkMode`, `syncAuthColorScheme`), copy/rest history back, mobile Undo routing, zoom auto-fit, horizontal scroll hints, PC fullscreen & mobile view
 - `src/js/06b-state-normalize.js` — `normalizeProgressMatrix`, `normalizeState`, `sanitizeMeasuredHeightsCache`, corrupt backup recovery modal
@@ -57,7 +58,7 @@
 - `src/js/08c-planner-selection-ui.js` — Planner card warning/selection visuals, input lock states, day/column/card header slot renderers
 - `src/js/08d-planner-clear-undo.js` — Unified paste/clear/rest-remove/AI Undo (`undoPlannerAction`), desktop/mobile Undo & copy bars, `clearPlannerCells`, day/column clears, holiday toggle
 - `src/js/08e-planner-rest-ui.js` — Rest mode UI, desktop/mobile rest controls, rest message editor, cell rest toggle/removal
-- `src/js/08f-planner-ai.js` — Admin-only AI next-week planner & Page 4 completion modal (PII-stripped payload, dynamic layout, 1-click Undo, skips textarea autofocus on phones/coarse-pointer devices)
+- `src/js/08f-planner-ai.js` — Admin/`diar` AI next-week planner & Page 4 completion modal (PII-stripped payload, optional counselor notes toggle, dynamic layout, in-place refinement, report-only week/timeframe advancement, 1-click Undo, phone autofocus guard)
 - `src/js/09a-planner-editor-render.js` — Page 2 Weekly Planner editor HTML rendering & field input handlers
 - `src/js/09b-planner-editor-events.js` — Page 2 delegated click/input events, spreadsheet keyboard nav (`Tab`, bidi-aware arrows, `Ctrl+Enter`), planner settings controls
 - `src/js/09c-confirm-modal.js` — Reusable confirmation modal (`showConfirmModal`, `renderModalBody`)
@@ -72,12 +73,12 @@
 - `src/js/12c-preview-student.js` — A4 preview renderer & note splitting / pagination for Page 3 Student Dossier
 - `src/js/13-preview-report.js` — A4 preview renderers for Report greedy pagination, Farhangian, and Video Classes
 - `src/js/14a-export-import.js` — Logout/new/sample actions, JSON export/import & key sanitization
-- `src/js/14b-print-pwa.js` — A4 Print engine (`handlePrintPdf`), `window.StudyPlannerApp` exports, PWA (`initPWA`)
+- `src/js/14b-print-pwa.js` — A4 Print engine (`handlePrintPdf` with iOS client-side PDF routing & WebKit print cleanup guards), `window.StudyPlannerApp` exports, PWA (`initPWA`)
 - `src/js/14c-batch-pdf-engine.js` — Offscreen multi-plan A4 batch PDF generation engine
-- `src/js/15-supabase-sync.js` — Supabase client, switchable auth storage, conflict modal (`showSyncConflictModal` / `closeSyncConflictModal` with deferral), optimistic-locked `flushCloudSync`
+- `src/js/15-supabase-sync.js` — Supabase client, switchable auth storage, persisted-session offline auth fallback, conflict modal (`showSyncConflictModal` / `closeSyncConflictModal` with deferral), optimistic-locked `flushCloudSync` & offline pending queue drain
 - `src/js/16-students-crud.js` — Profile load, students modal, `openStudentById`, `createNewCloudStudent`, `syncImportedJsonWithServer`, `deleteCloudStudent`
 - `src/js/16b-push-notifications.js` — PWA Web Push (`VAPID_PUBLIC_KEY`), automatic opt-in pop-up (with 3-day snooze / suppress), silent re-subscription when granted, `push_subscriptions` sync, logout cleanup, notification click deep links
-- `src/js/16c-students-batch-share.js` — Students modal multi-plan batch selection & batch PDF download/Web Share modal
+- `src/js/16c-students-batch-share.js` — Students modal multi-plan batch selection, single-plan iOS PDF export (`exportCurrentPlanAsPdf`) & batch PDF download/Web Share modal
 - `src/js/17a-admin-counselors.js` — Admin counselors modal, `saveCurrentPlanAsStudent`, `bindCloudAndModalEvents`
 - `src/js/17b-auth-bootstrap.js` — `startApplication`, `loadWorkspaceForCurrentUser`, `initAuthSystem`, bootstrap
 
@@ -92,7 +93,7 @@
 - **Supabase `push_subscriptions` & `push_notification_logs` tables**: Per-counselor Web Push device subscriptions (with RLS) and per-`(counselor, student, plan_end_date, slot)` deduplication logs (`morning` / `afternoon`).
 - **Edge Functions**:
   - `POST /functions/v1/manage-counselors` (admin counselor CRUD).
-  - `POST /functions/v1/generate-next-plan` (`supabase/functions/generate-next-plan/index.ts`) — admin-only AI next-week planner & Page 4 completion (PII-free single-week input, no `students` table access).
+  - `POST /functions/v1/generate-next-plan` (`supabase/functions/generate-next-plan/index.ts`) — admin/`diar` AI next-week planner & Page 4 completion (PII-free single-week input, no `students` table access).
   - `POST /functions/v1/send-plan-reminders` — Web Push reminder dispatcher on Supabase (invoked automatically by Supabase `pg_cron` + `pg_net` at 09:00 & 15:00 `Asia/Tehran` via `private.trigger_plan_reminders`, with optional manual trigger in `.github/workflows/plan-reminders.yml` and authenticated `{ action: 'test' }` self-test).
 
 ## Conventions & Version Bumps

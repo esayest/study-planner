@@ -317,7 +317,7 @@
       a.remove();
       setTimeout(() => {
         try { URL.revokeObjectURL(url); } catch (e) {}
-      }, 2500);
+      }, 60000);
       return true;
     } catch (err) {
       console.error('[Batch PDF Download]', err);
@@ -389,19 +389,26 @@
     }
   }
 
-  function renderBatchPdfReadyView(results) {
+  function renderBatchPdfReadyView(results, { mode = 'batch' } = {}) {
     const overlay = ensureBatchPdfModalOverlay();
     const card = overlay.querySelector('#batch-pdf-modal-card');
     if (!card) return;
     const files = results.map((r) => r.file);
     const supportsNativeShare = canSharePdfFiles(files);
     const countFa = toPersianDigits(results.length);
+    const isSingle = results.length === 1;
+    const isSinglePrintExport = mode === 'single' && isSingle;
+    const headerTitle = isSingle ? 'فایل PDF آماده شد' : `${countFa} فایل PDF آماده شد`;
+    const primaryShareLabel = isSinglePrintExport
+      ? 'ذخیره / چاپ / اشتراک‌گذاری PDF'
+      : `اشتراک‌گذاری ${countFa} فایل PDF`;
+    const primaryDownloadLabel = isSingle ? 'ذخیره فایل PDF' : `ذخیره ${countFa} فایل PDF`;
 
     card.innerHTML = `
       <div class="px-4 py-3 border-b border-emerald-200/90 bg-emerald-50/80 flex items-center justify-between gap-2 shrink-0">
         <div class="flex items-center gap-2 min-w-0">
           <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-          <h3 class="text-xs sm:text-sm font-bold text-emerald-950 truncate">${countFa} فایل PDF آماده شد</h3>
+          <h3 class="text-xs sm:text-sm font-bold text-emerald-950 truncate">${headerTitle}</h3>
         </div>
         <button type="button" id="btn-batch-pdf-close-x" class="w-7 h-7 rounded-lg bg-emerald-100/80 hover:bg-emerald-200/80 text-emerald-800 flex items-center justify-center transition cursor-pointer shrink-0" aria-label="بستن">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -415,16 +422,22 @@
           </div>
         `).join('')}
       </div>
-      <div class="p-3 border-t border-slate-200/90 bg-white shrink-0">
+      <div class="p-3 border-t border-slate-200/90 bg-white shrink-0 space-y-2">
         ${supportsNativeShare ? `
           <button type="button" id="btn-batch-pdf-native-share" class="w-full h-10 px-4 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs sm:text-[13px] font-bold transition flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-[0.99]">
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
-            <span>اشتراک‌گذاری ${countFa} فایل PDF</span>
+            <span>${primaryShareLabel}</span>
           </button>
+          ${isSinglePrintExport ? `
+            <button type="button" id="btn-batch-pdf-download-all" class="batch-pdf-secondary-btn w-full h-9 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/90 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.99]">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              <span>دانلود مستقیم فایل PDF</span>
+            </button>
+          ` : ''}
         ` : `
           <button type="button" id="btn-batch-pdf-download-all" class="w-full h-10 px-4 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs sm:text-[13px] font-bold transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer active:scale-[0.99]">
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-            <span>ذخیره ${countFa} فایل PDF</span>
+            <span>${primaryDownloadLabel}</span>
           </button>
         `}
       </div>
@@ -814,4 +827,120 @@
     }
 
     executeBatchPdfGeneration(orderedIds);
+  }
+
+  /** Exports the active study plan directly to a borderless A4 landscape PDF (used on iOS where Safari ignores @page landscape/zero-margin). */
+  async function exportCurrentPlanAsPdf() {
+    if (isBatchPdfGenerating) return null;
+    if (document.body && document.body.classList.contains('is-printing')) return null;
+
+    const cleanState = normalizeState(appState);
+    const displayName = getStudentFullName(cleanState.student) || 'برنامه مطالعاتی';
+    const [fileName] = createUniquePdfFilenames([{ state: cleanState, fallbackName: displayName }]);
+
+    const jobSeq = ++batchPdfJobSeq;
+    const authSeq = authTransitionSeq;
+    const authUid = currentAuthSession && currentAuthSession.user ? currentAuthSession.user.id : null;
+    activeBatchPdfCancelRequested = false;
+    activeBatchPdfResults = [];
+    isBatchPdfGenerating = true;
+    updateStudentsBatchSelectionUI();
+
+    const isJobStillActive = () => Boolean(
+      jobSeq === batchPdfJobSeq &&
+      authTransitionSeq === authSeq &&
+      !activeBatchPdfCancelRequested &&
+      (!authUid || (currentAuthSession && currentAuthSession.user && currentAuthSession.user.id === authUid))
+    );
+
+    const sharedCanvas = document.createElement('canvas');
+    const captureCtx = { webkitWarmedUp: false };
+
+    try {
+      renderBatchPdfProgressView({
+        title: 'در حال ساخت فایل PDF',
+        subtitle: 'آماده‌سازی فونت‌ها و استایل‌های چاپ...',
+        percent: 10,
+        currentIdx: 0,
+        totalCount: 0,
+        canCancel: true,
+      });
+
+      await getPdfCaptureInlineCss();
+      if (!isJobStillActive()) {
+        closeBatchPdfModal({ force: true });
+        if (activeBatchPdfCancelRequested) {
+          showToast('عملیات ساخت PDF لغو شد.', 'info');
+        }
+        return null;
+      }
+
+      renderBatchPdfProgressView({
+        title: 'در حال ساخت فایل PDF',
+        subtitle: `${displayName} — آماده‌سازی صفحات...`,
+        percent: 18,
+        currentIdx: 0,
+        totalCount: 0,
+        canCancel: true,
+      });
+      await waitForNextAnimationFrame();
+
+      const generated = await renderPlanStateToPdfFile(cleanState, fileName, {
+        sharedCanvas,
+        captureCtx,
+        shouldCancel: () => !isJobStillActive(),
+        onPageRendered: (pageNum, pageTotal) => {
+          if (!isJobStillActive()) return;
+          const subPct = 18 + (pageNum / Math.max(1, pageTotal)) * 80;
+          renderBatchPdfProgressView({
+            title: 'در حال ساخت فایل PDF',
+            subtitle: `${displayName} (صفحه ${toPersianDigits(pageNum)} از ${toPersianDigits(pageTotal)})`,
+            percent: subPct,
+            currentIdx: pageNum,
+            totalCount: pageTotal,
+            canCancel: true,
+          });
+        },
+      });
+
+      if (!isJobStillActive() || !generated) {
+        closeBatchPdfModal({ force: true });
+        if (activeBatchPdfCancelRequested) {
+          showToast('عملیات ساخت PDF لغو شد.', 'info');
+        }
+        return null;
+      }
+
+      const result = {
+        studentId: activeStudentId || null,
+        studentName: displayName,
+        file: generated.file,
+        fileName: generated.fileName,
+        pageCount: generated.pageCount,
+        sizeBytes: generated.sizeBytes,
+      };
+      activeBatchPdfResults = [result];
+      isBatchPdfGenerating = false;
+      updateStudentsBatchSelectionUI();
+      renderBatchPdfReadyView(activeBatchPdfResults, { mode: 'single' });
+      return result;
+    } catch (err) {
+      if (jobSeq === batchPdfJobSeq) {
+        isBatchPdfGenerating = false;
+        closeBatchPdfModal({ force: true });
+        updateStudentsBatchSelectionUI();
+        console.error('[Single PDF Export Error]', err);
+        showToast('خطا در ساخت فایل PDF: ' + (err && err.message ? err.message : err), 'error', 4800);
+      }
+      return null;
+    } finally {
+      try {
+        sharedCanvas.width = 0;
+        sharedCanvas.height = 0;
+      } catch (e) {}
+      if (jobSeq === batchPdfJobSeq && isBatchPdfGenerating) {
+        isBatchPdfGenerating = false;
+        updateStudentsBatchSelectionUI();
+      }
+    }
   }

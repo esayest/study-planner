@@ -732,13 +732,11 @@ body {
   display: none;
 }
 
-.planner-ai-blueprint-details summary,
-.planner-ai-counselor-notes-box summary {
+.planner-ai-blueprint-details summary {
   list-style: none;
 }
 
-.planner-ai-blueprint-details summary::-webkit-details-marker,
-.planner-ai-counselor-notes-box summary::-webkit-details-marker {
+.planner-ai-blueprint-details summary::-webkit-details-marker {
   display: none;
 }
 

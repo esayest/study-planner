@@ -1,4 +1,4 @@
-@media (max-width: 1023px) {
+@media screen and (max-width: 1023px) {
   body.mobile-view-editor:not(.auth-locked):not(.is-printing) {
     background-color: #ffffff !important;
   }
@@ -390,7 +390,7 @@
   }
 }
 
-@media (max-width: 1023px) and (hover: hover) and (pointer: fine) {
+@media screen and (max-width: 1023px) and (hover: hover) and (pointer: fine) {
   #btn-mobile-undo:hover:not(:disabled) {
     border-color: rgba(191, 219, 254, 0.6);
     box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25);
@@ -410,7 +410,7 @@
   }
 }
 
-@media (max-width: 639px) {
+@media screen and (max-width: 639px) {
   #editor-nav-tabs .editor-tab-btn {
     flex: 1 1 0% !important;
     min-width: 0 !important;

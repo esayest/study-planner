@@ -22,6 +22,7 @@
       prevMobileView: mobileView,
       prevPreviewDisplay: previewWrapper ? previewWrapper.style.display : '',
       prevEditorDisplay: editorWrapper ? editorWrapper.style.display : '',
+      prevPagesTransition: pagesWrapper ? pagesWrapper.style.transition : '',
       originalTitle: document.title,
     };
 
@@ -33,6 +34,8 @@
     document.documentElement.classList.add('is-printing');
     document.body.classList.add('is-printing');
     if (pagesWrapper) {
+      // Disable transform transition before resetting scale so WebKit cannot snapshot mid-transition
+      pagesWrapper.style.transition = 'none';
       pagesWrapper.style.transform = 'none';
       pagesWrapper.style.position = '';
       pagesWrapper.style.top = '';
@@ -40,6 +43,7 @@
       pagesWrapper.style.transformOrigin = '';
       pagesWrapper.style.width = '';
       pagesWrapper.style.height = '';
+      void pagesWrapper.offsetHeight;
     }
     if (parentContainer) {
       parentContainer.style.width = '';
@@ -57,6 +61,7 @@
     if (!snapshot) return;
     const previewWrapper = document.getElementById('preview-panel-wrapper');
     const editorWrapper = document.getElementById('editor-panel-wrapper');
+    const pagesWrapper = document.getElementById('pdf-pages-wrapper');
 
     document.documentElement.classList.remove('is-printing');
     document.body.classList.remove('is-printing');
@@ -78,7 +83,22 @@
         editorWrapper.style.display = '';
       }
     }
+    if (pagesWrapper) {
+      pagesWrapper.style.transition = 'none';
+    }
     setZoom(snapshot.prevZoom);
+    if (pagesWrapper) {
+      const restoreTransition = () => {
+        if (!document.body || !document.body.classList.contains('is-printing')) {
+          pagesWrapper.style.transition = snapshot.prevPagesTransition || '';
+        }
+      };
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(restoreTransition);
+      } else {
+        restoreTransition();
+      }
+    }
   }
 
   let activePrintCleanup = null;
@@ -159,11 +179,15 @@
   }
 
   function attachPrintCleanupHandlers(printSnapshot, { armDelayMs = 500, fallbackDelayMs = 60000, removePrintToast = false, deferArming = false } = {}) {
+    const isIos = typeof isIosDevice === 'function' && isIosDevice();
+    const effectiveArmDelayMs = isIos ? Math.max(armDelayMs, 1500) : armDelayMs;
+    const attachedAt = Date.now();
     let cleanedUp = false;
     let fallbackTimer = null;
     let armInteractionTimer = null;
     let printMql = null;
     let interactionArmed = false;
+    let sawPrematureIosAfterPrint = false;
 
     const isPrintDialogLikelyActive = () => {
       if (printMql && printMql.matches) return true;
@@ -174,10 +198,27 @@
       return false;
     };
 
+    const handlePrintDoneSignal = () => {
+      if (cleanedUp) return;
+      // iOS WebKit often fires afterprint/matchMedia immediately before the Print Options sheet closes
+      if (isIos && (Date.now() - attachedAt) < 400) {
+        sawPrematureIosAfterPrint = true;
+        armPostPrintFallbacks();
+        return;
+      }
+      cleanup();
+    };
+
     const onPrintMediaChange = (e) => {
       if (!e.matches) {
-        cleanup();
+        handlePrintDoneSignal();
       }
+    };
+
+    const onWindowReturn = () => {
+      if (!sawPrematureIosAfterPrint || !interactionArmed) return;
+      if (isPrintDialogLikelyActive()) return;
+      cleanup();
     };
 
     const onUserInteraction = () => {
@@ -205,7 +246,7 @@
       armInteractionTimer = setTimeout(() => {
         armInteractionTimer = null;
         interactionArmed = true;
-      }, armDelayMs);
+      }, effectiveArmDelayMs);
       scheduleFallbackCleanup(fallbackDelayMs);
     };
 
@@ -228,7 +269,8 @@
         armInteractionTimer = null;
       }
       if (typeof window !== 'undefined') {
-        window.removeEventListener('afterprint', cleanup);
+        window.removeEventListener('afterprint', handlePrintDoneSignal);
+        window.removeEventListener('focus', onWindowReturn);
         if (printMql) {
           if (typeof printMql.removeEventListener === 'function') {
             printMql.removeEventListener('change', onPrintMediaChange);
@@ -240,6 +282,7 @@
       if (typeof document !== 'undefined') {
         document.removeEventListener('pointerdown', onUserInteraction, true);
         document.removeEventListener('keydown', onUserInteraction, true);
+        document.removeEventListener('visibilitychange', onWindowReturn);
         if (removePrintToast) {
           const toastContainer = document.getElementById('toast-container');
           if (toastContainer) {
@@ -259,7 +302,8 @@
     activePrintCleanup = cleanup;
 
     if (typeof window !== 'undefined') {
-      window.addEventListener('afterprint', cleanup, { once: true });
+      window.addEventListener('afterprint', handlePrintDoneSignal, { once: true });
+      window.addEventListener('focus', onWindowReturn);
       if (typeof window.matchMedia === 'function') {
         try {
           printMql = window.matchMedia('print');
@@ -276,6 +320,7 @@
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
       document.addEventListener('pointerdown', onUserInteraction, true);
       document.addEventListener('keydown', onUserInteraction, true);
+      document.addEventListener('visibilitychange', onWindowReturn);
     }
 
     // Fallback cleanup when browser lacks reliable afterprint support
@@ -286,8 +331,15 @@
     return cleanup;
   }
 
+  function shouldUseClientPdfExporterForPrint() {
+    return Boolean(typeof isIosDevice === 'function' && isIosDevice());
+  }
+
   function handlePrintPdf() {
     if (document.body.classList.contains('is-printing')) {
+      return;
+    }
+    if (typeof isBatchPdfGenerating !== 'undefined' && isBatchPdfGenerating) {
       return;
     }
     if (typeof setMobileHeaderMenuOpen === 'function') {
@@ -304,6 +356,10 @@
     }
     if (Array.isArray(val.warnings) && val.warnings.length > 0) {
       showToast(val.warnings[0], 'warning');
+    }
+
+    if (shouldUseClientPdfExporterForPrint() && typeof exportCurrentPlanAsPdf === 'function') {
+      return exportCurrentPlanAsPdf();
     }
 
     const sessionSeq = ++activePrintSessionSeq;
@@ -549,6 +605,11 @@
       flushCloudSync: (opts) => flushCloudSync(opts),
       syncImportedJsonWithServer: (s, opts) => syncImportedJsonWithServer(s, opts),
       getSuggestedPdfTitleForState: (s) => getSuggestedPdfTitleForState(s),
+      isIosDevice: () => isIosDevice(),
+      shouldUseClientPdfExporterForPrint: () => shouldUseClientPdfExporterForPrint(),
+      handlePrintPdf: () => handlePrintPdf(),
+      exportCurrentPlanAsPdf: () => exportCurrentPlanAsPdf(),
+      buildPdfCaptureInlineCss: () => buildPdfCaptureInlineCss(),
       createUniquePdfFilenames: (entries) => createUniquePdfFilenames(entries),
       buildA4LandscapePdfBytes: (pages) => buildA4LandscapePdfBytes(pages),
       renderPlanStateToPdfFile: (s, name, opts) => renderPlanStateToPdfFile(s, name, opts),

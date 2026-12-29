@@ -2396,10 +2396,17 @@
     color: #a5b4fc;
   }
 
-  body.editor-dark:not(.is-printing) #btn-batch-pdf-cancel-job {
+  body.editor-dark:not(.is-printing) #btn-batch-pdf-cancel-job,
+  body.editor-dark:not(.is-printing) #btn-batch-pdf-download-all.batch-pdf-secondary-btn {
     background-color: var(--dm-bg-control);
     border-color: var(--dm-border-subtle);
     color: var(--dm-text-primary);
+  }
+
+  body.editor-dark:not(.is-printing) #btn-batch-pdf-download-all.batch-pdf-secondary-btn:hover {
+    background-color: var(--dm-bg-control-hover);
+    border-color: var(--dm-border-strong);
+    color: #ffffff;
   }
 
   body.editor-dark:not(.is-printing) #btn-batch-pdf-cancel-job:hover {
@@ -2557,13 +2564,30 @@
   }
 
   body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-warning-box,
-  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box {
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box[data-included="true"] {
     background-color: rgba(245, 158, 11, 0.12);
     border-color: rgba(251, 191, 36, 0.28);
   }
 
-  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box summary:hover {
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box[data-included="false"] {
+    background-color: rgba(21, 31, 50, 0.6);
+    border-color: var(--dm-border-hairline);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box[data-included="true"] .planner-ai-counselor-notes-header:hover {
     background-color: rgba(245, 158, 11, 0.16);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box[data-included="false"] .planner-ai-counselor-notes-header:hover {
+    background-color: rgba(148, 163, 184, 0.08);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box[data-included="true"] #btn-planner-ai-toggle-counselor-notes:hover {
+    background-color: rgba(245, 158, 11, 0.20);
+  }
+
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box[data-included="false"] #btn-planner-ai-toggle-counselor-notes:hover {
+    background-color: rgba(148, 163, 184, 0.14);
   }
 
   body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box .border-amber-200\/80 {

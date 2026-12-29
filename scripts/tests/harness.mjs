@@ -2,14 +2,23 @@ import path from 'node:path';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { buildIndexHtmlString, DIST_INDEX_PATH } from '../build.mjs';
+import { buildIndexHtmlString } from '../build.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 export const ROOT_DIR = path.resolve(__dirname, '..', '..');
 export const APP_BUNDLE_ID = 'custom-app-bundle';
 export const noop = () => {};
-export { DIST_INDEX_PATH };
+
+const QUIET_CONSOLE = { log: noop, info: noop, warn: noop, error: noop, debug: noop };
+const activeCleanups = new Set();
+
+export function cleanupAllTestContexts() {
+  for (const fn of activeCleanups) {
+    try { fn(); } catch { /* ignore teardown errors */ }
+  }
+  activeCleanups.clear();
+}
 
 export function getAttr(attrs, name) {
   const match = attrs.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'));
@@ -65,19 +74,90 @@ export function createFakeElement(id = '') {
   return element;
 }
 
-let cachedBundleCode = null;
-function extractAppBundleCode(compiledHtml = null) {
-  if (!compiledHtml && cachedBundleCode) return cachedBundleCode;
-  const html = compiledHtml || buildIndexHtmlString().html;
-  const match = html.match(/<script\s+id="custom-app-bundle"[^>]*>([\s\S]*?)<\/script>/);
-  if (!match || !match[1]) {
-    throw new Error(`Could not extract #${APP_BUNDLE_ID} from compiled src/ HTML`);
+const UNDO_HOOKS = `
+window.undoTest = {
+  bindGlobalEvents, attachTextInputUndoHistory, ensureHighlightFieldHistory,
+  setEditableFieldValue, getEditableFieldValue, updateMobileUndoButton,
+  getMobileUndoAction, handleMobileUndo, recordTextInputUndoCheckpoint,
+  syncTextInputUndoCurrent, applyHighlightFromCurrentSelection,
+  renderPlannerClipboardBarHtml, bindPlannerEditorEvents, truncateHighlightedText,
+  setHighlightSelection: (el, start, end) => { highlightToolbarContext = { el, start, end }; },
+  setActiveTab: tab => { activeTab = tab; },
+  getActiveTab: () => activeTab,
+  setUserProfile: profile => { currentUserProfile = profile; updateHeaderAccountUI(); },
+  renderPlannerEditorHtml, setPlannerStartDay, syncAuthColorScheme,
+};`;
+
+const CLOUD_SYNC_HOOKS = `
+window.cloudSyncTest = {
+  setMockClient: client => { supabaseClient = client; },
+  setAuthSession: session => { currentAuthSession = session; },
+  setUserProfile: profile => { currentUserProfile = profile; },
+  setStudentsListCache: list => { studentsListCache = Array.isArray(list) ? list : []; },
+  setActiveStudentTracking,
+  markLocalEditDirty: () => { localEditVersion++; setCloudDirtyFlag(true); },
+  setCloudSyncFailed: val => { cloudSyncFailed = Boolean(val); },
+  setDeferredSyncConflictKey: key => { deferredSyncConflictKey = String(key || ''); },
+  setSyncConflictModalOpen: val => { isSyncConflictModalOpen = Boolean(val); },
+  flushPendingSave, flushCloudSync, flushCloudSyncKeepalive, flushActiveStudentBeforeReset,
+  hasActiveStudentNameChanged, hasRemoteTimestampChanged,
+  handleLogout, handleNewPlan, resetWorkspaceOnSignOut, loadWorkspaceForCurrentUser,
+  openStudentById, openStudentsModal, createNewCloudStudent, saveCurrentPlanAsStudent,
+  handlePushNavigationTarget, consumePendingPushNavigationParams,
+  sanitizeMeasuredHeightsCache, initApp, closeSyncConflictModal,
+  findDuplicateStudentByName, fetchStudentsList, setMobileView,
+  getPreviewIsDirty: () => previewIsDirty, getEncodedPdfCaptureCss,
+  initAuthSystem, bindCloudAndModalEvents, drainOfflinePendingSyncQueue,
+  getOfflinePendingStudent, getOfflinePendingCount, stashStudentToOfflinePendingQueue,
+  deleteCloudStudent, callManageCounselors, fetchUrlAsDataUri, syncImportedJsonWithServer,
+  getStatus: () => ({
+    activeStudentId, activeStudentOriginalName, pendingCloudSync, cloudSyncFailed,
+    isSyncConflictModalOpen, deferredSyncConflictKey, cloudSyncInFlightPromise,
+    needsOnlineAuthVerification,
+  }),
+};`;
+
+let cachedSourceHtml = null;
+let cachedBaseBundle = null;
+const compiledScriptCache = new Map();
+
+function getCompiledBundleScript(compiledHtml, { exposeUndoForTest, exposeCloudSyncForTest }) {
+  const html = compiledHtml || cachedSourceHtml || buildIndexHtmlString().html;
+  if (html !== cachedSourceHtml) {
+    cachedSourceHtml = html;
+    compiledScriptCache.clear();
+    const match = html.match(/<script\s+id="custom-app-bundle"[^>]*>([\s\S]*?)<\/script>/);
+    if (!match || !match[1]) {
+      throw new Error(`Could not extract #${APP_BUNDLE_ID} from compiled src/ HTML`);
+    }
+    cachedBaseBundle = match[1];
   }
-  cachedBundleCode = match[1];
-  return cachedBundleCode;
+  const cacheKey = `${exposeUndoForTest ? 1 : 0}:${exposeCloudSyncForTest ? 1 : 0}`;
+  if (compiledScriptCache.has(cacheKey)) return compiledScriptCache.get(cacheKey);
+
+  let code = cachedBaseBundle;
+  if (exposeUndoForTest || exposeCloudSyncForTest) {
+    const closingIife = code.lastIndexOf('})();');
+    assert.ok(closingIife > 0, 'App bundle must end with an IIFE');
+    const hooks = `${exposeUndoForTest ? UNDO_HOOKS : ''}${exposeCloudSyncForTest ? CLOUD_SYNC_HOOKS : ''}`;
+    code = code.slice(0, closingIife) + hooks + code.slice(closingIife);
+  }
+  const script = new vm.Script(code, { filename: 'custom-app-bundle.js' });
+  compiledScriptCache.set(cacheKey, script);
+  return script;
 }
 
-export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, html = null, exposeUndoForTest = false, exposeCloudSyncForTest = false, prefersDark = null, initialStorage = null, initialAuthLocked = false } = {}) {
+export function createAppTestContext({
+  innerWidth = 1280,
+  innerHeight = 800,
+  html = null,
+  exposeUndoForTest = false,
+  exposeCloudSyncForTest = false,
+  prefersDark = null,
+  initialStorage = null,
+  initialAuthLocked = false,
+  verbose = false,
+} = {}) {
   const storage = new Map();
   if (initialStorage && typeof initialStorage === 'object') {
     for (const [k, v] of Object.entries(initialStorage)) {
@@ -86,6 +166,8 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
   }
   const session = new Map();
   const elements = new Map();
+  const trackedTimeouts = new Set();
+  const trackedIntervals = new Set();
   let systemPrefersDark = Boolean(prefersDark);
   const darkMediaListeners = new Set();
   const lightMediaListeners = new Set();
@@ -99,9 +181,7 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
   let latestPreviewHtml = '';
   Object.defineProperty(previewWrapper, 'innerHTML', {
     get: () => latestPreviewHtml,
-    set: (val) => {
-      latestPreviewHtml = String(val ?? '');
-    },
+    set: (val) => { latestPreviewHtml = String(val ?? ''); },
     enumerable: true,
     configurable: true,
   });
@@ -142,9 +222,36 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
     for (const fn of Array.from(lightMediaListeners)) fn({ matches: !systemPrefersDark });
   };
 
+  const trackedSetTimeout = (fn, delay, ...args) => {
+    const handle = setTimeout((...cbArgs) => {
+      trackedTimeouts.delete(handle);
+      fn(...cbArgs);
+    }, delay, ...args);
+    trackedTimeouts.add(handle);
+    return handle;
+  };
+  const trackedClearTimeout = (handle) => {
+    trackedTimeouts.delete(handle);
+    clearTimeout(handle);
+  };
+  const trackedSetInterval = (fn, delay, ...args) => {
+    const handle = setInterval(fn, delay, ...args);
+    trackedIntervals.add(handle);
+    return handle;
+  };
+  const trackedClearInterval = (handle) => {
+    trackedIntervals.delete(handle);
+    clearInterval(handle);
+  };
+
   const sandbox = {
-    console, setTimeout, clearTimeout, setInterval, clearInterval, Event,
-    URL, Blob, TextEncoder, crypto, Intl, structuredClone,
+    console: verbose ? console : QUIET_CONSOLE,
+    setTimeout: trackedSetTimeout,
+    clearTimeout: trackedClearTimeout,
+    setInterval: trackedSetInterval,
+    clearInterval: trackedClearInterval,
+    Event, URL, Blob, Headers, TextEncoder, TextDecoder, AbortController,
+    crypto, Intl, structuredClone, atob, btoa,
     requestAnimationFrame: (fn) => { fn(); return 0; },
     cancelAnimationFrame: noop,
     window: null,
@@ -187,126 +294,17 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
 
   sandbox.window = sandbox;
   vm.createContext(sandbox);
-  let bundleCode = extractAppBundleCode(html);
-  if (exposeUndoForTest || exposeCloudSyncForTest) {
-    const closingIife = bundleCode.lastIndexOf('})();');
-    assert.ok(closingIife > 0, 'App bundle must end with an IIFE');
-    let testHooks = '';
-    if (exposeUndoForTest) {
-      testHooks += `
-      window.undoTest = {
-        bindGlobalEvents, attachTextInputUndoHistory, ensureHighlightFieldHistory,
-        setEditableFieldValue, getEditableFieldValue, updateMobileUndoButton,
-        getMobileUndoAction, handleMobileUndo, recordHighlightHistoryAfterInput,
-        recordTextInputUndoCheckpoint, syncTextInputUndoCurrent,
-        applyHighlightFromCurrentSelection, renderPlannerClipboardBarHtml,
-        updateMobileCopyControls, bindPlannerEditorEvents,
-        truncateHighlightedText, insertPlainOrHighlightedTextAtSelection,
-        getTextHistory: el => textInputHistory.get(el),
-        getHighlightHistory: el => highlightFieldHistory.get(el),
-        setHighlightSelection: (el, start, end) => { highlightToolbarContext = { el, start, end }; },
-        setActiveTab: tab => { activeTab = tab; },
-        getActiveTab: () => activeTab,
-        setUserProfile: profile => { currentUserProfile = profile; updateHeaderAccountUI(); },
-        updateMobileRestControls,
-        renderPlannerEditorHtml,
-        setPlannerStartDay,
-        syncAuthColorScheme,
-        bindSystemThemeListeners,
-      };
-    `;
-    }
-    if (exposeCloudSyncForTest) {
-      testHooks += `
-      window.cloudSyncTest = {
-        setMockClient: client => { supabaseClient = client; },
-        setAuthSession: session => { currentAuthSession = session; },
-        setUserProfile: profile => { currentUserProfile = profile; },
-        setStudentsListCache: list => { studentsListCache = Array.isArray(list) ? list : []; },
-        setActiveStudentTracking,
-        markLocalEditDirty: () => { localEditVersion++; setCloudDirtyFlag(true); },
-        setCloudSyncFailed: val => { cloudSyncFailed = Boolean(val); },
-        setDeferredSyncConflictKey: key => { deferredSyncConflictKey = String(key || ''); },
-        setSyncConflictModalOpen: val => { isSyncConflictModalOpen = Boolean(val); },
-        flushPendingSave,
-        flushCloudSync,
-        flushCloudSyncKeepalive,
-        flushActiveStudentBeforeReset,
-        hasActiveStudentNameChanged,
-        hasRemoteTimestampChanged,
-        handleLogout,
-        handleNewPlan,
-        resetWorkspaceOnSignOut,
-        loadWorkspaceForCurrentUser,
-        openStudentById,
-        openStudentsModal,
-        createNewCloudStudent,
-        saveCurrentPlanAsStudent,
-        handlePushNavigationTarget,
-        consumePendingPushNavigationParams,
-        sanitizeMeasuredHeightsCache,
-        initApp,
-        showSyncConflictModal,
-        closeSyncConflictModal,
-        findDuplicateStudentByName,
-        patchPlannerPreviewCellDirect,
-        patchReportPreviewCellDirect,
-        patchVideoClassPreviewCellDirect,
-        patchGeneralBookPreviewCellDirect,
-        prefetchStudentsList,
-        fetchStudentsList,
-        checkAndFixAllDomOverflow,
-        invalidateOverflowVerification,
-        getVerifiedOverflowSections: () => ({ ...verifiedOverflowSections }),
-        scheduleStudentNotesDirectPatch,
-        flushScheduledPagePatches,
-        setMobileView,
-        getPreviewIsDirty: () => previewIsDirty,
-        renderStudentsModalList,
-        setStudentsBatchSelectMode,
-        toggleBatchStudentSelection,
-        getCachedMeasuredHeights: () => cachedMeasuredHeights,
-        setCachedMeasuredHeights: val => { cachedMeasuredHeights = val; },
-        getEncodedPdfCaptureCss,
-        initAuthSystem,
-        bindCloudAndModalEvents,
-        readPersistedAuthSession,
-        ensureFreshAuthSessionIfOnline,
-        drainOfflinePendingSyncQueue,
-        loadStudentsListCacheFromStorage,
-        getStudentSnapshotFromOfflineCache,
-        getOfflinePendingStudent,
-        getOfflinePendingCount,
-        stashStudentToOfflinePendingQueue,
-        deleteCloudStudent,
-        callManageCounselors,
-        fetchUrlAsDataUri,
-        clearFailedPdfInlineAssetCache,
-        updateActiveStudentBarUI,
-        syncAuthOfflineNoticeUI,
-        syncImportedJsonWithServer,
-        handleImportJson,
-        getStatus: () => ({
-          activeStudentId,
-          activeStudentOriginalName,
-          activeStudentUpdatedAt,
-          pendingCloudSync,
-          cloudSyncFailed,
-          isCloudSyncInFlight,
-          isSyncConflictModalOpen,
-          deferredSyncConflictKey,
-          localEditVersion,
-          lastSyncedEditVersion,
-          cloudSyncInFlightPromise,
-          cloudSaveTimeout: Boolean(cloudSaveTimeout),
-          needsOnlineAuthVerification,
-        }),
-      };
-    `;
-    }
-    bundleCode = bundleCode.slice(0, closingIife) + testHooks + bundleCode.slice(closingIife);
-  }
-  vm.runInContext(bundleCode, sandbox, { filename: 'custom-app-bundle.js' });
+  const script = getCompiledBundleScript(html, { exposeUndoForTest, exposeCloudSyncForTest });
+  script.runInContext(sandbox);
+
+  const cleanup = () => {
+    for (const h of trackedTimeouts) clearTimeout(h);
+    trackedTimeouts.clear();
+    for (const h of trackedIntervals) clearInterval(h);
+    trackedIntervals.clear();
+    try { sandbox.StudyPlannerApp?.cancelPendingSave?.(); } catch { /* ignore */ }
+  };
+  activeCleanups.add(cleanup);
 
   return {
     app: sandbox.StudyPlannerApp,
@@ -320,6 +318,7 @@ export function createAppTestContext({ innerWidth = 1280, innerHeight = 800, htm
     versionBadge,
     metaThemeColor,
     setSystemPrefersDark,
+    cleanup,
   };
 }
 
@@ -333,13 +332,13 @@ export function createUndoTestContext(html) {
   const button = ensureElement('btn-mobile-undo');
   const toolbar = ensureElement('highlight-floating-toolbar');
   const fieldSelectors = new Map();
-  panel.contains = el => fields.has(el);
-  sandbox.document.body.contains = el => fields.has(el) || el === toolbar;
+  panel.contains = (el) => fields.has(el);
+  sandbox.document.body.contains = (el) => fields.has(el) || el === toolbar;
   sandbox.document.addEventListener = (type, fn, options) => {
     if (!eventListeners.has(type)) eventListeners.set(type, []);
     eventListeners.get(type).push({ fn, capture: options === true || Boolean(options?.capture) });
   };
-  sandbox.document.querySelector = selector => fieldSelectors.get(selector) || null;
+  sandbox.document.querySelector = (selector) => fieldSelectors.get(selector) || null;
   const emit = (type, target, properties = {}) => {
     const event = new Event(type, { bubbles: true, cancelable: true });
     Object.defineProperty(event, 'target', { value: target });
@@ -366,7 +365,7 @@ export function createUndoTestContext(html) {
       sandbox.document.activeElement = field;
       emit('focusin', field);
     };
-    field.closest = selector => highlight && selector === '[data-highlightable="true"]' ? field : null;
+    field.closest = (selector) => (highlight && selector === '[data-highlightable="true"]' ? field : null);
     if (highlight) {
       field.setAttribute('data-highlightable', 'true');
       field.setAttribute('contenteditable', 'true');
@@ -395,7 +394,7 @@ export function createUndoTestContext(html) {
       undo.attachTextInputUndoHistory(field);
     }
     const dispatch = field.dispatchEvent;
-    field.dispatchEvent = event => {
+    field.dispatchEvent = (event) => {
       const result = dispatch(event);
       if (event.type === 'input' && event.bubbles) {
         for (const { fn } of eventListeners.get('input') || []) fn(event);
@@ -417,4 +416,66 @@ export function createUndoTestContext(html) {
   };
   undo.bindGlobalEvents();
   return { ...ctx, undo, button, fields, makeField, emit, edit, fieldSelectors };
+}
+
+/** Auto-clicks #btn-modal-confirm whenever a confirm modal overlay is appended. */
+export function wireAutoConfirm(sandbox) {
+  sandbox.document.body.appendChild = (overlay) => {
+    const confirmBtn = createFakeElement('btn-modal-confirm');
+    const origQuery = overlay.querySelector;
+    overlay.querySelector = (sel) => (sel === '#btn-modal-confirm' ? confirmBtn : (origQuery ? origQuery.call(overlay, sel) : null));
+    setTimeout(() => confirmBtn.dispatchEvent(new Event('click')), 0);
+  };
+}
+
+/** Flushes queued microtasks + a short macrotask tick for async UI event flows. */
+export async function flushMicrotasks(delayMs = 5) {
+  for (let i = 0; i < 12; i++) await Promise.resolve();
+  await new Promise((r) => setTimeout(r, delayMs));
+}
+
+/** Mounts an interactive fake AI modal overlay + card in `sandbox` and exposes live control elements. */
+export function createMockAiModal(sandbox, { cardIds = [], overlayIds = [] } = {}) {
+  const controls = {};
+  const rebind = () => {
+    for (const id of [...cardIds, ...overlayIds]) controls[id] = createFakeElement(id);
+  };
+  rebind();
+  let overlay = null;
+  let card = null;
+  let cardHtml = '';
+  const overlaySet = new Set(overlayIds);
+  const cardSet = new Set(cardIds);
+  sandbox.document.createElement = () => {
+    const el = createFakeElement();
+    if (!overlay) {
+      overlay = el;
+      el.querySelector = (sel) => {
+        const id = sel.startsWith('#') ? sel.slice(1) : '';
+        return overlaySet.has(id) ? controls[id] : null;
+      };
+    } else if (!card) {
+      card = el;
+      Object.defineProperty(el, 'innerHTML', {
+        get: () => cardHtml,
+        set: (v) => {
+          cardHtml = String(v || '');
+          rebind();
+        },
+        configurable: true,
+      });
+      el.querySelector = (sel) => {
+        const id = sel.startsWith('#') ? sel.slice(1) : '';
+        return cardSet.has(id) ? controls[id] : null;
+      };
+      el.querySelectorAll = () => [];
+    }
+    return el;
+  };
+  sandbox.document.querySelectorAll = (sel) => (sel === '#planner-ai-modal-overlay' && overlay ? [overlay] : []);
+  return {
+    controls,
+    getHtml: () => cardHtml,
+    reset: () => { overlay = null; card = null; cardHtml = ''; rebind(); },
+  };
 }

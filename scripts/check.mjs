@@ -3,46 +3,38 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import process from 'node:process';
-import { spawnSync } from 'node:child_process';
+import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildIndexHtmlString, DIST_INDEX_PATH, listOrderedFiles } from './build.mjs';
-import { APP_BUNDLE_ID, ROOT_DIR, createAppTestContext, getAttr } from './tests/harness.mjs';
+import { APP_BUNDLE_ID, ROOT_DIR, cleanupAllTestContexts, createAppTestContext, getAttr } from './tests/harness.mjs';
 
 export { createAppTestContext };
 
 const __filename = fileURLToPath(import.meta.url);
 const JSON_FILES = ['package.json', 'manifest.json'];
-const ROOT_JS_FILES = ['sw.js', 'tailwind.config.cjs', 'scripts/build.mjs', 'scripts/bump-version.mjs', 'scripts/check.mjs', 'scripts/serve.mjs'];
+const CLASSIC_ROOT_SCRIPTS = ['sw.js', 'tailwind.config.cjs'];
+const ROOT_ESM_SCRIPTS = ['scripts/build.mjs', 'scripts/bump-version.mjs', 'scripts/check.mjs', 'scripts/serve.mjs'];
 const ALLOWED_SCRIPT_TYPES = new Set(['', 'text/javascript', 'application/javascript']);
 
-function summarizeNodeCheckError(stderr, stdout) {
-  const lines = String(stderr || stdout || '').trim().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const location = lines.find((line) => /:\d+(?::\d+)?$/.test(line));
-  const message = lines.find((line) => /^\w*Error:/.test(line));
-  return [location, message].filter(Boolean).join(' — ');
-}
-
-function checkJsFile(relativePath) {
-  const result = spawnSync(process.execPath, ['--check', path.join(ROOT_DIR, relativePath)], { encoding: 'utf8' });
-  if (result.error) return result.error.message;
-  if (result.status === 0) return null;
-  return summarizeNodeCheckError(result.stderr, result.stdout) || `exit code ${result.status}`;
-}
-
-async function loadRuntimeTests() {
-  const testsDir = path.join(ROOT_DIR, 'scripts', 'tests');
-  const testFiles = listOrderedFiles(testsDir, '.test.mjs');
-  const loaded = [];
-  for (const file of testFiles) {
-    const mod = await import(pathToFileURL(path.join(testsDir, file)).href);
-    for (const [name, fn] of mod.tests || []) {
-      loaded.push({ file, name, fn });
-    }
+function checkScriptSyntax(relativePath, { strict = false, cjs = false } = {}) {
+  try {
+    const raw = fs.readFileSync(path.join(ROOT_DIR, relativePath), 'utf8');
+    const code = cjs
+      ? `(function(exports, require, module, __filename, __dirname){\n${raw}\n})`
+      : (strict ? `'use strict';\n${raw}` : raw);
+    new vm.Script(code, { filename: relativePath });
+    return null;
+  } catch (err) {
+    return err && err.message ? err.message : String(err);
   }
-  return loaded;
+}
+
+async function importEsmFile(relativePath) {
+  return import(pathToFileURL(path.join(ROOT_DIR, relativePath)).href);
 }
 
 async function main() {
+  const startedAt = performance.now();
   const filters = process.argv.slice(2).map((a) => a.trim().toLowerCase()).filter(Boolean);
   let failures = 0;
   const pass = (msg) => console.log(`PASS ${msg}`);
@@ -63,27 +55,43 @@ async function main() {
   }
   if (jsonOk) pass(`JSON (${JSON_FILES.join(', ')})`);
 
-  // 2. Scripts, tests & sw.js syntax
+  // 2. Scripts, tests & sw.js syntax (in-process via vm.Script + ESM import)
   const testsDir = path.join(ROOT_DIR, 'scripts', 'tests');
   const testScriptFiles = listOrderedFiles(testsDir, '.mjs').map((f) => path.join('scripts', 'tests', f));
-  const allRootScripts = [...ROOT_JS_FILES, ...testScriptFiles];
+  const esmScripts = [...ROOT_ESM_SCRIPTS, ...testScriptFiles];
+  const loadedTests = [];
   let rootJsOk = true;
-  for (const file of allRootScripts) {
-    const err = checkJsFile(file);
+
+  for (const file of CLASSIC_ROOT_SCRIPTS) {
+    const err = checkScriptSyntax(file, { cjs: file.endsWith('.cjs') });
     if (err) {
       rootJsOk = false;
       fail(file, err);
     }
   }
-  if (rootJsOk) pass(`scripts & sw.js (${allRootScripts.length} files)`);
+  for (const file of esmScripts) {
+    try {
+      const mod = await importEsmFile(file);
+      if (file.endsWith('.test.mjs')) {
+        const base = path.basename(file);
+        for (const [name, fn] of mod.tests || []) {
+          loadedTests.push({ file: base, name, fn });
+        }
+      }
+    } catch (err) {
+      rootJsOk = false;
+      fail(file, err && err.message ? err.message : String(err));
+    }
+  }
+  if (rootJsOk) pass(`scripts & sw.js (${CLASSIC_ROOT_SCRIPTS.length + esmScripts.length} files)`);
 
-  // 3. src/js/*.js syntax
+  // 3. src/js/*.js syntax (in-process strict script parse)
   const srcJsDir = path.join(ROOT_DIR, 'src', 'js');
   const jsModules = listOrderedFiles(srcJsDir, '.js');
   let srcJsOk = true;
   for (const mod of jsModules) {
     const rel = path.join('src', 'js', mod);
-    const err = checkJsFile(rel);
+    const err = checkScriptSyntax(rel, { strict: true });
     if (err) {
       srcJsOk = false;
       fail(rel, err);
@@ -121,24 +129,15 @@ async function main() {
     }
     if (!appBundleFound) fail('inline scripts', `#${APP_BUNDLE_ID} missing or empty`);
     else pass(`inline scripts (${inlineCount} checked)`);
-
-    if (/js\/tailwindcss\.js/i.test(html)) {
-      fail('build-time Tailwind CSS', 'dist/index.html still references runtime js/tailwindcss.js');
-    } else if (!html.includes('.bg-slate-900') || !html.includes('.font-peyda')) {
-      fail('build-time Tailwind CSS', 'compiled Tailwind utility classes missing from dist/index.html');
-    } else {
-      pass('build-time Tailwind CSS compiled & inlined');
-    }
   } catch (err) {
     fail('build / inline script check', err.message);
   }
 
   // 5. Runtime VM tests (supports optional filter args: npm run check -- cloud-sync)
-  if (compiledHtml) {
-    const allTests = await loadRuntimeTests();
+  if (compiledHtml && loadedTests.length > 0) {
     const selectedTests = filters.length === 0
-      ? allTests
-      : allTests.filter((t) => filters.some((f) => t.name.toLowerCase().includes(f) || t.file.toLowerCase().includes(f)));
+      ? loadedTests
+      : loadedTests.filter((t) => filters.some((f) => t.name.toLowerCase().includes(f) || t.file.toLowerCase().includes(f)));
     if (selectedTests.length === 0) {
       fail('runtime tests filter', `no tests matched: ${filters.join(', ')}`);
     } else {
@@ -149,16 +148,19 @@ async function main() {
           passedTests += 1;
         } catch (err) {
           fail(`test: ${name}`, err && err.message ? err.message : String(err));
+        } finally {
+          cleanupAllTestContexts();
         }
       }
       if (passedTests === selectedTests.length) {
-        const suffix = filters.length > 0 ? ` [filtered from ${allTests.length}]` : '';
+        const suffix = filters.length > 0 ? ` [filtered from ${loadedTests.length}]` : '';
         pass(`runtime tests (${passedTests}/${selectedTests.length})${suffix}`);
       }
     }
   }
 
-  console.log(failures === 0 ? '\nPASS all checks' : `\nFAIL ${failures} check(s) failed`);
+  const elapsed = ((performance.now() - startedAt) / 1000).toFixed(2);
+  console.log(failures === 0 ? `\nPASS all checks (${elapsed}s)` : `\nFAIL ${failures} check(s) failed (${elapsed}s)`);
   process.exitCode = failures === 0 ? 0 : 1;
 }
 

@@ -12,7 +12,7 @@
     if (!action) return false;
     if (Array.isArray(action.cells) && action.cells.length > 0) return true;
     if (action.prevPlannerSnapshot) return true;
-    if (action.type === 'ai-report-only' && action.prevReportPatch) return true;
+    if (action.type === 'ai-report-only' && (action.prevReportPatch || action.prevStudentMeta)) return true;
     return false;
   }
 

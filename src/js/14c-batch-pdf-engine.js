@@ -311,11 +311,13 @@
     }
     pdfCaptureCssHadAssetFallback = hadFallback;
 
-    const inlinedCss = rawCss.replace(urlPattern, (full, _q, rawRef) => {
-      const ref = String(rawRef || '').trim();
-      const mapped = resolvedMap.get(ref);
-      return mapped ? `url("${mapped}")` : full;
-    });
+    const inlinedCss = rawCss
+      .replace(urlPattern, (full, _q, rawRef) => {
+        const ref = String(rawRef || '').trim();
+        const mapped = resolvedMap.get(ref);
+        return mapped ? `url("${mapped}")` : full;
+      })
+      .replace(/font-display\s*:\s*swap/gi, 'font-display:block');
 
     const captureOverrides = `
 .pdf-capture-root {
@@ -326,6 +328,8 @@
   --accent-gold-light: #f59e0b;
   --bg-slate: #f8fafc;
   --border-slate: #e2e8f0;
+  display: block !important;
+  position: static !important;
   margin: 0 !important;
   padding: 0 !important;
   overflow: hidden !important;
@@ -333,6 +337,8 @@
   color: #1e293b !important;
   font-family: 'Dana', 'Peyda', -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Arial, sans-serif !important;
   font-size: 16px !important;
+  -webkit-text-size-adjust: 100% !important;
+  text-size-adjust: 100% !important;
   direction: rtl !important;
   text-align: right !important;
   font-feature-settings: "ss01" on, "tnum" on !important;
@@ -524,7 +530,7 @@
       .serializeToString(xhtmlBody)
       .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '');
     const svgMarkupShell =
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${pageW}" height="${pageH}" viewBox="0 0 ${pageW} ${pageH}">` +
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${pageW}" height="${pageH}" viewBox="0 0 ${pageW} ${pageH}" style="font-size:16px">` +
       `<foreignObject x="0" y="0" width="${pageW}" height="${pageH}">${serializedBody}</foreignObject>` +
       `</svg>`;
     const svgDataUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkupShell).replace(PDF_CSS_SLOT_TOKEN, () => encodedInlineCss)}`;
@@ -545,18 +551,22 @@
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
 
-      // WebKit/iOS Safari decodes embedded @font-face & data-URI images inside foreignObject lazily after first draw
+      // WebKit/iOS Safari decodes embedded @font-face & data-URI images inside each foreignObject lazily after first draw
       if (isPdfWebKitEngine()) {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, targetW, targetH);
         ctx.drawImage(img, 0, 0, targetW, targetH);
         await waitForNextAnimationFrame();
         if (!captureCtx.webkitWarmedUp) {
-          await delayMs(65);
+          await delayMs(90);
           ctx.drawImage(img, 0, 0, targetW, targetH);
           await waitForNextAnimationFrame();
-          await delayMs(45);
+          await delayMs(55);
           captureCtx.webkitWarmedUp = true;
+        } else {
+          await delayMs(30);
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+          await waitForNextAnimationFrame();
         }
       }
 
