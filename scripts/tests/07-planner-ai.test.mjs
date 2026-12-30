@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
+import * as nodeModule from 'node:module';
 import assert from 'node:assert/strict';
 import {
   ROOT_DIR,
@@ -363,12 +365,26 @@ export const tests = [
       };
 
       const modal = createMockAiModal(sandbox, {
-        cardIds: ['planner-ai-opt-counselor-notes', 'btn-planner-ai-generate', 'btn-planner-ai-refine', 'planner-ai-refine-instruction', 'btn-planner-ai-revert-draft'],
+        cardIds: ['planner-ai-opt-counselor-notes', 'planner-ai-opt-report-only', 'planner-ai-opt-rest', 'planner-ai-row-rest', 'btn-planner-ai-generate', 'btn-planner-ai-refine', 'btn-planner-ai-refine-cancel', 'planner-ai-refine-instruction', 'btn-planner-ai-revert-draft'],
         overlayIds: ['btn-planner-ai-back', 'btn-planner-ai-apply'],
       });
       const c = modal.controls;
 
       assert.equal(app.openPlannerAiModal(), true);
+      assert.ok(modal.getHtml().includes('نکات و تغییرات برنامه') && !modal.getHtml().includes('نکات و تغییرات هفته بعد'));
+      assert.equal(modal.getHtml().includes('planner-ai-counselor-notes-icon'), false);
+      assert.ok(modal.getHtml().includes('planner-ai-modal-body'));
+      // Toggling report-only keeps rest option visually checked while disabled, then restores prior state when off
+      c['planner-ai-opt-report-only'].checked = true;
+      c['planner-ai-opt-report-only'].dispatchEvent({ type: 'change', target: c['planner-ai-opt-report-only'] });
+      assert.equal(c['planner-ai-opt-rest'].disabled, true);
+      assert.equal(c['planner-ai-opt-rest'].checked, true);
+      assert.equal(c['planner-ai-row-rest'].classList.contains('opacity-50'), true);
+      assert.equal(c['planner-ai-row-rest'].classList.contains('pointer-events-none'), true);
+      c['planner-ai-opt-report-only'].checked = false;
+      c['planner-ai-opt-report-only'].dispatchEvent({ type: 'change', target: c['planner-ai-opt-report-only'] });
+      assert.equal(c['planner-ai-opt-rest'].disabled, false);
+      assert.equal(c['planner-ai-opt-rest'].checked, false);
       // Uncheck counselor notes -> both generate and refine omit counselor notes
       c['planner-ai-opt-counselor-notes'].checked = false;
       c['planner-ai-opt-counselor-notes'].dispatchEvent({ type: 'change', target: c['planner-ai-opt-counselor-notes'] });
@@ -416,6 +432,49 @@ export const tests = [
       sandbox.document.activeElement = null;
       assert.equal(undo.handleMobileUndo(), true);
       assert.equal(app.getState().planner.blocks[0].mon.topic, origMon);
+
+      // 3. Stale-promise race guard: cancelling Refine A and starting Refine B before A rejects must not clobber B
+      let rejectRefineA = null;
+      let resolveRefineB = null;
+      let raceCall = 0;
+      sandbox.fetch = (_url, init) => {
+        const body = JSON.parse(init.body);
+        raceCall++;
+        if (raceCall === 1) {
+          return Promise.resolve({ ok: true, status: 200, headers: { get: () => 'application/json' }, async json() { return { blocks: makeWeekBlocks((dk, r) => ({ topic: `v1 ${dk} ${r}`, tests: '۱۰ تست' })), summary: ['v1'], model: 'gemini-helium' }; } });
+        }
+        if (raceCall === 2) {
+          return new Promise((_res, rej) => { rejectRefineA = rej; });
+        }
+        return new Promise((res) => {
+          resolveRefineB = () => res({
+            ok: true, status: 200, headers: { get: () => 'application/json' },
+            async json() { return { blocks: makeWeekBlocks((dk, r) => ({ topic: r === 0 && dk === 'mon' ? 'فیزیک نهایی' : `v1 ${dk} ${r}`, tests: '۲۰ تست' })), summary: ['v2 نهایی'], model: 'gemini-helium' }; },
+          });
+        });
+      };
+      assert.equal(app.openPlannerAiModal(), true);
+      c['btn-planner-ai-generate'].dispatchEvent({ type: 'click', target: c['btn-planner-ai-generate'] });
+      await flushMicrotasks();
+      c['planner-ai-refine-instruction'].value = 'اصلاح اول';
+      c['planner-ai-refine-instruction'].dispatchEvent({ type: 'input', target: c['planner-ai-refine-instruction'] });
+      c['btn-planner-ai-refine'].dispatchEvent({ type: 'click', target: c['btn-planner-ai-refine'] });
+      await flushMicrotasks();
+      // Cancel Refine A, then immediately start Refine B before Refine A's promise settles
+      c['btn-planner-ai-refine-cancel'].dispatchEvent({ type: 'click', target: c['btn-planner-ai-refine-cancel'] });
+      c['planner-ai-refine-instruction'].value = 'اصلاح دوم';
+      c['planner-ai-refine-instruction'].dispatchEvent({ type: 'input', target: c['planner-ai-refine-instruction'] });
+      c['btn-planner-ai-refine'].dispatchEvent({ type: 'click', target: c['btn-planner-ai-refine'] });
+      await flushMicrotasks();
+      assert.ok(modal.getHtml().includes('btn-planner-ai-refine-cancel'), 'Refine B must be actively loading');
+      // Now settle stale Refine A with an error — Refine B's loading UI must NOT be clobbered
+      rejectRefineA(Object.assign(new Error('stale abort'), { name: 'AbortError' }));
+      await flushMicrotasks();
+      assert.ok(modal.getHtml().includes('btn-planner-ai-refine-cancel'), 'Stale Refine A rejection must not stop Refine B');
+      resolveRefineB();
+      await flushMicrotasks();
+      assert.ok(modal.getHtml().includes('نسخه ۲') && modal.getHtml().includes('فیزیک نهایی'));
+      app.closePlannerAiModal();
     }
   }],
 
@@ -503,5 +562,371 @@ export const tests = [
 
     sandbox.fetch = async () => { throw new TypeError('Failed to fetch'); };
     await assert.rejects(() => app.requestAiNextPlan(payload), /خطا در برقراری ارتباط/);
+  }],
+
+  ['Edge Function analyzeCurrentWeek emits late-week spaced-review and Page 2-4 gap signals accurately', (html) => {
+    const edgePath = path.join(ROOT_DIR, 'supabase', 'functions', 'generate-next-plan', 'index.ts');
+    const edgeSrc = fs.readFileSync(edgePath, 'utf8');
+    assert.match(edgeSrc, /lateWeekNewTopics/);
+    assert.match(edgeSrc, /neglectedSubjects/);
+    assert.match(edgeSrc, /unreviewedSubjects/);
+
+    if (typeof nodeModule.stripTypeScriptTypes !== 'function') return;
+
+    const runnableTs = edgeSrc
+      .replace(/^import\s+.*$/m, '')
+      .replace(/Deno\.serve\([\s\S]*$/, '\n;globalThis.__edgeExports = { sanitizeIncomingPayload, analyzeCurrentWeek, buildSystemPrompt, buildRefineSystemPrompt, buildRefinePatchSystemPrompt, buildReportOnlySystemPrompt, buildReportOnlyRefineSystemPrompt, buildRefinePatchSchema, buildUserPromptPayload, refinementNeedsLayoutChange, refinementReferencesPreviousWeek, refinementReferencesReport, applyRefinePatchToDraft, resolveAdaptiveReasoningEffort };');
+    const jsCode = nodeModule.stripTypeScriptTypes(runnableTs, { mode: 'strip' });
+    const edgeSandbox = {
+      console,
+      Date,
+      Math,
+      Map,
+      Set,
+      Array,
+      Object,
+      RegExp,
+      Number,
+      String,
+      Boolean,
+      JSON,
+      Error,
+      TypeError,
+      parseInt,
+      parseFloat,
+      isFinite: Number.isFinite,
+      Deno: { env: { get: () => '' } },
+    };
+    edgeSandbox.globalThis = edgeSandbox;
+    vm.runInNewContext(jsCode, edgeSandbox, { filename: 'generate-next-plan/index.ts' });
+    const {
+      sanitizeIncomingPayload,
+      analyzeCurrentWeek,
+      buildSystemPrompt,
+      buildRefineSystemPrompt,
+      buildRefinePatchSystemPrompt,
+      buildReportOnlySystemPrompt,
+      buildReportOnlyRefineSystemPrompt,
+      buildRefinePatchSchema,
+      buildUserPromptPayload,
+      refinementNeedsLayoutChange,
+      refinementReferencesPreviousWeek,
+      refinementReferencesReport,
+      applyRefinePatchToDraft,
+      resolveAdaptiveReasoningEffort,
+    } = edgeSandbox.__edgeExports;
+
+    // 1. Sample humanities week (sun..sat, night routine): late-week new topics dedupe paired Arabic class, skip reviews & night routine
+    const { app } = createAppTestContext({ html });
+    const sample = app.getSampleState();
+    const samplePayload = app.buildAiNextPlanPayload(sample, { includeReportContext: true });
+    const sampleInput = sanitizeIncomingPayload(samplePayload);
+    const sampleAnalysis = analyzeCurrentWeek(sampleInput.planner, {
+      preserveRestParts: true,
+      report: sampleInput.report,
+      includePlanningSignals: true,
+    });
+    assert.ok(Array.isArray(sampleAnalysis.lateWeekNewTopics));
+    // Friday has ریاضی (کرمی جلسه ۲), منطق درس ۲, جغرافیا دهم درس ۲; reviews on فنون/روانشناسی excluded.
+    // Saturday has عربی (paired -> 1 entry), جامعه دوازدهم, تاریخ دوازدهم, اقتصاد درس ۳; night routine excluded.
+    assert.equal(sampleAnalysis.lateWeekNewTopics.length, 7);
+    assert.equal(sampleAnalysis.lateWeekNewTopics.filter((x) => x.dayKey === 'sat' && x.subject === 'عربی').length, 1);
+    assert.equal(sampleAnalysis.lateWeekNewTopics.some((x) => /مرور|قرابت|لغات/.test(x.entry)), false);
+    assert.equal(sampleAnalysis.unreviewedSubjects, undefined, 'Blank Page 4 must not emit unreviewedSubjects');
+
+    // Mode isolation: reportOnly / refinement disables planning signals
+    const reportOnlyAnalysis = analyzeCurrentWeek(sampleInput.planner, {
+      preserveRestParts: true,
+      report: undefined,
+      includePlanningSignals: false,
+    });
+    assert.equal(reportOnlyAnalysis.lateWeekNewTopics, undefined);
+    assert.equal(reportOnlyAnalysis.neglectedSubjects, undefined);
+    assert.equal(reportOnlyAnalysis.unreviewedSubjects, undefined);
+
+    // 2. Tajrobi week: same-week review filtering, unit-tag precision, disabled grades, video classes, and Page 4 gaps
+    const taj = app.getInitialState();
+    taj.student.fieldOfStudy = 'علوم تجربی';
+    taj.planner.startDay = 'sat';
+    taj.planner.dayCount = 7;
+    taj.planner.rowCount = 4;
+    taj.planner.hasNightRoutine = false;
+    taj.planner.hiddenDays = [];
+    taj.planner.blocks = Array.from({ length: 4 }, () => {
+      const row = {};
+      for (const dk of ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri']) row[dk] = { topic: '', tests: '' };
+      return row;
+    });
+    // Sat..Wed early week
+    taj.planner.blocks[0].sat = { topic: 'زیست دهم فصل ۱', tests: '۲۰ تست آموزشی' };
+    taj.planner.blocks[0].sun = { topic: 'فیزیک دهم مرور فصل ۱', tests: '۲۵ تست مروری' };
+    taj.planner.blocks[0].mon = { topic: 'زیست دوازدهم', tests: 'حنیف جلسه ۴' };
+    // Thu (day 6): فنون/فیزیک session 2 (reviewed Fri), زیست دهم فصل ۲ گفتار ۱ (Fri only reviews فصل ۱ -> stays unreviewed!), شیمی دوازدهم فصل ۱ (not reviewed Fri)
+    taj.planner.blocks[0].thu = { topic: 'فیزیک دوازدهم', tests: 'کلاس جلسه ۲' };
+    taj.planner.blocks[1].thu = { topic: 'زیست دهم فصل ۲ گفتار ۱', tests: '۱۵ تست آموزشی' };
+    taj.planner.blocks[2].thu = { topic: 'شیمی دوازدهم فصل ۱', tests: '۲۰ تست آموزشی' };
+    // Fri (day 7): reviews فیزیک دوازدهم ج۲, reviews زیست دهم فصل ۱ (different chapter!), plus review wording "جلسه ۳ | مرور و تست مروری" and "مرور کتاب درسی"
+    taj.planner.blocks[0].fri = { topic: 'فیزیک دوازدهم', tests: 'مرور ج۲ + ۱۵ تست مروری' };
+    taj.planner.blocks[1].fri = { topic: 'زیست دهم فصل ۱', tests: 'مرور کتاب درسی + ۲۰ تست مروری' };
+    taj.planner.blocks[2].fri = { topic: 'ریاضی دوازدهم جلسه ۳', tests: 'مرور و ۲۰ تست مروری' };
+    taj.planner.blocks[3].fri = { topic: 'ریاضی دهم فصل ۲', tests: '۱۵ تست آموزشی' };
+
+    taj.report.showGrade10 = true;
+    taj.report.showGrade11 = false; // disabled grade -> must never appear
+    taj.report.showGrade12 = true;
+    taj.report.showFarhangian = false;
+    taj.report.showVideoClasses = true;
+    taj.report.tajrobiProgress.grade10.zist10 = { status: 'فصل ۱', r1: 'فصل ۱', r2: '', r3: '' };
+    taj.report.tajrobiProgress.grade10.shimi10 = { status: 'فصل ۱ تا ص ۳۰', r1: '', r2: '', r3: '' }; // 0 parts & no r1 -> both neglected & unreviewed
+    taj.report.tajrobiProgress.grade10.fizik10 = { status: 'فصل ۱', r1: '', r2: '', r3: '' }; // reviewed on sun -> NOT unreviewed!
+    taj.report.tajrobiProgress.grade10.dini10 = { status: 'شروع نشده', r1: '', r2: '', r3: '' }; // placeholder -> ignored!
+    taj.report.tajrobiProgress.grade11.zist11 = { status: 'فصل ۱', r1: '', r2: '', r3: '' }; // disabled grade -> ignored!
+    taj.report.tajrobiProgress.grade12.zist12 = { status: 'فصل ۱', r1: '', r2: '', r3: '' }; // studied on mon, never reviewed -> unreviewed, NOT neglected
+    taj.report.videoClasses = [
+      { id: 'vc1', subject: 'زیست دوازدهم', source: 'حنیف عظیمی', progress: 'جلسه ۳' }, // matched on mon
+      { id: 'vc2', subject: 'شیمی دهم', source: 'مصلایی', progress: 'جلسه ۴' }, // 0 parts -> neglected video_class
+    ];
+
+    const tajInput = sanitizeIncomingPayload(app.buildAiNextPlanPayload(taj, { includeReportContext: true }));
+    const tajAnalysis = analyzeCurrentWeek(tajInput.planner, {
+      preserveRestParts: true,
+      report: tajInput.report,
+      includePlanningSignals: true,
+    });
+
+    // Late-week new topics: فیزیک دوازدهم ج۲ excluded (reviewed Fri), زیست دهم فصل ۲ گفتار ۱ KEPT (Fri reviewed فصل ۱ only), شیمی دوازدهم فصل ۱ KEPT, ریاضی دهم فصل ۲ KEPT; review cells on Fri excluded!
+    const lateSubjects = (tajAnalysis.lateWeekNewTopics || []).map((x) => `${x.dayKey}:${x.subject}`);
+    assert.equal(lateSubjects.some((s) => s.includes('فیزیک دوازدهم')), false, 'Same-week reviewed session must be excluded');
+    assert.equal(lateSubjects.some((s) => s.startsWith('fri:ریاضی دوازدهم')), false, 'Review cell with جلسه before مرور must be excluded');
+    assert.equal(lateSubjects.some((s) => s.startsWith('fri:زیست دهم')), false, 'مرور کتاب درسی must be excluded');
+    assert.ok(lateSubjects.some((s) => s.startsWith('thu:زیست دهم')), 'Different chapter review must not hide Thu فصل ۲');
+    assert.ok(lateSubjects.some((s) => s.startsWith('thu:شیمی دوازدهم')));
+    assert.ok(lateSubjects.some((s) => s.startsWith('fri:ریاضی دهم')));
+
+    // Neglected subjects: شیمی دهم (video_class + in_progress), zero disabled grade11 items, zero عمومی spam (سلامت/هویت/فارسی/دینی/زبان/عربی)
+    const neglected = tajAnalysis.neglectedSubjects || [];
+    assert.ok(neglected.some((n) => n.reason === 'video_class' && n.subject === 'شیمی دهم'));
+    assert.ok(neglected.some((n) => n.reason === 'in_progress' && n.subjectId === 'shimi10'));
+    assert.equal(neglected.some((n) => n.gradeKey === 'grade11'), false, 'Disabled grade11 must not appear in neglectedSubjects');
+    assert.equal(neglected.some((n) => n.subjectId === 'dini10' || n.subjectId === 'salamat' || n.subjectId === 'hoviat'), false, 'Unstarted general/placeholder subjects must not spam neglectedSubjects');
+
+    // Unreviewed subjects: shimi10 and zist12 flagged; fizik10 (reviewed on Sun), zist10 (has r1), zist11 (disabled), dini10 (placeholder) excluded
+    const unrevIds = (tajAnalysis.unreviewedSubjects || []).map((u) => `${u.gradeKey}:${u.subjectId}`);
+    assert.ok(unrevIds.includes('grade10:shimi10'));
+    assert.ok(unrevIds.includes('grade12:zist12'));
+    assert.equal(unrevIds.includes('grade10:fizik10'), false, 'Subject reviewed this week must not be flagged as unreviewed');
+    assert.equal(unrevIds.includes('grade10:zist10'), false);
+    assert.equal(unrevIds.includes('grade11:zist11'), false);
+    assert.equal(unrevIds.includes('grade10:dini10'), false);
+
+    // System prompt & user payload cleanly wire these signals
+    const sysPrompt = buildSystemPrompt(tajInput);
+    assert.ok(sysPrompt.includes('lateWeekNewTopics') && sysPrompt.includes('neglectedSubjects') && sysPrompt.includes('unreviewedSubjects'));
+    const userPayload = buildUserPromptPayload(tajInput, tajAnalysis);
+    assert.ok(userPayload.currentWeekAnalysis.lateWeekNewTopics.length > 0);
+    assert.ok(userPayload.currentWeekAnalysis.neglectedSubjects.length > 0);
+    assert.ok(userPayload.currentWeekAnalysis.unreviewedSubjects.length > 0);
+
+    // 3. Hidden Friday shifts late-week window to Wed/Thu; hidden videoClasses ignored
+    taj.planner.hiddenDays = ['fri'];
+    taj.report.showVideoClasses = false;
+    taj.planner.blocks[0].wed = { topic: 'فیزیک دهم فصل ۲', tests: '۱۵ تست آموزشی' };
+    const hiddenFriInput = sanitizeIncomingPayload(app.buildAiNextPlanPayload(taj, { includeReportContext: true }));
+    const hiddenFriAnalysis = analyzeCurrentWeek(hiddenFriInput.planner, {
+      preserveRestParts: true,
+      report: hiddenFriInput.report,
+      includePlanningSignals: true,
+    });
+    assert.ok((hiddenFriAnalysis.lateWeekNewTopics || []).some((x) => x.dayKey === 'wed' && x.subject.includes('فیزیک دهم')));
+    assert.ok((hiddenFriAnalysis.lateWeekNewTopics || []).some((x) => x.dayKey === 'thu' && x.subject.includes('فیزیک دوازدهم')), 'Hidden Fri review no longer cancels Thu session');
+    assert.equal((hiddenFriAnalysis.neglectedSubjects || []).some((n) => n.reason === 'video_class'), false, 'Hidden videoClasses table must not emit video_class signals');
+
+    // 4. Completely empty week does not emit bogus neglectedSubjects, while still flagging unreviewed Page 4 progress
+    const emptyWeek = app.getInitialState();
+    emptyWeek.student.fieldOfStudy = 'علوم تجربی';
+    emptyWeek.report.tajrobiProgress.grade10.shimi10 = { status: 'فصل ۱', r1: '', r2: '', r3: '' };
+    const emptyInput = sanitizeIncomingPayload(app.buildAiNextPlanPayload(emptyWeek, { includeReportContext: true }));
+    const emptyAnalysis = analyzeCurrentWeek(emptyInput.planner, {
+      preserveRestParts: true,
+      report: emptyInput.report,
+      includePlanningSignals: true,
+    });
+    assert.equal(emptyAnalysis.lateWeekNewTopics, undefined);
+    assert.equal(emptyAnalysis.neglectedSubjects, undefined);
+    assert.ok((emptyAnalysis.unreviewedSubjects || []).some((u) => u.subjectId === 'shimi10'));
+
+    // 5. Token compaction: compact day-by-day planner, zero chronologicalTrail duplication, pruned reportContext
+    assert.equal(sampleAnalysis.subjects.every((s) => 'lastTopic' in s && !('chronologicalTrail' in s)), true);
+    assert.equal('nightRoutineTrail' in sampleAnalysis, false);
+    const fonounSummary = sampleAnalysis.subjects.find((s) => s.subject.includes('فنون'));
+    assert.ok(fonounSummary && Array.isArray(fonounSummary.pairedDays) && fonounSummary.pairedDays.length >= 2);
+
+    const tajUserPrompt = buildUserPromptPayload(tajInput, tajAnalysis);
+    assert.equal('blocks' in tajUserPrompt.currentWeekPlanner, false, 'Must use compact days[], not row-major blocks');
+    assert.ok(Array.isArray(tajUserPrompt.currentWeekPlanner.days));
+    assert.equal(tajUserPrompt.reportContext.progress.some((p) => p.gradeKey === 'grade11'), false, 'Disabled grade11 pruned from reportContext');
+    assert.equal('grade11' in (tajUserPrompt.reportContext.emptySubjectsByGrade || {}), false, 'Disabled grade11 pruned from emptySubjectsByGrade');
+    assert.ok(Array.isArray(tajUserPrompt.reportContext.emptySubjectsByGrade.grade10));
+    assert.equal(tajUserPrompt.reportContext.progress.every((p) => !('gradeTitle' in p)), true);
+
+    // Explicitly mentioning a hidden grade in instruction includes it in reportContext
+    const mentionG11Input = sanitizeIncomingPayload(app.buildAiNextPlanPayload(taj, {
+      includeReportContext: true,
+      instruction: 'جدول پایه یازدهم را فعال کن و زیست ۱۱ را ثبت کن',
+    }));
+    const mentionG11Payload = buildUserPromptPayload(mentionG11Input, tajAnalysis);
+    assert.ok(mentionG11Payload.reportContext.progress.some((p) => p.gradeKey === 'grade11'));
+    assert.ok(Array.isArray(mentionG11Payload.reportContext.emptySubjectsByGrade.grade11));
+
+    // 6. Patch-based refinement routing, lean payload omission, and deterministic patch merging
+    assert.equal(refinementNeedsLayoutChange('فیزیک دوشنبه رو بیار سه‌شنبه و تست‌های زیست رو بکن ۳۰ تا'), false);
+    assert.equal(refinementNeedsLayoutChange('جمعه تعطیل باشه و پارت آخر چهارشنبه استراحت باشه'), false);
+    assert.equal(refinementNeedsLayoutChange('برنامه رو ۱۰ روزه با ۸ پارت از دوشنبه بچین'), true);
+    assert.equal(refinementNeedsLayoutChange('روتین شبانه را غیرفعال کن'), true);
+    assert.equal(refinementReferencesPreviousWeek('فیزیک دوشنبه رو بیار سه‌شنبه'), false);
+    assert.equal(refinementReferencesPreviousWeek('فنون هفته قبل جا افتاد اضافه کن'), true);
+    assert.equal(refinementReferencesReport('تست‌های زیست رو بکن ۳۰ تا'), false);
+    assert.equal(refinementReferencesReport('در صفحه ۴ شیمی دهم رو بکن فصل ۲'), true);
+
+    const draftV1 = app.normalizeAiPlanDraft({
+      planBlueprint: [
+        { subject: 'زیست دهم', lastWeekEnd: 'فصل ۱', nextWeekGoal: 'فصل ۲', targetParts: 3 },
+        { subject: 'فیزیک دهم', lastWeekEnd: 'فصل ۱', nextWeekGoal: 'فصل ۲', targetParts: 2 },
+      ],
+      blocks: makeWeekBlocks((dk, r) => (r === 0 && dk === 'sat' ? { topic: '', tests: '', rest: true } : { topic: `درس ${dk} ${r}`, tests: '۱۵ تست' })),
+      summary: ['v1'],
+      reportUpdates: {
+        progress: [{ gradeKey: 'grade10', subjectId: 'fonoun', status: 'جلسه ۲' }],
+      },
+    }, sample, { preserveRestParts: true, advanceMetadata: true, includeReportContext: true });
+
+    const simpleRefineInput = sanitizeIncomingPayload(app.buildAiRefinePlanPayload(sample, draftV1, 'تست‌های دوشنبه پارت ۱ رو بکن ۳۰ تا'));
+    const simpleRefineUser = buildUserPromptPayload(simpleRefineInput, sampleAnalysis, { isPatchRefinement: true });
+    assert.equal(simpleRefineUser.mode, 'refine_plan_patch');
+    assert.equal('previousWeekPlanner' in simpleRefineUser, false, 'Patch refinement omits previousWeekPlanner by default');
+    assert.equal('previousWeekAnalysis' in simpleRefineUser, false);
+    assert.equal('reportContext' in simpleRefineUser, false, 'Cell-only patch refinement omits reportContext');
+    assert.equal('reportUpdates' in buildRefinePatchSchema(false).properties, false);
+    assert.equal('reportUpdates' in buildRefinePatchSchema(true).properties, true);
+
+    const patched = applyRefinePatchToDraft({
+      summary: ['دوشنبه پارت ۱ و استراحت شنبه اصلاح شد'],
+      hiddenDays: ['fri'],
+      cellPatches: [
+        { dayKey: 'mon', partIndex: 0, topic: 'درس mon 0', tests: '۳۰ تست مروری' },
+        { dayKey: 'sat', partIndex: 0, topic: 'شیمی دهم فصل ۱', tests: '۱۵ تست آموزشی' },
+        { dayKey: 'tue', partIndex: 2, topic: '', tests: '', rest: true },
+      ],
+      blueprintPatches: [
+        { action: 'upsert', subject: 'زیست دهم', nextWeekGoal: 'فصل ۲ + مرور', targetParts: 4 },
+        { action: 'remove', subject: 'فیزیک دهم' },
+      ],
+      // Even if a provider emits stray reportUpdates during cell-only refinement, draft.reportUpdates stays protected
+      reportUpdates: { progress: [], books: [], videoClasses: [] },
+    }, simpleRefineInput, { allowReportUpdates: false });
+
+    assert.equal(patched.blocks[0].mon.tests, '۳۰ تست مروری');
+    assert.equal(patched.blocks[0].sat.rest, undefined);
+    assert.equal(patched.blocks[0].sat.topic, 'شیمی دهم فصل ۱');
+    assert.equal(patched.blocks[2].tue.rest, true);
+    assert.equal(patched.blocks[1].mon.topic, 'درس mon 1', 'Untouched cell preserved verbatim');
+    assert.deepEqual(patched.plannerSettings.hiddenDays, ['fri']);
+    assert.equal(patched.blocks[0].fri.topic, '', 'Newly hidden day cleared');
+    assert.equal(patched.planBlueprint.length, 1);
+    assert.equal(patched.planBlueprint[0].targetParts, 4);
+    assert.equal(patched.reportUpdates.progress.length, 1, 'Existing draft reportUpdates preserved untouched');
+
+    // Refinement mentioning Page 4 includes reportContext and accepts updated reportUpdates
+    const reportRefineInput = sanitizeIncomingPayload(app.buildAiRefinePlanPayload(sample, draftV1, 'در صفحه ۴ فنون دهم رو بکن جلسه ۳'));
+    const reportRefineUser = buildUserPromptPayload(reportRefineInput, sampleAnalysis, { isPatchRefinement: true });
+    assert.ok(reportRefineUser.reportContext);
+    const patchedWithReport = applyRefinePatchToDraft({
+      summary: ['صفحه ۴ اصلاح شد'],
+      cellPatches: [],
+      reportUpdates: { progress: [{ gradeKey: 'grade10', subjectId: 'fonoun', status: 'جلسه ۳' }], books: [], videoClasses: [] },
+    }, reportRefineInput, { allowReportUpdates: true });
+    assert.equal(patchedWithReport.reportUpdates.progress[0].status, 'جلسه ۳');
+
+    // 7. Adaptive reasoning_effort per mode & complexity
+    const routinePlan = app.getSampleState();
+    routinePlan.student.counselorPrivateNotes = '';
+    const routineInput = sanitizeIncomingPayload(app.buildAiNextPlanPayload(routinePlan, { preserveRestParts: true }));
+    const routineAnalysis = analyzeCurrentWeek(routineInput.planner, { preserveRestParts: true, report: routineInput.report, includePlanningSignals: true });
+    assert.equal(resolveAdaptiveReasoningEffort(routineInput, routineAnalysis), 'medium');
+
+    const complex14Input = sanitizeIncomingPayload(app.buildAiNextPlanPayload(routinePlan, { instruction: 'برنامه ۱۴ روزه دو هفته‌ای کامل بچین', preserveRestParts: true }));
+    assert.equal(resolveAdaptiveReasoningEffort(complex14Input, routineAnalysis), 'high');
+    assert.equal(resolveAdaptiveReasoningEffort(emptyInput, emptyAnalysis), 'high', 'Blank week start uses high effort');
+    assert.equal(resolveAdaptiveReasoningEffort(simpleRefineInput, sampleAnalysis, { isPatchRefinement: true }), 'low');
+    assert.equal(resolveAdaptiveReasoningEffort(reportRefineInput, sampleAnalysis, { isPatchRefinement: true }), 'medium');
+    const reportOnlyInput = sanitizeIncomingPayload(app.buildAiNextPlanPayload(routinePlan, { reportOnly: true }));
+    assert.equal(resolveAdaptiveReasoningEffort(reportOnlyInput, routineAnalysis), 'low');
+
+    // 8. 100% static system prompts across distinct students/layouts for implicit KV prefix caching
+    assert.equal(buildSystemPrompt(sampleInput), buildSystemPrompt(tajInput));
+    assert.equal(buildSystemPrompt(tajInput), buildSystemPrompt(emptyInput));
+    assert.equal(buildRefineSystemPrompt(simpleRefineInput), buildRefineSystemPrompt(reportRefineInput));
+    assert.equal(buildRefinePatchSystemPrompt(), buildRefinePatchSystemPrompt());
+    assert.equal(buildReportOnlySystemPrompt(), buildReportOnlySystemPrompt());
+    assert.equal(buildReportOnlyRefineSystemPrompt(), buildReportOnlyRefineSystemPrompt());
+
+    // 9. Regression guards: hidden-grade subject mentions, multi-turn draft grade retention, layout regex precision,
+    // night-routine draft tag, lean reportOnly analysis, 3-item unit lists, "پایه‌ای" guard, Persian partIndex & hiddenDays alias
+    const subjMentionInput = sanitizeIncomingPayload(app.buildAiNextPlanPayload(taj, {
+      includeReportContext: true,
+      instruction: 'زیست ۱۱ را هم در صفحه ۴ ثبت کن',
+    }));
+    const subjMentionPayload = buildUserPromptPayload(subjMentionInput, tajAnalysis);
+    assert.ok(subjMentionPayload.reportContext.progress.some((p) => p.gradeKey === 'grade11'), 'Bare "زیست ۱۱" must un-prune grade11');
+
+    // Multi-turn report refinement retains grade11 activated in draft even if Turn 2 omits "یازدهم"
+    const draftWithG11 = app.normalizeAiPlanDraft({
+      reportOnly: true,
+      summary: ['یازدهم فعال شد'],
+      reportUpdates: {
+        settings: { showGrade11: true },
+        progress: [{ gradeKey: 'grade11', subjectId: 'zist11', status: 'فصل ۱ و ۲' }],
+      },
+    }, taj, { reportOnly: true });
+    const turn2ReportRefine = sanitizeIncomingPayload(app.buildAiRefinePlanPayload(taj, draftWithG11, 'وضعیتش رو بکن فصل ۲ کامل', { reportOnly: true }));
+    const turn2User = buildUserPromptPayload(turn2ReportRefine, tajAnalysis);
+    assert.ok(turn2User.reportContext.progress.some((p) => p.gradeKey === 'grade11'), 'Draft-activated grade11 must stay in reportContext on Turn 2');
+    assert.equal('nextWeekCapacity' in turn2User.completedWeekAnalysis, false, 'reportOnly analysis omits nextWeekCapacity');
+    assert.equal('dailyLoad' in turn2User.completedWeekAnalysis, false);
+
+    // Layout-change routing precision
+    assert.equal(refinementNeedsLayoutChange('از دوشنبه تا جمعه بچین'), true);
+    assert.equal(refinementNeedsLayoutChange('برنامه رو بکن ۸ پارت'), true);
+    assert.equal(refinementNeedsLayoutChange('مرور یک هفته قبل رو اضافه کن'), false);
+    assert.equal(refinementNeedsLayoutChange('۲ پارت زیست اضافه کن'), false);
+
+    // Night routine tagged explicitly in compact draft days & Persian digit partIndex accepted in patch merger
+    const nightDay = simpleRefineUser.currentDraft.days.find((d) => d.dayKey === 'mon');
+    assert.equal(nightDay.parts.some((p) => p.i === 5 && p.night === true), true);
+    const persianIdxPatch = applyRefinePatchToDraft({
+      summary: ['تست عدد فارسی'],
+      cellPatches: [{ dayKey: 'mon', partIndex: '۱', topic: 'ریاضی جدید', tests: '۲۵ تست' }],
+    }, simpleRefineInput, { allowReportUpdates: false });
+    assert.equal(persianIdxPatch.blocks[1].mon.topic, 'ریاضی جدید');
+
+    // 3-item Persian review list ("مرور فصل ۱، ۲ و ۳") covers Thu's "فصل ۳", and "پایه‌ای" does not falsely trigger grade 10/11
+    const listTest = app.getInitialState();
+    listTest.student.fieldOfStudy = 'علوم تجربی';
+    listTest.planner.startDay = 'sat';
+    listTest.planner.dayCount = 7;
+    listTest.planner.rowCount = 3;
+    listTest.planner.hasNightRoutine = false;
+    listTest.planner.blocks = Array.from({ length: 3 }, () => Object.fromEntries(['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'].map((k) => [k, { topic: '', tests: '' }])));
+    listTest.planner.blocks[0].thu = { topic: 'شیمی دوازدهم فصل ۳', tests: '۲۰ تست آموزشی' };
+    listTest.planner.blocks[0].fri = { topic: 'شیمی دوازدهم مرور فصل ۱، ۲ و ۳', tests: '۳۰ تست مروری' };
+    listTest.planner.blocks[1].fri = { topic: 'شیمی دوازدهم تست پایه‌ای', tests: '۱۵ تست آموزشی' };
+    listTest.report.tajrobiProgress.grade10.shimi10 = { status: 'فصل ۱', r1: '', r2: '', r3: '' };
+    const listInput = sanitizeIncomingPayload({
+      ...app.buildAiNextPlanPayload(listTest, { includeReportContext: true }),
+      planner: { ...app.buildAiNextPlanPayload(listTest).planner, hiddenDays: ['mon2'] },
+    });
+    const listAnalysis = analyzeCurrentWeek(listInput.planner, { preserveRestParts: true, report: listInput.report, includePlanningSignals: true });
+    assert.equal((listAnalysis.lateWeekNewTopics || []).some((x) => x.dayKey === 'thu'), false, '3-item review list must cover فصل ۳');
+    assert.ok((listAnalysis.neglectedSubjects || []).some((n) => n.subjectId === 'shimi10'), '"تست پایه‌ای" must not falsely satisfy grade 10');
   }],
 ];

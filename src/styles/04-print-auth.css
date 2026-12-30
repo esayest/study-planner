@@ -754,6 +754,32 @@ html[data-editor-theme="light"] #auth-login-overlay::-webkit-scrollbar-thumb:hov
   border-radius: 9999px;
 }
 
+#planner-ai-modal-card .planner-ai-modal-body,
+#planner-ai-counselor-notes-text {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+  scrollbar-width: thin;
+}
+
+#planner-ai-modal-card .planner-ai-modal-body::-webkit-scrollbar,
+#planner-ai-counselor-notes-text::-webkit-scrollbar {
+  width: 5px;
+}
+#planner-ai-modal-card .planner-ai-modal-body::-webkit-scrollbar-track,
+#planner-ai-counselor-notes-text::-webkit-scrollbar-track {
+  background: transparent;
+}
+#planner-ai-modal-card .planner-ai-modal-body::-webkit-scrollbar-thumb,
+#planner-ai-counselor-notes-text::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+#planner-ai-modal-card .planner-ai-modal-body::-webkit-scrollbar-thumb:hover,
+#planner-ai-counselor-notes-text::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.65);
+}
+
 #auth-login-overlay.hidden,
 body:not(.auth-locked) #auth-login-overlay {
   display: none !important;

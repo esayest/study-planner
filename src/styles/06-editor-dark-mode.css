@@ -165,7 +165,6 @@
 
   /* Dark custom scrollbars inside editor & modals (prevents bright light-mode scrollbar track) */
   body.editor-dark:not(.is-printing) #editor-panel-wrapper .custom-scrollbar,
-  body.editor-dark:not(.is-printing) #planner-ai-modal-card .custom-scrollbar,
   body.editor-dark:not(.is-printing) #planner-ai-modal-card textarea,
   body.editor-dark:not(.is-printing) #editor-content-panel,
   body.editor-dark:not(.is-printing) #editor-scroll-body,
@@ -180,13 +179,14 @@
   }
 
   body.editor-dark:not(.is-printing) #students-modal-list,
-  body.editor-dark:not(.is-printing) #admin-counselors-list {
+  body.editor-dark:not(.is-printing) #admin-counselors-list,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-modal-body,
+  body.editor-dark:not(.is-printing) #planner-ai-counselor-notes-text {
     scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
     scrollbar-width: thin;
   }
 
   body.editor-dark:not(.is-printing) #editor-panel-wrapper .custom-scrollbar::-webkit-scrollbar-track,
-  body.editor-dark:not(.is-printing) #planner-ai-modal-card .custom-scrollbar::-webkit-scrollbar-track,
   body.editor-dark:not(.is-printing) #planner-ai-modal-card textarea::-webkit-scrollbar-track,
   body.editor-dark:not(.is-printing) #cover-quote-input::-webkit-scrollbar-track,
   body.editor-dark:not(.is-printing) #dossier-extra-notes-textarea::-webkit-scrollbar-track,
@@ -199,7 +199,6 @@
   }
 
   body.editor-dark:not(.is-printing) #editor-panel-wrapper .custom-scrollbar::-webkit-scrollbar-thumb,
-  body.editor-dark:not(.is-printing) #planner-ai-modal-card .custom-scrollbar::-webkit-scrollbar-thumb,
   body.editor-dark:not(.is-printing) #planner-ai-modal-card textarea::-webkit-scrollbar-thumb,
   body.editor-dark:not(.is-printing) #cover-quote-input::-webkit-scrollbar-thumb,
   body.editor-dark:not(.is-printing) #dossier-extra-notes-textarea::-webkit-scrollbar-thumb,
@@ -213,7 +212,6 @@
   }
 
   body.editor-dark:not(.is-printing) #editor-panel-wrapper .custom-scrollbar::-webkit-scrollbar-thumb:hover,
-  body.editor-dark:not(.is-printing) #planner-ai-modal-card .custom-scrollbar::-webkit-scrollbar-thumb:hover,
   body.editor-dark:not(.is-printing) #planner-ai-modal-card textarea::-webkit-scrollbar-thumb:hover,
   body.editor-dark:not(.is-printing) #cover-quote-input::-webkit-scrollbar-thumb:hover,
   body.editor-dark:not(.is-printing) #dossier-extra-notes-textarea::-webkit-scrollbar-thumb:hover,
@@ -225,17 +223,23 @@
   }
 
   body.editor-dark:not(.is-printing) #students-modal-list::-webkit-scrollbar-track,
-  body.editor-dark:not(.is-printing) #admin-counselors-list::-webkit-scrollbar-track {
+  body.editor-dark:not(.is-printing) #admin-counselors-list::-webkit-scrollbar-track,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-modal-body::-webkit-scrollbar-track,
+  body.editor-dark:not(.is-printing) #planner-ai-counselor-notes-text::-webkit-scrollbar-track {
     background: transparent;
   }
 
   body.editor-dark:not(.is-printing) #students-modal-list::-webkit-scrollbar-thumb,
-  body.editor-dark:not(.is-printing) #admin-counselors-list::-webkit-scrollbar-thumb {
+  body.editor-dark:not(.is-printing) #admin-counselors-list::-webkit-scrollbar-thumb,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-modal-body::-webkit-scrollbar-thumb,
+  body.editor-dark:not(.is-printing) #planner-ai-counselor-notes-text::-webkit-scrollbar-thumb {
     background: rgba(148, 163, 184, 0.28);
   }
 
   body.editor-dark:not(.is-printing) #students-modal-list::-webkit-scrollbar-thumb:hover,
-  body.editor-dark:not(.is-printing) #admin-counselors-list::-webkit-scrollbar-thumb:hover {
+  body.editor-dark:not(.is-printing) #admin-counselors-list::-webkit-scrollbar-thumb:hover,
+  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-modal-body::-webkit-scrollbar-thumb:hover,
+  body.editor-dark:not(.is-printing) #planner-ai-counselor-notes-text::-webkit-scrollbar-thumb:hover {
     background: rgba(148, 163, 184, 0.44);
   }
 

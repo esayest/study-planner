@@ -13,6 +13,8 @@
   let plannerAiAbortController = null;
   let plannerAiElapsedTimer = null;
   let plannerAiModalState = null;
+  let plannerAiRequestSeq = 0;
+  let plannerAiActiveRequestId = 0;
 
   function scrubPhoneNumbersForAi(text, studentPhone = '') {
     if (!text) return '';
@@ -2226,6 +2228,7 @@
   }
 
   function closePlannerAiModal() {
+    plannerAiActiveRequestId = 0;
     stopPlannerAiElapsedTimer();
     if (plannerAiAbortController) {
       try { plannerAiAbortController.abort(); } catch (e) {}
@@ -2554,6 +2557,7 @@
       if (e.key === 'Escape') {
         e.preventDefault();
         if (plannerAiModalState && plannerAiModalState.refining) {
+          plannerAiActiveRequestId = 0;
           stopPlannerAiElapsedTimer();
           if (plannerAiAbortController) {
             try { plannerAiAbortController.abort(); } catch (err) {}
@@ -2579,7 +2583,7 @@
     const card = document.createElement('div');
     card.id = 'planner-ai-modal-card';
     card.setAttribute('dir', 'rtl');
-    card.className = 'bg-white rounded-2xl border border-slate-200/90 shadow-2xl max-w-xl w-full max-h-[88vh] p-5 sm:p-6 text-right flex flex-col gap-4 animate-scale-up';
+    card.className = 'bg-white rounded-2xl border border-slate-200/90 shadow-2xl max-w-xl w-full max-h-[88vh] text-right flex flex-col overflow-hidden animate-scale-up';
     overlay.appendChild(card);
 
     let hasRenderedOnce = false;
@@ -2610,7 +2614,7 @@
       ].filter(Boolean);
 
       const headerHtml = `
-        <div class="flex items-start justify-between gap-3 pb-3.5 border-b border-slate-200/80 shrink-0">
+        <div class="px-5 sm:px-6 pt-5 sm:pt-6 pb-3.5 border-b border-slate-200/80 flex items-start justify-between gap-3 shrink-0">
           <div class="min-w-0 space-y-1">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="planner-ai-header-icon text-indigo-600 inline-flex items-center shrink-0">${renderPlannerAiIconSvg('w-4 h-4')}</span>
@@ -2690,7 +2694,7 @@
         `;
 
         bodyHtml = `
-          <div class="space-y-3.5 overflow-y-auto custom-scrollbar flex-1 min-h-0 pl-0.5">
+          <div class="planner-ai-modal-body space-y-3.5 overflow-y-auto overscroll-contain flex-1 min-h-0 px-5 sm:px-6 py-4">
             ${errorHtml}
             ${reviewMetaItems.length > 0 ? `<div class="text-[11px] font-semibold text-slate-600 flex items-center gap-2 flex-wrap">${reviewMetaItems.map((t, i) => `${i > 0 ? '<span class="text-slate-300">•</span>' : ''}<span>${sanitizeHtml(t)}</span>`).join('')}</div>` : ''}
             ${layoutChangesHtml}
@@ -2709,7 +2713,7 @@
         `;
 
         footerHtml = `
-          <div class="flex flex-wrap-reverse sm:flex-nowrap items-center justify-between gap-2 pt-3.5 border-t border-slate-200/80 shrink-0">
+          <div class="px-5 sm:px-6 pt-3.5 pb-5 sm:pb-6 border-t border-slate-200/80 flex flex-wrap-reverse sm:flex-nowrap items-center justify-between gap-2 shrink-0">
             <button type="button" id="btn-planner-ai-back" ${isRefining ? 'disabled' : ''} class="planner-ai-secondary-btn flex-auto sm:flex-none whitespace-nowrap inline-flex items-center justify-center px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 disabled:opacity-50 text-slate-700 text-xs font-semibold transition cursor-pointer active:scale-95">تولید مجدد از ابتدا</button>
             <div class="flex flex-wrap-reverse sm:flex-nowrap items-center justify-end gap-2 flex-auto sm:flex-none">
               <button type="button" id="btn-planner-ai-cancel" class="planner-ai-secondary-btn flex-auto sm:flex-none whitespace-nowrap inline-flex items-center justify-center px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-semibold transition cursor-pointer active:scale-95">انصراف</button>
@@ -2756,29 +2760,26 @@
               <div class="planner-ai-counselor-notes-header px-3.5 py-2 flex items-center justify-between gap-2 transition-colors ${includeCounselorNotes ? 'hover:bg-amber-100/45' : 'hover:bg-slate-100/70'}">
                 <label for="planner-ai-opt-counselor-notes" class="flex items-center gap-2.5 min-w-0 flex-1 select-none ${st.loading ? 'opacity-50 pointer-events-none' : 'cursor-pointer'}">
                   <input type="checkbox" class="w-3.5 h-3.5 rounded text-amber-600 focus:ring-amber-500 border-slate-300 transition cursor-pointer accent-amber-600 shrink-0" id="planner-ai-opt-counselor-notes" ${includeCounselorNotes ? 'checked' : ''} ${st.loading ? 'disabled' : ''} />
-                  <span class="flex items-center gap-1.5 min-w-0">
-                    <svg id="planner-ai-counselor-notes-icon" class="w-3.5 h-3.5 shrink-0 transition-colors ${includeCounselorNotes ? 'text-amber-700' : 'text-slate-400'}" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                    <span id="planner-ai-counselor-notes-title" class="text-[11px] font-bold truncate transition-colors ${includeCounselorNotes ? 'text-amber-950' : 'text-slate-600'}">لحاظ شدن یادداشت‌های مشاور (${toPersianDigits(st.counselorNotesLineCount)} یادداشت)</span>
-                  </span>
+                  <span id="planner-ai-counselor-notes-title" class="text-[11px] font-bold truncate transition-colors ${includeCounselorNotes ? 'text-amber-950' : 'text-slate-600'}">لحاظ شدن یادداشت‌های مشاور (${toPersianDigits(st.counselorNotesLineCount)} یادداشت)</span>
                 </label>
                 <button type="button" id="btn-planner-ai-toggle-counselor-notes" aria-expanded="${counselorNotesExpanded ? 'true' : 'false'}" aria-controls="planner-ai-counselor-notes-preview" class="text-[10px] font-semibold shrink-0 px-1.5 py-0.5 rounded-md transition-colors cursor-pointer ${includeCounselorNotes ? 'text-amber-800 hover:bg-amber-200/50' : 'text-slate-500 hover:bg-slate-200/60'}">${counselorNotesExpanded ? 'بستن' : 'مشاهده'}</button>
               </div>
-              <div id="planner-ai-counselor-notes-preview" class="planner-ai-counselor-notes-preview px-3.5 py-2.5 border-t transition-colors ${counselorNotesExpanded ? '' : 'hidden'} ${includeCounselorNotes ? 'border-amber-200/80' : 'border-slate-200/80'}">
-                <div id="planner-ai-counselor-notes-text" class="text-[11px] leading-relaxed whitespace-pre-line max-h-28 overflow-y-auto custom-scrollbar transition-opacity ${includeCounselorNotes ? 'text-amber-950/90' : 'text-slate-600 opacity-65'}">${sanitizeHtml(toPersianDigits(st.counselorNotesText))}</div>
+              <div id="planner-ai-counselor-notes-preview" class="planner-ai-counselor-notes-preview border-t transition-colors ${counselorNotesExpanded ? '' : 'hidden'} ${includeCounselorNotes ? 'border-amber-200/80' : 'border-slate-200/80'}">
+                <div id="planner-ai-counselor-notes-text" class="px-3.5 py-2.5 text-[11px] leading-relaxed whitespace-pre-line max-h-32 overflow-y-auto overscroll-contain transition-opacity ${includeCounselorNotes ? 'text-amber-950/90' : 'text-slate-600 opacity-65'}">${sanitizeHtml(toPersianDigits(st.counselorNotesText))}</div>
               </div>
             </div>
           `
           : '';
 
         bodyHtml = `
-          <div class="space-y-3.5 overflow-y-auto custom-scrollbar flex-1 min-h-0 pl-0.5">
+          <div class="planner-ai-modal-body space-y-3.5 overflow-y-auto overscroll-contain flex-1 min-h-0 px-5 sm:px-6 py-4">
             ${errorHtml}
             ${metaStripHtml}
             ${st.filledNow === 0 ? '<div class="text-[11px] text-amber-800/90 font-medium px-0.5">برنامه هفته فعلی خالی است؛ برای نتیجه دقیق‌تر، مباحث مورد نظر را پایین بنویسید.</div>' : ''}
 
             <div class="space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <label id="planner-ai-instruction-label" for="planner-ai-instruction" class="text-[11.5px] font-bold text-slate-800">${isReportOnly ? 'نکات تکمیل صفحه ۴' : 'نکات و تغییرات هفته بعد'}</label>
+                <label id="planner-ai-instruction-label" for="planner-ai-instruction" class="text-[11.5px] font-bold text-slate-800">${isReportOnly ? 'نکات تکمیل صفحه ۴' : 'نکات و تغییرات برنامه'}</label>
                 <span class="text-[10px] font-medium text-slate-400">اختیاری</span>
               </div>
               <textarea id="planner-ai-instruction" rows="3" maxlength="${PLANNER_AI_MAX_INSTRUCTION_LEN}" ${st.loading ? 'disabled' : ''} placeholder="${sanitizeHtml(isReportOnly ? instrPlaceholderReportOnly : instrPlaceholderNormal)}" class="w-full rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 text-xs text-slate-800 leading-6 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 focus:outline-none resize-none transition disabled:opacity-60">${sanitizeHtml(st.instruction)}</textarea>
@@ -2798,7 +2799,7 @@
                 rowId: 'planner-ai-row-rest',
                 id: 'planner-ai-opt-rest',
                 label: 'حفظ پارت‌های استراحت و روزهای تعطیل فعلی',
-                checked: !isReportOnly && st.preserveRestParts,
+                checked: isReportOnly || st.preserveRestParts,
                 disabled: st.loading || isReportOnly,
               })}
               ${renderAiToggleRowHtml({
@@ -2818,7 +2819,7 @@
         });
 
         footerHtml = `
-          <div class="flex flex-wrap-reverse sm:flex-nowrap items-center justify-end gap-2 pt-3.5 border-t border-slate-200/80 shrink-0">
+          <div class="px-5 sm:px-6 pt-3.5 pb-5 sm:pb-6 border-t border-slate-200/80 flex flex-wrap-reverse sm:flex-nowrap items-center justify-end gap-2 shrink-0">
             <button type="button" id="btn-planner-ai-cancel" class="planner-ai-secondary-btn flex-auto sm:flex-none whitespace-nowrap inline-flex items-center justify-center px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-semibold transition cursor-pointer active:scale-95">${st.loading ? 'لغو درخواست' : 'انصراف'}</button>
             <button type="button" id="btn-planner-ai-generate" ${st.loading ? 'disabled' : ''} class="flex-auto sm:flex-none max-w-full min-w-0 whitespace-nowrap px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70 text-white text-xs font-bold shadow-xs transition cursor-pointer active:scale-95 inline-flex items-center justify-center gap-1.5">
               ${st.loading
@@ -2866,11 +2867,11 @@
           }
           if (inpEl) {
             inpEl.disabled = reportOnly;
-            inpEl.checked = reportOnly ? false : Boolean(plannerAiModalState && plannerAiModalState[stateKey]);
+            inpEl.checked = reportOnly ? true : Boolean(plannerAiModalState && plannerAiModalState[stateKey]);
           }
         });
         const labelEl = card.querySelector('#planner-ai-instruction-label');
-        if (labelEl) labelEl.textContent = reportOnly ? 'نکات تکمیل صفحه ۴' : 'نکات و تغییرات هفته بعد';
+        if (labelEl) labelEl.textContent = reportOnly ? 'نکات تکمیل صفحه ۴' : 'نکات و تغییرات برنامه';
         if (instrEl) {
           instrEl.placeholder = reportOnly
             ? modalPlaceholders.instructionReportOnly
@@ -2893,11 +2894,6 @@
         if (headerEl) {
           headerEl.classList.toggle('hover:bg-amber-100/45', included);
           headerEl.classList.toggle('hover:bg-slate-100/70', !included);
-        }
-        const iconEl = card.querySelector('#planner-ai-counselor-notes-icon');
-        if (iconEl) {
-          iconEl.classList.toggle('text-amber-700', included);
-          iconEl.classList.toggle('text-slate-400', !included);
         }
         const titleEl = card.querySelector('#planner-ai-counselor-notes-title');
         if (titleEl) {
@@ -2960,19 +2956,25 @@
 
       card.querySelector('#btn-planner-ai-generate')?.addEventListener('click', async () => {
         if (!plannerAiModalState || plannerAiModalState.loading) return;
-        plannerAiModalState.loading = true;
-        plannerAiModalState.loadingStage = 'starting';
-        plannerAiModalState.loadingStartedAt = Date.now();
-        plannerAiModalState.error = '';
+        const modalStateRef = plannerAiModalState;
+        const reqId = ++plannerAiRequestSeq;
+        plannerAiActiveRequestId = reqId;
+        const isCurrentRequest = () => (
+          plannerAiModalState === modalStateRef && plannerAiActiveRequestId === reqId
+        );
+
+        modalStateRef.loading = true;
+        modalStateRef.loadingStage = 'starting';
+        modalStateRef.loadingStartedAt = Date.now();
+        modalStateRef.error = '';
         renderModal();
 
         const updateLoadingLabelInPlace = () => {
-          const stNow = plannerAiModalState;
-          if (!stNow || !stNow.loading) return;
+          if (!isCurrentRequest() || !modalStateRef.loading) return;
           const labelEl = card.querySelector('#planner-ai-loading-label');
           if (!labelEl) return;
-          labelEl.textContent = formatAiLoadingLabelText(stNow.loadingStage, stNow.loadingStartedAt, {
-            isReportOnly: Boolean(stNow.reportOnly),
+          labelEl.textContent = formatAiLoadingLabelText(modalStateRef.loadingStage, modalStateRef.loadingStartedAt, {
+            isReportOnly: Boolean(modalStateRef.reportOnly),
             isRefine: false,
           });
         };
@@ -2984,55 +2986,58 @@
         plannerAiAbortController = controller;
 
         try {
-          const isReportOnly = Boolean(plannerAiModalState.reportOnly);
+          const isReportOnly = Boolean(modalStateRef.reportOnly);
           const payload = buildAiNextPlanPayload(appState, {
-            instruction: plannerAiModalState.instruction,
+            instruction: modalStateRef.instruction,
             reportOnly: isReportOnly,
-            advanceMetadata: plannerAiModalState.advanceMetadata,
-            preserveRestParts: isReportOnly ? true : plannerAiModalState.preserveRestParts,
+            advanceMetadata: modalStateRef.advanceMetadata,
+            preserveRestParts: isReportOnly ? true : modalStateRef.preserveRestParts,
             includeReportContext: true,
-            includeCounselorNotes: Boolean(plannerAiModalState.includeCounselorNotes && plannerAiModalState.counselorNotesText),
+            includeCounselorNotes: Boolean(modalStateRef.includeCounselorNotes && modalStateRef.counselorNotesText),
           });
           const rawRes = await requestAiNextPlan(payload, {
             signal: controller ? controller.signal : undefined,
             onProgress: (evt) => {
-              if (!plannerAiModalState || !plannerAiModalState.loading) return;
+              if (!isCurrentRequest() || !modalStateRef.loading) return;
               if (evt && typeof evt.stage === 'string' && evt.stage) {
-                plannerAiModalState.loadingStage = evt.stage;
+                modalStateRef.loadingStage = evt.stage;
               }
               updateLoadingLabelInPlace();
             },
           });
-          if (!plannerAiModalState) return;
+          if (!isCurrentRequest()) return;
           const draft = normalizeAiPlanDraft(rawRes, appState, {
             reportOnly: isReportOnly,
-            advanceMetadata: plannerAiModalState.advanceMetadata,
-            preserveRestParts: isReportOnly ? true : plannerAiModalState.preserveRestParts,
+            advanceMetadata: modalStateRef.advanceMetadata,
+            preserveRestParts: isReportOnly ? true : modalStateRef.preserveRestParts,
             includeReportContext: true,
           });
-          plannerAiModalState.draft = draft;
-          plannerAiModalState.draftHistory = [];
-          plannerAiModalState.refinementDiff = null;
-          plannerAiModalState.refineInstruction = '';
-          plannerAiModalState.refining = false;
-          plannerAiModalState.step = 'review';
-          plannerAiModalState.loading = false;
-          plannerAiModalState.loadingStage = '';
+          modalStateRef.draft = draft;
+          modalStateRef.draftHistory = [];
+          modalStateRef.refinementDiff = null;
+          modalStateRef.refineInstruction = '';
+          modalStateRef.refining = false;
+          modalStateRef.step = 'review';
+          modalStateRef.loading = false;
+          modalStateRef.loadingStage = '';
           stopPlannerAiElapsedTimer();
           renderModal();
         } catch (err) {
+          if (!isCurrentRequest()) return;
           stopPlannerAiElapsedTimer();
-          if (!plannerAiModalState) return;
           const isUserCancelled = Boolean(
             err && (err.userCancelled || (err.name === 'AbortError' && controller && controller.signal && controller.signal.aborted))
           );
           if (isUserCancelled) return;
-          plannerAiModalState.loading = false;
-          plannerAiModalState.loadingStage = '';
-          plannerAiModalState.error = (err && err.message) ? err.message : 'خطای غیرمنتظره در تولید برنامه.';
+          modalStateRef.loading = false;
+          modalStateRef.loadingStage = '';
+          modalStateRef.error = (err && err.message) ? err.message : 'خطای غیرمنتظره در تولید برنامه.';
           renderModal();
         } finally {
-          stopPlannerAiElapsedTimer();
+          if (isCurrentRequest()) {
+            stopPlannerAiElapsedTimer();
+            plannerAiActiveRequestId = 0;
+          }
           if (plannerAiAbortController === controller) {
             plannerAiAbortController = null;
           }
@@ -3052,20 +3057,26 @@
           return;
         }
 
-        const prevDraft = plannerAiModalState.draft;
+        const modalStateRef = plannerAiModalState;
+        const reqId = ++plannerAiRequestSeq;
+        plannerAiActiveRequestId = reqId;
+        const isCurrentRequest = () => (
+          plannerAiModalState === modalStateRef && plannerAiActiveRequestId === reqId
+        );
+
+        const prevDraft = modalStateRef.draft;
         const isReportOnly = Boolean(prevDraft.reportOnly);
-        plannerAiModalState.refining = true;
-        plannerAiModalState.loadingStage = 'starting';
-        plannerAiModalState.loadingStartedAt = Date.now();
-        plannerAiModalState.error = '';
+        modalStateRef.refining = true;
+        modalStateRef.loadingStage = 'starting';
+        modalStateRef.loadingStartedAt = Date.now();
+        modalStateRef.error = '';
         renderModal();
 
         const updateRefineLoadingLabelInPlace = () => {
-          const stNow = plannerAiModalState;
-          if (!stNow || !stNow.refining) return;
+          if (!isCurrentRequest() || !modalStateRef.refining) return;
           const labelEl = card.querySelector('#planner-ai-refine-loading-label');
           if (!labelEl) return;
-          labelEl.textContent = formatAiLoadingLabelText(stNow.loadingStage, stNow.loadingStartedAt, {
+          labelEl.textContent = formatAiLoadingLabelText(modalStateRef.loadingStage, modalStateRef.loadingStartedAt, {
             isReportOnly,
             isRefine: true,
           });
@@ -3079,64 +3090,67 @@
 
         try {
           const payload = buildAiRefinePlanPayload(appState, prevDraft, tweakText, {
-            instruction: plannerAiModalState.instruction,
+            instruction: modalStateRef.instruction,
             reportOnly: isReportOnly,
-            advanceMetadata: plannerAiModalState.advanceMetadata,
-            preserveRestParts: isReportOnly ? true : plannerAiModalState.preserveRestParts,
+            advanceMetadata: modalStateRef.advanceMetadata,
+            preserveRestParts: isReportOnly ? true : modalStateRef.preserveRestParts,
             includeReportContext: true,
-            includeCounselorNotes: Boolean(plannerAiModalState.includeCounselorNotes && plannerAiModalState.counselorNotesText),
+            includeCounselorNotes: Boolean(modalStateRef.includeCounselorNotes && modalStateRef.counselorNotesText),
           });
           const rawRes = await requestAiNextPlan(payload, {
             signal: controller ? controller.signal : undefined,
             onProgress: (evt) => {
-              if (!plannerAiModalState || !plannerAiModalState.refining) return;
+              if (!isCurrentRequest() || !modalStateRef.refining) return;
               if (evt && typeof evt.stage === 'string' && evt.stage) {
-                plannerAiModalState.loadingStage = evt.stage;
+                modalStateRef.loadingStage = evt.stage;
               }
               updateRefineLoadingLabelInPlace();
             },
           });
-          if (!plannerAiModalState) return;
+          if (!isCurrentRequest()) return;
           const refinedDraft = normalizeAiPlanDraft(rawRes, appState, {
             reportOnly: isReportOnly,
-            advanceMetadata: plannerAiModalState.advanceMetadata,
+            advanceMetadata: modalStateRef.advanceMetadata,
             preserveRestParts: false,
             includeReportContext: true,
             isRefinement: true,
           });
           const diff = computeAiDraftRefinementDiff(prevDraft, refinedDraft);
-          const nextHistory = Array.isArray(plannerAiModalState.draftHistory)
-            ? plannerAiModalState.draftHistory.slice(-9)
+          const nextHistory = Array.isArray(modalStateRef.draftHistory)
+            ? modalStateRef.draftHistory.slice(-9)
             : [];
           nextHistory.push({
             draft: prevDraft,
-            diff: plannerAiModalState.refinementDiff || null,
+            diff: modalStateRef.refinementDiff || null,
           });
 
-          plannerAiModalState.draftHistory = nextHistory;
-          plannerAiModalState.draft = refinedDraft;
-          plannerAiModalState.refinementDiff = diff;
-          plannerAiModalState.refineInstruction = '';
-          plannerAiModalState.refining = false;
-          plannerAiModalState.loadingStage = '';
+          modalStateRef.draftHistory = nextHistory;
+          modalStateRef.draft = refinedDraft;
+          modalStateRef.refinementDiff = diff;
+          modalStateRef.refineInstruction = '';
+          modalStateRef.refining = false;
+          modalStateRef.loadingStage = '';
           stopPlannerAiElapsedTimer();
           renderModal();
         } catch (err) {
+          if (!isCurrentRequest()) return;
           stopPlannerAiElapsedTimer();
-          if (!plannerAiModalState) return;
           const isUserCancelled = Boolean(
             err && (err.userCancelled || (err.name === 'AbortError' && controller && controller.signal && controller.signal.aborted))
           );
-          plannerAiModalState.refining = false;
-          plannerAiModalState.loadingStage = '';
+          modalStateRef.refining = false;
+          modalStateRef.loadingStage = '';
           if (isUserCancelled) {
-            plannerAiModalState.error = '';
+            modalStateRef.error = '';
           } else {
-            plannerAiModalState.error = (err && err.message) ? err.message : 'خطای غیرمنتظره در اصلاح پیش‌نویس.';
+            modalStateRef.error = (err && err.message) ? err.message : 'خطای غیرمنتظره در اصلاح پیش‌نویس.';
           }
           renderModal();
         } finally {
-          stopPlannerAiElapsedTimer();
+          if (isCurrentRequest()) {
+            stopPlannerAiElapsedTimer();
+            plannerAiActiveRequestId = 0;
+          }
           if (plannerAiAbortController === controller) {
             plannerAiAbortController = null;
           }
@@ -3160,6 +3174,7 @@
       });
 
       card.querySelector('#btn-planner-ai-refine-cancel')?.addEventListener('click', () => {
+        plannerAiActiveRequestId = 0;
         stopPlannerAiElapsedTimer();
         if (plannerAiAbortController) {
           try { plannerAiAbortController.abort(); } catch (e) {}
