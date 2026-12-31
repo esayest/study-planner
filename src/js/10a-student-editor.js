@@ -347,6 +347,9 @@
         if (effect.resetReport) {
           resetReportBudgets();
         }
+        if (prop === 'fieldOfStudy' && typeof updatePlannerAiControls === 'function') {
+          updatePlannerAiControls();
+        }
         let patchedDirectly = false;
         if (!useChangeOnly && prop === 'extraNotes' && typeof scheduleStudentNotesDirectPatch === 'function') {
           patchedDirectly = scheduleStudentNotesDirectPatch();

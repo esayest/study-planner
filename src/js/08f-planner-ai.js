@@ -1,4 +1,4 @@
-  // AI Next-Week Planner (admin + allowlisted users, single open week only, PII-stripped)
+  // Humanities AI Next-Week Planner (exclusively admin & diar, ادبیات و علوم انسانی only, single open week, PII-stripped)
   const PLANNER_AI_EDGE_FUNCTION = 'generate-next-plan';
   const PLANNER_AI_ALLOWED_USERNAMES = new Set(['diar']);
   const PLANNER_AI_MAX_INSTRUCTION_LEN = 1000;
@@ -112,11 +112,24 @@
     return out;
   }
 
-  function isPlannerAiEnabled() {
+  function isPlannerAiUserAllowed() {
     if (!currentUserProfile) return false;
     if (currentUserProfile.role === 'admin') return true;
     const username = String(currentUserProfile.username || '').trim().toLowerCase();
     return Boolean(username && PLANNER_AI_ALLOWED_USERNAMES.has(username));
+  }
+
+  function isPlannerAiHumanitiesPlan(state) {
+    const src = state || (typeof appState !== 'undefined' ? appState : null);
+    if (!src || !src.student) return false;
+    if (typeof isMaarefField === 'function' && isMaarefField(src)) return false;
+    if (typeof isHumanitiesField === 'function') return isHumanitiesField(src);
+    const field = String(src.student.fieldOfStudy || '').trim();
+    return Boolean(field && !field.includes('معارف') && (field === 'ادبیات و علوم انسانی' || field.includes('انسانی')));
+  }
+
+  function isPlannerAiEnabled(state) {
+    return isPlannerAiUserAllowed() && isPlannerAiHumanitiesPlan(state);
   }
 
   function renderPlannerAiIconSvg(className = 'w-3.5 h-3.5 shrink-0') {
@@ -140,103 +153,39 @@
     showVideoClasses: 'جدول پیشروی کلاس‌ها',
   });
 
-  // Field-of-study-specific example placeholders for the AI helper modal (form & review steps)
-  const AI_MODAL_FIELD_EXAMPLES = Object.freeze({
-    riyazi: Object.freeze({
-      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، حسابان جلسه ۲ تکرار شود، جمعه تعطیل باشد...',
-      instructionReportOnly: 'مثلاً: حسابان جلسه ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، هندسه فصل ۱ مرور شد...',
-      refineNormal: 'مثلاً: فیزیک دوشنبه رو بیار سه‌شنبه، تست‌های هندسه رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
-      refineReportOnly: 'مثلاً: حسابان یازدهم به جلسه ۳ تغییر کنه، کتاب نشر الگو گسسته رو به‌روز نکن...',
-    }),
-    tajrobi: Object.freeze({
-      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، زیست جلسه ۲ تکرار شود، جمعه تعطیل باشد...',
-      instructionReportOnly: 'مثلاً: زیست جلسه ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، شیمی فصل ۱ مرور شد...',
-      refineNormal: 'مثلاً: فیزیک دوشنبه رو بیار سه‌شنبه، تست‌های زیست رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
-      refineReportOnly: 'مثلاً: زیست دهم به فصل ۳ تغییر کنه، کتاب خیلی سبز شیمی رو به‌روز نکن...',
-    }),
-    humanities: Object.freeze({
-      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، فنون جلسه ۲ تکرار شود، جمعه تعطیل باشد...',
-      instructionReportOnly: 'مثلاً: فنون جلسه ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، اقتصاد درس ۱ مرور شد...',
-      refineNormal: 'مثلاً: فلسفه دوشنبه رو بیار سه‌شنبه، تست‌های اقتصاد رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
-      refineReportOnly: 'مثلاً: فنون دهم به جلسه ۳ تغییر کنه، کتاب خیلی سبز منطق رو به‌روز نکن...',
-    }),
-    maaref: Object.freeze({
-      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، اصول و عقاید درس ۲ تکرار شود، جمعه تعطیل باشد...',
-      instructionReportOnly: 'مثلاً: اصول و عقاید درس ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، احکام درس ۱ مرور شد...',
-      refineNormal: 'مثلاً: علوم قرآنی دوشنبه رو بیار سه‌شنبه، تست‌های احکام رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
-      refineReportOnly: 'مثلاً: احکام دهم به درس ۳ تغییر کنه، کتاب علوم قرآنی رو به‌روز نکن...',
-    }),
-    language: Object.freeze({
-      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، گرامر فصل ۲ تکرار شود، جمعه تعطیل باشد...',
-      instructionReportOnly: 'مثلاً: گرامر فصل ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، واژگان ۵۰۴ درس ۱ مرور شد...',
-      refineNormal: 'مثلاً: درک مطلب دوشنبه رو بیار سه‌شنبه، تست‌های کلوزتست رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
-      refineReportOnly: 'مثلاً: گرامر مبتکران به فصل ۳ تغییر کنه، کتاب واژگان ۵۰۴ رو به‌روز نکن...',
-    }),
-    art: Object.freeze({
-      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، درک عمومی هنر فصل ۲ تکرار شود، جمعه تعطیل باشد...',
-      instructionReportOnly: 'مثلاً: درک عمومی هنر فصل ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، خلاقیت تصویری درس ۱ مرور شد...',
-      refineNormal: 'مثلاً: تاریخ هنر دوشنبه رو بیار سه‌شنبه، تست‌های خلاقیت تصویری رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
-      refineReportOnly: 'مثلاً: درک عمومی هنر به فصل ۳ تغییر کنه، کتاب خواص مواد رو به‌روز نکن...',
-    }),
-    tizhooshan: Object.freeze({
-      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، هوش منطقی فصل ۲ تکرار شود، جمعه تعطیل باشد...',
-      instructionReportOnly: 'مثلاً: هوش منطقی فصل ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، علوم فصل ۱ مرور شد...',
-      refineNormal: 'مثلاً: هوش کلامی دوشنبه رو بیار سه‌شنبه، تست‌های هوش ریاضی رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
-      refineReportOnly: 'مثلاً: هوش تصویری به فصل ۳ تغییر کنه، کتاب هوش کمپلکس رو به‌روز نکن...',
-    }),
-    made28: Object.freeze({
-      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، فنون تدریس فصل ۲ تکرار شود، جمعه تعطیل باشد...',
-      instructionReportOnly: 'مثلاً: فنون تدریس فصل ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، اسناد بالادستی بخش ۱ مرور شد...',
-      refineNormal: 'مثلاً: روانشناسی تربیتی دوشنبه رو بیار سه‌شنبه، تست‌های سنجش و ارزشیابی رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
-      refineReportOnly: 'مثلاً: فنون تدریس به فصل ۳ تغییر کنه، کتاب اسناد بالادستی رو به‌روز نکن...',
-    }),
-    general: Object.freeze({
-      instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، مبحث جلسه ۲ تکرار شود، جمعه تعطیل باشد...',
-      instructionReportOnly: 'مثلاً: جلسه ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، فصل ۱ مرور شد...',
-      refineNormal: 'مثلاً: درس دوشنبه رو بیار سه‌شنبه، تست‌های مرور رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
-      refineReportOnly: 'مثلاً: پیشرفت منبع اول به فصل ۳ تغییر کنه، کتاب دوم رو به‌روز نکن...',
-    }),
+  // Humanities-specific example placeholders for the AI helper modal (form & review steps)
+  const AI_MODAL_HUMANITIES_EXAMPLES = Object.freeze({
+    instructionNormal: 'مثلاً: از دوشنبه ۵ روزه با ۷ پارت بچین، فنون جلسه ۲ تکرار شود، جمعه تعطیل باشد...',
+    instructionReportOnly: 'مثلاً: فنون جلسه ۲ ناتمام ماند (در صفحه ۴ ثبت نشود)، اقتصاد درس ۱ مرور شد...',
+    refineNormal: 'مثلاً: فلسفه دوشنبه رو بیار سه‌شنبه، تست‌های اقتصاد رو بکن ۳۰ تا، پنج‌شنبه سبک‌تر شه...',
+    refineReportOnly: 'مثلاً: فنون دهم به جلسه ۳ تغییر کنه، کتاب خیلی سبز منطق رو به‌روز نکن...',
   });
 
-  function getAiModalPlaceholders(fieldOfStudy) {
-    const rawField = fieldOfStudy === undefined
-      ? ((appState && appState.student && appState.student.fieldOfStudy) || '')
-      : fieldOfStudy;
-    const key = typeof getCoverDoodleKeyForField === 'function'
-      ? getCoverDoodleKeyForField(rawField)
-      : 'general';
-    return AI_MODAL_FIELD_EXAMPLES[key] || AI_MODAL_FIELD_EXAMPLES.general;
+  function getAiModalPlaceholders() {
+    return AI_MODAL_HUMANITIES_EXAMPLES;
   }
 
   function collectSanitizedReportContext(state) {
     const report = state && state.report;
-    if (!report || typeof report !== 'object') return null;
+    if (!report || typeof report !== 'object' || !isPlannerAiHumanitiesPlan(state)) return null;
 
     const progressEntries = [];
-    const streamCfg = typeof getActiveStreamConfig === 'function' ? getActiveStreamConfig(state) : null;
-    const settings = {};
-    if (streamCfg) {
-      if (streamCfg.allowGradeToggles) {
-        settings.showGrade10 = report.showGrade10 !== false;
-        settings.showGrade11 = report.showGrade11 !== false;
-        settings.showGrade12 = report.showGrade12 !== false;
-      }
-      if (streamCfg.allowFarhangian) {
-        settings.showFarhangian = report.showFarhangian !== false;
-      }
-      settings.showVideoClasses = Boolean(report.showVideoClasses);
-    }
+    const humanitiesCfg = (typeof REPORT_STREAM_CONFIGS !== 'undefined' && REPORT_STREAM_CONFIGS.humanities) || null;
+    const settings = {
+      showGrade10: report.showGrade10 !== false,
+      showGrade11: report.showGrade11 !== false,
+      showGrade12: report.showGrade12 !== false,
+      showFarhangian: report.showFarhangian !== false,
+      showVideoClasses: Boolean(report.showVideoClasses),
+    };
 
-    if (streamCfg && streamCfg.progressKey && report[streamCfg.progressKey]) {
-      const matrix = report[streamCfg.progressKey];
-      const gradeKeys = Array.isArray(streamCfg.gradeKeys) ? streamCfg.gradeKeys.slice() : [];
-      if (streamCfg.allowFarhangian && streamCfg.subjectsMap && streamCfg.subjectsMap.farhangian) {
-        gradeKeys.push('farhangian');
-      }
+    const matrix = report.humanitiesProgress;
+    if (humanitiesCfg && matrix) {
+      const gradeKeys = ['grade10', 'grade11', 'grade12', 'farhangian'];
       gradeKeys.forEach((gradeKey) => {
-        const subjects = (streamCfg.subjectsMap && streamCfg.subjectsMap[gradeKey]) || [];
+        const subjects = (humanitiesCfg.subjectsMap && humanitiesCfg.subjectsMap[gradeKey]) || [];
         const gradeMatrix = matrix[gradeKey] || {};
-        const gradeTitle = (streamCfg.grades && streamCfg.grades[gradeKey] && streamCfg.grades[gradeKey].title) || gradeKey;
+        const gradeTitle = (humanitiesCfg.grades && humanitiesCfg.grades[gradeKey] && humanitiesCfg.grades[gradeKey].title) || gradeKey;
         subjects.forEach((subj) => {
           const entry = (gradeMatrix[subj.id] && typeof gradeMatrix[subj.id] === 'object') ? gradeMatrix[subj.id] : {};
           progressEntries.push({
@@ -280,19 +229,22 @@
       : [];
 
     return {
-      streamKey: streamCfg ? streamCfg.key : '',
-      ...(Object.keys(settings).length > 0 ? { settings } : {}),
+      streamKey: 'humanities',
+      settings,
       progress: progressEntries.slice(0, 60),
       books,
       videoClasses,
     };
   }
 
-  // Builds a strictly PII-free payload from ONLY the currently open week's state.
+  // Builds a strictly PII-free payload from ONLY the currently open Humanities week's state.
   function buildAiNextPlanPayload(state, options = {}) {
     const src = state || appState;
     if (!src || !src.planner) {
       throw new Error('وضعیت برنامه برای ارسال به هوش مصنوعی در دسترس نیست.');
+    }
+    if (!isPlannerAiHumanitiesPlan(src)) {
+      throw new Error('دستیار هوشمند برنامه‌ریزی فقط برای رشته ادبیات و علوم انسانی فعال است.');
     }
 
     const planner = src.planner;
@@ -867,45 +819,40 @@
       videoClasses: [],
       totalCount: 0,
     };
-    if (!rawUpdates || typeof rawUpdates !== 'object' || !state || !state.report) return empty;
+    if (!rawUpdates || typeof rawUpdates !== 'object' || !state || !state.report || !isPlannerAiHumanitiesPlan(state)) return empty;
 
     const report = state.report;
-    const streamCfg = typeof getActiveStreamConfig === 'function' ? getActiveStreamConfig(state) : null;
-    const progressKey = (streamCfg && streamCfg.progressKey) || '';
-    const matrix = (progressKey && report[progressKey]) || null;
+    const humanitiesCfg = (typeof REPORT_STREAM_CONFIGS !== 'undefined' && REPORT_STREAM_CONFIGS.humanities) || null;
+    const progressKey = 'humanitiesProgress';
+    const matrix = report.humanitiesProgress || null;
 
     const settingsOut = {};
     const settingsList = [];
     const rawSettings = (rawUpdates.settings && typeof rawUpdates.settings === 'object' && !Array.isArray(rawUpdates.settings))
       ? rawUpdates.settings
       : {};
-    if (streamCfg) {
-      const allowedSettings = [];
-      if (streamCfg.allowGradeToggles) {
-        allowedSettings.push(['showGrade10', report.showGrade10 !== false]);
-        allowedSettings.push(['showGrade11', report.showGrade11 !== false]);
-        allowedSettings.push(['showGrade12', report.showGrade12 !== false]);
-      }
-      if (streamCfg.allowFarhangian) {
-        allowedSettings.push(['showFarhangian', report.showFarhangian !== false]);
-      }
-      allowedSettings.push(['showVideoClasses', Boolean(report.showVideoClasses)]);
+    const allowedSettings = [
+      ['showGrade10', report.showGrade10 !== false],
+      ['showGrade11', report.showGrade11 !== false],
+      ['showGrade12', report.showGrade12 !== false],
+      ['showFarhangian', report.showFarhangian !== false],
+      ['showVideoClasses', Boolean(report.showVideoClasses)],
+    ];
 
-      allowedSettings.forEach(([key, currentVal]) => {
-        if (typeof rawSettings[key] !== 'boolean') return;
-        if (rawSettings[key] === currentVal) return;
-        settingsOut[key] = rawSettings[key];
-        settingsList.push({
-          key,
-          label: AI_REPORT_SETTING_LABELS[key] || key,
-          from: currentVal,
-          to: rawSettings[key],
-        });
+    allowedSettings.forEach(([key, currentVal]) => {
+      if (typeof rawSettings[key] !== 'boolean') return;
+      if (rawSettings[key] === currentVal) return;
+      settingsOut[key] = rawSettings[key];
+      settingsList.push({
+        key,
+        label: AI_REPORT_SETTING_LABELS[key] || key,
+        from: currentVal,
+        to: rawSettings[key],
       });
-    }
+    });
 
     const progressList = [];
-    if (streamCfg && matrix && Array.isArray(rawUpdates.progress)) {
+    if (humanitiesCfg && matrix && Array.isArray(rawUpdates.progress)) {
       const seenProg = new Set();
       rawUpdates.progress.slice(0, 50).forEach((item) => {
         if (!item || typeof item !== 'object') return;
@@ -915,7 +862,7 @@
         const uniq = `${gradeKey}:${subjectId}`;
         if (seenProg.has(uniq)) return;
 
-        const subjects = (streamCfg.subjectsMap && streamCfg.subjectsMap[gradeKey]) || [];
+        const subjects = (humanitiesCfg.subjectsMap && humanitiesCfg.subjectsMap[gradeKey]) || [];
         const subjMeta = subjects.find((s) => s.id === subjectId);
         if (!subjMeta || !matrix[gradeKey] || !matrix[gradeKey][subjectId]) return;
 
@@ -947,7 +894,7 @@
         seenProg.add(uniq);
         progressList.push({
           gradeKey,
-          gradeTitle: (streamCfg.grades && streamCfg.grades[gradeKey] && streamCfg.grades[gradeKey].title) || gradeKey,
+          gradeTitle: (humanitiesCfg.grades && humanitiesCfg.grades[gradeKey] && humanitiesCfg.grades[gradeKey].title) || gradeKey,
           subjectId,
           subjectName: subjMeta.name,
           fields: nextFields,
@@ -1174,9 +1121,8 @@
     const finalVideoAdds = videoAdds.slice(0, maxVidAdds);
     const videoList = [...videoUpdates, ...videoDeletes, ...finalVideoAdds];
 
-    // Auto-enable video classes table when AI adds rows to a stream with video classes currently hidden
+    // Auto-enable video classes table when AI adds rows while video classes are hidden
     if (
-      streamCfg &&
       !report.showVideoClasses &&
       finalVideoAdds.length > 0 &&
       rawSettings.showVideoClasses !== false &&
@@ -1351,6 +1297,27 @@
     const topicMax = FIELD_MAX_LENGTHS.planner.topic;
     const testsMax = FIELD_MAX_LENGTHS.planner.tests;
 
+    // Defense-in-depth: strip/split stray '|' delimiters in AI output unless the open week itself uses literal '|'
+    let currentWeekUsesPipe = false;
+    if (Array.isArray(planner.blocks)) {
+      const prevHiddenSet = new Set(prevHiddenDays);
+      const prevOrdered = getOrderedDays(prevStartDay, prevDayCount);
+      for (let pr = 0; pr < Math.min(prevRowCount, planner.blocks.length) && !currentWeekUsesPipe; pr++) {
+        const pRow = planner.blocks[pr];
+        if (!pRow || typeof pRow !== 'object') continue;
+        for (let pd = 0; pd < prevOrdered.length; pd++) {
+          const pKey = prevOrdered[pd].key;
+          if (prevHiddenSet.has(pKey)) continue;
+          const pCell = pRow[pKey];
+          if (!pCell || isPlannerCellRest(pCell)) continue;
+          if (String(pCell.topic || '').includes('|') || String(pCell.tests || '').includes('|')) {
+            currentWeekUsesPipe = true;
+            break;
+          }
+        }
+      }
+    }
+
     const normalizedBlocks = [];
     const warnings = [];
     let filledCount = 0;
@@ -1382,8 +1349,29 @@
         }
 
         const aiCell = (aiRow[dayKey] && typeof aiRow[dayKey] === 'object') ? aiRow[dayKey] : {};
-        const rawTopic = stripHighlightMarkup(String(aiCell.topic ?? '')).replace(/\r\n?/g, '\n').trim();
-        const rawTests = stripHighlightMarkup(String(aiCell.tests ?? '')).replace(/\r\n?/g, '\n').trim();
+        let rawTopic = stripHighlightMarkup(String(aiCell.topic ?? '')).replace(/\r\n?/g, '\n').trim();
+        let rawTests = stripHighlightMarkup(String(aiCell.tests ?? '')).replace(/\r\n?/g, '\n').trim();
+        if (!currentWeekUsesPipe && (rawTopic.includes('|') || rawTests.includes('|'))) {
+          rawTopic = rawTopic.replace(/^\s*\|+\s*|\s*\|+\s*$/g, '').trim();
+          rawTests = rawTests.replace(/^\s*\|+\s*|\s*\|+\s*$/g, '').trim();
+          if (rawTopic.includes('|') && !rawTests) {
+            const pipeIdx = rawTopic.indexOf('|');
+            const left = rawTopic.slice(0, pipeIdx).trim();
+            const right = rawTopic.slice(pipeIdx + 1).replace(/\s*\|+\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+            if (left && right) {
+              rawTopic = left;
+              rawTests = right;
+            } else {
+              rawTopic = left || right;
+            }
+          }
+          if (rawTopic.includes('|')) {
+            rawTopic = rawTopic.replace(/\s*\|+\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+          }
+          if (rawTests.includes('|')) {
+            rawTests = rawTests.replace(/\s*\|+\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+          }
+        }
         const isRestLabelOnly = !rawTopic || /^(?:پارت\s*)?(?:استراحت|تفریح|وقت\s*آزاد|تایم\s*آزاد)$/i.test(rawTopic);
         const nextRest = Boolean(aiCell.rest === true && isRestLabelOnly && !rawTests);
         const nextTopic = nextRest ? '' : rawTopic.slice(0, topicMax);
@@ -1808,10 +1796,8 @@
         if (typeof resetReportBudgets === 'function') {
           resetReportBudgets();
         }
-        if (reportSettingsChanged && typeof resolveStreamActiveGrade === 'function' && Array.isArray(REPORT_STREAM_ORDER)) {
-          REPORT_STREAM_ORDER.forEach((key) => {
-            resolveStreamActiveGrade(key, appState);
-          });
+        if (reportSettingsChanged && typeof resolveStreamActiveGrade === 'function') {
+          resolveStreamActiveGrade('humanities', appState);
         }
         prevReportPatch = {
           progressKey: ru.progressKey,
@@ -1922,7 +1908,7 @@
   function buildAiHttpError(status, serverMsg = '') {
     const cleanMsg = typeof serverMsg === 'string' ? serverMsg.trim() : '';
     if (status === 401) return new Error(cleanMsg || 'نشست کاربری معتبر نیست؛ لطفاً مجدداً وارد شوید.');
-    if (status === 403) return new Error(cleanMsg || 'دسترسی به این قابلیت فقط برای کاربران مجاز فعال است.');
+    if (status === 403) return new Error(cleanMsg || 'دسترسی به این قابلیت فقط برای مشاوران مجاز رشته انسانی فعال است.');
     if (status === 429) return new Error(cleanMsg || 'محدودیت سهمیه موقت هوش مصنوعی تکمیل شده است؛ لطفاً چند لحظه بعد دوباره تلاش کنید.');
     if (status === 503) return new Error(cleanMsg || 'سرویس هوش مصنوعی موقتاً شلوغ است؛ لطفاً چند لحظه بعد دوباره تلاش کنید.');
     if (status === 504 || status === 524 || status === 546) return new Error(cleanMsg || 'زمان پاسخ‌دهی سرویس هوش مصنوعی به پایان رسید؛ لطفاً دوباره تلاش کنید.');
@@ -1955,8 +1941,21 @@
   }
 
   async function requestAiNextPlan(payload, { signal, onProgress, totalTimeoutMs, stallTimeoutMs } = {}) {
-    if (!isPlannerAiEnabled()) {
-      throw new Error('این قابلیت فعلاً فقط برای کاربران مجاز فعال است.');
+    if (!isPlannerAiUserAllowed()) {
+      throw new Error('این قابلیت فقط برای مشاوران مجاز رشته انسانی فعال است.');
+    }
+    const payloadField = payload && payload.profile ? String(payload.profile.fieldOfStudy || '').trim() : '';
+    const payloadStream = payload && payload.report ? String(payload.report.streamKey || '').trim() : '';
+    const hasPayloadScope = Boolean(payloadField || payloadStream);
+    const isTargetHumanities = hasPayloadScope
+      ? ((!payloadStream || payloadStream === 'humanities') && (
+          payloadField
+            ? (!payloadField.includes('معارف') && (payloadField === 'ادبیات و علوم انسانی' || payloadField.includes('انسانی')))
+            : payloadStream === 'humanities'
+        ))
+      : isPlannerAiHumanitiesPlan(appState);
+    if (!isTargetHumanities) {
+      throw new Error('دستیار هوشمند برنامه‌ریزی فقط برای رشته ادبیات و علوم انسانی فعال است.');
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       throw new Error('اتصال اینترنت برقرار نیست؛ برای ساخت برنامه با هوش مصنوعی باید آنلاین باشید.');
@@ -2499,8 +2498,12 @@
 
   function openPlannerAiModal() {
     if (typeof document === 'undefined') return false;
-    if (!isPlannerAiEnabled()) {
-      showToast('این قابلیت فعلاً فقط برای کاربران مجاز فعال است.', 'warning');
+    if (!isPlannerAiUserAllowed()) {
+      showToast('این قابلیت فقط برای مشاوران مجاز رشته انسانی فعال است.', 'warning');
+      return false;
+    }
+    if (!isPlannerAiHumanitiesPlan(appState)) {
+      showToast('دستیار هوشمند برنامه‌ریزی فقط برای رشته ادبیات و علوم انسانی فعال است.', 'warning');
       return false;
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -2612,7 +2615,7 @@
 
       const isReview = st.step === 'review' && Boolean(st.draft);
       const isReviewReportOnly = Boolean(isReview && st.draft && st.draft.reportOnly);
-      const modalPlaceholders = getAiModalPlaceholders(st.fieldOfStudy);
+      const modalPlaceholders = getAiModalPlaceholders();
       if (hasRenderedOnce) {
         card.classList.remove('animate-scale-up');
       }
@@ -2638,7 +2641,6 @@
             <div class="flex items-center gap-2 flex-wrap">
               <span class="planner-ai-header-icon text-indigo-600 inline-flex items-center shrink-0">${renderPlannerAiIconSvg('w-4 h-4')}</span>
               <h3 class="font-peyda text-sm sm:text-[15px] font-bold text-slate-900 leading-snug">برنامه هفته بعد با هوش مصنوعی</h3>
-              <span class="planner-ai-beta-tag text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">آزمایشی</span>
             </div>
             <p class="text-[11px] text-slate-500 truncate">${sanitizeHtml(subtitleParts.join(' • '))}</p>
           </div>
@@ -2665,15 +2667,8 @@
         const warningsHtml = draft.warnings.length > 0
           ? `<div class="planner-ai-warning-box rounded-xl border border-amber-200/90 bg-amber-50/70 px-3.5 py-2.5 space-y-1.5"><div class="flex items-center gap-1.5 text-[11px] font-bold text-amber-900"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86l-7.5 13A1.75 1.75 0 004.31 19.5h15.38a1.75 1.75 0 001.52-2.64l-7.5-13a1.75 1.75 0 00-3.42 0z"/></svg><span>هشدار دروس حذفی یا آزاد (${toPersianDigits(draft.warnings.length)} مورد)</span></div><ul class="list-disc pr-4 space-y-0.5 text-[10.5px] text-amber-900/90">${draft.warnings.slice(0, 4).map((w) => `<li><strong>${sanitizeHtml(w.dayLabel)} (${sanitizeHtml(w.partLabel)}):</strong> ${sanitizeHtml(w.message)}</li>`).join('')}</ul></div>`
           : '';
-        const qualityWarningsList = Array.isArray(draft.qualityWarnings) ? draft.qualityWarnings : [];
-        const qualityWarningsHtml = (!isReviewReportOnly && qualityWarningsList.length > 0)
-          ? `<div class="planner-ai-warning-box rounded-xl border border-amber-200/90 bg-amber-50/70 px-3.5 py-2.5 space-y-1.5"><div class="flex items-center gap-1.5 text-[11px] font-bold text-amber-900"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86l-7.5 13A1.75 1.75 0 004.31 19.5h15.38a1.75 1.75 0 001.52-2.64l-7.5-13a1.75 1.75 0 00-3.42 0z"/></svg><span>نکات کنترل کیفیت انسانی (${toPersianDigits(qualityWarningsList.length)} مورد)</span></div><ul class="list-disc pr-4 space-y-0.5 text-[10.5px] text-amber-900/90">${qualityWarningsList.slice(0, 5).map((w) => `<li>${sanitizeHtml(toPersianDigits(w.message))}</li>`).join('')}</ul></div>`
-          : '';
-        const humanitiesBadgeHtml = (!isReviewReportOnly && draft.humanitiesExpertApplied)
-          ? `<span class="planner-ai-added-badge text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700">${draft.humanitiesAutoRepaired ? 'تخصصی انسانی • اصلاح خودکار' : 'تخصصی انسانی'}</span>`
-          : '';
         const summaryHtml = draft.summary.length > 0
-          ? `<div class="planner-ai-summary-box rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-3 space-y-2"><div class="flex items-center justify-between gap-2 flex-wrap"><span class="text-[11px] font-bold text-slate-800">${hasPrevRevision ? 'خلاصه آخرین اصلاح' : 'خلاصه تغییرات پیشنهادی'}</span><div class="flex items-center gap-1.5 flex-wrap">${humanitiesBadgeHtml}${hasPrevRevision ? `<span class="planner-ai-revision-pill text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700">نسخه ${toPersianDigits(revisionNum)}</span>` : ''}${draft.model ? `<span class="planner-ai-model-chip text-[10px] font-mono px-2 py-0.5 rounded-md bg-white text-slate-600 border border-slate-200/80" dir="ltr">${sanitizeHtml(draft.model)}</span>` : ''}</div></div><ul class="list-disc pr-4 space-y-1 text-[11.5px] text-slate-600 leading-relaxed">${draft.summary.map((s) => `<li>${sanitizeHtml(toPersianDigits(s))}</li>`).join('')}</ul></div>`
+          ? `<div class="planner-ai-summary-box rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-3 space-y-2"><div class="flex items-center justify-between gap-2 flex-wrap"><span class="text-[11px] font-bold text-slate-800">${hasPrevRevision ? 'خلاصه آخرین اصلاح' : 'خلاصه تغییرات پیشنهادی'}</span><div class="flex items-center gap-1.5 flex-wrap">${hasPrevRevision ? `<span class="planner-ai-revision-pill text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700">نسخه ${toPersianDigits(revisionNum)}</span>` : ''}${draft.model ? `<span class="planner-ai-model-chip text-[10px] font-mono px-2 py-0.5 rounded-md bg-white text-slate-600 border border-slate-200/80" dir="ltr">${sanitizeHtml(draft.model)}</span>` : ''}</div></div><ul class="list-disc pr-4 space-y-1 text-[11.5px] text-slate-600 leading-relaxed">${draft.summary.map((s) => `<li>${sanitizeHtml(toPersianDigits(s))}</li>`).join('')}</ul></div>`
           : '';
         const reviewTfText = st.currentTimeframe && draft.nextTimeframe
           ? `${toPersianDigits(st.currentTimeframe)} ← ${toPersianDigits(draft.nextTimeframe)}`
@@ -2728,7 +2723,6 @@
             ${refineBoxHtml}
             ${isReviewReportOnly ? '' : renderAiBlueprintDetailsHtml(draft.blueprint)}
             ${warningsHtml}
-            ${qualityWarningsHtml}
             ${isReviewReportOnly ? '' : `
               <div class="space-y-2">
                 <div class="text-[11px] font-bold text-slate-700">پیش‌نمایش برنامه جدید</div>

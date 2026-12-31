@@ -57,15 +57,35 @@ export interface HumanitiesBookBoundaryAlert {
   guidance: string;
 }
 
+export interface HumanitiesTypingStyleProfile {
+  filledCellsAnalyzed: number;
+  gradeNotation?: 'words' | 'digits' | 'mixed';
+  lessonUnitField?: 'topic' | 'tests' | 'mixed';
+  testWording?: 'compact' | 'with_hal_verb';
+  videoPairWording?: 'edameh_jalseh' | 'nesf_takmil_brackets' | 'nesf_takmil_dash';
+  splitLessonWording?: 'ta_nimeh_takmil' | 'nesf_takmil_dash';
+  usesUnderscoreInTopic: boolean;
+  usesBracketsInTests: boolean;
+  usesPipeChar: boolean;
+}
+
 export interface HumanitiesWeekInsights {
   counselorStyle: HumanitiesCounselorKey;
   academicPhase?: string;
   schoolExamMode: boolean;
   usesFonounVideoClass: boolean;
   usesFonounStyleHistoryCadence: boolean;
+  typingStyle?: HumanitiesTypingStyleProfile;
   incompleteSplitLessons?: HumanitiesIncompleteSplitSignal[];
   bookBoundaryAlerts?: HumanitiesBookBoundaryAlert[];
   detectedHeavySplitSubjects?: string[];
+}
+
+export interface HumanitiesExemplarPart {
+  i: number;
+  night?: boolean;
+  topic: string;
+  tests: string;
 }
 
 export interface HumanitiesExemplar {
@@ -78,7 +98,7 @@ export interface HumanitiesExemplar {
   hasSchoolExam?: boolean;
   hasRestSlots?: boolean;
   description: string;
-  days: Array<{ day: string; parts: string[] }>;
+  days: Array<{ day: string; parts: HumanitiesExemplarPart[] }>;
 }
 
 // Verified against official Iranian chap.sch.ir textbooks (1404-1406) & real admin/diar plans
@@ -218,12 +238,14 @@ export function isHumanitiesInput(input: {
   profile?: { fieldOfStudy?: string };
   report?: { streamKey?: string };
 }): boolean {
-  if (input.report?.streamKey === 'humanities') return true;
-  if (input.report?.streamKey && input.report.streamKey !== 'humanities') return false;
+  const streamKey = String(input.report?.streamKey || '').trim();
+  if (streamKey && streamKey !== 'humanities') return false;
   const field = String(input.profile?.fieldOfStudy || '').trim();
-  if (!field) return false;
-  if (field.includes('معارف')) return false;
-  return field === 'ادبیات و علوم انسانی' || field.includes('انسانی');
+  if (field) {
+    if (field.includes('معارف')) return false;
+    return field === 'ادبیات و علوم انسانی' || field.includes('انسانی');
+  }
+  return streamKey === 'humanities';
 }
 
 function toLatinDigitsH(str: string): string {
@@ -407,6 +429,182 @@ function detectJalaliAcademicPhase(timeframe: string, academicYear: string): str
   return undefined;
 }
 
+// Deterministically extracts actual counselor typing conventions from the open week so the model mirrors them verbatim.
+export function extractHumanitiesTypingStyle(planner: {
+  rowCount: number;
+  hasNightRoutine: boolean;
+  orderedDays: Array<{ key: string; label?: string }>;
+  hiddenDays: string[];
+  blocks: Array<Record<string, { topic: string; tests: string; rest?: boolean; hidden?: boolean }>>;
+}): HumanitiesTypingStyleProfile | undefined {
+  const hiddenSet = new Set(planner.hiddenDays || []);
+  let filledCells = 0;
+  let gradeWordsCount = 0;
+  let gradeDigitsCount = 0;
+  let lessonInTopicCount = 0;
+  let lessonInTestsOnlyCount = 0;
+  let halVerbCount = 0;
+  let compactTestCount = 0;
+  let edamehJalsehCount = 0;
+  let nesfBracketCount = 0;
+  let nesfDashVideoCount = 0;
+  let taNimehCount = 0;
+  let nesfDashLessonCount = 0;
+  let usesUnderscoreInTopic = false;
+  let usesBracketsInTests = false;
+  let usesPipeChar = false;
+
+  const studyRows = planner.hasNightRoutine ? Math.max(0, planner.rowCount - 1) : planner.rowCount;
+  const digitGradeRe = /(?:فنون|عربی|جامعه|تاریخ|جغرافیا|جغرافی|فلسفه|ریاضی|فارسی|دینی|زبان)\s*(?:شناسی)?\s*(?:10|11|12)(?=$|[^0-9])/;
+  const wordGradeRe = /(?:^|[^آ-ی])(?:دهم|یازدهم|دوازدهم)(?=$|[^آ-ی])/;
+  const unitRe = /(?:^|[^آ-ی])(?:درس|دروس|مرور)\s*\d{1,2}/;
+
+  for (const day of planner.orderedDays || []) {
+    if (hiddenSet.has(day.key)) continue;
+    for (let r = 0; r < planner.rowCount; r++) {
+      const cell = planner.blocks[r]?.[day.key];
+      if (!cell || cell.rest === true || cell.hidden === true) continue;
+      const topic = (cell.topic || '').trim();
+      const tests = (cell.tests || '').trim();
+      if (!topic && !tests) continue;
+
+      filledCells++;
+      if (topic.includes('_')) usesUnderscoreInTopic = true;
+      if (tests.includes('[') || tests.includes(']')) usesBracketsInTests = true;
+      if (topic.includes('|') || tests.includes('|')) usesPipeChar = true;
+
+      if (r >= studyRows) continue;
+
+      const normTopic = normFaH(topic);
+      const normTests = normFaH(tests);
+      const normCombined = `${normTopic} ${normTests}`.trim();
+
+      if (wordGradeRe.test(normTopic)) gradeWordsCount++;
+      else if (digitGradeRe.test(normTopic)) gradeDigitsCount++;
+
+      const hasUnitInTopic = unitRe.test(normTopic);
+      const hasUnitInTests = unitRe.test(normTests);
+      if (hasUnitInTopic) lessonInTopicCount++;
+      else if (hasUnitInTests && !isVideoClassCell(normCombined)) lessonInTestsOnlyCount++;
+
+      if (/(?:^|[^آ-ی])حل\s*\d{1,3}\s*(?:تست|سوال|سؤال)/.test(normTests)) {
+        halVerbCount++;
+      } else if (/(?:^|[^آ-ی])\d{1,3}\s*(?:تست|تمرین|سوال|سؤال)/.test(normTests)) {
+        compactTestCount++;
+      }
+
+      if (/(?:^|[^آ-ی])ادامه\s*جلسه/.test(normCombined)) edamehJalsehCount++;
+      if (/\[(?:نصف|تکمیل)\]/.test(tests)) nesfBracketCount++;
+      if (/(?:^|[^آ-ی])جلسه\s*\d+\s*[-–—]\s*(?:نصف|تکمیل)/.test(normTests)) nesfDashVideoCount++;
+
+      if (/(?:^|[^آ-ی])تا\s*نیمه/.test(normCombined)) taNimehCount++;
+      if (!isVideoClassCell(normCombined) && /[-–—]\s*(?:نصف|تکمیل)(?=$|[^آ-ی])/.test(normTests)) {
+        nesfDashLessonCount++;
+      }
+    }
+  }
+
+  if (filledCells === 0) return undefined;
+
+  let gradeNotation: HumanitiesTypingStyleProfile['gradeNotation'];
+  if (gradeWordsCount >= 2 && gradeDigitsCount === 0) gradeNotation = 'words';
+  else if (gradeDigitsCount >= 2 && gradeWordsCount === 0) gradeNotation = 'digits';
+  else if (gradeWordsCount >= 2 && gradeDigitsCount >= 2) {
+    gradeNotation = gradeWordsCount >= gradeDigitsCount * 2
+      ? 'words'
+      : (gradeDigitsCount >= gradeWordsCount * 2 ? 'digits' : 'mixed');
+  } else if (gradeWordsCount > gradeDigitsCount) gradeNotation = 'words';
+  else if (gradeDigitsCount > gradeWordsCount) gradeNotation = 'digits';
+
+  let lessonUnitField: HumanitiesTypingStyleProfile['lessonUnitField'];
+  if (lessonInTopicCount > 0 || lessonInTestsOnlyCount > 0) {
+    if (lessonInTopicCount >= lessonInTestsOnlyCount * 2) lessonUnitField = 'topic';
+    else if (lessonInTestsOnlyCount >= lessonInTopicCount * 2) lessonUnitField = 'tests';
+    else lessonUnitField = 'mixed';
+  }
+
+  let testWording: HumanitiesTypingStyleProfile['testWording'];
+  if (halVerbCount > 0 || compactTestCount > 0) {
+    testWording = halVerbCount >= compactTestCount ? 'with_hal_verb' : 'compact';
+  }
+
+  let videoPairWording: HumanitiesTypingStyleProfile['videoPairWording'];
+  if (nesfBracketCount > 0 && nesfBracketCount >= edamehJalsehCount) videoPairWording = 'nesf_takmil_brackets';
+  else if (edamehJalsehCount > 0) videoPairWording = 'edameh_jalseh';
+  else if (nesfDashVideoCount > 0) videoPairWording = 'nesf_takmil_dash';
+
+  let splitLessonWording: HumanitiesTypingStyleProfile['splitLessonWording'];
+  if (taNimehCount > 0 && taNimehCount >= nesfDashLessonCount) splitLessonWording = 'ta_nimeh_takmil';
+  else if (nesfDashLessonCount > 0) splitLessonWording = 'nesf_takmil_dash';
+
+  return {
+    filledCellsAnalyzed: filledCells,
+    ...(gradeNotation ? { gradeNotation } : {}),
+    ...(lessonUnitField ? { lessonUnitField } : {}),
+    ...(testWording ? { testWording } : {}),
+    ...(videoPairWording ? { videoPairWording } : {}),
+    ...(splitLessonWording ? { splitLessonWording } : {}),
+    usesUnderscoreInTopic,
+    usesBracketsInTests,
+    usesPipeChar,
+  };
+}
+
+// Infers whether an open plan clearly follows admin vs diar conventions (e.g. when admin opens a diar student).
+export function detectEffectiveHumanitiesCounselorStyle(
+  planner: {
+    rowCount: number;
+    hasNightRoutine: boolean;
+    orderedDays: Array<{ key: string; label?: string }>;
+    hiddenDays: string[];
+    blocks: Array<Record<string, { topic: string; tests: string; rest?: boolean; hidden?: boolean }>>;
+  },
+  callerCounselorKey: HumanitiesCounselorKey,
+): HumanitiesCounselorKey {
+  const hiddenSet = new Set(planner.hiddenDays || []);
+  let adminScore = 0;
+  let diarScore = 0;
+
+  for (const day of planner.orderedDays || []) {
+    if (hiddenSet.has(day.key)) continue;
+    for (let r = 0; r < planner.rowCount; r++) {
+      const cell = planner.blocks[r]?.[day.key];
+      if (!cell || cell.rest === true || cell.hidden === true) continue;
+      const topic = (cell.topic || '').trim();
+      const tests = (cell.tests || '').trim();
+      if (!topic && !tests) continue;
+
+      const normTopic = normFaH(topic);
+      const normTests = normFaH(tests);
+      const normCombined = `${normTopic} ${normTests}`.trim();
+
+      // Strong diar markers
+      if (/\[(?:نصف|تکمیل|هر\s*درس|تدریس|با\s*درسنامه|ص\s*\d+)\]/.test(tests)) diarScore += 2;
+      if (/(?:^|\s)_\s*(?:درسنامه|کتاب\s*درسی|بررسی\s*پیشرفته|سبک|کتاب\s*اصلی|حل\s*\d+)/.test(normCombined)) diarScore += 2;
+      if (/(?:^|[^آ-ی])حل\s*\d{1,3}\s*(?:تست|سوال|سؤال)/.test(normTests)) diarScore += 1;
+      if (/(?:^|[^آ-ی])(?:سماعی|دیجی\s*ماز|اختیار\s*زبانی|مرور\s*جزوه\s*جلسه)(?=$|[^آ-ی])/.test(normCombined)) diarScore += 2;
+
+      // Strong admin markers
+      if (/(?:^|[^آ-ی])ادامه\s*جلسه\s*\d+/.test(normTests)) adminScore += 2;
+      if (/(?:^|[^آ-ی])تا\s*نیمه(?=$|[^آ-ی])/.test(normTests)) adminScore += 2;
+      if (/(?:^|[^آ-ی])مرور\s*ج\s*\d+/.test(normTests)) adminScore += 2;
+      if (/(?:^|[^آ-ی])قلمرو\s*(?:فکری|ادبی)/.test(normCombined)) adminScore += 2;
+      if (/(?:^|[^آ-ی])(?:دهم|یازدهم|دوازدهم)\s+(?:درس|مرور)\s*\d+/.test(normTopic)) adminScore += 1;
+      if (/(?:^|[^آ-ی])(?:10|15|20|30)\s*تست\s*(?:آموزشی|اموزشی|مروری|آ)(?=$|[^آ-ی])/.test(normTests) && !/حل\s*\d+/.test(normTests)) {
+        adminScore += 1;
+      }
+    }
+  }
+
+  if (callerCounselorKey === 'admin' && diarScore >= 3 && diarScore >= adminScore * 2) {
+    return 'diar';
+  }
+  if (callerCounselorKey === 'diar' && adminScore >= 3 && adminScore >= diarScore * 2) {
+    return 'admin';
+  }
+  return callerCounselorKey;
+}
+
 // Computes Humanities-specific curriculum, split-lesson carryover, and video-cadence signals from the current week.
 export function analyzeHumanitiesCurrentWeek(
   planner: {
@@ -511,7 +709,7 @@ export function analyzeHumanitiesCurrentWeek(
             family,
             grade,
             lessonNum: primaryLesson,
-            entry: tests ? `${topic} [${tests}]` : topic,
+            entry: tests ? `${topic} — ${tests}` : topic,
           });
         } else if (isSecondHalfSplitCell(normCombined) || isReviewOnlyCell(normCombined)) {
           if (isSecondHalfSplitCell(normCombined)) splitSubjectsSeen.add(subjDisplay);
@@ -588,6 +786,7 @@ export function analyzeHumanitiesCurrentWeek(
     /(?:امتحان\s*(?:مدرسه|نوبت|دی|ترم|دینی|عربی|تاریخ|جامعه|ریاضی|فلسفه|جغرافیا|فارسی)|شب\s*امتحان)/.test(instrNorm);
 
   const academicPhase = detectJalaliAcademicPhase(options.timeframe || '', options.academicYear || '');
+  const typingStyle = extractHumanitiesTypingStyle(planner);
   const incompleteSplitLessons = Array.from(openHalfSplits.values()).slice(0, 6);
   const detectedHeavySplitSubjects = Array.from(splitSubjectsSeen).slice(0, 8);
 
@@ -597,32 +796,33 @@ export function analyzeHumanitiesCurrentWeek(
     schoolExamMode,
     usesFonounVideoClass,
     usesFonounStyleHistoryCadence,
+    ...(typingStyle ? { typingStyle } : {}),
     ...(incompleteSplitLessons.length > 0 ? { incompleteSplitLessons } : {}),
     ...(bookBoundaryAlerts.length > 0 ? { bookBoundaryAlerts: bookBoundaryAlerts.slice(0, 8) } : {}),
     ...(detectedHeavySplitSubjects.length > 0 ? { detectedHeavySplitSubjects } : {}),
   };
 }
 
-// Shared Humanities domain expertise prompt (100% static for KV prefix caching)
+// Shared Humanities domain expertise prompt (100% static for KV prefix caching; strictly free of pipe separators)
 export const HUMANITIES_EXPERT_KNOWLEDGE_PROMPT = [
   '',
   '=== دانش تخصصی انحصاری رشته ادبیات و علوم انسانی (الزامی) ===',
   'الف) مرز دقیق و غیرقابل‌تخطی کتب درسی انسانی (هرگز شماره درس خارج از کتاب نساز):',
-  '- علوم و فنون ۱۰، ۱۱، ۱۲: هر پایه ۱۲ درس (۴ فصل × ۳ درس). نکته حیاتی: دروس «۱، ۴، ۷ و ۱۰» هر پایه تاریخ ادبیات و سبک‌شناسی (خودخوان کتاب درسی) هستند، دروس «۲، ۵، ۸، ۱۱» موسیقی شعر/عروض و قافیه، و «۳، ۶، ۹، ۱۲» آرایه‌اند. اگر دانش‌آموز برای فنون کلاس ویدیویی دارد (مثل عطری/قاضی)، مطالعه خودخوان کتاب درسی فنون حتماً روی توالی «۱ ← ۴ ← ۷ ← ۱۰» حرکت می‌کند و پس از درس ۱۰ وارد درس ۱ پایه بعدی می‌شود (هرگز درس ۲/۳/۵/۶/۸/۹/۱۱/۱۲ را به اشتباه به‌عنوان درس خودخوان بعدی نچین مگر هفته قبل صراحتاً ترتیبی خوانده شده باشد).',
-  '- عربی انسانی: دهم ۸ درس | یازدهم ۷ درس | دوازدهم ۵ درس.',
-  '- جامعه‌شناسی: دهم ۱۶ درس (درس ۱۴ خالی/آزاد است ← پرش مستقیم ۱۳ به ۱۵ و پایان در ۱۶) | یازدهم ۱۵ درس | دوازدهم ۱۰ درس.',
-  '- تاریخ: دهم ۱۶ درس | یازدهم ۱۶ درس | دوازدهم ۱۲ درس.',
-  '- جغرافیا: دهم ۱۰ درس | یازدهم ۱۱ درس | دوازدهم فقط ۶ درس بسیار حجیم (هرگز جغرافیا دوازدهم درس ۷ به بعد نساز!).',
-  '- دروس تک‌کتابی: منطق (دهم) ۱۰ درس | اقتصاد (دهم) ۱۴ درس | روان‌شناسی (یازدهم) ۸ درس.',
-  '- فلسفه: یازدهم ۱۱ درس | دوازدهم ۱۲ درس.',
-  '- ریاضی و آمار: دهم ۴ فصل (۱۲ درس) | یازدهم ۳ فصل (۶-۷ درس) | دوازدهم ۳ فصل (۸ درس) — بیشتر با جلسه کلاس یا «فصل X درس Y» برنامه‌ریزی می‌شود.',
-  '- دروس عمومی و نهایی: فارسی ۱۰/۱۱/۱۲ هر پایه ۱۸ درس (حذفی/آزاد: دهم ۴ و ۱۵؛ یازدهم ۴ و ۱۳؛ دوازدهم ۴ و ۱۵) | دینی دهم ۱۲، یازدهم ۱۲، دوازدهم ۱۰ درس | زبان دهم ۴، یازدهم ۳، دوازدهم ۳ درس | سلامت دوازدهم ۱۴ درس.',
+  '- علوم و فنون ۱۰، ۱۱، ۱۲: هر پایه ۱۲ درس (۴ فصل × ۳ درس). نکته حیاتی: دروس «۱، ۴، ۷ و ۱۰» هر پایه تاریخ ادبیات و سبک‌شناسی (خودخوان کتاب درسی) هستند، دروس «۲، ۵، ۸، ۱۱» موسیقی شعر/عروض و قافیه، و «۳، ۶، ۹، ۱۲» آرایه‌اند. اگر دانش‌آموز برای فنون کلاس ویدیویی دارد، مطالعه خودخوان کتاب درسی فنون حتماً روی توالی «۱ ← ۴ ← ۷ ← ۱۰» حرکت می‌کند و پس از درس ۱۰ وارد درس ۱ پایه بعدی می‌شود (هرگز درس ۲/۳/۵/۶/۸/۹/۱۱/۱۲ را به اشتباه به‌عنوان درس خودخوان بعدی نچین مگر هفته قبل صراحتاً ترتیبی خوانده شده باشد).',
+  '- عربی انسانی: دهم ۸ درس، یازدهم ۷ درس، دوازدهم ۵ درس.',
+  '- جامعه‌شناسی: دهم ۱۶ درس (درس ۱۴ خالی/آزاد است ← پرش مستقیم ۱۳ به ۱۵ و پایان در ۱۶)، یازدهم ۱۵ درس، دوازدهم ۱۰ درس.',
+  '- تاریخ: دهم ۱۶ درس، یازدهم ۱۶ درس، دوازدهم ۱۲ درس.',
+  '- جغرافیا: دهم ۱۰ درس، یازدهم ۱۱ درس، دوازدهم فقط ۶ درس بسیار حجیم (هرگز جغرافیا دوازدهم درس ۷ به بعد نساز!).',
+  '- دروس تک‌کتابی: منطق (دهم) ۱۰ درس، اقتصاد (دهم) ۱۴ درس، روان‌شناسی (یازدهم) ۸ درس.',
+  '- فلسفه: یازدهم ۱۱ درس، دوازدهم ۱۲ درس.',
+  '- ریاضی و آمار: دهم ۴ فصل (۱۲ درس)، یازدهم ۳ فصل (۶ تا ۷ درس)، دوازدهم ۳ فصل (۸ درس) — بیشتر با جلسه کلاس یا «فصل X درس Y» برنامه‌ریزی می‌شود.',
+  '- دروس عمومی و نهایی: فارسی ۱۰/۱۱/۱۲ هر پایه ۱۸ درس (حذفی/آزاد: دهم ۴ و ۱۵؛ یازدهم ۴ و ۱۳؛ دوازدهم ۴ و ۱۵)؛ دینی دهم ۱۲، یازدهم ۱۲ و دوازدهم ۱۰ درس؛ زبان دهم ۴، یازدهم ۳ و دوازدهم ۳ درس؛ سلامت دوازدهم ۱۴ درس.',
   '- در صورت رسیدن یک کتاب به آخرین درس (طبق currentWeekAnalysis.humanitiesInsights.bookBoundaryAlerts)، هرگز شماره درس غیرواقعی ادامه نده؛ به پایه بعدی یا مرور جامع همان کتاب منتقل شو.',
   '',
   'ب) قانون تقسیم دروس حجیم و تکمیل دروس نصفه‌مانده (Lesson Splitting):',
-  '- هر درس جدید «جغرافیا دوازدهم» بسیار حجیم است و حتماً باید در ۲ پارت مجزا (پارت اول نصف/تا نیمه، پارت دوم تکمیل + تست آموزشی) تقسیم شود (مگر در پارت مرور یا فشرده شب امتحان).',
-  '- دروس جدید «روان‌شناسی»، «تاریخ دوازدهم»، «فلسفه دوازدهم» (مباحث سنگین) و «فارسی دوازدهم» نیز برای مطالعه اول معمولاً ۲-پارته هستند (مثلاً فارسی دوازدهم: قلمرو فکری جدا از قلمرو ادبی و زبانی، یا نصف + تکمیل).',
-  '- اگر در currentWeekAnalysis.humanitiesInsights.incompleteSplitLessons درسی در پایان هفته قبل «تا نیمه / نصف» مانده و تکمیل نشده، حتماً در روز ۱ یا ۲ هفته بعد ابتدا پارت «تکمیل» همان درس را بگذار و سپس به درس بعدی یا مرور برو.',
+  '- هر درس جدید «جغرافیا دوازدهم» بسیار حجیم است و حتماً باید در ۲ پارت مجزا (پارت اول نیمه/نصف، پارت دوم تکمیل + تست آموزشی) تقسیم شود (مگر در پارت مرور یا فشرده شب امتحان).',
+  '- دروس جدید «روان‌شناسی»، «تاریخ دوازدهم»، «فلسفه دوازدهم» (مباحث سنگین) و «فارسی دوازدهم» نیز برای مطالعه اول معمولاً ۲-پارته هستند (دقیقاً با همان عبارت تقسیم‌کردنی که در هفته فعلی استفاده شده است).',
+  '- اگر در currentWeekAnalysis.humanitiesInsights.incompleteSplitLessons درسی در پایان هفته قبل نصف/تا نیمه مانده و تکمیل نشده، حتماً در روز ۱ یا ۲ هفته بعد ابتدا پارت «تکمیل» همان درس را بگذار و سپس به درس بعدی یا مرور برو.',
   '',
   'ج) معماری عمودی روز و توازن شناختی ویژه انسانی (Cognitive Balance & Slot Banding):',
   '- چیدمان عمودی استاندارد از پارت ۱ تا آخر روز (مگر در روزهای امتحان مدرسه):',
@@ -630,9 +830,9 @@ export const HUMANITIES_EXPERT_KNOWLEDGE_PROMPT = [
   '  • پارت‌های ۳ و ۴ (میانی تحلیلی-مفهومی): جامعه‌شناسی، منطق یا فلسفه (و اقتصاد/مرور کلاس روز قبل).',
   '  • پارت‌های ۴ و ۵ (باند خواندنی/حفظی): تاریخ و جغرافیا (به‌صورت یک‌درمیان، نه انباشت دو درس جدید تاریخ و جغرافیا در یک روز) + اقتصاد/روان‌شناسی/فنون پایه.',
   '  • پارت‌های پایانی پیش از شبانه (پارت ۶/۷): دروس عمومی و امتحان نهایی دوازدهم (فارسی ۱۲ تشریحی، زبان ۱۲، دینی ۱۲) یا جبرانی/آزمونک.',
-  '  • روتین شبانه: مهارت‌های کوتاه مستمر انسانی (قرابت، عروض سماعی، اختیار زبانی، لغات عربی یا واژگان زبان).',
+  '  • روتین شبانه: مهارت‌های کوتاه مستمر انسانی مطابق روتین همین دانش‌آموز در هفته فعلی.',
   '- خط قرمزهای توازن شناختی در یک روز عادی (غیر از روزهای فشرده امتحان مدرسه):',
-  '  1. حداکثر «یک» کلاس ویدیویی ۲پارته در هر روز (هرگز دو کلاس ۲پارته متفاوت مثل فنون عطری و عربی فلاح را در یک روز نچین).',
+  '  1. حداکثر «یک» کلاس ویدیویی ۲پارته در هر روز (هرگز دو کلاس ۲پارته متفاوت را در یک روز نچین).',
   '  2. «منطق» و «فلسفه» را در یک روز با هم انباشته نکن (در روزهای مختلف یک‌درمیان بچین).',
   '  3. حداکثر ۲ درس تحلیلی جدید (ریاضی، فلسفه، منطق، عربی، فنون) در یک روز؛ از انباشت ۳+ درس تحلیلی جدید در یک روز خودداری کن.',
   '  4. از چیدن هم‌زمان دو درس «جدید» تاریخ و جغرافیا در یک روز بپرهیز (اگر هر دو آمدند، حداقل یکی مرور باشد).',
@@ -640,40 +840,43 @@ export const HUMANITIES_EXPERT_KNOWLEDGE_PROMPT = [
   '  6. در برنامه‌های ۱۲ام (به ویژه از آذر به بعد و در دی/بهار طبق academicPhase)، سهم تمرین «تشریحی» برای فارسی ۱۲، دینی ۱۲، زبان ۱۲ و اختصاصی‌های دوازدهم را حفظ کن.',
 ].join('\n');
 
-// Counselor-specific style overlay: ADMIN (derived from admin's 10 anonymized Humanities plans)
+// Fallback style overlay: ADMIN (only when currentWeekPlanner lacks sufficient examples or adds an unseen subject)
 export const ADMIN_HUMANITIES_STYLE_PROMPT = [
   '',
-  '=== سبک تخصصی مشاور (Admin — انسانی) ===',
-  '- ساختار و لحن: فوق‌العاده موجز، تمیز و استاندارد برای چاپ A4.',
-  '- کلاس‌های ویدیویی ۲پارته: پارت ۱ «علوم و فنون | عطری جلسه X» و پارت ۲ «علوم و فنون | ادامه جلسه X» (یا برای عربی: «فلاح جلسه X» + «ادامه جلسه X»)؛ مرور ۱ تا ۲ روز بعد در پارت ۱ یا ۲ به‌شکل «مرور جX + ۱۵ تست مروری» یا تجمیعی «مرور جXوY + ۱۵ یا ۲۰ تست مروری».',
-  '- تقسیم دروس حجیم (جغرافیا ۱۲، تاریخ ۱۲، روان‌شناسی): پارت اول «مطالعه درس تا نیمه»، پارت دوم (روز بعد یا پارت بعدی) «تکمیل درس + ۱۵ تست آموزشی»، و ۱ تا ۲ روز بعد «مرور X | ۲۰ تا ۳۰ تست مروری».',
-  '- حجم تست استاندارد این مشاور: تست آموزشی معمولاً «۱۵ تست آموزشی» (در فلسفه/ریاضی ۱۰-۱۵)، مرور تک‌درس «۲۰ تست مروری»، مرور دو درس با هم مثل «مرور ۱۲و۱۳» با «۳۰ تست مروری»، و مرور روان‌شناسی/اقتصاد «۳۰ تا ۴۰ تست مروری».',
-  '- عمومی‌های دوازدهم (نهایی): فارسی ۱۲ با تفکیک دقیق «درس X (قلمرو فکری) | مطالعه قلمرو فکری + ۱۵ تمرین تشریحی» و «درس X (قلمرو ادبی و زبانی) | ۱۵ تمرین تشریحی» سپس «مرور درس XوY | ۲۰ تمرین تشریحی»؛ زبان ۱۲ «قیومی/قریشی جلسه X» و مرور «مرور جX + ۱۰ یا ۱۵ تمرین تشریحی».',
-  '- روتین شبانه: تناوب منظم و کوتاه بین «تست قرابت | ۵ تا ۱۰ تست + تحلیل» و «لغات عربی | درس X دهم/یازدهم یا مرور لغات سخت» (و گاهی تست عروض).',
-  '- در حالت امتحان مدرسه (اگر امتحان دینی/عربی/تاریخ/جامعه/ریاضی در هفته بود): ۱ تا ۲ روز قبل از امتحان را با ریتم «درس ۱ | ۱۰ تمرین تشریحی» ← «درس ۲ | ۱۰ تمرین تشریحی» ← «مرور ۱و۲ | ۲۰ تمرین تشریحی» ← «مرور شب امتحان» بچین.',
+  '=== الگوی پیش‌فرض سبک مشاور (Admin — انسانی؛ فقط در نبود الگوی صریح در هفته فعلی) ===',
+  '- اصل برتر: همیشه و بدون استثنا نگارش واقعی، تفکیک فیلدهای topic و tests، اختصارات، حجم تست و نام اساتید موجود در currentWeekPlanner همین دانش‌آموز بر این راهنما ارجح است. قواعد زیر فقط برای هفته خالی/کم‌پارت یا دروس تازه‌ای به‌کار روند که در هفته فعلی نمونه‌ای ندارند.',
+  '- تفکیک تمیز topic و tests: هرگز topic و tests را در یک رشته ترکیب نکن و هرگز از علامت «|» استفاده نکن. در سبک پیش‌فرض ادمین، متن کوتاه، موجز و مناسب چاپ A4 است.',
+  '- کلاس‌های ویدیویی ۲پارته (فقط در صورت وجود کلاس برای این دانش‌آموز): پارت ۱ با topic نام درس (مثلاً «علوم و فنون» یا «عربی») و tests نام استاد و جلسه (مثلاً «نام استاد جلسه X»)، و پارت ۲ با همان topic و tests برابر «ادامه جلسه X»؛ مرور ۱ تا ۲ روز بعد با tests مانند «مرور جX + ۱۵ تست مروری» یا «مرور جXوY + ۲۰ تست مروری».',
+  '- دروس خواندنی و تقسیم دروس حجیم (جغرافیا ۱۲، تاریخ ۱۲، روان‌شناسی): در سبک پیش‌فرض، نام درس + پایه حروفی + شماره درس در topic (مثلاً topic: «جامعه دهم درس ۱۳»، tests: «۱۵ تست آموزشی»؛ یا برای مرور topic: «جامعه دهم مرور ۱۲و۱۳»، tests: «۳۰ تست مروری»). برای درس حجیم، پارت اول tests: «مطالعه درس تا نیمه» و پارت دوم tests: «تکمیل درس + ۱۵ تست آموزشی».',
+  '- حجم تست پیش‌فرض (فقط اگر هفته فعلی حجم مشخصی ندارد): تست آموزشی حدود ۱۵ تست (فلسفه/ریاضی ۱۰ تا ۱۵)، مرور تک‌درس ۲۰ تست، مرور دو درس ۳۰ تست، و مرور روان‌شناسی/اقتصاد ۳۰ تا ۴۰ تست.',
+  '- عمومی‌های دوازدهم (نهایی): در فارسی ۱۲ می‌توان قلمرو فکری را جدا از قلمرو ادبی و زبانی همراه تمرین تشریحی چید (مثلاً topic: «فارسی دوازدهم درس ۵ (قلمرو فکری)» و tests: «مطالعه + ۱۵ تمرین تشریحی»)؛ در زبان ۱۲ و دینی ۱۲ متناسب با منبع دانش‌آموز تمرین تشریحی لحاظ شود.',
+  '- روتین شبانه (در نبود الگوی هفته فعلی): تناوب کوتاه با تفکیک topic و tests (مثلاً topic: «تست قرابت» و tests: «۵ تست + تحلیل»؛ یا topic: «لغات عربی» و tests: «درس X دهم/یازدهم»).',
+  '- در حالت امتحان مدرسه: ۱ تا ۲ روز قبل از امتحان درس‌به‌درس با تمرین تشریحی (مثلاً topic: «دینی دوازدهم درس ۱»، tests: «۱۰ تمرین تشریحی»)، سپس مرور زوجی و «مرور شب امتحان» (در روز امتحان اگر توضیحی لازم نیست tests را خالی «""» بگذار).',
 ].join('\n');
 
-// Counselor-specific style overlay: DIAR (derived from diar's 16 anonymized Humanities plans)
+// Fallback style overlay: DIAR (only when currentWeekPlanner lacks sufficient examples or adds an unseen subject)
 export const DIAR_HUMANITIES_STYLE_PROMPT = [
   '',
-  '=== سبک تخصصی مشاور (Diar — انسانی) ===',
-  '- کلاس‌های ویدیویی ۲پارته در پارت ۱ و ۲: حتماً با الگوی «جلسه X [نصف]» (یا «جلسه X - نصف») در پارت ۱ و «جلسه X [تکمیل]» در پارت ۲؛ و روز بعد در پارت ۲ یا ۳ «مرور جزوه جلسه X - حل ۱۵ تا ۲۰ تست از کتاب تست/بانک تست» (برای عربی معمولاً همراه با «+ ۵ تست ترجمه»).',
-  '- تقسیم دروس حجیم (جغرافیا ۱۲، تاریخ ۱۲، فنون ۱۲، فلسفه ۱۲، روان‌شناسی): با الگوی «مطالعه درس X - نصف» و «مطالعه درس X - تکمیل» (در پارت‌های روزهای متوالی) و سپس مرور با تست مروری.',
-  '- سبک دو مرحله‌ای فلسفه: مطالعه اول از «فلسفه ۱۱/۱۲_ درسنامه (مطالعه درس X + حل ۲۰ تا ۳۰ تست آموزشی + برای دوازدهم ۱۵ سوال تشریحی)» و ۱-۲ روز بعد مرور از «فلسفه ۱۱/۱۲_ کتاب درسی (مرور درس X + حل ۳۰ تا ۳۵ تست مروری)».',
-  '- حجم تست استاندارد این مشاور: دروس خواندنی/تخصصی (جامعه، تاریخ، جغرافیا، اقتصاد، فنون خودخوان) معمولاً «۲۵ تا ۳۰ تست آموزشی» و مرورها «۳۰ تا ۳۵ تست مروری» (برای مرور دو درس: «مرور درس XوY + حل ۳۰ تست مروری [هر درس ۱۵ تست]»)؛ برای دروس دوازدهم در کنار تست، «+ حل ۱۵ سوال تشریحی» لحاظ شود.',
-  '- باند ثابت پارت ۶ (عمومی‌های دوازدهم): فارسی ۱۲ («بررسی پیشرفته [تدریس درس X] + مطالعه درس X» ← روز بعد «مرور درس X + حل ۲۰ تا ۲۵ سوال تشریحی از دیجی ماز» + «دستور جعفری»/«گنج حکمت»)، زبان ۱۲ (کلاس قیومی/قریشی یا «کتاب اصلی ص X تا Y»)، دینی ۱۲ («مطالعه درس X + حل ۲۰ سوال تشریحی» ← «مرور + ۲۵ سوال تشریحی»). در برنامه‌های ۸پارته، پارت ۷ جای «جبرانی»، «آزمونک فنون/قرابت با تحلیل» یا «استراحت» است.',
-  '- روتین شبانه: پایه ثابت «عروض سماعی / تمرین سماعی» در اغلب شب‌ها همراه با چرخش ترکیبی «+ اختیار زبانی (۱۰ تست)»، «+ آزمون قرابت با تحلیل»، «+ لغات عربی ۱۰/۱۱/۱۲» یا «+ واژگان زبان ۱۲ (۱۵ دقیقه)».',
+  '=== الگوی پیش‌فرض سبک مشاور (Diar — انسانی؛ فقط در نبود الگوی صریح در هفته فعلی) ===',
+  '- اصل برتر: همیشه و بدون استثنا نگارش واقعی، تفکیک فیلدهای topic و tests، اختصارات، حجم تست و نام اساتید موجود در currentWeekPlanner همین دانش‌آموز بر این راهنما ارجح است. قواعد زیر فقط برای هفته خالی/کم‌پارت یا دروس تازه‌ای به‌کار روند که در هفته فعلی نمونه‌ای ندارند.',
+  '- تفکیک تمیز topic و tests: هرگز topic و tests را در یک رشته ترکیب نکن و هرگز علامت «|» نگذار؛ همچنین از علامت «_» یا «[...]» تنها زمانی استفاده کن که عین همان علامت در currentWeekPlanner همین دانش‌آموز وجود داشته باشد.',
+  '- کلاس‌های ویدیویی ۲پارته در پارت ۱ و ۲ (فقط در صورت وجود کلاس برای این دانش‌آموز): در سبک پیش‌فرض، topic نام درس و استاد (مثلاً «ریاضی کرمی») و tests در پارت ۱ «جلسه X [نصف]» و در پارت ۲ «جلسه X [تکمیل]» (یا مطابق قالب هفته فعلی)؛ و روز بعد مرور جزوه همان جلسه همراه ۱۵ تا ۲۰ تست (برای عربی در صورت وجود در هفته فعلی + ۵ تست ترجمه).',
+  '- دروس خواندنی و تقسیم دروس حجیم (جغرافیا ۱۲، تاریخ ۱۲، فنون ۱۲، فلسفه ۱۲، روان‌شناسی): در سبک پیش‌فرض، topic کوتاه با پایه عددی (مثلاً «جامعه ۱۰» یا «جغرافیا ۱۲») و tests شامل اقدام و شماره درس (مثلاً «مطالعه درس X + حل ۳۰ تست آموزشی» یا برای درس حجیم «مطالعه درس X - نصف» و «مطالعه درس X - تکمیل»).',
+  '- سبک دو مرحله‌ای فلسفه (در صورت هم‌خوانی با هفته فعلی): مطالعه اول از درسنامه همراه تست آموزشی (و برای دوازدهم ۱۵ سوال تشریحی) و ۱ تا ۲ روز بعد مرور از کتاب درسی همراه تست مروری.',
+  '- حجم تست پیش‌فرض (فقط اگر هفته فعلی حجم مشخصی ندارد): دروس تخصصی حدود ۲۵ تا ۳۰ تست آموزشی و مرورها ۳۰ تا ۳۵ تست مروری (در مرور دو درس حدود ۳۰ تست مروری؛ و برای دروس دوازدهم در کنار تست، تمرین/سوال تشریحی هم لحاظ شود).',
+  '- باند پارت ۶ (عمومی‌های دوازدهم) و پارت ۷ (در برنامه‌های ۸پارته): پارت ۶ برای فارسی ۱۲، زبان ۱۲ و دینی ۱۲ مطابق منابع همین دانش‌آموز؛ پارت ۷ برای جبرانی، آزمونک یا استراحت (اگر توضیحی لازم نیست tests را خالی «""» بگذار).',
+  '- روتین شبانه (در نبود الگوی هفته فعلی): پایه «عروض سماعی / تمرین سماعی» همراه با چرخش مهارت‌هایی که در هفته فعلی دیده شده (مثل اختیار زبانی، آزمون قرابت، لغات عربی یا واژگان زبان).',
 ].join('\n');
 
 // Compact guard appended to Humanities refinement prompts (static per counselor)
 export const HUMANITIES_REFINE_GUARD_PROMPT = [
   '',
   'قوانین تخصصی انسانی هنگام اصلاح (الزامی):',
-  '- مرز دقیق کتب انسانی رعایت شود (جغرافیا ۱۲ حداکثر ۶ درس و همیشه ۲پارته، روان‌شناسی ۸ درس، منطق ۱۰، عربی ۱۲ حداکثر ۵ درس، جامعه ۱۰ بدون درس ۱۴ و حداکثر ۱۶، اقتصاد ۱۴، فنون خودخوان با کلاس ویدیویی روی دروس ۱، ۴، ۷، ۱۰).',
+  '- مرز دقیق کتب انسانی و دروس حذفی/آزاد رعایت شود (جغرافیا ۱۲ حداکثر ۶ درس و همیشه ۲پارته، روان‌شناسی ۸ درس، منطق ۱۰، عربی ۱۲ حداکثر ۵ درس، جامعه ۱۰ بدون درس ۱۴ و حداکثر ۱۶، فارسی ۱۰ بدون ۴ و ۱۵، فارسی ۱۱ بدون ۴ و ۱۳، فارسی ۱۲ بدون ۴ و ۱۵، اقتصاد ۱۴، فنون خودخوان با کلاس ویدیویی روی دروس ۱، ۴، ۷، ۱۰).',
   '- توازن شناختی حفظ شود: حداکثر ۱ کلاس ویدیویی ۲پارته در روز، منطق و فلسفه در یک روز نیایند، از انباشت ۳+ درس تحلیلی جدید در یک روز پرهیز شود و جفت کلاس ۲پارته یا پارت نصف/تکمیل از هم گسسته نشوند.',
 ].join('\n');
 
-// Strictly anonymized, distilled gold-standard exemplars mined from real admin & diar Humanities plans
+// Strictly anonymized, structured { i, topic, tests } fallback exemplars (used only when currentWeekPlanner is empty/sparse)
 export const HUMANITIES_EXEMPLARS: readonly HumanitiesExemplar[] = [
   {
     id: 'admin_standard_7_8p',
@@ -682,58 +885,58 @@ export const HUMANITIES_EXEMPLARS: readonly HumanitiesExemplar[] = [
     dayCount: 7,
     rowCount: 8,
     hasNightRoutine: true,
-    description: 'الگوی استاندارد ادمین با کلاس‌های ۲پارته در پ۱-۲، جامعه/منطق پ۳، تاریخ پ۴، جغرافیا/اقتصاد پ۵، فنون/روانشناسی پ۶، عمومی نهایی پ۷ و روتین شبانه متناوب',
+    description: 'نمونه کمکی پیش‌فرض ادمین (فقط در نبود الگوی کافی در هفته فعلی) با تفکیک دقیق topic و tests، کلاس ۲پارته در پ۱-۲، جامعه/منطق پ۳، تاریخ پ۴، جغرافیا/اقتصاد پ۵، فنون/روانشناسی پ۶، عمومی نهایی پ۷ و شبانه متناوب',
     days: [
       {
         day: 'روز ۱',
         parts: [
-          'پ۱: علوم و فنون | عطری جلسه ۱۱',
-          'پ۲: علوم و فنون | ادامه جلسه ۱۱',
-          'پ۳: جامعه دهم درس ۱۳ | ۱۵ تست آموزشی',
-          'پ۴: تاریخ دهم درس ۱۳ | ۱۵ تست آموزشی',
-          'پ۵: جغرافیا دهم مرور ۷و۸ | ۳۰ تست مروری',
-          'پ۶: فنون دهم درس ۷ | ۱۵ تست آموزشی',
-          'پ۷: فارسی دوازدهم درس ۵ (قلمرو ادبی و زبانی) | مطالعه + ۱۵ تمرین',
-          'شب: لغات عربی | درس ۴ یازدهم',
+          { i: 0, topic: 'علوم و فنون', tests: 'عطری جلسه ۱۱' },
+          { i: 1, topic: 'علوم و فنون', tests: 'ادامه جلسه ۱۱' },
+          { i: 2, topic: 'جامعه دهم درس ۱۳', tests: '۱۵ تست آموزشی' },
+          { i: 3, topic: 'تاریخ دهم درس ۱۳', tests: '۱۵ تست آموزشی' },
+          { i: 4, topic: 'جغرافیا دهم مرور ۷و۸', tests: '۳۰ تست مروری' },
+          { i: 5, topic: 'فنون دهم درس ۷', tests: '۱۵ تست آموزشی' },
+          { i: 6, topic: 'فارسی دوازدهم درس ۵ (قلمرو ادبی و زبانی)', tests: 'مطالعه + ۱۵ تمرین' },
+          { i: 7, night: true, topic: 'لغات عربی', tests: 'درس ۴ یازدهم' },
         ],
       },
       {
         day: 'روز ۲',
         parts: [
-          'پ۱: عربی | فلاح جلسه ۱۱',
-          'پ۲: عربی | ادامه جلسه ۱۱',
-          'پ۳: منطق | جواهری جلسه ۱۲',
-          'پ۴: تاریخ دهم درس ۱۴ | ۱۵ تست آموزشی',
-          'پ۵: جغرافیا دهم درس ۹ | ۱۵ تست آموزشی',
-          'پ۶: روانشناسی مرور ۳ | ۴۰ تست مروری',
-          'پ۷: فارسی دوازدهم مرور درس ۳و۵ | ۲۰ تمرین',
-          'شب: تست قرابت | ۵ تست + تحلیل',
+          { i: 0, topic: 'عربی', tests: 'فلاح جلسه ۱۱' },
+          { i: 1, topic: 'عربی', tests: 'ادامه جلسه ۱۱' },
+          { i: 2, topic: 'منطق', tests: 'جواهری جلسه ۱۲' },
+          { i: 3, topic: 'تاریخ دهم درس ۱۴', tests: '۱۵ تست آموزشی' },
+          { i: 4, topic: 'جغرافیا دهم درس ۹', tests: '۱۵ تست آموزشی' },
+          { i: 5, topic: 'روانشناسی مرور ۳', tests: '۴۰ تست مروری' },
+          { i: 6, topic: 'فارسی دوازدهم مرور درس ۳و۵', tests: '۲۰ تمرین' },
+          { i: 7, night: true, topic: 'تست قرابت', tests: '۵ تست + تحلیل' },
         ],
       },
       {
         day: 'روز ۳',
         parts: [
-          'پ۱: علوم و فنون | مرور ج۱۱ + ۱۵ تست مروری',
-          'پ۲: ریاضی | مرور دنباله‌ها + ۱۵ تست مروری',
-          'پ۳: جامعه دهم مرور ۱۲و۱۳ | ۳۰ تست مروری',
-          'پ۴: تاریخ دوازدهم درس ۵ | مطالعه درس تا نیمه',
-          'پ۵: جغرافیا دهم درس ۱۰ | ۱۵ تست آموزشی',
-          'پ۶: فنون دهم درس ۱۰ | ۱۵ تست آموزشی',
-          'پ۷: زبان دوازدهم | مرور ج۸و۹ + ۱۰ تمرین',
-          'شب: لغات عربی | درس ۵ یازدهم',
+          { i: 0, topic: 'علوم و فنون', tests: 'مرور ج۱۱ + ۱۵ تست مروری' },
+          { i: 1, topic: 'ریاضی', tests: 'مرور دنباله‌ها + ۱۵ تست مروری' },
+          { i: 2, topic: 'جامعه دهم مرور ۱۲و۱۳', tests: '۳۰ تست مروری' },
+          { i: 3, topic: 'تاریخ دوازدهم درس ۵', tests: 'مطالعه درس تا نیمه' },
+          { i: 4, topic: 'جغرافیا دهم درس ۱۰', tests: '۱۵ تست آموزشی' },
+          { i: 5, topic: 'فنون دهم درس ۱۰', tests: '۱۵ تست آموزشی' },
+          { i: 6, topic: 'زبان دوازدهم', tests: 'مرور ج۸و۹ + ۱۰ تمرین' },
+          { i: 7, night: true, topic: 'لغات عربی', tests: 'درس ۵ یازدهم' },
         ],
       },
       {
         day: 'روز ۴',
         parts: [
-          'پ۱: عربی | مرور ج۱۱ + ۱۵ تست مروری',
-          'پ۲: منطق | مرور ج۱۲ + ۲۰ تست مروری',
-          'پ۳: جامعه دهم درس ۱۵ | ۱۵ تست آموزشی',
-          'پ۴: تاریخ دوازدهم درس ۵ | تکمیل درس + ۱۵ تست آموزشی',
-          'پ۵: جغرافیا دهم مرور ۹و۱۰ | ۳۰ تست مروری',
-          'پ۶: فنون دهم مرور ۷و۱۰ | ۳۰ تست مروری',
-          'پ۷: فارسی دوازدهم درس ۶ (قلمرو فکری) | مطالعه + ۱۵ تمرین',
-          'شب: تست قرابت | ۵ تست + تحلیل',
+          { i: 0, topic: 'عربی', tests: 'مرور ج۱۱ + ۱۵ تست مروری' },
+          { i: 1, topic: 'منطق', tests: 'مرور ج۱۲ + ۲۰ تست مروری' },
+          { i: 2, topic: 'جامعه دهم درس ۱۵', tests: '۱۵ تست آموزشی' },
+          { i: 3, topic: 'تاریخ دوازدهم درس ۵', tests: 'تکمیل درس + ۱۵ تست آموزشی' },
+          { i: 4, topic: 'جغرافیا دهم مرور ۹و۱۰', tests: '۳۰ تست مروری' },
+          { i: 5, topic: 'فنون دهم مرور ۷و۱۰', tests: '۳۰ تست مروری' },
+          { i: 6, topic: 'فارسی دوازدهم درس ۶ (قلمرو فکری)', tests: 'مطالعه + ۱۵ تمرین' },
+          { i: 7, night: true, topic: 'تست قرابت', tests: '۵ تست + تحلیل' },
         ],
       },
     ],
@@ -745,42 +948,42 @@ export const HUMANITIES_EXEMPLARS: readonly HumanitiesExemplar[] = [
     dayCount: 7,
     rowCount: 4,
     hasNightRoutine: false,
-    description: 'الگوی ادمین برای ظرفیت کمتر با حفظ پیوستگی ۲پارته کلاس‌ها و تقسیم روانشناسی/تاریخ ۱۲ به تا نیمه و تکمیل',
+    description: 'نمونه کمکی پیش‌فرض ادمین برای ظرفیت کمتر با تفکیک دقیق topic و tests، حفظ پیوستگی ۲پارته کلاس‌ها و تقسیم روانشناسی/تاریخ ۱۲ به تا نیمه و تکمیل',
     days: [
       {
         day: 'روز ۱',
         parts: [
-          'پ۱: علوم و فنون | قاضی جلسه ۱',
-          'پ۲: علوم و فنون | ادامه جلسه ۱',
-          'پ۳: جامعه دهم مرور ۱و۲ | ۳۰ تست مروری',
-          'پ۴: جغرافیا دهم درس ۱ | ۱۵ تست آموزشی',
+          { i: 0, topic: 'علوم و فنون', tests: 'قاضی جلسه ۱' },
+          { i: 1, topic: 'علوم و فنون', tests: 'ادامه جلسه ۱' },
+          { i: 2, topic: 'جامعه دهم مرور ۱و۲', tests: '۳۰ تست مروری' },
+          { i: 3, topic: 'جغرافیا دهم درس ۱', tests: '۱۵ تست آموزشی' },
         ],
       },
       {
         day: 'روز ۲',
         parts: [
-          'پ۱: عربی | واعظی جلسه ۱',
-          'پ۲: ریاضی | کرمی جلسه ۷',
-          'پ۳: فلسفه دوازدهم درس ۱ | ۱۰ تمرین تشریحی',
-          'پ۴: تاریخ دهم مرور ۱و۲ | ۳۰ تست مروری',
+          { i: 0, topic: 'عربی', tests: 'واعظی جلسه ۱' },
+          { i: 1, topic: 'ریاضی', tests: 'کرمی جلسه ۷' },
+          { i: 2, topic: 'فلسفه دوازدهم درس ۱', tests: '۱۰ تمرین تشریحی' },
+          { i: 3, topic: 'تاریخ دهم مرور ۱و۲', tests: '۳۰ تست مروری' },
         ],
       },
       {
         day: 'روز ۳',
         parts: [
-          'پ۱: علوم و فنون | مرور جلسه ۱ + ۱۵ تست مروری',
-          'پ۲: ریاضی | مرور جلسه ۷ + ۱۵ تست مروری',
-          'پ۳: روانشناسی درس ۱ | مطالعه درس ۱ تا نیمه',
-          'پ۴: جغرافیا دهم درس ۲ | ۱۵ تست آموزشی',
+          { i: 0, topic: 'علوم و فنون', tests: 'مرور جلسه ۱ + ۱۵ تست مروری' },
+          { i: 1, topic: 'ریاضی', tests: 'مرور جلسه ۷ + ۱۵ تست مروری' },
+          { i: 2, topic: 'روانشناسی درس ۱', tests: 'مطالعه درس ۱ تا نیمه' },
+          { i: 3, topic: 'جغرافیا دهم درس ۲', tests: '۱۵ تست آموزشی' },
         ],
       },
       {
         day: 'روز ۴',
         parts: [
-          'پ۱: عربی | مرور جلسه ۱ + ۱۵ تست مروری',
-          'پ۲: جامعه دوازدهم درس ۱ | ۱۵ تست آموزشی',
-          'پ۳: روانشناسی درس ۱ | تکمیل درس + ۱۵ تست آموزشی',
-          'پ۴: جغرافیا دهم مرور ۱و۲ | ۳۰ تست مروری',
+          { i: 0, topic: 'عربی', tests: 'مرور جلسه ۱ + ۱۵ تست مروری' },
+          { i: 1, topic: 'جامعه دوازدهم درس ۱', tests: '۱۵ تست آموزشی' },
+          { i: 2, topic: 'روانشناسی درس ۱', tests: 'تکمیل درس + ۱۵ تست آموزشی' },
+          { i: 3, topic: 'جغرافیا دهم مرور ۱و۲', tests: '۳۰ تست مروری' },
         ],
       },
     ],
@@ -793,28 +996,28 @@ export const HUMANITIES_EXEMPLARS: readonly HumanitiesExemplar[] = [
     rowCount: 6,
     hasNightRoutine: false,
     hasSchoolExam: true,
-    description: 'الگوی ادمین در ایام امتحانات مدرسه با بلوک‌های تشریحی منظم، مرور زوجی و مرور شب امتحان',
+    description: 'نمونه کمکی پیش‌فرض ادمین در ایام امتحانات مدرسه با بلوک‌های تشریحی منظم، مرور زوجی و مرور شب امتحان',
     days: [
       {
         day: 'روز قبل امتحان',
         parts: [
-          'پ۱: دینی دوازدهم درس ۱ | ۱۰ تمرین تشریحی',
-          'پ۲: دینی دوازدهم درس ۲ | ۱۰ تمرین تشریحی',
-          'پ۳: دینی دوازدهم مرور ۱و۲ | ۲۰ تمرین تشریحی',
-          'پ۴: دینی دوازدهم درس ۳ | ۱۰ تمرین تشریحی',
-          'پ۵: دینی دوازدهم درس ۴ | ۱۰ تمرین تشریحی',
-          'پ۶: دینی دوازدهم | مرور شب امتحان',
+          { i: 0, topic: 'دینی دوازدهم درس ۱', tests: '۱۰ تمرین تشریحی' },
+          { i: 1, topic: 'دینی دوازدهم درس ۲', tests: '۱۰ تمرین تشریحی' },
+          { i: 2, topic: 'دینی دوازدهم مرور ۱و۲', tests: '۲۰ تمرین تشریحی' },
+          { i: 3, topic: 'دینی دوازدهم درس ۳', tests: '۱۰ تمرین تشریحی' },
+          { i: 4, topic: 'دینی دوازدهم درس ۴', tests: '۱۰ تمرین تشریحی' },
+          { i: 5, topic: 'دینی دوازدهم', tests: 'مرور شب امتحان' },
         ],
       },
       {
         day: 'روز امتحان',
         parts: [
-          'پ۱: امتحان دینی |',
-          'پ۲: جغرافیا دوازدهم درس ۲ | مطالعه درس تا نیمه',
-          'پ۳: جغرافیا دوازدهم درس ۲ | تکمیل درس + ۱۵ تست آموزشی',
-          'پ۴: جامعه دوازدهم مرور ۳ | ۲۰ تست مروری',
-          'پ۵: عربی دوازدهم درس ۱ (لغات و ترجمه) | ۱۰ تمرین تشریحی',
-          'پ۶: عربی دوازدهم درس ۱ (قواعد) | ۱۰ تمرین تشریحی',
+          { i: 0, topic: 'امتحان دینی', tests: '' },
+          { i: 1, topic: 'جغرافیا دوازدهم درس ۲', tests: 'مطالعه درس تا نیمه' },
+          { i: 2, topic: 'جغرافیا دوازدهم درس ۲', tests: 'تکمیل درس + ۱۵ تست آموزشی' },
+          { i: 3, topic: 'جامعه دوازدهم مرور ۳', tests: '۲۰ تست مروری' },
+          { i: 4, topic: 'عربی دوازدهم درس ۱ (لغات و ترجمه)', tests: '۱۰ تمرین تشریحی' },
+          { i: 5, topic: 'عربی دوازدهم درس ۱ (قواعد)', tests: '۱۰ تمرین تشریحی' },
         ],
       },
     ],
@@ -826,54 +1029,54 @@ export const HUMANITIES_EXEMPLARS: readonly HumanitiesExemplar[] = [
     dayCount: 7,
     rowCount: 7,
     hasNightRoutine: true,
-    description: 'الگوی استاندارد دیار با نصف/تکمیل کلاس‌ها در پ۱-۲، مرور جزوه یا اقتصاد در پ۳، جامعه/فلسفه ۲مرحله‌ای در پ۴، تاریخ/جغرافیا یک‌درمیان در پ۵، عمومی نهایی در پ۶ و سماعی در شب',
+    description: 'نمونه کمکی پیش‌فرض دیار (فقط در نبود الگوی کافی در هفته فعلی) با تفکیک دقیق topic و tests، نصف/تکمیل کلاس‌ها در پ۱-۲، مرور جزوه یا اقتصاد در پ۳، جامعه/فلسفه در پ۴، تاریخ/جغرافیا یک‌درمیان در پ۵، عمومی نهایی در پ۶ و سماعی در شب',
     days: [
       {
         day: 'روز ۱',
         parts: [
-          'پ۱: ریاضی کرمی | جلسه ۲۴ [نصف]',
-          'پ۲: ریاضی کرمی | جلسه ۲۴ [تکمیل]',
-          'پ۳: منطق | مرور درس ۴ + حل ۳۵ تست مروری',
-          'پ۴: جامعه ۱۰ | مطالعه درس ۱۶ + حل ۳۰ تست آموزشی',
-          'پ۵: تاریخ ۱۰ | مرور درس ۱۳و۱۴ + حل ۳۰ تست مروری [هر درس ۱۵ تست]',
-          'پ۶: زبان _ کتاب اصلی | مرور درس ۱ [ص ۱۶ تا ۲۴]',
-          'شب: سماعی + آزمون قرابت ۱ | تمرین سماعی + حل آزمون قرابت ۱ با تحلیل',
+          { i: 0, topic: 'ریاضی کرمی', tests: 'جلسه ۲۴ [نصف]' },
+          { i: 1, topic: 'ریاضی کرمی', tests: 'جلسه ۲۴ [تکمیل]' },
+          { i: 2, topic: 'منطق', tests: 'مرور درس ۴ + حل ۳۵ تست مروری' },
+          { i: 3, topic: 'جامعه ۱۰', tests: 'مطالعه درس ۱۶ + حل ۳۰ تست آموزشی' },
+          { i: 4, topic: 'تاریخ ۱۰', tests: 'مرور درس ۱۳و۱۴ + حل ۳۰ تست مروری [هر درس ۱۵ تست]' },
+          { i: 5, topic: 'زبان _ کتاب اصلی', tests: 'مرور درس ۱ [ص ۱۶ تا ۲۴]' },
+          { i: 6, night: true, topic: 'سماعی + آزمون قرابت ۱', tests: 'تمرین سماعی + حل آزمون قرابت ۱ با تحلیل' },
         ],
       },
       {
         day: 'روز ۲',
         parts: [
-          'پ۱: فنون ۱۱ _ سبک هندی | مطالعه درس ۱۰ + حل ۳۰ تست آموزشی',
-          'پ۲: ریاضی کرمی | مرور جزوه جلسه ۲۴ _ حل ۱۵ تست + تحلیل',
-          'پ۳: جبرانی | یا فنون حل ۲۰ تست از قافیه',
-          'پ۴: جامعه ۱۰ | مرور درس ۱۶ + حل ۳۵ تست مروری',
-          'پ۵: جغرافیا ۱۰ | مطالعه درس ۱۰ + حل ۳۰ تست آموزشی',
-          'پ۶: زبان _ کتاب اصلی | مرور درس ۱ [ص ۲۵ تا ۳۳]',
-          'شب: سماعی + اختیار زبانی | تمرین سماعی + حل ۱۰ تست اختیار زبانی',
+          { i: 0, topic: 'فنون ۱۱ _ سبک هندی', tests: 'مطالعه درس ۱۰ + حل ۳۰ تست آموزشی' },
+          { i: 1, topic: 'ریاضی کرمی', tests: 'مرور جزوه جلسه ۲۴ _ حل ۱۵ تست + تحلیل' },
+          { i: 2, topic: 'جبرانی', tests: 'یا فنون حل ۲۰ تست از قافیه' },
+          { i: 3, topic: 'جامعه ۱۰', tests: 'مرور درس ۱۶ + حل ۳۵ تست مروری' },
+          { i: 4, topic: 'جغرافیا ۱۰', tests: 'مطالعه درس ۱۰ + حل ۳۰ تست آموزشی' },
+          { i: 5, topic: 'زبان _ کتاب اصلی', tests: 'مرور درس ۱ [ص ۲۵ تا ۳۳]' },
+          { i: 6, night: true, topic: 'سماعی + اختیار زبانی', tests: 'تمرین سماعی + حل ۱۰ تست اختیار زبانی' },
         ],
       },
       {
         day: 'روز ۳',
         parts: [
-          'پ۱: عربی فلاح | جلسه ۱۲ [نصف]',
-          'پ۲: عربی فلاح | جلسه ۱۲ [تکمیل]',
-          'پ۳: اقتصاد | مطالعه درس ۷ + حل ۳۰ تست آموزشی',
-          'پ۴: فلسفه ۱۲ _ درسنامه | مطالعه درس ۶ + حل ۲۵ تست آموزشی + حل ۱۵ سوال تشریحی',
-          'پ۵: جغرافیا ۱۰ | مرور درس ۹و۱۰ + حل ۳۰ تست مروری [هر درس ۱۵ تست]',
-          'پ۶: فارسی ۱۲ _ بررسی پیشرفته | جلسه ۵۹ [تدریس درس ۸] + مطالعه درس ۸',
-          'شب: سماعی + آزمون قرابت ۲ | تمرین سماعی + حل آزمون قرابت ۲ با تحلیل',
+          { i: 0, topic: 'عربی فلاح', tests: 'جلسه ۱۲ [نصف]' },
+          { i: 1, topic: 'عربی فلاح', tests: 'جلسه ۱۲ [تکمیل]' },
+          { i: 2, topic: 'اقتصاد', tests: 'مطالعه درس ۷ + حل ۳۰ تست آموزشی' },
+          { i: 3, topic: 'فلسفه ۱۲ _ درسنامه', tests: 'مطالعه درس ۶ + حل ۲۵ تست آموزشی + حل ۱۵ سوال تشریحی' },
+          { i: 4, topic: 'جغرافیا ۱۰', tests: 'مرور درس ۹و۱۰ + حل ۳۰ تست مروری [هر درس ۱۵ تست]' },
+          { i: 5, topic: 'فارسی ۱۲ _ بررسی پیشرفته', tests: 'جلسه ۵۹ [تدریس درس ۸] + مطالعه درس ۸' },
+          { i: 6, night: true, topic: 'سماعی + آزمون قرابت ۲', tests: 'تمرین سماعی + حل آزمون قرابت ۲ با تحلیل' },
         ],
       },
       {
         day: 'روز ۴',
         parts: [
-          'پ۱: فنون ۱۱ | مرور درس ۱۰ + حل ۳۰ تست مروری',
-          'پ۲: عربی فلاح | مرور جزوه جلسه ۱۲ _ حل ۲۰ تست از بانک تست + ۵ تست ترجمه',
-          'پ۳: اقتصاد | مطالعه درس ۸ + حل ۳۰ تست آموزشی',
-          'پ۴: فلسفه ۱۲ _ کتاب درسی | مرور درس ۶ + حل ۳۰ تست مروری + حل ۱۵ سوال تشریحی',
-          'پ۵: تاریخ ۱۰ | مطالعه درس ۱۵ + حل ۳۰ تست آموزشی',
-          'پ۶: فارسی ۱۲ | مرور درس ۸ + حل ۲۵ سوال تشریحی از دیجی ماز',
-          'شب: سماعی + اختیار زبانی | تمرین سماعی + حل ۱۰ تست اختیار زبانی',
+          { i: 0, topic: 'فنون ۱۱', tests: 'مرور درس ۱۰ + حل ۳۰ تست مروری' },
+          { i: 1, topic: 'عربی فلاح', tests: 'مرور جزوه جلسه ۱۲ _ حل ۲۰ تست از بانک تست + ۵ تست ترجمه' },
+          { i: 2, topic: 'اقتصاد', tests: 'مطالعه درس ۸ + حل ۳۰ تست آموزشی' },
+          { i: 3, topic: 'فلسفه ۱۲ _ کتاب درسی', tests: 'مرور درس ۶ + حل ۳۰ تست مروری + حل ۱۵ سوال تشریحی' },
+          { i: 4, topic: 'تاریخ ۱۰', tests: 'مطالعه درس ۱۵ + حل ۳۰ تست آموزشی' },
+          { i: 5, topic: 'فارسی ۱۲', tests: 'مرور درس ۸ + حل ۲۵ سوال تشریحی از دیجی ماز' },
+          { i: 6, night: true, topic: 'سماعی + اختیار زبانی', tests: 'تمرین سماعی + حل ۱۰ تست اختیار زبانی' },
         ],
       },
     ],
@@ -886,45 +1089,45 @@ export const HUMANITIES_EXEMPLARS: readonly HumanitiesExemplar[] = [
     rowCount: 8,
     hasNightRoutine: true,
     hasRestSlots: true,
-    description: 'الگوی ۸پارت دیار با جغرافیا ۱۲ و تاریخ ۱۲ به شکل نصف/تکمیل، پارت ۷ ویژه جبرانی یا آزمونک فنون/قرابت، و شبانه سماعی + عربی',
+    description: 'نمونه کمکی پیش‌فرض ۸پارت دیار با جغرافیا ۱۲ و تاریخ ۱۲ به شکل نصف/تکمیل، پارت ۷ ویژه جبرانی یا آزمونک، و شبانه سماعی + عربی',
     days: [
       {
         day: 'روز ۱',
         parts: [
-          'پ۱: فنون عطری | جلسه ۲۵ [نصف]',
-          'پ۲: فنون عطری | جلسه ۲۵ [تکمیل]',
-          'پ۳: ریاضی کرمی | مرور جزوه جلسه ۲۵ _ حل ۱۵ تست از کتاب تست',
-          'پ۴: فلسفه ۱۲ _ کتاب درسی | مرور درس ۵ + حل ۳۰ تست مروری + حل ۱۵ سوال تشریحی',
-          'پ۵: تاریخ ۱۲ | مطالعه درس ۶ - نصف',
-          'پ۶: فارسی ۱۲ _ بررسی پیشرفته | جلسه ۶۲ [تدریس درس ۱۱] + مطالعه درس ۱۱ - نصف',
-          'پ۷: جبرانی |',
-          'شب: عروض سماعی + عربی ۱۱ | تمرین سماعی + مطالعه نصف درس ۷ [با درسنامه]',
+          { i: 0, topic: 'فنون عطری', tests: 'جلسه ۲۵ [نصف]' },
+          { i: 1, topic: 'فنون عطری', tests: 'جلسه ۲۵ [تکمیل]' },
+          { i: 2, topic: 'ریاضی کرمی', tests: 'مرور جزوه جلسه ۲۵ _ حل ۱۵ تست از کتاب تست' },
+          { i: 3, topic: 'فلسفه ۱۲ _ کتاب درسی', tests: 'مرور درس ۵ + حل ۳۰ تست مروری + حل ۱۵ سوال تشریحی' },
+          { i: 4, topic: 'تاریخ ۱۲', tests: 'مطالعه درس ۶ - نصف' },
+          { i: 5, topic: 'فارسی ۱۲ _ بررسی پیشرفته', tests: 'جلسه ۶۲ [تدریس درس ۱۱] + مطالعه درس ۱۱ - نصف' },
+          { i: 6, topic: 'جبرانی', tests: '' },
+          { i: 7, night: true, topic: 'عروض سماعی + عربی ۱۱', tests: 'تمرین سماعی + مطالعه نصف درس ۷ [با درسنامه]' },
         ],
       },
       {
         day: 'روز ۲',
         parts: [
-          'پ۱: عربی فلاح | جلسه ۱۶ [نصف]',
-          'پ۲: عربی فلاح | جلسه ۱۶ [تکمیل]',
-          'پ۳: فنون عطری | مرور جزوه جلسه ۲۵ _ حل ۱۵ تست از کتاب تست',
-          'پ۴: جامعه ۱۱ | مطالعه درس ۱ + حل ۳۰ تست آموزشی',
-          'پ۵: تاریخ ۱۲ | مطالعه درس ۶ - تکمیل + حل ۲۵ تست آموزشی',
-          'پ۶: فارسی ۱۲ _ بررسی پیشرفته | جلسه ۶۲ [تدریس درس ۱۱] + مطالعه درس ۱۱ - تکمیل',
-          'پ۷: آزمون ۱ قرابت | با تحلیل',
-          'شب: عروض سماعی + عربی ۱۱ | تمرین سماعی + تکمیل درس ۷ [با درسنامه]',
+          { i: 0, topic: 'عربی فلاح', tests: 'جلسه ۱۶ [نصف]' },
+          { i: 1, topic: 'عربی فلاح', tests: 'جلسه ۱۶ [تکمیل]' },
+          { i: 2, topic: 'فنون عطری', tests: 'مرور جزوه جلسه ۲۵ _ حل ۱۵ تست از کتاب تست' },
+          { i: 3, topic: 'جامعه ۱۱', tests: 'مطالعه درس ۱ + حل ۳۰ تست آموزشی' },
+          { i: 4, topic: 'تاریخ ۱۲', tests: 'مطالعه درس ۶ - تکمیل + حل ۲۵ تست آموزشی' },
+          { i: 5, topic: 'فارسی ۱۲ _ بررسی پیشرفته', tests: 'جلسه ۶۲ [تدریس درس ۱۱] + مطالعه درس ۱۱ - تکمیل' },
+          { i: 6, topic: 'آزمون ۱ قرابت', tests: 'با تحلیل' },
+          { i: 7, night: true, topic: 'عروض سماعی + عربی ۱۱', tests: 'تمرین سماعی + تکمیل درس ۷ [با درسنامه]' },
         ],
       },
       {
         day: 'روز ۳',
         parts: [
-          'پ۱: ریاضی کرمی | جلسه ۲۶ [نصف]',
-          'پ۲: ریاضی کرمی | جلسه ۲۶ [تکمیل]',
-          'پ۳: عربی فلاح | مرور جزوه جلسه ۱۶ _ حل ۲۰ تست از بانک تست + ۵ تست ترجمه',
-          'پ۴: جامعه ۱۱ | مطالعه درس ۲ + حل ۳۰ تست آموزشی',
-          'پ۵: جغرافیا ۱۲ | مطالعه درس ۴ - نصف + حل ۲۵ تست آموزشی + ۱۵ سوال تشریحی',
-          'پ۶: فارسی ۱۲ | مرور درس ۱۱ + حل ۳۰ سوال تشریحی از دیجی ماز',
-          'پ۷: جبرانی |',
-          'شب: عروض سماعی | تمرین سماعی',
+          { i: 0, topic: 'ریاضی کرمی', tests: 'جلسه ۲۶ [نصف]' },
+          { i: 1, topic: 'ریاضی کرمی', tests: 'جلسه ۲۶ [تکمیل]' },
+          { i: 2, topic: 'عربی فلاح', tests: 'مرور جزوه جلسه ۱۶ _ حل ۲۰ تست از بانک تست + ۵ تست ترجمه' },
+          { i: 3, topic: 'جامعه ۱۱', tests: 'مطالعه درس ۲ + حل ۳۰ تست آموزشی' },
+          { i: 4, topic: 'جغرافیا ۱۲', tests: 'مطالعه درس ۴ - نصف + حل ۲۵ تست آموزشی + ۱۵ سوال تشریحی' },
+          { i: 5, topic: 'فارسی ۱۲', tests: 'مرور درس ۱۱ + حل ۳۰ سوال تشریحی از دیجی ماز' },
+          { i: 6, topic: 'جبرانی', tests: '' },
+          { i: 7, night: true, topic: 'عروض سماعی', tests: 'تمرین سماعی' },
         ],
       },
     ],
@@ -972,8 +1175,8 @@ export function buildHumanitiesRefineSystemPrompt(
   counselorKey: HumanitiesCounselorKey,
 ): string {
   const styleLine = counselorKey === 'diar'
-    ? '- سبک Diar حفظ شود: کلاس ۲پارته با [نصف]/[تکمیل]، تست آموزشی ۲۵-۳۰ و مروری ۳۰-۳۵، فلسفه درسنامه←کتاب درسی، شبانه سماعی.'
-    : '- سبک Admin حفظ شود: کلاس ۲پارته با جلسه/ادامه جلسه، تست آموزشی ۱۵ و مروری ۲۰-۳۰، تقسیم تا نیمه/تکمیل، شبانه قرابت/لغات عربی.';
+    ? '- سبک نگارش، تفکیک فیلدهای topic و tests، نوع پایه و حجم تست دقیقاً مطابق سلول‌های موجود در currentDraft.days حفظ شود (و فقط برای موارد تازه‌ای که نمونه‌ای در پیش‌نویس ندارند از سبک پیش‌فرض Diar پیروی کن). هرگز علامت «|» یا جداکننده ساختگی به topic یا tests اضافه نکن.'
+    : '- سبک نگارش، تفکیک فیلدهای topic و tests، نوع پایه و حجم تست دقیقاً مطابق سلول‌های موجود در currentDraft.days حفظ شود (و فقط برای موارد تازه‌ای که نمونه‌ای در پیش‌نویس ندارند از سبک پیش‌فرض Admin پیروی کن). هرگز علامت «|» یا جداکننده ساختگی به topic یا tests اضافه نکن.';
   return `${baseRefinePrompt}\n${HUMANITIES_REFINE_GUARD_PROMPT}\n${styleLine}`;
 }
 
@@ -1368,15 +1571,19 @@ export function validateHumanitiesPlanDraft(
 export function buildHumanitiesRepairInstruction(
   violations: HumanitiesQualityWarning[],
   counselorKey: HumanitiesCounselorKey,
+  typingStyle?: HumanitiesTypingStyleProfile,
 ): string {
   const errors = violations.filter((v) => v.severity === 'error');
   const list = (errors.length > 0 ? errors : violations).slice(0, 6);
-  const splitPhrase = counselorKey === 'diar'
+  const usesDashSplit = typingStyle?.splitLessonWording
+    ? typingStyle.splitLessonWording === 'nesf_takmil_dash'
+    : counselorKey === 'diar';
+  const splitPhrase = usesDashSplit
     ? '«مطالعه درس X - نصف» و «مطالعه درس X - تکمیل»'
     : '«مطالعه درس تا نیمه» و «تکمیل درس + ۱۵ تست آموزشی»';
   return [
     'لطفاً فقط خطاهای تخصصی زیر را با کمترین تغییر (cellPatches) در پیش‌نویس اصلاح کن و بقیه پارت‌های سالم را دست‌نخورده نگه دار:',
     ...list.map((v, i) => `${toPersianDigitsH(i + 1)}. ${v.message}`),
-    `نکته: برای تقسیم درس حجیم از الگوی ${splitPhrase} استفاده کن و توازن شناختی روزها را حفظ کن.`,
+    `نکته: سبک نگارش و تفکیک topic و tests را دقیقاً مطابق بقیه سلول‌های currentDraft.days حفظ کن (برای تقسیم درس حجیم اگر الگویی در پیش‌نویس نیست از ${splitPhrase} استفاده کن)، توازن شناختی روزها را نگه دار و هرگز علامت «|» نگذار.`,
   ].join('\n');
 }

@@ -170,7 +170,7 @@
                 type="button"
                 id="btn-planner-ai-next-week"
                 class="${showPlannerAiChip ? 'inline-flex' : 'hidden'} items-center gap-1.5 px-2.5 py-1 rounded-lg border border-indigo-200/90 bg-indigo-50/80 text-indigo-900 hover:bg-indigo-100/80 hover:border-indigo-300 transition cursor-pointer select-none shrink-0 text-[11px] font-bold leading-none active:scale-95 shadow-2xs"
-                title="تولید پیش‌نویس برنامه هفته بعد با هوش مصنوعی (آزمایشی)"
+                title="تولید پیش‌نویس برنامه هفته بعد انسانی با هوش مصنوعی"
               >
                 ${typeof renderPlannerAiIconSvg === 'function' ? renderPlannerAiIconSvg('w-3.5 h-3.5 shrink-0') : ''}
                 <span class="whitespace-nowrap">هفته بعد با AI</span>

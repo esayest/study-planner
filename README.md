@@ -1,9 +1,9 @@
 # سامانه هوشمند برنامه‌ریزی تحصیلی آکادمی دکتر فروتن کیا
-### Dr. Forootan Kia Study Planner — نسخه ۳.۱.۳ (Web & PWA Edition)
+### Dr. Forootan Kia Study Planner — نسخه ۳.۱.۵ (Web & PWA Edition)
 
 [![Live Web App](https://img.shields.io/badge/Web%20App-Online%20Platform-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](https://esayest.github.io/study-planner/)
 [![PWA Ready](https://img.shields.io/badge/PWA-Installable%20%26%20Offline-059669?style=for-the-badge&logo=pwa&logoColor=white)](https://esayest.github.io/study-planner/)
-[![Version](https://img.shields.io/badge/Version-3.1.3-blueviolet?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/Version-3.1.5-blueviolet?style=for-the-badge)](package.json)
 [![Database](https://img.shields.io/badge/Database-Supabase%20Cloud-3ecf8e?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber?style=for-the-badge)](LICENSE)
 
@@ -70,7 +70,7 @@
 - **ماژیک هایلایت متنی (Highlight Marker):** نوار ابزار شناور هایلایت روی تمام فیلدهای قابل برجسته‌سازی (صفحات ۲، ۳ و ۴) با رنگ هماهنگ با تم چاپی و میانبر `Ctrl + Shift + H`.
 - **قابلیت لغو عملیات (`Undo / Ctrl+Z`):** بازگردانی تایپ، حذف، برش و جای‌گذاری متن، هایلایت و پاک‌سازی فیلدها از طریق میانبر رایانه یا دکمه موبایل، همراه با امکان لغو یک‌جای جای‌گذاری پارت‌ها، پاک‌سازی پارت/روز/ستون، حذف پارت استراحت، و تغییرات اعمال‌شده توسط هوش مصنوعی (صفحه ۲، تاریخ/هفته و صفحه ۴). در رایانه نوار بازگردانی بالای جدول و در گوشی همان دکمه بازگردانی این کار را انجام می‌دهد.
 - **نوار ابزار فشرده موبایل:** نمایش تعداد پارت‌های انتخاب‌شده، دکمه انتقال به دانش‌آموز دیگر، حالت انتخاب پارت استراحت و دکمه لغو (✕) در نوار پایین صفحه ۲؛ هنگام باز بودن کیبورد در حالت ویرایش، دکمه بازگردانی بالای گوشه چپ کیبورد قرار می‌گیرد.
-- **دستیار هوشمند طراحی هفته بعد و صفحه ۴ (آزمایشی — ویژه مدیر و حساب‌های مجاز):**
+- **دستیار هوشمند تخصصی انسانی برای طراحی هفته بعد و صفحه ۴ (انحصاری مشاوران انسانی مجاز):**
   - طراحی پیش‌نویس برنامه هفته بعد صرفاً بر پایه هفته باز فعلی با **حذف کامل اطلاعات هویتی (PII-Stripped)** (بدون دسترسی سرور به جدول `students` و با پالایش خودکار نام، شماره تماس، شماره کارت/شبا، ایمیل و لینک‌ها) و انتخاب اختیاری لحاظ کردن یادداشت‌های پالایش‌شده مشاور همراه با پیش‌نمایش بازشونده.
   - پشتیبانی از تغییر پویا در ساختار جدول (`dayCount`، `rowCount`، `startDay`، روتین شبانه و روزهای تعطیل)، انتخاب حفظ یا آزادسازی پارت‌های استراحت و روزهای تعطیل هفته قبل، و افزایش خودکار شماره هفته و بازه زمانی شمسی در هر دو حالت عادی و **«فقط تکمیل صفحه ۴»**.
   - پشتیبانی کامل از ویرایش صفحه ۴ شامل ثبت یا پاک‌سازی صریح فیلدهای جدول پیشرفت (`status` و `r1` تا `r3`)، افزودن/ویرایش/تغییر نام/حذف منابع و کلاس‌های ویدیویی، و تغییر وضعیت نمایش جداول پایه‌ها، فرهنگیان و کلاس‌ها.
@@ -161,7 +161,7 @@ Study Planner Redesign/
 │   └── js/                          # ماژول‌های تفکیک‌شده جاوااسکریپت (وضعیت، مبدل شمسی، ویرایشگر، هوش مصنوعی، پیش‌نمایش، Batch PDF، همگام‌سازی Supabase و Web Push)
 ├── supabase/
 │   └── functions/
-│       └── generate-next-plan/      # Edge Function دستیار هوشمند هفته بعد و صفحه ۴ (ویژه مدیر و حساب‌های مجاز، بدون PII)
+│       └── generate-next-plan/      # Edge Function دستیار هوشمند تخصصی انسانی (انحصاری مدیر و diar، بدون PII)
 ├── dist/                            # خروجی ساخته‌شده (gitignored — تولیدشده در بیلد محلی و GitHub Actions)
 │   ├── index.html                   # نسخه اصلی وب و PWA
 │   └── index-mobile-standalone.html # نسخه تک‌فایلی بهینه‌سازی‌شده برای تلفن همراه

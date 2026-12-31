@@ -21,7 +21,7 @@
 - `scripts/tests/05-cloud-sync-auth.test.mjs` — Optimistic-locked sync, keepalive, conflicts, logout fallback, SW push deep links, sign-out race guards
 - `scripts/tests/06-perf-server.test.mjs` — `serve.mjs` path-traversal guard, build minifiers, isolated dark CSS & zero `:has()`, hidden-preview flush, duplicate-name cache, PDF CSS escaping & students prefetch fallback
 - `scripts/tests/07-batch-pdf-share.test.mjs` — Multi-plan batch PDF export engine, Web Share, print CSS & iOS client-side PDF routing
-- `scripts/tests/07-planner-ai.test.mjs` — Admin/`diar` AI next-week planner, PII stripping, Page 4 CRUD, dynamic layout, refinement modal, NDJSON streaming, 1-click Undo
+- `scripts/tests/07-planner-ai.test.mjs` — Dedicated Humanities AI planner (`admin`/`diar` only), PII stripping, Page 4 CRUD, dynamic layout, refinement modal, NDJSON streaming, 1-click Undo
 - `scripts/tests/08-offline-resilience.test.mjs` — SW navigate fallback/Lie-Fi timeouts, expired-JWT offline launch, offline multi-student stash/drain, local `offline_*` migration & JSON import
 
 ## Source File Map (`src/`)
@@ -58,7 +58,7 @@
 - `src/js/08c-planner-selection-ui.js` — Planner card warning/selection visuals, input lock states, day/column/card header slot renderers
 - `src/js/08d-planner-clear-undo.js` — Unified paste/clear/rest-remove/AI Undo (`undoPlannerAction`), desktop/mobile Undo & copy bars, `clearPlannerCells`, day/column clears, holiday toggle
 - `src/js/08e-planner-rest-ui.js` — Rest mode UI, desktop/mobile rest controls, rest message editor, cell rest toggle/removal
-- `src/js/08f-planner-ai.js` — Admin/`diar` AI next-week planner & Page 4 completion modal (PII-stripped payload, optional counselor notes toggle, dynamic layout, in-place refinement, report-only week/timeframe advancement, 1-click Undo, phone autofocus guard)
+- `src/js/08f-planner-ai.js` — Dedicated Humanities (`ادبیات و علوم انسانی`) AI next-week planner & Page 4 completion modal exclusively for `admin`/`diar` (PII-stripped payload, optional counselor notes toggle, dynamic layout, in-place refinement, report-only week/timeframe advancement, 1-click Undo, phone autofocus guard)
 - `src/js/09a-planner-editor-render.js` — Page 2 Weekly Planner editor HTML rendering & field input handlers
 - `src/js/09b-planner-editor-events.js` — Page 2 delegated click/input events, spreadsheet keyboard nav (`Tab`, bidi-aware arrows, `Ctrl+Enter`), planner settings controls
 - `src/js/09c-confirm-modal.js` — Reusable confirmation modal (`showConfirmModal`, `renderModalBody`)
@@ -93,7 +93,7 @@
 - **Supabase `push_subscriptions` & `push_notification_logs` tables**: Per-counselor Web Push device subscriptions (with RLS) and per-`(counselor, student, plan_end_date, slot)` deduplication logs (`morning` / `afternoon`).
 - **Edge Functions**:
   - `POST /functions/v1/manage-counselors` (admin counselor CRUD).
-  - `POST /functions/v1/generate-next-plan` (`supabase/functions/generate-next-plan/index.ts` + `humanities-expert.ts`) — admin/`diar` AI next-week planner & Page 4 completion (PII-free single-week input, no `students` table access, with dedicated Humanities curriculum specs, `admin`/`diar` style overlays, anonymized exemplars, and quality validation/auto-repair).
+  - `POST /functions/v1/generate-next-plan` (`supabase/functions/generate-next-plan/index.ts` + `humanities-expert.ts`) — dedicated Humanities-only (`ادبیات و علوم انسانی`) AI next-week planner & Page 4 completion exclusively for `admin` and `diar` (PII-free single-week input, no `students` table access, rejects non-Humanities plans and other users, with Humanities curriculum specs, `admin`/`diar` style overlays, anonymized exemplars, and quality validation/auto-repair).
   - `POST /functions/v1/send-plan-reminders` — Web Push reminder dispatcher on Supabase (invoked automatically by Supabase `pg_cron` + `pg_net` at 09:00 & 15:00 `Asia/Tehran` via `private.trigger_plan_reminders`, with optional manual trigger in `.github/workflows/plan-reminders.yml` and authenticated `{ action: 'test' }` self-test).
 
 ## Conventions & Version Bumps

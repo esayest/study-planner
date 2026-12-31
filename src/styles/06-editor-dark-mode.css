@@ -2504,7 +2504,6 @@
     color: #a5b4fc;
   }
 
-  body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-beta-tag,
   body.editor-dark:not(.is-printing) #planner-ai-modal-card .planner-ai-model-chip {
     background-color: rgba(148, 163, 184, 0.14);
     border-color: var(--dm-border-hairline);

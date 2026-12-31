@@ -53,7 +53,7 @@ export const tests = [
     const sample = app.getSampleState();
     sample.planner.hiddenDays = ['fri'];
     sample.planner.blocks[0].sat = { topic: 'مخفی شود', tests: 'تست', rest: true };
-    sample.planner.blocks[1].sun = { topic: '[[hl]]فیزیک[[/hl]] دهم', tests: '[[hl]]۲۰ تست[[/hl]]' };
+    sample.planner.blocks[1].sun = { topic: '[[hl]]فلسفه[[/hl]] دوازدهم', tests: '[[hl]]۲۰ تست[[/hl]]' };
     const headRule = 'قانون دائمی ابتدا: پنج‌شنبه‌ها کلاس مدرسه دارد، حداکثر ۳ پارت.';
     const filler = `\n${'یادداشت هفتگی تستی برای بررسی ظرفیت بالاتر از ۸۰۰ کاراکتر. '.repeat(85)}`;
     const tailRule = '\nنکته آخر: [[hl]]فنون آرایه‌ها تقویت شود[[/hl]] — 09123456789 یا ۰۹۱۶۰۱۷۴۸۱۲ — کارت 6037-9918-1234-5678 شبا IR120560080180000123456789 ایمیل parent@example.com لینک https://t.me/group';
@@ -84,7 +84,7 @@ export const tests = [
     assert.deepEqual(plain.profile.counselorHighlightedNotes, ['فنون آرایه‌ها تقویت شود']);
     assert.deepEqual(plain.planner.blocks[0].sat, { topic: '', tests: '', rest: true });
     assert.deepEqual(plain.planner.blocks[0].fri, { topic: '', tests: '', hidden: true });
-    assert.deepEqual(plain.planner.blocks[1].sun, { topic: 'فیزیک دهم', tests: '۲۰ تست' });
+    assert.deepEqual(plain.planner.blocks[1].sun, { topic: 'فلسفه دوازدهم', tests: '۲۰ تست' });
     assert.equal(plain.constraints.nextWeeksPassed, '2');
     assert.equal(plain.constraints.nextTimeframe, '۲۴ آبان تا ۳۰ آبان');
     assert.ok(plain.report.progress.some((p) => p.gradeKey === 'grade10' && p.subjectId === 'fonoun'));
@@ -106,7 +106,7 @@ export const tests = [
     assert.ok(reportOnly.report?.progress?.length > 0);
   }],
 
-  ['AI feature is gated to admins and allowlisted users (diar) in UI, client requests, and Edge Function contract', async (html) => {
+  ['AI feature is gated exclusively to admin & diar on Humanities plans across UI, client requests, and Edge Function contract', async (html) => {
     const { app, sandbox } = setupAdminAiContext(html);
     let fetchCalls = 0;
     let studentQueries = 0;
@@ -121,14 +121,14 @@ export const tests = [
     const sample = app.getSampleState();
     app.setState(sample);
 
-    // Regular counselor blocked
+    // Regular counselor blocked even on Humanities plan
     sandbox.undoTest.setUserProfile({ id: 'u1', username: 'counselor1', role: 'counselor' });
     assert.equal(app.isPlannerAiEnabled(), false);
     assert.match(sandbox.undoTest.renderPlannerEditorHtml(), /id="btn-planner-ai-next-week"[^>]*class="hidden\b/);
-    await assert.rejects(() => app.requestAiNextPlan({ planner: {} }), /فقط برای کاربران مجاز/);
+    await assert.rejects(() => app.requestAiNextPlan(app.buildAiNextPlanPayload(sample)), /مشاوران مجاز رشته انسانی/);
     assert.equal(fetchCalls, 0);
 
-    // Allowlisted counselor (diar, case-insensitive) & admin allowed without touching students table
+    // Admin and diar allowed on Humanities plan without touching students table
     for (const profile of [
       { id: 'u-diar', username: ' Diar ', role: 'counselor' },
       { id: 'u-admin', username: 'admin1', role: 'admin' },
@@ -143,12 +143,31 @@ export const tests = [
     assert.equal(fetchCalls, 2);
     assert.equal(studentQueries, 0);
 
-    // Edge Function security invariants
+    // Even admin & diar are blocked on any non-Humanities field of study (no general/other-stream planning)
+    for (const nonHumField of ['علوم تجربی', 'ریاضی و فیزیک', 'تیزهوشان', 'علوم و معارف اسلامی', 'منحصرا زبان', '']) {
+      const nonHum = app.getInitialState();
+      nonHum.student.fieldOfStudy = nonHumField;
+      app.setState(nonHum);
+      assert.equal(app.isPlannerAiEnabled(), false, `Must disable AI for field "${nonHumField}"`);
+      assert.match(sandbox.undoTest.renderPlannerEditorHtml(), /id="btn-planner-ai-next-week"[^>]*class="hidden\b/);
+      assert.equal(app.openPlannerAiModal(), false);
+      assert.throws(() => app.buildAiNextPlanPayload(nonHum), /ادبیات و علوم انسانی/);
+      await assert.rejects(() => app.requestAiNextPlan({ profile: { fieldOfStudy: nonHumField }, planner: {} }), /ادبیات و علوم انسانی/);
+    }
+    assert.equal(fetchCalls, 2);
+
+    // Placeholders are strictly Humanities-only
+    const ph = app.getAiModalPlaceholders();
+    assert.ok(ph.instructionNormal.includes('فنون') && ph.refineNormal.includes('فلسفه'));
+
+    // Edge Function security & Humanities-only invariants
     const src = fs.readFileSync(path.join(ROOT_DIR, 'supabase', 'functions', 'generate-next-plan', 'index.ts'), 'utf8');
     assert.equal(/\.from\(\s*['"]students['"]\s*\)/.test(src), false, 'Edge Function must never query students table');
     assert.equal(/gemini-2\.5-flash/.test(src), false, 'Edge Function must not reference disallowed Gemini 2.5 models');
-    assert.match(src, /PLANNER_AI_ALLOWED_USERNAMES\s*=\s*new Set<string>\(\[\s*'diar',?\s*\]\)/);
-    assert.match(src, /if \(!isCallerAllowedForPlannerAi\(callerProfile\)\)/);
+    assert.match(src, /const counselorKey = resolveHumanitiesCounselorKey\(callerProfile\)/);
+    assert.match(src, /if \(!counselorKey\)/);
+    assert.match(src, /if \(!isHumanitiesInput\(input\)\)/);
+    assert.equal(/tajrobi|tizhooshan|maaref|STATIC_PLAN_SYSTEM_PROMPT|NON_CORE_GENERAL_FAMILIES_BY_STREAM/.test(src), false, 'Edge Function must not retain general/non-Humanities planning code');
   }],
 
   ['AI draft normalization, layout changes, rest unlock, reportOnly, full Page 4 CRUD, and 1-click Undo work reliably', (html) => {
@@ -243,7 +262,7 @@ export const tests = [
       const row = {};
       nextKeys.forEach((k) => {
         row[k] = (r === 0 && k === 'sat')
-          ? { topic: 'شیمی دهم', tests: '۱۵ تست', rest: true } // stray rest alongside real content must not wipe content
+          ? { topic: 'فلسفه دوازدهم', tests: '۱۵ تست', rest: true } // stray rest alongside real content must not wipe content
           : { topic: `درس ${k} پ${r + 1}`, tests: '۲۰ تست' };
       });
       return row;
@@ -255,7 +274,7 @@ export const tests = [
     }, app.getState(), { preserveRestParts: false, advanceMetadata: true });
     assert.equal(layoutDraft.layoutChanged, true);
     assert.equal(layoutDraft.blocks[0].sat.rest, undefined);
-    assert.equal(layoutDraft.blocks[0].sat.topic, 'شیمی دهم');
+    assert.equal(layoutDraft.blocks[0].sat.topic, 'فلسفه دوازدهم');
     assert.deepEqual(Array.from(layoutDraft.hiddenDays), ['mon_2', 'tue_2']);
     assert.equal(layoutDraft.nextTimeframe, '۲۴ آبان تا ۳ آذر');
 
@@ -274,7 +293,7 @@ export const tests = [
     assert.deepEqual(Array.from(app.getState().planner.hiddenDays), ['fri']);
     assert.equal(app.getState().planner.blocks[0].sat.rest, true);
 
-    // 3. reportOnly mode (with & without advanceMetadata) + Tizhooshan toggle/sole-book guards
+    // 3. reportOnly mode (with & without advanceMetadata) + sole-book delete guard on Humanities
     const beforeBlocks = JSON.stringify(app.getState().planner.blocks);
     const rawReportOnly = { reportOnly: true, summary: ['صفحه ۴'], reportUpdates: { progress: [{ gradeKey: 'grade10', subjectId: 'jameeh', status: 'درس ۲' }] } };
     const rAdv = app.normalizeAiPlanDraft(rawReportOnly, app.getState(), { reportOnly: true });
@@ -292,17 +311,18 @@ export const tests = [
     assert.equal(app.getState().student.weeksPassed, '1');
     assert.equal(undo.handleMobileUndo(), true);
 
-    const tiz = app.getInitialState();
-    tiz.student.fieldOfStudy = 'تیزهوشان';
-    tiz.report.books = [{ id: 'only', name: 'تک کتاب', topicsCovered: '', notes: '' }];
-    const tizDraft = app.normalizeAiPlanDraft({
+    const soleBookHum = app.getInitialState();
+    soleBookHum.student.fieldOfStudy = 'ادبیات و علوم انسانی';
+    soleBookHum.report.books = [{ id: 'only', name: 'تک کتاب فنون', topicsCovered: '', notes: '' }];
+    const soleBookDraft = app.normalizeAiPlanDraft({
       reportOnly: true,
-      summary: ['تیزهوشان'],
+      summary: ['حفظ تک کتاب'],
       reportUpdates: { settings: { showGrade10: false, showFarhangian: true, showVideoClasses: true }, books: [{ action: 'delete', id: 'only' }] },
-    }, tiz, { reportOnly: true });
-    assert.equal('showGrade10' in tizDraft.reportUpdates.settings || 'showFarhangian' in tizDraft.reportUpdates.settings, false);
-    assert.equal(tizDraft.reportUpdates.settings.showVideoClasses, true);
-    assert.equal(tizDraft.reportUpdates.books.length, 0, 'Cannot delete sole remaining book');
+    }, soleBookHum, { reportOnly: true });
+    assert.equal(soleBookDraft.reportUpdates.settings.showGrade10, false);
+    assert.equal(soleBookDraft.reportUpdates.settings.showFarhangian, true);
+    assert.equal(soleBookDraft.reportUpdates.settings.showVideoClasses, true);
+    assert.equal(soleBookDraft.reportUpdates.books.length, 0, 'Cannot delete sole remaining book');
   }],
 
   ['AI in-place refinement, diffs, counselor notes modal toggle, revert, and Undo work end-to-end', async (html) => {
@@ -320,15 +340,15 @@ export const tests = [
       }, sample, { preserveRestParts: true, advanceMetadata: true, includeReportContext: true });
 
       assert.throws(() => app.buildAiRefinePlanPayload(sample, v1, '   '), /تغییر مورد نظر/);
-      const refPayload = app.buildAiRefinePlanPayload(sample, v1, 'فیزیک دوشنبه رو بیار سه‌شنبه — تماس 09123456789');
+      const refPayload = app.buildAiRefinePlanPayload(sample, v1, 'فلسفه دوشنبه رو بیار سه‌شنبه — تماس 09123456789');
       assert.equal(JSON.stringify(refPayload).includes('09123456789'), false);
       assert.equal(JSON.stringify(refPayload).includes('علیرضا'), false);
       assert.equal(refPayload.refinement.draft.days.length, 7);
 
       const v2 = app.normalizeAiPlanDraft({
         blocks: makeWeekBlocks((dk, r) => {
-          if (r === 0 && dk === 'sat') return { topic: 'فیزیک دهم', tests: '۲۰ تست' };
-          if (r === 0 && dk === 'mon') return { topic: 'ادبیات', tests: '۱۵ تست' };
+          if (r === 0 && dk === 'sat') return { topic: 'فلسفه دوازدهم', tests: '۲۰ تست' };
+          if (r === 0 && dk === 'mon') return { topic: 'منطق دهم', tests: '۱۵ تست' };
           return { topic: `درس ${dk} ${r}`, tests: '۱۵ تست' };
         }),
         summary: ['v2'],
@@ -357,11 +377,26 @@ export const tests = [
         const body = JSON.parse(init.body);
         sent.push(body);
         const blocks = makeWeekBlocks((dk, r) => (
-          r === 0 && dk === 'mon' ? { topic: body.refinement ? 'ادبیات دهم' : 'فیزیک دهم', tests: '۲۰ تست' }
-            : r === 0 && dk === 'tue' ? { topic: body.refinement ? 'فیزیک دهم' : 'ادبیات دهم', tests: '۱۵ تست' }
+          r === 0 && dk === 'mon' ? { topic: body.refinement ? 'منطق دهم' : 'فلسفه دوازدهم', tests: '۲۰ تست' }
+            : r === 0 && dk === 'tue' ? { topic: body.refinement ? 'فلسفه دوازدهم' : 'منطق دهم', tests: '۱۵ تست' }
               : { topic: `مبحث ${dk} ${r}`, tests: '۱۰ تست' }
         ));
-        return { ok: true, status: 200, headers: { get: () => 'application/json' }, async json() { return { blocks, summary: ['OK'], model: 'gemini-helium' }; } };
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => 'application/json' },
+          async json() {
+            return {
+              blocks,
+              summary: ['OK'],
+              model: 'gemini-helium',
+              humanitiesExpertApplied: true,
+              humanitiesStyle: 'admin',
+              humanitiesAutoRepaired: true,
+              qualityWarnings: [{ severity: 'warning', code: 'tarikh_joghrafa_double_new', dayKey: 'sun', dayLabel: 'یکشنبه', message: 'تاریخ و جغرافیا هم‌زمان' }],
+            };
+          },
+        };
       };
 
       const modal = createMockAiModal(sandbox, {
@@ -372,6 +407,8 @@ export const tests = [
 
       assert.equal(app.openPlannerAiModal(), true);
       assert.ok(modal.getHtml().includes('نکات و تغییرات برنامه') && !modal.getHtml().includes('نکات و تغییرات هفته بعد'));
+      assert.equal(modal.getHtml().includes('ویژه انسانی'), false);
+      assert.equal(modal.getHtml().includes('planner-ai-beta-tag'), false);
       assert.equal(modal.getHtml().includes('planner-ai-counselor-notes-icon'), false);
       assert.ok(modal.getHtml().includes('planner-ai-modal-body'));
       // Toggling report-only keeps rest option visually checked while disabled, then restores prior state when off
@@ -393,6 +430,10 @@ export const tests = [
       assert.equal(sent.length, 1);
       assert.equal(sent[0].profile.counselorPrivateNotes, '');
       assert.equal(modal.getHtml().includes('btn-planner-ai-revert-draft'), false);
+      assert.equal(modal.getHtml().includes('ویژه انسانی'), false);
+      assert.equal(modal.getHtml().includes('تخصصی انسانی'), false);
+      assert.equal(modal.getHtml().includes('نکات کنترل کیفیت انسانی'), false);
+      assert.equal(modal.getHtml().includes('تاریخ و جغرافیا هم‌زمان'), false);
 
       // Empty refine blocked client-side
       c['btn-planner-ai-refine'].dispatchEvent({ type: 'click', target: c['btn-planner-ai-refine'] });
@@ -400,7 +441,7 @@ export const tests = [
       assert.equal(sent.length, 1);
 
       // Submit surgical refinement -> v2 + revert button
-      c['planner-ai-refine-instruction'].value = 'فیزیک دوشنبه رو بیار سه‌شنبه';
+      c['planner-ai-refine-instruction'].value = 'فلسفه دوشنبه رو بیار سه‌شنبه';
       c['planner-ai-refine-instruction'].dispatchEvent({ type: 'input', target: c['planner-ai-refine-instruction'] });
       c['btn-planner-ai-refine'].dispatchEvent({ type: 'click', target: c['btn-planner-ai-refine'] });
       await flushMicrotasks();
@@ -426,8 +467,8 @@ export const tests = [
       await flushMicrotasks();
 
       c['btn-planner-ai-apply'].dispatchEvent({ type: 'click', target: c['btn-planner-ai-apply'] });
-      assert.equal(app.getState().planner.blocks[0].mon.topic, 'ادبیات دهم');
-      assert.equal(app.getState().planner.blocks[0].tue.topic, 'فیزیک دهم');
+      assert.equal(app.getState().planner.blocks[0].mon.topic, 'منطق دهم');
+      assert.equal(app.getState().planner.blocks[0].tue.topic, 'فلسفه دوازدهم');
 
       sandbox.document.activeElement = null;
       assert.equal(undo.handleMobileUndo(), true);
@@ -449,7 +490,7 @@ export const tests = [
         return new Promise((res) => {
           resolveRefineB = () => res({
             ok: true, status: 200, headers: { get: () => 'application/json' },
-            async json() { return { blocks: makeWeekBlocks((dk, r) => ({ topic: r === 0 && dk === 'mon' ? 'فیزیک نهایی' : `v1 ${dk} ${r}`, tests: '۲۰ تست' })), summary: ['v2 نهایی'], model: 'gemini-helium' }; },
+            async json() { return { blocks: makeWeekBlocks((dk, r) => ({ topic: r === 0 && dk === 'mon' ? 'فلسفه نهایی' : `v1 ${dk} ${r}`, tests: '۲۰ تست' })), summary: ['v2 نهایی'], model: 'gemini-helium' }; },
           });
         });
       };
@@ -473,7 +514,7 @@ export const tests = [
       assert.ok(modal.getHtml().includes('btn-planner-ai-refine-cancel'), 'Stale Refine A rejection must not stop Refine B');
       resolveRefineB();
       await flushMicrotasks();
-      assert.ok(modal.getHtml().includes('نسخه ۲') && modal.getHtml().includes('فیزیک نهایی'));
+      assert.ok(modal.getHtml().includes('نسخه ۲') && modal.getHtml().includes('فلسفه نهایی'));
       app.closePlannerAiModal();
     }
   }],
@@ -580,7 +621,7 @@ export const tests = [
       .replace(/^export\s+/gm, '');
     const runnableTs = edgeSrc
       .replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"];\s*$/gm, '')
-      .replace(/Deno\.serve\([\s\S]*$/, '\n;globalThis.__edgeExports = { sanitizeIncomingPayload, analyzeCurrentWeek, buildSystemPrompt, buildRefineSystemPrompt, buildRefinePatchSystemPrompt, buildReportOnlySystemPrompt, buildReportOnlyRefineSystemPrompt, buildRefinePatchSchema, buildUserPromptPayload, refinementNeedsLayoutChange, refinementReferencesPreviousWeek, refinementReferencesReport, applyRefinePatchToDraft, applyCellPatchesToResolvedBlocks, resolveAdaptiveReasoningEffort, resolveHumanitiesCounselorKey, isHumanitiesInput, analyzeHumanitiesCurrentWeek, selectHumanitiesExemplar, validateHumanitiesPlanDraft, buildHumanitiesRepairInstruction };');
+      .replace(/Deno\.serve\([\s\S]*$/, '\n;globalThis.__edgeExports = { sanitizeIncomingPayload, analyzeCurrentWeek, buildSystemPrompt, buildRefineSystemPrompt, buildRefinePatchSystemPrompt, buildReportOnlySystemPrompt, buildReportOnlyRefineSystemPrompt, buildRefinePatchSchema, buildUserPromptPayload, refinementNeedsLayoutChange, refinementReferencesPreviousWeek, refinementReferencesReport, applyRefinePatchToDraft, resolveAiSettingsAndBlocks, applyCellPatchesToResolvedBlocks, resolveAdaptiveReasoningEffort, resolveHumanitiesCounselorKey, detectEffectiveHumanitiesCounselorStyle, extractHumanitiesTypingStyle, isHumanitiesInput, analyzeHumanitiesCurrentWeek, selectHumanitiesExemplar, HUMANITIES_EXEMPLARS, validateHumanitiesPlanDraft, buildHumanitiesRepairInstruction };');
     const jsCode = `${strippedHumanities}\n${nodeModule.stripTypeScriptTypes(runnableTs, { mode: 'strip' })}`;
     const edgeSandbox = {
       console,
@@ -618,12 +659,16 @@ export const tests = [
       refinementReferencesPreviousWeek,
       refinementReferencesReport,
       applyRefinePatchToDraft,
+      resolveAiSettingsAndBlocks,
       applyCellPatchesToResolvedBlocks,
       resolveAdaptiveReasoningEffort,
       resolveHumanitiesCounselorKey,
+      detectEffectiveHumanitiesCounselorStyle,
+      extractHumanitiesTypingStyle,
       isHumanitiesInput,
       analyzeHumanitiesCurrentWeek,
       selectHumanitiesExemplar,
+      HUMANITIES_EXEMPLARS,
       validateHumanitiesPlanDraft,
       buildHumanitiesRepairInstruction,
     } = edgeSandbox.__edgeExports;
@@ -656,107 +701,109 @@ export const tests = [
     assert.equal(reportOnlyAnalysis.neglectedSubjects, undefined);
     assert.equal(reportOnlyAnalysis.unreviewedSubjects, undefined);
 
-    // 2. Tajrobi week: same-week review filtering, unit-tag precision, disabled grades, video classes, and Page 4 gaps
-    const taj = app.getInitialState();
-    taj.student.fieldOfStudy = 'علوم تجربی';
-    taj.planner.startDay = 'sat';
-    taj.planner.dayCount = 7;
-    taj.planner.rowCount = 4;
-    taj.planner.hasNightRoutine = false;
-    taj.planner.hiddenDays = [];
-    taj.planner.blocks = Array.from({ length: 4 }, () => {
+    // 2. Humanities custom week: same-week review filtering, unit-tag precision, disabled grades, video classes, and Page 4 gaps
+    const humGap = app.getInitialState();
+    humGap.student.fieldOfStudy = 'ادبیات و علوم انسانی';
+    humGap.planner.startDay = 'sat';
+    humGap.planner.dayCount = 7;
+    humGap.planner.rowCount = 4;
+    humGap.planner.hasNightRoutine = false;
+    humGap.planner.hiddenDays = [];
+    humGap.planner.blocks = Array.from({ length: 4 }, () => {
       const row = {};
       for (const dk of ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri']) row[dk] = { topic: '', tests: '' };
       return row;
     });
     // Sat..Wed early week
-    taj.planner.blocks[0].sat = { topic: 'زیست دهم فصل ۱', tests: '۲۰ تست آموزشی' };
-    taj.planner.blocks[0].sun = { topic: 'فیزیک دهم مرور فصل ۱', tests: '۲۵ تست مروری' };
-    taj.planner.blocks[0].mon = { topic: 'زیست دوازدهم', tests: 'حنیف جلسه ۴' };
-    // Thu (day 6): فنون/فیزیک session 2 (reviewed Fri), زیست دهم فصل ۲ گفتار ۱ (Fri only reviews فصل ۱ -> stays unreviewed!), شیمی دوازدهم فصل ۱ (not reviewed Fri)
-    taj.planner.blocks[0].thu = { topic: 'فیزیک دوازدهم', tests: 'کلاس جلسه ۲' };
-    taj.planner.blocks[1].thu = { topic: 'زیست دهم فصل ۲ گفتار ۱', tests: '۱۵ تست آموزشی' };
-    taj.planner.blocks[2].thu = { topic: 'شیمی دوازدهم فصل ۱', tests: '۲۰ تست آموزشی' };
-    // Fri (day 7): reviews فیزیک دوازدهم ج۲, reviews زیست دهم فصل ۱ (different chapter!), plus review wording "جلسه ۳ | مرور و تست مروری" and "مرور کتاب درسی"
-    taj.planner.blocks[0].fri = { topic: 'فیزیک دوازدهم', tests: 'مرور ج۲ + ۱۵ تست مروری' };
-    taj.planner.blocks[1].fri = { topic: 'زیست دهم فصل ۱', tests: 'مرور کتاب درسی + ۲۰ تست مروری' };
-    taj.planner.blocks[2].fri = { topic: 'ریاضی دوازدهم جلسه ۳', tests: 'مرور و ۲۰ تست مروری' };
-    taj.planner.blocks[3].fri = { topic: 'ریاضی دهم فصل ۲', tests: '۱۵ تست آموزشی' };
+    humGap.planner.blocks[0].sat = { topic: 'جامعه دهم درس ۱', tests: '۲۰ تست آموزشی' };
+    humGap.planner.blocks[0].sun = { topic: 'تاریخ دهم مرور درس ۱', tests: '۲۵ تست مروری' };
+    humGap.planner.blocks[0].mon = { topic: 'عربی دوازدهم', tests: 'فلاح جلسه ۴' };
+    // Thu (day 6): فنون دوازدهم session 2 (reviewed Fri), جامعه دهم درس ۲ (Fri only reviews درس ۱ -> stays unreviewed!), فلسفه دوازدهم درس ۱ (not reviewed Fri)
+    humGap.planner.blocks[0].thu = { topic: 'فنون دوازدهم', tests: 'کلاس جلسه ۲' };
+    humGap.planner.blocks[1].thu = { topic: 'جامعه دهم درس ۲', tests: '۱۵ تست آموزشی' };
+    humGap.planner.blocks[2].thu = { topic: 'فلسفه دوازدهم درس ۱', tests: '۲۰ تست آموزشی' };
+    // Fri (day 7): reviews فنون دوازدهم ج۲, reviews جامعه دهم درس ۱ (different lesson!), plus review wording "جلسه ۳ | مرور و تست مروری" and "مرور کتاب درسی"
+    humGap.planner.blocks[0].fri = { topic: 'فنون دوازدهم', tests: 'مرور ج۲ + ۱۵ تست مروری' };
+    humGap.planner.blocks[1].fri = { topic: 'جامعه دهم درس ۱', tests: 'مرور کتاب درسی + ۲۰ تست مروری' };
+    humGap.planner.blocks[2].fri = { topic: 'ریاضی دوازدهم جلسه ۳', tests: 'مرور و ۲۰ تست مروری' };
+    humGap.planner.blocks[3].fri = { topic: 'جغرافیا دهم درس ۲', tests: '۱۵ تست آموزشی' };
 
-    taj.report.showGrade10 = true;
-    taj.report.showGrade11 = false; // disabled grade -> must never appear
-    taj.report.showGrade12 = true;
-    taj.report.showFarhangian = false;
-    taj.report.showVideoClasses = true;
-    taj.report.tajrobiProgress.grade10.zist10 = { status: 'فصل ۱', r1: 'فصل ۱', r2: '', r3: '' };
-    taj.report.tajrobiProgress.grade10.shimi10 = { status: 'فصل ۱ تا ص ۳۰', r1: '', r2: '', r3: '' }; // 0 parts & no r1 -> both neglected & unreviewed
-    taj.report.tajrobiProgress.grade10.fizik10 = { status: 'فصل ۱', r1: '', r2: '', r3: '' }; // reviewed on sun -> NOT unreviewed!
-    taj.report.tajrobiProgress.grade10.dini10 = { status: 'شروع نشده', r1: '', r2: '', r3: '' }; // placeholder -> ignored!
-    taj.report.tajrobiProgress.grade11.zist11 = { status: 'فصل ۱', r1: '', r2: '', r3: '' }; // disabled grade -> ignored!
-    taj.report.tajrobiProgress.grade12.zist12 = { status: 'فصل ۱', r1: '', r2: '', r3: '' }; // studied on mon, never reviewed -> unreviewed, NOT neglected
-    taj.report.videoClasses = [
-      { id: 'vc1', subject: 'زیست دوازدهم', source: 'حنیف عظیمی', progress: 'جلسه ۳' }, // matched on mon
-      { id: 'vc2', subject: 'شیمی دهم', source: 'مصلایی', progress: 'جلسه ۴' }, // 0 parts -> neglected video_class
+    humGap.report.showGrade10 = true;
+    humGap.report.showGrade11 = false; // disabled grade -> must never appear
+    humGap.report.showGrade12 = true;
+    humGap.report.showFarhangian = false;
+    humGap.report.showVideoClasses = true;
+    humGap.report.humanitiesProgress.grade10.jameeh = { status: 'درس ۱', r1: 'درس ۱', r2: '', r3: '' };
+    humGap.report.humanitiesProgress.grade10.mantegh = { status: 'درس ۱ تا ص ۳۰', r1: '', r2: '', r3: '' }; // 0 parts & no r1 -> both neglected & unreviewed
+    humGap.report.humanitiesProgress.grade10.tarikh = { status: 'درس ۱', r1: '', r2: '', r3: '' }; // reviewed on sun -> NOT unreviewed!
+    humGap.report.humanitiesProgress.grade10.dini = { status: 'شروع نشده', r1: '', r2: '', r3: '' }; // placeholder -> ignored!
+    humGap.report.humanitiesProgress.grade11.falsafeh = { status: 'درس ۱', r1: '', r2: '', r3: '' }; // disabled grade -> ignored!
+    humGap.report.humanitiesProgress.grade12.arabi = { status: 'درس ۱', r1: '', r2: '', r3: '' }; // studied on mon, never reviewed -> unreviewed, NOT neglected
+    humGap.report.videoClasses = [
+      { id: 'vc1', subject: 'عربی دوازدهم', source: 'فلاح', progress: 'جلسه ۳' }, // matched on mon
+      { id: 'vc2', subject: 'منطق', source: 'جواهری', progress: 'جلسه ۴' }, // 0 parts -> neglected video_class
     ];
 
-    const tajInput = sanitizeIncomingPayload(app.buildAiNextPlanPayload(taj, { includeReportContext: true }));
-    const tajAnalysis = analyzeCurrentWeek(tajInput.planner, {
+    const humGapInput = sanitizeIncomingPayload(app.buildAiNextPlanPayload(humGap, { includeReportContext: true }));
+    const humGapAnalysis = analyzeCurrentWeek(humGapInput.planner, {
       preserveRestParts: true,
-      report: tajInput.report,
+      report: humGapInput.report,
       includePlanningSignals: true,
     });
 
-    // Late-week new topics: فیزیک دوازدهم ج۲ excluded (reviewed Fri), زیست دهم فصل ۲ گفتار ۱ KEPT (Fri reviewed فصل ۱ only), شیمی دوازدهم فصل ۱ KEPT, ریاضی دهم فصل ۲ KEPT; review cells on Fri excluded!
-    const lateSubjects = (tajAnalysis.lateWeekNewTopics || []).map((x) => `${x.dayKey}:${x.subject}`);
-    assert.equal(lateSubjects.some((s) => s.includes('فیزیک دوازدهم')), false, 'Same-week reviewed session must be excluded');
+    // Late-week new topics: فنون دوازدهم ج۲ excluded (reviewed Fri), جامعه دهم درس ۲ KEPT (Fri reviewed درس ۱ only), فلسفه دوازدهم درس ۱ KEPT, جغرافیا دهم درس ۲ KEPT; review cells on Fri excluded!
+    const lateSubjects = (humGapAnalysis.lateWeekNewTopics || []).map((x) => `${x.dayKey}:${x.subject}`);
+    assert.equal(lateSubjects.some((s) => s.includes('فنون دوازدهم')), false, 'Same-week reviewed session must be excluded');
     assert.equal(lateSubjects.some((s) => s.startsWith('fri:ریاضی دوازدهم')), false, 'Review cell with جلسه before مرور must be excluded');
-    assert.equal(lateSubjects.some((s) => s.startsWith('fri:زیست دهم')), false, 'مرور کتاب درسی must be excluded');
-    assert.ok(lateSubjects.some((s) => s.startsWith('thu:زیست دهم')), 'Different chapter review must not hide Thu فصل ۲');
-    assert.ok(lateSubjects.some((s) => s.startsWith('thu:شیمی دوازدهم')));
-    assert.ok(lateSubjects.some((s) => s.startsWith('fri:ریاضی دهم')));
+    assert.equal(lateSubjects.some((s) => s.startsWith('fri:جامعه دهم')), false, 'مرور کتاب درسی must be excluded');
+    assert.ok(lateSubjects.some((s) => s.startsWith('thu:جامعه دهم')), 'Different lesson review must not hide Thu درس ۲');
+    assert.ok(lateSubjects.some((s) => s.startsWith('thu:فلسفه دوازدهم')));
+    assert.ok(lateSubjects.some((s) => s.startsWith('fri:جغرافیا دهم')));
 
-    // Neglected subjects: شیمی دهم (video_class + in_progress), zero disabled grade11 items, zero عمومی spam (سلامت/هویت/فارسی/دینی/زبان/عربی)
-    const neglected = tajAnalysis.neglectedSubjects || [];
-    assert.ok(neglected.some((n) => n.reason === 'video_class' && n.subject === 'شیمی دهم'));
-    assert.ok(neglected.some((n) => n.reason === 'in_progress' && n.subjectId === 'shimi10'));
+    // Neglected subjects: منطق (video_class + in_progress), zero disabled grade11 items, zero عمومی spam (سلامت/فارسی/دینی/زبان)
+    const neglected = humGapAnalysis.neglectedSubjects || [];
+    assert.ok(neglected.some((n) => n.reason === 'video_class' && n.subject === 'منطق'));
+    assert.ok(neglected.some((n) => n.reason === 'in_progress' && n.subjectId === 'mantegh'));
     assert.equal(neglected.some((n) => n.gradeKey === 'grade11'), false, 'Disabled grade11 must not appear in neglectedSubjects');
-    assert.equal(neglected.some((n) => n.subjectId === 'dini10' || n.subjectId === 'salamat' || n.subjectId === 'hoviat'), false, 'Unstarted general/placeholder subjects must not spam neglectedSubjects');
+    assert.equal(neglected.some((n) => n.subjectId === 'dini' || n.subjectId === 'salamat' || n.subjectId === 'farsi' || n.subjectId === 'zaban'), false, 'Unstarted general/placeholder subjects must not spam neglectedSubjects');
 
-    // Unreviewed subjects: shimi10 and zist12 flagged; fizik10 (reviewed on Sun), zist10 (has r1), zist11 (disabled), dini10 (placeholder) excluded
-    const unrevIds = (tajAnalysis.unreviewedSubjects || []).map((u) => `${u.gradeKey}:${u.subjectId}`);
-    assert.ok(unrevIds.includes('grade10:shimi10'));
-    assert.ok(unrevIds.includes('grade12:zist12'));
-    assert.equal(unrevIds.includes('grade10:fizik10'), false, 'Subject reviewed this week must not be flagged as unreviewed');
-    assert.equal(unrevIds.includes('grade10:zist10'), false);
-    assert.equal(unrevIds.includes('grade11:zist11'), false);
-    assert.equal(unrevIds.includes('grade10:dini10'), false);
+    // Unreviewed subjects: mantegh and grade12:arabi flagged; tarikh (reviewed on Sun), jameeh (has r1), grade11:falsafeh (disabled), dini (placeholder) excluded
+    const unrevIds = (humGapAnalysis.unreviewedSubjects || []).map((u) => `${u.gradeKey}:${u.subjectId}`);
+    assert.ok(unrevIds.includes('grade10:mantegh'));
+    assert.ok(unrevIds.includes('grade12:arabi'));
+    assert.equal(unrevIds.includes('grade10:tarikh'), false, 'Subject reviewed this week must not be flagged as unreviewed');
+    assert.equal(unrevIds.includes('grade10:jameeh'), false);
+    assert.equal(unrevIds.includes('grade11:falsafeh'), false);
+    assert.equal(unrevIds.includes('grade10:dini'), false);
 
     // System prompt & user payload cleanly wire these signals
-    const sysPrompt = buildSystemPrompt(tajInput);
+    const sysPrompt = buildSystemPrompt('admin');
     assert.ok(sysPrompt.includes('lateWeekNewTopics') && sysPrompt.includes('neglectedSubjects') && sysPrompt.includes('unreviewedSubjects'));
-    const userPayload = buildUserPromptPayload(tajInput, tajAnalysis);
+    const userPayload = buildUserPromptPayload(humGapInput, humGapAnalysis, { humanitiesCounselorKey: 'admin' });
     assert.ok(userPayload.currentWeekAnalysis.lateWeekNewTopics.length > 0);
     assert.ok(userPayload.currentWeekAnalysis.neglectedSubjects.length > 0);
     assert.ok(userPayload.currentWeekAnalysis.unreviewedSubjects.length > 0);
+    assert.ok(userPayload.currentWeekAnalysis.humanitiesInsights);
+    assert.ok(userPayload.referenceStyleExample);
 
     // 3. Hidden Friday shifts late-week window to Wed/Thu; hidden videoClasses ignored
-    taj.planner.hiddenDays = ['fri'];
-    taj.report.showVideoClasses = false;
-    taj.planner.blocks[0].wed = { topic: 'فیزیک دهم فصل ۲', tests: '۱۵ تست آموزشی' };
-    const hiddenFriInput = sanitizeIncomingPayload(app.buildAiNextPlanPayload(taj, { includeReportContext: true }));
+    humGap.planner.hiddenDays = ['fri'];
+    humGap.report.showVideoClasses = false;
+    humGap.planner.blocks[0].wed = { topic: 'تاریخ دهم درس ۲', tests: '۱۵ تست آموزشی' };
+    const hiddenFriInput = sanitizeIncomingPayload(app.buildAiNextPlanPayload(humGap, { includeReportContext: true }));
     const hiddenFriAnalysis = analyzeCurrentWeek(hiddenFriInput.planner, {
       preserveRestParts: true,
       report: hiddenFriInput.report,
       includePlanningSignals: true,
     });
-    assert.ok((hiddenFriAnalysis.lateWeekNewTopics || []).some((x) => x.dayKey === 'wed' && x.subject.includes('فیزیک دهم')));
-    assert.ok((hiddenFriAnalysis.lateWeekNewTopics || []).some((x) => x.dayKey === 'thu' && x.subject.includes('فیزیک دوازدهم')), 'Hidden Fri review no longer cancels Thu session');
+    assert.ok((hiddenFriAnalysis.lateWeekNewTopics || []).some((x) => x.dayKey === 'wed' && x.subject.includes('تاریخ دهم')));
+    assert.ok((hiddenFriAnalysis.lateWeekNewTopics || []).some((x) => x.dayKey === 'thu' && x.subject.includes('فنون دوازدهم')), 'Hidden Fri review no longer cancels Thu session');
     assert.equal((hiddenFriAnalysis.neglectedSubjects || []).some((n) => n.reason === 'video_class'), false, 'Hidden videoClasses table must not emit video_class signals');
 
-    // 4. Completely empty week does not emit bogus neglectedSubjects, while still flagging unreviewed Page 4 progress
+    // 4. Completely empty Humanities week does not emit bogus neglectedSubjects, while still flagging unreviewed Page 4 progress
     const emptyWeek = app.getInitialState();
-    emptyWeek.student.fieldOfStudy = 'علوم تجربی';
-    emptyWeek.report.tajrobiProgress.grade10.shimi10 = { status: 'فصل ۱', r1: '', r2: '', r3: '' };
+    emptyWeek.student.fieldOfStudy = 'ادبیات و علوم انسانی';
+    emptyWeek.report.humanitiesProgress.grade10.mantegh = { status: 'درس ۱', r1: '', r2: '', r3: '' };
     const emptyInput = sanitizeIncomingPayload(app.buildAiNextPlanPayload(emptyWeek, { includeReportContext: true }));
     const emptyAnalysis = analyzeCurrentWeek(emptyInput.planner, {
       preserveRestParts: true,
@@ -765,7 +812,7 @@ export const tests = [
     });
     assert.equal(emptyAnalysis.lateWeekNewTopics, undefined);
     assert.equal(emptyAnalysis.neglectedSubjects, undefined);
-    assert.ok((emptyAnalysis.unreviewedSubjects || []).some((u) => u.subjectId === 'shimi10'));
+    assert.ok((emptyAnalysis.unreviewedSubjects || []).some((u) => u.subjectId === 'mantegh'));
 
     // 5. Token compaction: compact day-by-day planner, zero chronologicalTrail duplication, pruned reportContext
     assert.equal(sampleAnalysis.subjects.every((s) => 'lastTopic' in s && !('chronologicalTrail' in s)), true);
@@ -773,37 +820,37 @@ export const tests = [
     const fonounSummary = sampleAnalysis.subjects.find((s) => s.subject.includes('فنون'));
     assert.ok(fonounSummary && Array.isArray(fonounSummary.pairedDays) && fonounSummary.pairedDays.length >= 2);
 
-    const tajUserPrompt = buildUserPromptPayload(tajInput, tajAnalysis);
-    assert.equal('blocks' in tajUserPrompt.currentWeekPlanner, false, 'Must use compact days[], not row-major blocks');
-    assert.ok(Array.isArray(tajUserPrompt.currentWeekPlanner.days));
-    assert.equal(tajUserPrompt.reportContext.progress.some((p) => p.gradeKey === 'grade11'), false, 'Disabled grade11 pruned from reportContext');
-    assert.equal('grade11' in (tajUserPrompt.reportContext.emptySubjectsByGrade || {}), false, 'Disabled grade11 pruned from emptySubjectsByGrade');
-    assert.ok(Array.isArray(tajUserPrompt.reportContext.emptySubjectsByGrade.grade10));
-    assert.equal(tajUserPrompt.reportContext.progress.every((p) => !('gradeTitle' in p)), true);
+    const humGapUserPrompt = buildUserPromptPayload(humGapInput, humGapAnalysis, { humanitiesCounselorKey: 'admin' });
+    assert.equal('blocks' in humGapUserPrompt.currentWeekPlanner, false, 'Must use compact days[], not row-major blocks');
+    assert.ok(Array.isArray(humGapUserPrompt.currentWeekPlanner.days));
+    assert.equal(humGapUserPrompt.reportContext.progress.some((p) => p.gradeKey === 'grade11'), false, 'Disabled grade11 pruned from reportContext');
+    assert.equal('grade11' in (humGapUserPrompt.reportContext.emptySubjectsByGrade || {}), false, 'Disabled grade11 pruned from emptySubjectsByGrade');
+    assert.ok(Array.isArray(humGapUserPrompt.reportContext.emptySubjectsByGrade.grade10));
+    assert.equal(humGapUserPrompt.reportContext.progress.every((p) => !('gradeTitle' in p)), true);
 
     // Explicitly mentioning a hidden grade in instruction includes it in reportContext
-    const mentionG11Input = sanitizeIncomingPayload(app.buildAiNextPlanPayload(taj, {
+    const mentionG11Input = sanitizeIncomingPayload(app.buildAiNextPlanPayload(humGap, {
       includeReportContext: true,
-      instruction: 'جدول پایه یازدهم را فعال کن و زیست ۱۱ را ثبت کن',
+      instruction: 'جدول پایه یازدهم را فعال کن و فلسفه ۱۱ را ثبت کن',
     }));
-    const mentionG11Payload = buildUserPromptPayload(mentionG11Input, tajAnalysis);
+    const mentionG11Payload = buildUserPromptPayload(mentionG11Input, humGapAnalysis, { humanitiesCounselorKey: 'admin' });
     assert.ok(mentionG11Payload.reportContext.progress.some((p) => p.gradeKey === 'grade11'));
     assert.ok(Array.isArray(mentionG11Payload.reportContext.emptySubjectsByGrade.grade11));
 
     // 6. Patch-based refinement routing, lean payload omission, and deterministic patch merging
-    assert.equal(refinementNeedsLayoutChange('فیزیک دوشنبه رو بیار سه‌شنبه و تست‌های زیست رو بکن ۳۰ تا'), false);
+    assert.equal(refinementNeedsLayoutChange('فلسفه دوشنبه رو بیار سه‌شنبه و تست‌های اقتصاد رو بکن ۳۰ تا'), false);
     assert.equal(refinementNeedsLayoutChange('جمعه تعطیل باشه و پارت آخر چهارشنبه استراحت باشه'), false);
     assert.equal(refinementNeedsLayoutChange('برنامه رو ۱۰ روزه با ۸ پارت از دوشنبه بچین'), true);
     assert.equal(refinementNeedsLayoutChange('روتین شبانه را غیرفعال کن'), true);
-    assert.equal(refinementReferencesPreviousWeek('فیزیک دوشنبه رو بیار سه‌شنبه'), false);
+    assert.equal(refinementReferencesPreviousWeek('فلسفه دوشنبه رو بیار سه‌شنبه'), false);
     assert.equal(refinementReferencesPreviousWeek('فنون هفته قبل جا افتاد اضافه کن'), true);
-    assert.equal(refinementReferencesReport('تست‌های زیست رو بکن ۳۰ تا'), false);
-    assert.equal(refinementReferencesReport('در صفحه ۴ شیمی دهم رو بکن فصل ۲'), true);
+    assert.equal(refinementReferencesReport('تست‌های اقتصاد رو بکن ۳۰ تا'), false);
+    assert.equal(refinementReferencesReport('در صفحه ۴ منطق رو بکن درس ۲'), true);
 
     const draftV1 = app.normalizeAiPlanDraft({
       planBlueprint: [
-        { subject: 'زیست دهم', lastWeekEnd: 'فصل ۱', nextWeekGoal: 'فصل ۲', targetParts: 3 },
-        { subject: 'فیزیک دهم', lastWeekEnd: 'فصل ۱', nextWeekGoal: 'فصل ۲', targetParts: 2 },
+        { subject: 'جامعه دهم', lastWeekEnd: 'درس ۱', nextWeekGoal: 'درس ۲', targetParts: 3 },
+        { subject: 'تاریخ دهم', lastWeekEnd: 'درس ۱', nextWeekGoal: 'درس ۲', targetParts: 2 },
       ],
       blocks: makeWeekBlocks((dk, r) => (r === 0 && dk === 'sat' ? { topic: '', tests: '', rest: true } : { topic: `درس ${dk} ${r}`, tests: '۱۵ تست' })),
       summary: ['v1'],
@@ -826,12 +873,12 @@ export const tests = [
       hiddenDays: ['fri'],
       cellPatches: [
         { dayKey: 'mon', partIndex: 0, topic: 'درس mon 0', tests: '۳۰ تست مروری' },
-        { dayKey: 'sat', partIndex: 0, topic: 'شیمی دهم فصل ۱', tests: '۱۵ تست آموزشی' },
+        { dayKey: 'sat', partIndex: 0, topic: 'فلسفه دوازدهم درس ۱', tests: '۱۵ تست آموزشی' },
         { dayKey: 'tue', partIndex: 2, topic: '', tests: '', rest: true },
       ],
       blueprintPatches: [
-        { action: 'upsert', subject: 'زیست دهم', nextWeekGoal: 'فصل ۲ + مرور', targetParts: 4 },
-        { action: 'remove', subject: 'فیزیک دهم' },
+        { action: 'upsert', subject: 'جامعه دهم', nextWeekGoal: 'درس ۲ + مرور', targetParts: 4 },
+        { action: 'remove', subject: 'تاریخ دهم' },
       ],
       // Even if a provider emits stray reportUpdates during cell-only refinement, draft.reportUpdates stays protected
       reportUpdates: { progress: [], books: [], videoClasses: [] },
@@ -839,7 +886,7 @@ export const tests = [
 
     assert.equal(patched.blocks[0].mon.tests, '۳۰ تست مروری');
     assert.equal(patched.blocks[0].sat.rest, undefined);
-    assert.equal(patched.blocks[0].sat.topic, 'شیمی دهم فصل ۱');
+    assert.equal(patched.blocks[0].sat.topic, 'فلسفه دوازدهم درس ۱');
     assert.equal(patched.blocks[2].tue.rest, true);
     assert.equal(patched.blocks[1].mon.topic, 'درس mon 1', 'Untouched cell preserved verbatim');
     assert.deepEqual(patched.plannerSettings.hiddenDays, ['fri']);
@@ -874,22 +921,28 @@ export const tests = [
     const reportOnlyInput = sanitizeIncomingPayload(app.buildAiNextPlanPayload(routinePlan, { reportOnly: true }));
     assert.equal(resolveAdaptiveReasoningEffort(reportOnlyInput, routineAnalysis), 'low');
 
-    // 8. 100% static system prompts across distinct students/layouts for implicit KV prefix caching
-    assert.equal(buildSystemPrompt(sampleInput), buildSystemPrompt(tajInput));
-    assert.equal(buildSystemPrompt(tajInput), buildSystemPrompt(emptyInput));
-    assert.equal(buildRefineSystemPrompt(simpleRefineInput), buildRefineSystemPrompt(reportRefineInput));
-    assert.equal(buildRefinePatchSystemPrompt(), buildRefinePatchSystemPrompt());
+    // 8. 100% static KV-cached Humanities system prompts per counselor (admin vs diar, zero general fallback)
+    assert.equal(buildSystemPrompt('admin'), buildSystemPrompt('admin'));
+    assert.equal(buildSystemPrompt('diar'), buildSystemPrompt('diar'));
+    assert.notEqual(buildSystemPrompt('admin'), buildSystemPrompt('diar'), 'Admin and diar must get distinct Humanities style overlays');
+    assert.ok(buildSystemPrompt('admin').includes('۱ ← ۴ ← ۷ ← ۱۰') && buildSystemPrompt('admin').includes('Admin'));
+    assert.ok(buildSystemPrompt('diar').includes('عروض سماعی') && buildSystemPrompt('diar').includes('Diar'));
+    assert.equal(buildRefineSystemPrompt('admin'), buildRefineSystemPrompt('admin'));
+    assert.notEqual(buildRefineSystemPrompt('admin'), buildRefineSystemPrompt('diar'));
+    assert.equal(buildRefinePatchSystemPrompt('admin'), buildRefinePatchSystemPrompt('admin'));
+    assert.notEqual(buildRefinePatchSystemPrompt('admin'), buildRefinePatchSystemPrompt('diar'));
     assert.equal(buildReportOnlySystemPrompt(), buildReportOnlySystemPrompt());
+    assert.ok(buildReportOnlySystemPrompt().includes('ادبیات و علوم انسانی'));
     assert.equal(buildReportOnlyRefineSystemPrompt(), buildReportOnlyRefineSystemPrompt());
 
     // 9. Regression guards: hidden-grade subject mentions, multi-turn draft grade retention, layout regex precision,
     // night-routine draft tag, lean reportOnly analysis, 3-item unit lists, "پایه‌ای" guard, Persian partIndex & hiddenDays alias
-    const subjMentionInput = sanitizeIncomingPayload(app.buildAiNextPlanPayload(taj, {
+    const subjMentionInput = sanitizeIncomingPayload(app.buildAiNextPlanPayload(humGap, {
       includeReportContext: true,
-      instruction: 'زیست ۱۱ را هم در صفحه ۴ ثبت کن',
+      instruction: 'فلسفه ۱۱ را هم در صفحه ۴ ثبت کن',
     }));
-    const subjMentionPayload = buildUserPromptPayload(subjMentionInput, tajAnalysis);
-    assert.ok(subjMentionPayload.reportContext.progress.some((p) => p.gradeKey === 'grade11'), 'Bare "زیست ۱۱" must un-prune grade11');
+    const subjMentionPayload = buildUserPromptPayload(subjMentionInput, humGapAnalysis, { humanitiesCounselorKey: 'admin' });
+    assert.ok(subjMentionPayload.reportContext.progress.some((p) => p.gradeKey === 'grade11'), 'Bare "فلسفه ۱۱" must un-prune grade11');
 
     // Multi-turn report refinement retains grade11 activated in draft even if Turn 2 omits "یازدهم"
     const draftWithG11 = app.normalizeAiPlanDraft({
@@ -897,11 +950,11 @@ export const tests = [
       summary: ['یازدهم فعال شد'],
       reportUpdates: {
         settings: { showGrade11: true },
-        progress: [{ gradeKey: 'grade11', subjectId: 'zist11', status: 'فصل ۱ و ۲' }],
+        progress: [{ gradeKey: 'grade11', subjectId: 'falsafeh', status: 'درس ۱ و ۲' }],
       },
-    }, taj, { reportOnly: true });
-    const turn2ReportRefine = sanitizeIncomingPayload(app.buildAiRefinePlanPayload(taj, draftWithG11, 'وضعیتش رو بکن فصل ۲ کامل', { reportOnly: true }));
-    const turn2User = buildUserPromptPayload(turn2ReportRefine, tajAnalysis);
+    }, humGap, { reportOnly: true });
+    const turn2ReportRefine = sanitizeIncomingPayload(app.buildAiRefinePlanPayload(humGap, draftWithG11, 'وضعیتش رو بکن درس ۲ کامل', { reportOnly: true }));
+    const turn2User = buildUserPromptPayload(turn2ReportRefine, humGapAnalysis);
     assert.ok(turn2User.reportContext.progress.some((p) => p.gradeKey === 'grade11'), 'Draft-activated grade11 must stay in reportContext on Turn 2');
     assert.equal('nextWeekCapacity' in turn2User.completedWeekAnalysis, false, 'reportOnly analysis omits nextWeekCapacity');
     assert.equal('dailyLoad' in turn2User.completedWeekAnalysis, false);
@@ -910,7 +963,7 @@ export const tests = [
     assert.equal(refinementNeedsLayoutChange('از دوشنبه تا جمعه بچین'), true);
     assert.equal(refinementNeedsLayoutChange('برنامه رو بکن ۸ پارت'), true);
     assert.equal(refinementNeedsLayoutChange('مرور یک هفته قبل رو اضافه کن'), false);
-    assert.equal(refinementNeedsLayoutChange('۲ پارت زیست اضافه کن'), false);
+    assert.equal(refinementNeedsLayoutChange('۲ پارت فلسفه اضافه کن'), false);
 
     // Night routine tagged explicitly in compact draft days & Persian digit partIndex accepted in patch merger
     const nightDay = simpleRefineUser.currentDraft.days.find((d) => d.dayKey === 'mon');
@@ -921,44 +974,35 @@ export const tests = [
     }, simpleRefineInput, { allowReportUpdates: false });
     assert.equal(persianIdxPatch.blocks[1].mon.topic, 'ریاضی جدید');
 
-    // 3-item Persian review list ("مرور فصل ۱، ۲ و ۳") covers Thu's "فصل ۳", and "پایه‌ای" does not falsely trigger grade 10/11
+    // 3-item Persian review list ("مرور درس ۱، ۲ و ۳") covers Thu's "درس ۳", and "پایه‌ای" does not falsely trigger grade 10/11
     const listTest = app.getInitialState();
-    listTest.student.fieldOfStudy = 'علوم تجربی';
+    listTest.student.fieldOfStudy = 'ادبیات و علوم انسانی';
     listTest.planner.startDay = 'sat';
     listTest.planner.dayCount = 7;
     listTest.planner.rowCount = 3;
     listTest.planner.hasNightRoutine = false;
     listTest.planner.blocks = Array.from({ length: 3 }, () => Object.fromEntries(['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'].map((k) => [k, { topic: '', tests: '' }])));
-    listTest.planner.blocks[0].thu = { topic: 'شیمی دوازدهم فصل ۳', tests: '۲۰ تست آموزشی' };
-    listTest.planner.blocks[0].fri = { topic: 'شیمی دوازدهم مرور فصل ۱، ۲ و ۳', tests: '۳۰ تست مروری' };
-    listTest.planner.blocks[1].fri = { topic: 'شیمی دوازدهم تست پایه‌ای', tests: '۱۵ تست آموزشی' };
-    listTest.report.tajrobiProgress.grade10.shimi10 = { status: 'فصل ۱', r1: '', r2: '', r3: '' };
+    listTest.planner.blocks[0].thu = { topic: 'فلسفه دوازدهم درس ۳', tests: '۲۰ تست آموزشی' };
+    listTest.planner.blocks[0].fri = { topic: 'فلسفه دوازدهم مرور درس ۱، ۲ و ۳', tests: '۳۰ تست مروری' };
+    listTest.planner.blocks[1].fri = { topic: 'تاریخ دوازدهم تست پایه‌ای', tests: '۱۵ تست آموزشی' };
+    listTest.report.humanitiesProgress.grade10.tarikh = { status: 'درس ۱', r1: '', r2: '', r3: '' };
     const listInput = sanitizeIncomingPayload({
       ...app.buildAiNextPlanPayload(listTest, { includeReportContext: true }),
       planner: { ...app.buildAiNextPlanPayload(listTest).planner, hiddenDays: ['mon2'] },
     });
     const listAnalysis = analyzeCurrentWeek(listInput.planner, { preserveRestParts: true, report: listInput.report, includePlanningSignals: true });
-    assert.equal((listAnalysis.lateWeekNewTopics || []).some((x) => x.dayKey === 'thu'), false, '3-item review list must cover فصل ۳');
-    assert.ok((listAnalysis.neglectedSubjects || []).some((n) => n.subjectId === 'shimi10'), '"تست پایه‌ای" must not falsely satisfy grade 10');
+    assert.equal((listAnalysis.lateWeekNewTopics || []).some((x) => x.dayKey === 'thu'), false, '3-item review list must cover درس ۳');
+    assert.ok((listAnalysis.neglectedSubjects || []).some((n) => n.subjectId === 'tarikh' && n.gradeKey === 'grade10'), '"تست پایه‌ای" must not falsely satisfy grade 10');
 
-    // 10. Humanities (انسانی) expert module: strictly scoped to admin & diar + Humanities stream
+    // 10. Humanities (انسانی) counselor scoping & non-Humanities input rejection
     assert.equal(resolveHumanitiesCounselorKey({ role: 'admin', username: 'admin' }), 'admin');
     assert.equal(resolveHumanitiesCounselorKey({ role: 'counselor', username: 'Diar' }), 'diar');
     assert.equal(resolveHumanitiesCounselorKey({ role: 'counselor', username: 'other' }), null);
     assert.equal(isHumanitiesInput(sampleInput), true);
-    assert.equal(isHumanitiesInput(tajInput), false);
-
-    // Per-counselor static KV-cached system prompts for Humanities, unchanged for non-Humanities
-    const adminHumPrompt1 = buildSystemPrompt(sampleInput, 'admin');
-    const adminHumPrompt2 = buildSystemPrompt(sampleInput, 'admin');
-    const diarHumPrompt = buildSystemPrompt(sampleInput, 'diar');
-    const tajWithAdminPrompt = buildSystemPrompt(tajInput, 'admin');
-    assert.equal(adminHumPrompt1, adminHumPrompt2, 'Admin Humanities prompt must be 100% static');
-    assert.notEqual(adminHumPrompt1, diarHumPrompt, 'Admin and diar must get distinct Humanities style overlays');
-    assert.equal(tajWithAdminPrompt, buildSystemPrompt(tajInput), 'Non-Humanities plans must not receive Humanities prompt');
-    assert.ok(adminHumPrompt1.includes('۱ ← ۴ ← ۷ ← ۱۰') && adminHumPrompt1.includes('Admin'));
-    assert.ok(diarHumPrompt.includes('عروض سماعی') && diarHumPrompt.includes('Diar'));
-    assert.notEqual(buildRefinePatchSystemPrompt(sampleInput, 'diar'), buildRefinePatchSystemPrompt(tajInput, 'diar'));
+    assert.equal(isHumanitiesInput({ profile: { fieldOfStudy: 'علوم تجربی' }, report: { streamKey: 'tajrobi' } }), false);
+    assert.equal(isHumanitiesInput({ profile: { fieldOfStudy: 'علوم تجربی' }, report: { streamKey: 'humanities' } }), false);
+    assert.equal(isHumanitiesInput({ profile: { fieldOfStudy: 'علوم و معارف اسلامی' } }), false);
+    assert.equal(isHumanitiesInput({ profile: { fieldOfStudy: '' } }), false);
 
     // Humanities current-week analysis: boundary alerts, fonoun 1/4/7/10 cadence, unfinished half-splits & academic phase
     const humState = app.getInitialState();
@@ -1076,5 +1120,123 @@ export const tests = [
     assert.equal(clientDraft.humanitiesStyle, 'diar');
     assert.equal(clientDraft.humanitiesAutoRepaired, true);
     assert.equal(clientDraft.qualityWarnings.length, 1);
+
+    // 11. Style fidelity & zero stray pipe ('|') regressions
+    // 11a. No ' | ' delimiter leaks in system prompts, exemplars, or encoded currentWeekPlanner
+    for (const key of ['admin', 'diar']) {
+      assert.equal(buildSystemPrompt(key).includes(' | '), false, `System prompt (${key}) must not contain ' | ' delimiter`);
+      assert.equal(buildRefineSystemPrompt(key).includes(' | '), false);
+      assert.equal(buildRefinePatchSystemPrompt(key).includes(' | '), false);
+    }
+    for (const ex of HUMANITIES_EXEMPLARS) {
+      assert.equal(JSON.stringify(ex.days).includes('|'), false, `Exemplar ${ex.id} must not contain '|'`);
+      for (const day of ex.days) {
+        assert.ok(day.parts.every((p) => typeof p === 'object' && typeof p.topic === 'string' && typeof p.tests === 'string' && Number.isInteger(p.i)));
+      }
+    }
+
+    // 11b. currentWeekPlanner uses structured { i, topic, tests } objects (never 'topic | tests' strings)
+    const sampleUserPayload = buildUserPromptPayload(sampleInput, sampleAnalysis, { humanitiesCounselorKey: 'admin' });
+    assert.equal(JSON.stringify(sampleUserPayload.currentWeekPlanner).includes('|'), false);
+    const sampleSun = sampleUserPayload.currentWeekPlanner.days.find((d) => d.dayKey === 'sun');
+    assert.equal(sampleSun.parts[0].i, 0);
+    assert.equal(sampleSun.parts[0].topic, 'علوم و فنون');
+    assert.equal(sampleSun.parts[0].tests, 'جلسه ۱ عطری');
+    assert.equal(sampleSun.parts[sampleSun.parts.length - 1].night, true);
+    // Established week (>= 12 filled study parts) omits referenceStyleExample so currentWeekPlanner has full style authority
+    assert.equal('referenceStyleExample' in sampleUserPayload, false, 'Established week must omit fallback exemplar');
+    // Sparse/empty week (< 12 filled study parts) includes structured referenceStyleExample
+    const emptyUserPayload = buildUserPromptPayload(emptyInput, emptyAnalysis, { humanitiesCounselorKey: 'admin' });
+    assert.ok(emptyUserPayload.referenceStyleExample && Array.isArray(emptyUserPayload.referenceStyleExample.sampleDays));
+    assert.equal(typeof emptyUserPayload.referenceStyleExample.sampleDays[0].parts[0], 'object');
+
+    // 11c. Typing style profile & automatic cross-counselor style detection (admin opening diar plan & vice versa)
+    const sampleTyping = extractHumanitiesTypingStyle(sampleInput.planner);
+    assert.equal(sampleTyping.gradeNotation, 'words');
+    assert.equal(sampleTyping.lessonUnitField, 'topic');
+    assert.equal(sampleTyping.testWording, 'compact');
+    assert.equal(sampleTyping.videoPairWording, 'edameh_jalseh');
+    assert.equal(sampleTyping.splitLessonWording, 'ta_nimeh_takmil');
+    assert.equal(sampleTyping.usesUnderscoreInTopic, false);
+    assert.equal(sampleTyping.usesBracketsInTests, false);
+    assert.equal(sampleTyping.usesPipeChar, false);
+    assert.equal(detectEffectiveHumanitiesCounselorStyle(sampleInput.planner, 'diar'), 'admin', 'diar opening an admin-styled week auto-detects admin style');
+    assert.equal(detectEffectiveHumanitiesCounselorStyle(emptyInput.planner, 'admin'), 'admin', 'Blank week keeps caller style');
+
+    const diarPlanState = app.getInitialState();
+    diarPlanState.student.fieldOfStudy = 'ادبیات و علوم انسانی';
+    diarPlanState.planner.startDay = 'sat';
+    diarPlanState.planner.dayCount = 7;
+    diarPlanState.planner.rowCount = 6;
+    diarPlanState.planner.hasNightRoutine = true;
+    diarPlanState.planner.blocks = Array.from({ length: 6 }, () => Object.fromEntries(['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'].map((k) => [k, { topic: '', tests: '' }])));
+    diarPlanState.planner.blocks[0].sat = { topic: 'ریاضی کرمی', tests: 'جلسه ۲۴ [نصف]' };
+    diarPlanState.planner.blocks[1].sat = { topic: 'ریاضی کرمی', tests: 'جلسه ۲۴ [تکمیل]' };
+    diarPlanState.planner.blocks[2].sat = { topic: 'فلسفه ۱۲ _ درسنامه', tests: 'مطالعه درس ۶ + حل ۳۰ تست آموزشی' };
+    diarPlanState.planner.blocks[3].sat = { topic: 'تاریخ ۱۲', tests: 'مطالعه درس ۵ - نصف' };
+    diarPlanState.planner.blocks[5].sat = { topic: 'عروض سماعی', tests: 'تمرین سماعی' };
+    const diarInput = sanitizeIncomingPayload(app.buildAiNextPlanPayload(diarPlanState, { includeReportContext: true }));
+    const diarTyping = extractHumanitiesTypingStyle(diarInput.planner);
+    assert.equal(diarTyping.gradeNotation, 'digits');
+    assert.equal(diarTyping.lessonUnitField, 'tests');
+    assert.equal(diarTyping.testWording, 'with_hal_verb');
+    assert.equal(diarTyping.videoPairWording, 'nesf_takmil_brackets');
+    assert.equal(diarTyping.splitLessonWording, 'nesf_takmil_dash');
+    assert.equal(diarTyping.usesUnderscoreInTopic, true);
+    assert.equal(diarTyping.usesBracketsInTests, true);
+    assert.equal(detectEffectiveHumanitiesCounselorStyle(diarInput.planner, 'admin'), 'diar', 'admin opening a diar-styled week auto-detects diar style');
+
+    // Repair instruction prefers observed typingStyle.splitLessonWording over caller default
+    assert.ok(buildHumanitiesRepairInstruction(badWarnings, 'diar', sampleTyping).includes('مطالعه درس تا نیمه'));
+    assert.ok(buildHumanitiesRepairInstruction(badWarnings, 'admin', diarTyping).includes('مطالعه درس X - نصف'));
+
+    // 11d. Stray '|' sanitizer on both server (resolveAiSettingsAndBlocks, applyRefinePatchToDraft) and client (normalizeAiPlanDraft)
+    const pipeAiOutput = resolveAiSettingsAndBlocks({
+      plannerSettings: { dayCount: 7, rowCount: 6, startDay: 'sun', hasNightRoutine: true, hiddenDays: [] },
+      days: sampleInput.planner.orderedDays.map((d) => ({
+        dayKey: d.key,
+        parts: Array.from({ length: 6 }, (_, r) => {
+          if (d.key === 'sun' && r === 0) return { topic: 'علوم و فنون | عطری جلسه ۳', tests: '' };
+          if (d.key === 'sun' && r === 1) return { topic: 'امتحان دینی |', tests: '' };
+          if (d.key === 'sun' && r === 2) return { topic: 'جامعه دهم | درس ۳', tests: '| ۱۵ تست آموزشی' };
+          return { topic: 'تاریخ دهم درس ۲', tests: '۱۵ تست آموزشی' };
+        }),
+      })),
+    }, sampleInput);
+    assert.deepEqual({ ...pipeAiOutput.blocks[0].sun }, { topic: 'علوم و فنون', tests: 'عطری جلسه ۳' });
+    assert.deepEqual({ ...pipeAiOutput.blocks[1].sun }, { topic: 'امتحان دینی', tests: '' });
+    assert.deepEqual({ ...pipeAiOutput.blocks[2].sun }, { topic: 'جامعه دهم درس ۳', tests: '۱۵ تست آموزشی' });
+
+    const pipePatchRes = applyRefinePatchToDraft({
+      summary: ['پچ'],
+      cellPatches: [{ dayKey: 'mon', partIndex: 0, topic: 'عربی | فلاح جلسه ۵', tests: '' }],
+    }, simpleRefineInput, { allowReportUpdates: false });
+    assert.deepEqual({ ...pipePatchRes.blocks[0].mon }, { topic: 'عربی', tests: 'فلاح جلسه ۵' });
+
+    const clientPipeDraft = app.normalizeAiPlanDraft({
+      blocks: makeWeekBlocks((dk, r) => (
+        dk === 'sun' && r === 0 ? { topic: 'علوم و فنون | عطری جلسه ۳', tests: '' }
+          : dk === 'sun' && r === 1 ? { topic: 'جبرانی |', tests: '' }
+            : { topic: 'تاریخ دهم درس ۲', tests: '۱۵ تست آموزشی' }
+      )),
+      summary: ['تمیزسازی'],
+    }, sample);
+    assert.deepEqual({ ...clientPipeDraft.blocks[0].sun }, { topic: 'علوم و فنون', tests: 'عطری جلسه ۳' });
+    assert.deepEqual({ ...clientPipeDraft.blocks[1].sun }, { topic: 'جبرانی', tests: '' });
+
+    // If the counselor themselves uses literal '|' in currentWeekPlanner, preserve it untouched
+    const customPipeState = app.getSampleState();
+    customPipeState.planner.blocks[0].sun = { topic: 'فنون | ویژه', tests: '۲۰ تست' };
+    const customPipeInput = sanitizeIncomingPayload(app.buildAiNextPlanPayload(customPipeState));
+    const keptPipeOutput = resolveAiSettingsAndBlocks({
+      plannerSettings: { dayCount: 7, rowCount: 6, startDay: 'sun', hasNightRoutine: true, hiddenDays: [] },
+      days: customPipeInput.planner.orderedDays.map((d) => ({
+        dayKey: d.key,
+        parts: Array.from({ length: 6 }, (_, r) => (
+          d.key === 'sun' && r === 0 ? { topic: 'فنون | ویژه ۲', tests: '۲۰ تست' } : { topic: 'تاریخ دهم درس ۲', tests: '۱۵ تست آموزشی' }
+        )),
+      })),
+    }, customPipeInput);
+    assert.equal(keptPipeOutput.blocks[0].sun.topic, 'فنون | ویژه ۲');
   }],
 ];

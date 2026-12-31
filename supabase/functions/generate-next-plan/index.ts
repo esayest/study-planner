@@ -7,6 +7,7 @@ import {
   buildHumanitiesPlanSystemPrompt,
   buildHumanitiesRefineSystemPrompt,
   buildHumanitiesRepairInstruction,
+  detectEffectiveHumanitiesCounselorStyle,
   isHumanitiesInput,
   resolveHumanitiesCounselorKey,
   selectHumanitiesExemplar,
@@ -41,16 +42,6 @@ const HUMANITIES_REPAIR_TIMEOUT_MS = 28000;
 const MAX_STREAMED_CONTENT_CHARS = 80000;
 const CLIENT_HEARTBEAT_INTERVAL_MS = 4500;
 const RETRYABLE_UPSTREAM_STATUSES = new Set([404, 408, 429, 500, 502, 503, 504, 520, 522, 524]);
-const PLANNER_AI_ALLOWED_USERNAMES = new Set<string>(['diar']);
-
-function isCallerAllowedForPlannerAi(
-  profile: { role?: string | null; username?: string | null } | null | undefined,
-): boolean {
-  if (!profile) return false;
-  if (profile.role === 'admin') return true;
-  const username = String(profile.username || '').trim().toLowerCase();
-  return Boolean(username && PLANNER_AI_ALLOWED_USERNAMES.has(username));
-}
 
 const DAYS_OF_WEEK_LIST = [
   { key: 'sat', label: 'شنبه' },
@@ -319,17 +310,13 @@ const NON_GRADE_NUM_SUFFIXES = new Set([
   'مهر', 'ابان', 'آبان', 'اذر', 'آذر', 'دی', 'بهمن', 'اسفند',
 ]);
 
-const SINGLE_GRADE_SUBJECT_FAMILIES = new Set([
-  'mantegh', 'eghtesad', 'ravanshenasi', 'zamin', 'amar', 'gosasteh',
-  'salamat', 'hoviat', 'hoosh', 'maharat',
+const SINGLE_GRADE_HUMANITIES_FAMILIES = new Set([
+  'mantegh', 'eghtesad', 'ravanshenasi', 'salamat', 'hoosh', 'maharat',
 ]);
 
-const NON_CORE_GENERAL_FAMILIES_BY_STREAM: Record<string, Set<string>> = {
-  tajrobi: new Set(['farsi', 'arabi', 'zaban', 'dini', 'salamat', 'hoviat']),
-  riyazi: new Set(['farsi', 'arabi', 'zaban', 'dini', 'salamat', 'hoviat']),
-  humanities: new Set(['farsi', 'zaban', 'dini', 'salamat']),
-  maaref: new Set(['farsi', 'zaban', 'salamat']),
-};
+const HUMANITIES_NON_CORE_GENERAL_FAMILIES = new Set([
+  'farsi', 'zaban', 'dini', 'salamat',
+]);
 
 const VIDEO_SOURCE_STOPWORDS = new Set([
   'استاد', 'اقای', 'آقای', 'خانم', 'دکتر', 'مهندس', 'کلاس', 'دوره', 'موسسه',
@@ -378,7 +365,7 @@ function extractGradeHints(normText: string): { grades: number[]; isMultiGrade: 
   if (/(?:^|[^آ-ی])دوازدهم(?=$|[^آ-ی])/.test(normText)) grades.add(12);
   if (/(?:^|[^آ-ی])جامع(?=$|[^آ-ی])/.test(normText)) isMultiGrade = true;
 
-  // "پایه" standalone (e.g. "زیست پایه") refers to 10th + 11th unless followed by an explicit grade or "ای" ("پایه‌ای")
+  // "پایه" standalone (e.g. "جامعه پایه") refers to 10th + 11th unless followed by an explicit grade or "ای" ("پایه‌ای")
   const payehMatch = normText.match(/(?:^|[^آ-ی])پایه(?:\s+([آ-ی0-9]+))?/);
   if (payehMatch) {
     const after = payehMatch[1] || '';
@@ -414,11 +401,11 @@ function extractGradeHints(normText: string): { grades: number[]; isMultiGrade: 
   return { grades: Array.from(grades), isMultiGrade };
 }
 
-function matchSubjectFamilies(normText: string, streamKey = ''): Set<string> {
+function matchHumanitiesSubjectFamilies(normText: string): Set<string> {
   const families = new Set<string>();
   if (!normText) return families;
 
-  // Strip multi-word compounds first to prevent cross-subject collisions (e.g. تاریخ ادبیات vs تاریخ, هوش ریاضی vs ریاضی)
+  // Strip multi-word compounds first to prevent cross-subject collisions (e.g. تاریخ ادبیات vs تاریخ)
   let s = ` ${normText} `;
   const consume = (re: RegExp, ...matched: string[]) => {
     if (re.test(s)) {
@@ -432,46 +419,21 @@ function matchSubjectFamilies(normText: string, streamKey = ''): Set<string> {
   consume(/(^|[^آ-ی])تاریخ\s+ادبیات\s+فارسی(?=$|[^آ-ی])/g, 'farsi');
   consume(/(^|[^آ-ی])تاریخ\s+ادبیات(?=$|[^آ-ی])/g, 'fonoun');
   consume(/(^|[^آ-ی])علوم\s*(?:و\s*)?فنون(?:\s+ادبی)?(?=$|[^آ-ی])/g, 'fonoun');
-  consume(/(^|[^آ-ی])علوم\s+قر[آا]نی(?=$|[^آ-ی])/g, 'oloom_qurani');
   consume(/(^|[^آ-ی])علوم\s+انسانی(?=$|[^آ-ی])/g);
-  consume(/(^|[^آ-ی])فنون\s+تدریس(?=$|[^آ-ی])/g);
   consume(/(^|[^آ-ی])ادبیات\s+(?:اختصاصی|تخصصی|انسانی)(?=$|[^آ-ی])/g, 'fonoun');
   consume(/(^|[^آ-ی])ادبیات\s+فارسی(?=$|[^آ-ی])/g, 'farsi');
   consume(/(^|[^آ-ی])فارسی\s*(?:و\s*)?ادبیات(?=$|[^آ-ی])/g, 'farsi');
   consume(/(^|[^آ-ی])ریاضی\s*(?:و\s*)?[آا]مار(?=$|[^آ-ی])/g, 'riyazi');
-  consume(/(^|[^آ-ی])[آا]مار\s*(?:و\s*)?احتمال(?=$|[^آ-ی])/g, 'amar');
-  consume(/(^|[^آ-ی])ریاضیات\s+گسسته(?=$|[^آ-ی])/g, 'gosasteh');
   consume(/(^|[^آ-ی])دین\s*(?:و\s*)?زندگی(?=$|[^آ-ی])/g, 'dini');
   consume(/(^|[^آ-ی])سلامت\s*(?:و\s*)?بهداشت(?=$|[^آ-ی])/g, 'salamat');
-  consume(/(^|[^آ-ی])هویت\s+اجتماعی(?=$|[^آ-ی])/g, 'hoviat');
-  consume(/(^|[^آ-ی])اصول\s*(?:و\s*)?عقاید(?=$|[^آ-ی])/g, 'osool');
   consume(/(^|[^آ-ی])جامعه\s*شناسی(?=$|[^آ-ی])/g, 'jameeh');
   consume(/(^|[^آ-ی])روان\s*شناسی(?=$|[^آ-ی])/g, 'ravanshenasi');
-  consume(/(^|[^آ-ی])زیست\s*شناسی(?=$|[^آ-ی])/g, 'zist');
-  consume(/(^|[^آ-ی])زمین\s*شناسی(?=$|[^آ-ی])/g, 'zamin');
   consume(/(^|[^آ-ی])زبان\s+انگلیسی(?=$|[^آ-ی])/g, 'zaban');
-  consume(/(^|[^آ-ی])مطالعات\s+اجتماعی(?=$|[^آ-ی])/g, 'motaleat');
-  consume(/(^|[^آ-ی])پیام\s*ها(?:ی\s+[آا]سمان)?(?=$|[^آ-ی])/g, 'payamha');
   consume(/(^|[^آ-ی])استعداد\s+معلمی(?=$|[^آ-ی])/g, 'hoosh');
   consume(/(^|[^آ-ی])(?:مهارت\s+معلمی|تعلیم\s*و\s*تربیت)(?=$|[^آ-ی])/g, 'maharat');
-  consume(/(^|[^آ-ی])هوش\s+کلامی(?=$|[^آ-ی])/g, 'hoosh_kalami');
-  consume(/(^|[^آ-ی])هوش\s+منطقی(?=$|[^آ-ی])/g, 'hoosh_manteghi');
-  consume(/(^|[^آ-ی])هوش\s+(?:تصویری|فضایی)(?=$|[^آ-ی])/g, 'hoosh_tasviri');
-  consume(/(^|[^آ-ی])هوش\s+(?:ریاضی|عددی|محاسباتی)(?=$|[^آ-ی])/g, 'hoosh_riyazi');
-  if (streamKey === 'tizhooshan') {
-    consume(/(^|[^آ-ی])استعداد\s+تحلیلی(?=$|[^آ-ی])/g, 'hoosh_kalami', 'hoosh_manteghi', 'hoosh_tasviri', 'hoosh_riyazi');
-  }
 
   const singleRules: Array<[RegExp, string[]]> = [
-    [/(^|[^آ-ی])زیست(?=$|[^آ-ی])/, ['zist']],
-    [/(^|[^آ-ی])شیمی(?=$|[^آ-ی])/, ['shimi']],
-    [/(^|[^آ-ی])فیزیک(?=$|[^آ-ی])/, ['fizik']],
-    [/(^|[^آ-ی])حسابان(?=$|[^آ-ی])/, ['hesaban']],
-    [/(^|[^آ-ی])هندسه(?=$|[^آ-ی])/, ['hendeseh']],
-    [/(^|[^آ-ی])گسسته(?=$|[^آ-ی])/, ['gosasteh']],
-    [/(^|[^آ-ی])(?:ریاضیات|ریاضی)(?=$|[^آ-ی])/, ['riyazi']],
-    [/(^|[^آ-ی])(?:[آا]مار|احتمال)(?=$|[^آ-ی])/, streamKey === 'humanities' || streamKey === 'maaref' ? ['riyazi'] : ['amar']],
-    [/(^|[^آ-ی])زمین(?=$|[^آ-ی])/, ['zamin']],
+    [/(^|[^آ-ی])(?:ریاضیات|ریاضی|[آا]مار|احتمال)(?=$|[^آ-ی])/, ['riyazi']],
     [/(^|[^آ-ی])فنون(?=$|[^آ-ی])/, ['fonoun']],
     [/(^|[^آ-ی])(?:عربی|عرب)(?=$|[^آ-ی])/, ['arabi']],
     [/(^|[^آ-ی])جامعه(?=$|[^آ-ی])/, ['jameeh']],
@@ -483,18 +445,10 @@ function matchSubjectFamilies(normText: string, streamKey = ''): Set<string> {
     [/(^|[^آ-ی])روانشناسی(?=$|[^آ-ی])/, ['ravanshenasi']],
     [/(^|[^آ-ی])(?:زبان|انگلیسی)(?=$|[^آ-ی])/, ['zaban']],
     [/(^|[^آ-ی])(?:فارسی|ادبیات)(?=$|[^آ-ی])/, ['farsi']],
-    [/(^|[^آ-ی])(?:دینی|معارف)(?=$|[^آ-ی])/, ['dini']],
+    [/(^|[^آ-ی])دینی(?=$|[^آ-ی])/, ['dini']],
     [/(^|[^آ-ی])(?:سلامت|بهداشت)(?=$|[^آ-ی])/, ['salamat']],
-    [/(^|[^آ-ی])هویت(?=$|[^آ-ی])/, ['hoviat']],
-    [/(^|[^آ-ی])احکام(?=$|[^آ-ی])/, ['ahkam']],
-    [/(^|[^آ-ی])(?:اصول|عقاید)(?=$|[^آ-ی])/, ['osool']],
-    [/(^|[^آ-ی])قر[آا]نی(?=$|[^آ-ی])/, ['oloom_qurani']],
-    [/(^|[^آ-ی])اخلاق(?=$|[^آ-ی])/, ['akhlagh']],
     [/(^|[^آ-ی])(?:مهارت|قرائتی)(?=$|[^آ-ی])/, ['maharat']],
-    [/(^|[^آ-ی])علوم(?=$|[^آ-ی])/, ['oloom']],
-    [/(^|[^آ-ی])مطالعات(?=$|[^آ-ی])/, ['motaleat']],
-    [/(^|[^آ-ی])پیام(?=$|[^آ-ی])/, ['payamha']],
-    [/(^|[^آ-ی])قر[آا]ن(?=$|[^آ-ی])/, ['quran']],
+    [/(^|[^آ-ی])هوش(?=$|[^آ-ی])/, ['hoosh']],
   ];
 
   for (const [re, fams] of singleRules) {
@@ -503,18 +457,7 @@ function matchSubjectFamilies(normText: string, streamKey = ''): Set<string> {
     }
   }
 
-  if (/(^|[^آ-ی])هوش(?=$|[^آ-ی])/.test(s)) {
-    if (streamKey === 'tizhooshan') {
-      families.add('hoosh_kalami');
-      families.add('hoosh_manteghi');
-      families.add('hoosh_tasviri');
-      families.add('hoosh_riyazi');
-    } else {
-      families.add('hoosh');
-    }
-  }
-
-  if ((streamKey === 'humanities' || streamKey === 'maaref') && /(^|[^آ-ی])(?:عروض|قافیه|[آا]رایه(?:\s*ها)?)(?=$|[^آ-ی])/.test(s)) {
+  if (/(^|[^آ-ی])(?:عروض|قافیه|[آا]رایه(?:\s*ها)?|سبک\s*شناسی|سماعی|قرابت|اختیار\s*زبانی)(?=$|[^آ-ی])/.test(s)) {
     families.add('fonoun');
   }
 
@@ -538,7 +481,7 @@ function getProgressItemDescriptor(item: ReportSubjectInput): {
   return {
     family,
     gradeNum,
-    isSingleGrade: SINGLE_GRADE_SUBJECT_FAMILIES.has(family),
+    isSingleGrade: SINGLE_GRADE_HUMANITIES_FAMILIES.has(family),
   };
 }
 
@@ -647,11 +590,9 @@ function isEnabledReportGrade(gradeKey: string, report: SanitizedReportInput): b
   return true;
 }
 
-function isCoreSubjectForStream(streamKey: string, gradeKey: string, family: string): boolean {
-  if (gradeKey === 'tahsili' || gradeKey === 'tahlili' || gradeKey === 'farhangian') return true;
-  const nonCore = NON_CORE_GENERAL_FAMILIES_BY_STREAM[streamKey];
-  if (!nonCore) return true;
-  return !nonCore.has(family);
+function isHumanitiesCoreSubject(gradeKey: string, family: string): boolean {
+  if (gradeKey === 'farhangian') return true;
+  return !HUMANITIES_NON_CORE_GENERAL_FAMILIES.has(family);
 }
 
 interface LateWeekNewTopicSignal {
@@ -714,7 +655,6 @@ function analyzeCurrentWeek(
   const keepRestMarkers = options.preserveRestParts !== false;
   const includePlanningSignals = Boolean(options.includePlanningSignals);
   const report = options.report;
-  const streamKey = report?.streamKey || '';
   const hiddenSet = new Set(planner.hiddenDays);
   const studyRows = planner.hasNightRoutine ? planner.rowCount - 1 : planner.rowCount;
   const subjectTrails = new Map<string, { parts: number; lastTopic: string; pairedDays: string[] }>();
@@ -772,7 +712,7 @@ function analyzeCurrentWeek(
       const bucket = normalizeSubjectBucket(topic) || 'سایر';
       const trail = subjectTrails.get(bucket) || { parts: 0, lastTopic: '', pairedDays: [] };
       trail.parts += 1;
-      trail.lastTopic = `${day.label} پ${r + 1}: ${topic}${tests ? ` [${tests}]` : ''}`;
+      trail.lastTopic = `${day.label} پ${r + 1}: ${topic}${tests ? ` — ${tests}` : ''}`;
       subjectTrails.set(bucket, trail);
 
       const testStats = extractTestNumbers(`${topic} ${tests}`);
@@ -814,7 +754,7 @@ function analyzeCurrentWeek(
           tests,
           bucket,
           normalizedText: normCombined,
-          families: matchSubjectFamilies(normCombined, streamKey),
+          families: matchHumanitiesSubjectFamilies(normCombined),
           grades: gradeHints.grades,
           isMultiGrade: gradeHints.isMultiGrade,
           isReview: kind.isReview,
@@ -921,7 +861,7 @@ function analyzeCurrentWeek(
         dayKey: cell.dayKey,
         dayLabel: cell.dayLabel,
         subject: cell.bucket,
-        entry: cell.tests ? `${cell.topic} [${cell.tests}]` : cell.topic,
+        entry: cell.tests ? `${cell.topic} — ${cell.tests}` : cell.topic,
         daysBeforeNextWeek: planner.orderedDays.length - cell.calendarIndex,
       });
       if (lateWeekNewTopics.length >= 10) break;
@@ -932,7 +872,7 @@ function analyzeCurrentWeek(
     const matchProgressItemInPlanner = (item: ReportSubjectInput) => {
       const desc = getProgressItemDescriptor(item);
       const normSubjectName = normalizePersianForAnalysis(item.subject);
-      const nameFamilies = matchSubjectFamilies(normSubjectName, streamKey);
+      const nameFamilies = matchHumanitiesSubjectFamilies(normSubjectName);
       if (desc.family) nameFamilies.add(desc.family);
       const fallbackStems = nameFamilies.size === 0
         ? extractMeaningfulTokens(normSubjectName, SUBJECT_STEM_STOPWORDS)
@@ -988,7 +928,7 @@ function analyzeCurrentWeek(
       const normSrc = normalizePersianForAnalysis(vc.source);
       return {
         vc,
-        families: matchSubjectFamilies(normSubj, streamKey),
+        families: matchHumanitiesSubjectFamilies(normSubj),
         grades: extractGradeHints(`${normSubj} ${normSrc}`),
         subjectStems: extractMeaningfulTokens(normSubj, SUBJECT_STEM_STOPWORDS),
         sourceTokens: extractMeaningfulTokens(normSrc, VIDEO_SOURCE_STOPWORDS),
@@ -1086,13 +1026,11 @@ function analyzeCurrentWeek(
         });
       } else {
         const isExplicitlyActiveGrade =
-          item.gradeKey === 'tahsili' ||
-          item.gradeKey === 'tahlili' ||
           (item.gradeKey === 'farhangian' && report.settings?.showFarhangian === true) ||
           hasGradeToggleNarrowing ||
           (gs.filledProgressCount === 0 && gs.explicitPlannerSubjects >= 2);
 
-        if (isExplicitlyActiveGrade && isCoreSubjectForStream(streamKey, item.gradeKey, match.desc.family)) {
+        if (isExplicitlyActiveGrade && isHumanitiesCoreSubject(item.gradeKey, match.desc.family)) {
           neglectedUnstartedCore.push({
             gradeKey: item.gradeKey,
             subjectId: item.subjectId,
@@ -1268,16 +1206,16 @@ function buildReportOnlySchema() {
 }
 
 const STATIC_REPORT_ONLY_SYSTEM_PROMPT = [
-  'تو یک مشاور ارشد برنامه‌ریزی درسی در ایران هستی. در این درخواست، فقط باید جدول پیشرفت، منابع، کلاس‌ها و تنظیمات نمایش «صفحه ۴» (reportUpdates) را بر اساس برنامه هفته گذشته (completedWeekPlanner) و نکات مشاور تکمیل یا ویرایش کنی و هیچ برنامه هفتگی جدیدی تولید نکنی.',
+  'تو یک مشاور ارشد تخصصی رشته «ادبیات و علوم انسانی» در ایران هستی. در این درخواست، فقط باید جدول پیشرفت، منابع، کلاس‌ها و تنظیمات نمایش «صفحه ۴» (reportUpdates) یک دانش‌آموز رشته انسانی را بر اساس برنامه هفته گذشته (completedWeekPlanner) و نکات مشاور تکمیل یا ویرایش کنی و هیچ برنامه هفتگی جدیدی تولید نکنی.',
   '',
   'قوانین قطعی:',
   '1. خروجی فقط یک JSON معتبر شامل "summary" (۲ تا ۳ جمله کوتاه فارسی از تغییرات صفحه ۴) و "reportUpdates" باشد.',
-  '2. صفحه ۴ منحصراً ثبت «پیشرفت انجام‌شده در هفته گذشته» (موجود در completedWeekPlanner و completedWeekAnalysis) است. هیچ مبحث فرضی یا آینده‌ای اضافه نکن.',
+  '2. صفحه ۴ منحصراً ثبت «پیشرفت انجام‌شده در هفته گذشته» (موجود در completedWeekPlanner و completedWeekAnalysis) است. هیچ مبحث فرضی یا آینده‌ای اضافه نکن و هرگز شماره درس غیرواقعی یا حذفی/آزاد (مثل جامعه ۱۰ درس ۱۴، جغرافیا ۱۲ درس ۷ به بعد، یا فارسی ۴/۱۳/۱۵) ثبت نکن.',
   '3. اولویت و پالایش نکات مشاور: counselorInstruction بر همه ارجح است. اگر counselorPrivateNotes (یا counselorHighlightedNotes) ارسال شده، تنها نکات مستقیم و جاری مرتبط با تکمیل/ناتمام ماندن دروس یا تنظیمات صفحه ۴ همین هفته را لحاظ کن و تمام موارد مالی/اداری، تماس با اولیاء، شخصی/خانوادگی یا قدیمی را ۱۰۰٪ نادیده بگیر و هرگز وارد فیلدهای چاپ‌شونده صفحه ۴ نکن.',
   '4. مقادیر قبلی reportContext را حفظ و فقط موارد تازه تکمیل‌شده را به آن‌ها اضافه یا به‌روز کن (مثلاً «درس ۱» ← «درس ۱ و ۲»). برای خالی کردن صریح یک فیلد از clearFields استفاده کن؛ فیلدهای دست‌نخورده را هرگز در clearFields نیاور.',
-  '5. ستون‌های progress: status آخرین مبحث مطالعه/کلاس تکمیل‌شده؛ r1/r2/r3 مرور اول تا سوم. فقط از gradeKey و subjectId دقیقاً موجود در reportContext.progress یا reportContext.emptySubjectsByGrade (با قالب "subjectId:نام درس") استفاده کن و فقط موارد تغییریافته را بیاور. دروس پایه‌های غیرفعال (طبق reportContext.settings) را ویرایش نکن مگر اینکه همان پایه را در reportUpdates.settings فعال کنی یا مشاور بخواهد.',
+  '5. ستون‌های progress: status آخرین مبحث مطالعه/کلاس تکمیل‌شده؛ r1/r2/r3 مرور اول تا سوم. فقط از gradeKey (grade10/grade11/grade12/farhangian) و subjectId دقیقاً موجود در reportContext.progress یا reportContext.emptySubjectsByGrade (با قالب "subjectId:نام درس") استفاده کن و فقط موارد تغییریافته را بیاور. دروس پایه‌های غیرفعال (طبق reportContext.settings) را ویرایش نکن مگر اینکه همان پایه را در reportUpdates.settings فعال کنی یا مشاور بخواهد.',
   '6. در books و videoClasses برای هر آیتم action را مشخص کن: "update" (با id دقیق، شامل ویرایش نام/درس/منبع/مباحث/یادداشت/پیشروی یا clearFields)، "add" (بدون id)، یا "delete" (با id؛ در books حداقل یک کتاب حفظ شود).',
-  '7. reportUpdates.settings (اختیاری): فقط در صورت نیاز یا درخواست مشاور، showGrade10/11/12، showFarhangian یا showVideoClasses را تغییر بده (در tizhooshan فقط showVideoClasses؛ بدون streamKey فقط books). اگر کلاس ویدیویی جدیدی اضافه کردی و showVideoClasses خاموش بود، آن را true کن.',
+  '7. reportUpdates.settings (اختیاری): فقط در صورت نیاز یا درخواست مشاور، showGrade10، showGrade11، showGrade12، showFarhangian یا showVideoClasses را تغییر بده. اگر کلاس ویدیویی جدیدی اضافه کردی و showVideoClasses خاموش بود، آن را true کن.',
   '8. متن‌ها کوتاه، مناسب چاپ A4، با اعداد فارسی (۰-۹) و بدون مارک‌داون یا HTML باشند.',
 ].join('\n');
 
@@ -1286,13 +1224,13 @@ function buildReportOnlySystemPrompt(): string {
 }
 
 const STATIC_REPORT_ONLY_REFINE_SYSTEM_PROMPT = [
-  'تو یک مشاور ارشد برنامه‌ریزی درسی در ایران هستی. پیش‌نویس فعلی به‌روزرسانی «صفحه ۴» (currentDraft.reportUpdates) آماده است و مشاور فقط اصلاحات جزئی طبق «refinementInstruction» می‌خواهد.',
+  'تو یک مشاور ارشد تخصصی رشته «ادبیات و علوم انسانی» در ایران هستی. پیش‌نویس فعلی به‌روزرسانی «صفحه ۴» (currentDraft.reportUpdates) آماده است و مشاور فقط اصلاحات جزئی طبق «refinementInstruction» می‌خواهد.',
   '',
   'قوانین قطعی اصلاح دقیق (Surgical Refinement):',
   '1. خروجی فقط یک JSON معتبر شامل "summary" (۱ تا ۳ جمله کوتاه فارسی از دقیقاً آنچه تغییر کرد) و "reportUpdates" باشد.',
   '2. تمام موارد settings، progress، books و videoClasses در currentDraft.reportUpdates که در refinementInstruction به تغییر یا حذف آن‌ها اشاره نشده را عیناً بدون تغییر حفظ کن.',
   '3. فقط تغییرات درخواستی مشاور — اصلاح متن، خالی کردن فیلد با clearFields، افزودن ("add")، حذف ("delete")، تغییر تنظیمات نمایش جداول در settings، یا صرف‌نظر از به‌روزرسانی یک مورد (حذف از آرایه) — را اعمال کن.',
-  '4. برای ویرایش/حذف فقط از gradeKey/subjectId (از reportContext.progress یا reportContext.emptySubjectsByGrade) و idهای موجود در reportContext استفاده کن؛ هیچ مبحث آینده‌ای ثبت نکن، اعداد فارسی (۰-۹) و بدون مارک‌داون/HTML بنویس و متن محرمانه/اداری از counselorPrivateNotes را وارد صفحه ۴ نکن.',
+  '4. برای ویرایش/حذف فقط از gradeKey/subjectId (از reportContext.progress یا reportContext.emptySubjectsByGrade) و idهای موجود در reportContext استفاده کن؛ هیچ مبحث آینده‌ای یا شماره درس غیرواقعی/حذفی ثبت نکن، اعداد فارسی (۰-۹) و بدون مارک‌داون/HTML بنویس و متن محرمانه/اداری از counselorPrivateNotes را وارد صفحه ۴ نکن.',
 ].join('\n');
 
 function buildReportOnlyRefineSystemPrompt(): string {
@@ -1381,6 +1319,68 @@ function refinementReferencesReport(instruction: string): boolean {
   return /(?:صفحه\s*4|صفحه\s*چهار|گزارش|پیشرفت|کتاب|منبع|منابع|کلاس\s*(?:ویدیو|ویدئو|انلاین|آنلاین)|جدول\s*(?:دهم|یازدهم|دوازدهم|فرهنگیان|کلاس|پیشرفت)|پایه\s*(?:دهم|یازدهم|دوازدهم)|فرهنگیان|مرور\s*(?:اول|دوم|سوم|[123])|به\s*روز\s*(?:کن|نکن|شه|نشه)|ثبت\s*(?:کن|نکن|شه|نشه)|r1|r2|r3|report)/.test(norm);
 }
 
+function plannerUsesLiteralPipe(planner: {
+  orderedDays: OrderedDayInput[];
+  hiddenDays: string[];
+  blocks: Array<Record<string, PlanCell>>;
+}): boolean {
+  const hiddenSet = new Set(planner.hiddenDays || []);
+  for (const row of planner.blocks || []) {
+    if (!row || typeof row !== 'object') continue;
+    for (const d of planner.orderedDays || []) {
+      if (hiddenSet.has(d.key)) continue;
+      const cell = row[d.key];
+      if (!cell || cell.rest === true || cell.hidden === true) continue;
+      if ((cell.topic && cell.topic.includes('|')) || (cell.tests && cell.tests.includes('|'))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function sanitizeAiCellText(
+  rawTopic: string,
+  rawTests: string,
+  topicMax: number,
+  testsMax: number,
+  allowPipe: boolean,
+): { topic: string; tests: string } {
+  let topic = rawTopic;
+  let tests = rawTests;
+
+  if (!allowPipe && (topic.includes('|') || tests.includes('|'))) {
+    // Strip stray leading/trailing pipes (e.g. "امتحان دینی |" or "| ۱۵ تست")
+    topic = topic.replace(/^\s*\|+\s*|\s*\|+\s*$/g, '').trim();
+    tests = tests.replace(/^\s*\|+\s*|\s*\|+\s*$/g, '').trim();
+
+    // If the model merged "topic | tests" into topic with empty tests, split back cleanly into the two fields
+    if (topic.includes('|') && !tests) {
+      const pipeIdx = topic.indexOf('|');
+      const left = topic.slice(0, pipeIdx).trim();
+      const right = topic.slice(pipeIdx + 1).replace(/\s*\|+\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+      if (left && right) {
+        topic = left;
+        tests = right;
+      } else {
+        topic = left || right;
+      }
+    }
+
+    if (topic.includes('|')) {
+      topic = topic.replace(/\s*\|+\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    }
+    if (tests.includes('|')) {
+      tests = tests.replace(/\s*\|+\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    }
+  }
+
+  return {
+    topic: clampText(topic, topicMax),
+    tests: clampText(tests, testsMax),
+  };
+}
+
 function applyRefinePatchToDraft(
   rawData: Record<string, unknown>,
   input: ReturnType<typeof sanitizeIncomingPayload>,
@@ -1464,6 +1464,7 @@ function applyRefinePatchToDraft(
   }
 
   // Apply surgical cellPatches on top of cloned draft
+  const allowPipe = plannerUsesLiteralPipe(input.planner);
   if (Array.isArray(rawData.cellPatches)) {
     for (const entry of rawData.cellPatches) {
       if (!entry || typeof entry !== 'object') continue;
@@ -1473,13 +1474,18 @@ function applyRefinePatchToDraft(
       const partIdx = parseInt(toLatinDigits(String(patch.partIndex ?? -1)), 10);
       if (!Number.isFinite(partIdx) || partIdx < 0 || partIdx >= rowCount) continue;
 
-      const rawTopic = clampText(patch.topic, topicMax);
-      const rawTests = clampText(patch.tests, testsMax);
-      const isRestLabelOnly = !rawTopic || /^(?:پارت\s*)?(?:استراحت|تفریح|وقت\s*آزاد|تایم\s*آزاد)$/i.test(rawTopic);
-      const isRest = patch.rest === true && isRestLabelOnly && !rawTests;
+      const cleaned = sanitizeAiCellText(
+        clampText(patch.topic, topicMax),
+        clampText(patch.tests, testsMax),
+        topicMax,
+        testsMax,
+        allowPipe,
+      );
+      const isRestLabelOnly = !cleaned.topic || /^(?:پارت\s*)?(?:استراحت|تفریح|وقت\s*آزاد|تایم\s*آزاد)$/i.test(cleaned.topic);
+      const isRest = patch.rest === true && isRestLabelOnly && !cleaned.tests;
       blocks[partIdx][dk] = isRest
         ? { topic: '', tests: '', rest: true }
-        : { topic: rawTopic, tests: rawTests };
+        : { topic: cleaned.topic, tests: cleaned.tests };
     }
   }
 
@@ -1678,6 +1684,7 @@ function resolveAiSettingsAndBlocks(
     return row;
   });
 
+  const allowPipe = plannerUsesLiteralPipe(input.planner);
   let populatedAny = false;
   if (Array.isArray(rawData.days) && rawData.days.length > 0) {
     const usedDayKeys = new Set<string>();
@@ -1701,12 +1708,17 @@ function resolveAiSettingsAndBlocks(
       const parts = Array.isArray(dayEntry.parts) ? dayEntry.parts : [];
       for (let r = 0; r < Math.min(nextRowCount, parts.length); r++) {
         const part = (parts[r] && typeof parts[r] === 'object') ? (parts[r] as Record<string, unknown>) : {};
-        const rawTopic = clampText(part.topic, topicMax);
-        const rawTests = clampText(part.tests, testsMax);
-        const isRestLabelOnly = !rawTopic || /^(?:پارت\s*)?(?:استراحت|تفریح|وقت\s*آزاد|تایم\s*آزاد)$/i.test(rawTopic);
-        const isRest = restPolicy.allowRestInOutput && part.rest === true && isRestLabelOnly && !rawTests;
-        const topic = isRest ? '' : rawTopic;
-        const tests = isRest ? '' : rawTests;
+        const cleaned = sanitizeAiCellText(
+          clampText(part.topic, topicMax),
+          clampText(part.tests, testsMax),
+          topicMax,
+          testsMax,
+          allowPipe,
+        );
+        const isRestLabelOnly = !cleaned.topic || /^(?:پارت\s*)?(?:استراحت|تفریح|وقت\s*آزاد|تایم\s*آزاد)$/i.test(cleaned.topic);
+        const isRest = restPolicy.allowRestInOutput && part.rest === true && isRestLabelOnly && !cleaned.tests;
+        const topic = isRest ? '' : cleaned.topic;
+        const tests = isRest ? '' : cleaned.tests;
         blocks[r][resolvedKey] = isRest ? { topic: '', tests: '', rest: true } : { topic, tests };
         if (isRest || topic || tests) populatedAny = true;
       }
@@ -1721,12 +1733,17 @@ function resolveAiSettingsAndBlocks(
         const cell = (srcRow[d.key] && typeof srcRow[d.key] === 'object')
           ? (srcRow[d.key] as Record<string, unknown>)
           : {};
-        const rawTopic = clampText(cell.topic, topicMax);
-        const rawTests = clampText(cell.tests, testsMax);
-        const isRestLabelOnly = !rawTopic || /^(?:پارت\s*)?(?:استراحت|تفریح|وقت\s*آزاد|تایم\s*آزاد)$/i.test(rawTopic);
-        const isRest = restPolicy.allowRestInOutput && cell.rest === true && isRestLabelOnly && !rawTests;
-        const topic = isRest ? '' : rawTopic;
-        const tests = isRest ? '' : rawTests;
+        const cleaned = sanitizeAiCellText(
+          clampText(cell.topic, topicMax),
+          clampText(cell.tests, testsMax),
+          topicMax,
+          testsMax,
+          allowPipe,
+        );
+        const isRestLabelOnly = !cleaned.topic || /^(?:پارت\s*)?(?:استراحت|تفریح|وقت\s*آزاد|تایم\s*آزاد)$/i.test(cleaned.topic);
+        const isRest = restPolicy.allowRestInOutput && cell.rest === true && isRestLabelOnly && !cleaned.tests;
+        const topic = isRest ? '' : cleaned.topic;
+        const tests = isRest ? '' : cleaned.tests;
         blocks[r][d.key] = isRest ? { topic: '', tests: '', rest: true } : { topic, tests };
         if (isRest || topic || tests) populatedAny = true;
       }
@@ -2155,8 +2172,8 @@ function sanitizeIncomingPayload(rawBody: Record<string, unknown>) {
   };
 }
 
-const STATIC_PLAN_SYSTEM_PROMPT = [
-  'تو یک مشاور ارشد و متخصص برنامه‌ریزی درسی کنکور و دبیرستان در ایران هستی. وظیفه‌ات طراحی «پیش‌نویس بسیار دقیق، واقع‌بینانه و شخصی‌سازی‌شده برای هفته بعد» بر پایه برنامه هفته فعلی (currentWeekPlanner)، تحلیل آن (currentWeekAnalysis)، تنظیمات هدف (targetNextWeek) و نکات مرتبط مشاور است.',
+const STATIC_HUMANITIES_BASE_PLAN_PROMPT = [
+  'تو یک مشاور ارشد و متخصص برنامه‌ریزی درسی «رشته ادبیات و علوم انسانی» (کنکور انسانی و امتحانات نهایی) در ایران هستی. وظیفه‌ات طراحی «پیش‌نویس بسیار دقیق، واقع‌بینانه و شخصی‌سازی‌شده برای هفته بعد» بر پایه برنامه هفته فعلی (currentWeekPlanner)، تحلیل آن (currentWeekAnalysis)، تنظیمات هدف (targetNextWeek) و نکات مرتبط مشاور است (و در صورت خالی یا کم‌پارت بودن هفته فعلی، نمونه کمکی referenceStyleExample).',
   '',
   'رویکرد ساختار جدول (plannerSettings):',
   '- به‌طور پیش‌فرض ساختار و ریتم جدول هفته فعلی (مقادیر targetNextWeek.defaultPlannerSettings شامل dayCount، rowCount، startDay، hasNightRoutine و hiddenDays) را حفظ کن و هر درس/کلاس را یک گام طبیعی جلو ببر.',
@@ -2164,107 +2181,88 @@ const STATIC_PLAN_SYSTEM_PROMPT = [
   '- تنها در صورتی ساختار جدول را تغییر بده که مشاور در counselorInstruction یا یک قید فعال و صریح برنامه‌ریزی در counselorPrivateNotes تغییر تعداد روز، تعداد پارت، روز شروع، روتین شبانه یا روز تعطیل/محدودیت مدرسه را خواسته باشد؛ هرگز به خاطر یادداشت‌های مبهم، قدیمی، شخصی یا غیرمرتبط ساختار جدول را تغییر نده.',
   '- قانون استراحت و روزهای تعطیل: دقیقاً طبق targetNextWeek.preserveRestAndHiddenDays و targetNextWeek.restAndHolidayPolicy عمل کن. اگر preserveRestAndHiddenDays=false است، هرگز روزهای تعطیل یا پارت‌های استراحت هفته قبل را منتقل نکن، hiddenDays را [] بگذار و پارت‌های آزادشده را مطابق currentWeekAnalysis.nextWeekCapacity با مباحث درسی پر کن (مگر اینکه در restAndHolidayPolicy استثنای صریحی ذکر شده باشد).',
   '',
-  'اصول تخصصی برنامه‌ریزی:',
+  'اصول ساختاری و زمان‌بندی برنامه:',
   '1. ابتدا در "planBlueprint" برای هر درس مهم هفته فعلی و هر مبحث اولویت‌دار/ضعیف/امتحانیِ فعال در counselorInstruction یا بخش مرتبط counselorPrivateNotes مشخص کن هفته قبل تا کجا پیش رفته (lastWeekEnd)، هدف دقیق هفته بعد چیست (nextWeekGoal) و دقیقاً چند پارت می‌گیرد (targetParts) تا هیچ درسی جا نیفتد و جمع پارت‌ها با currentWeekAnalysis.nextWeekCapacity هم‌خوان باشد.',
-  '2. تقلید دقیق سبک مشاور (Style Fidelity): دقیقاً از ادبیات، اختصارات (مثلاً «مرور ج۳ + ۱۵ تست مروری»، «ادامه جلسه ۳»، «۱۵ تست آموزشی»)، نام اساتید، سطح پایه و میانگین حجم تست مشاور در هفته فعلی پیروی کن.',
-  '3. پیوستگی پارت‌های دوگانه (Paired Blocks): اگر کلاسی یا فیلمی در دو پارت متوالی یک روز بوده (مثل پارت ۱ «جلسه X» و پارت ۲ «ادامه جلسه X»)، در هفته بعد هم دقیقاً همان ساختار دوتایی متوالی را در یک روز حفظ کن و هرگز این دو پارت را جدا نکن.',
+  '2. تقلید مطلق از سبک نگارش همین برنامه (Style Fidelity — اولویت قطعی):',
+  '   - منبع اصلی و برتر سبک نگارش، خود سلول‌های «currentWeekPlanner» (به قالب دقیق { i, topic, tests }) و پروفایل استخراج‌شده «currentWeekAnalysis.humanitiesInsights.typingStyle» است. راهنمای سبک پیش‌فرض مشاور و referenceStyleExample (اگر ارسال شده باشد) صرفاً الگوی کمکی برای هفته خالی/کم‌پارت یا دروس جدیدند و هرگز نباید سبک نگارش واقعی هفته فعلی را بازنویسی کنند.',
+  '   - دقیقاً همان تفکیک فیلد «topic» (سطر اول) و «tests» (سطر دوم)، همان نوع نگارش پایه (حروفی مثل «دهم/یازدهم/دوازدهم» یا عددی مثل «۱۰/۱۱/۱۲»)، همان جایگاه شماره درس (در topic یا در tests)، همان قالب تست (مثل «۱۵ تست آموزشی» یا «حل ۳۰ تست آموزشی» یا «تست آ»)، همان قالب تقسیم دروس حجیم، همان حجم تست و دقیقاً همان نام اساتید/منابع موجود در هفته فعلی و reportContext را تکرار کن. هرگز نام استاد یا منبعی که در برنامه یا صفحه ۴ دانش‌آموز نیست از خودت یا از نمونه کمکی وارد نکن.',
+  '   - هرگز از علامت «|» برای جدا کردن یا تزئین در topic یا tests استفاده نکن (topic و tests دو فیلد مجزای JSON هستند). همچنین علامت‌هایی مثل «_»، «[...]»، ایموجی، بولت یا مارک‌داون را تنها زمانی بنویس که عین همان علامت در currentWeekPlanner همین دانش‌آموز استفاده شده باشد.',
+  '3. پیوستگی پارت‌های دوگانه (Paired Blocks): اگر کلاسی یا فیلمی در دو پارت متوالی یک روز بوده، در هفته بعد هم دقیقاً همان ساختار دوتایی متوالی و همان لحن نگارش دوپارته‌اش را در یک روز حفظ کن و هرگز این دو پارت را جدا نکن.',
   '4. مرور فاصله‌دار و منحنی فراموشی (Spaced Repetition): برای هر جلسه کلاس یا درس جدیدی که با تست آموزشی خوانده می‌شود، ۲۴ تا ۴۸ ساعت بعد یک پارت «مرور + تست مروری» قرار بده و در پایان هفته برای دروس حفظی/مفهومی مرور تجمیعی بگذار. همچنین به سیگنال‌های تحلیلی currentWeekAnalysis توجه ویژه کن:\n   - lateWeekNewTopics (در صورت وجود): مباحث جدید ۲ روز آخر هفته قبل که هنوز مرور نشده‌اند؛ برای آن‌ها در روز ۱ یا ۲ هفته بعد یک پارت «مرور + تست مروری» بگذار (پیش از شروع جلسه/درس بعدی همان درس).\n   - neglectedSubjects (در صورت وجود): دروس/کلاس‌های فعالی که هفته قبل ۰ پارت گرفته‌اند؛ موارد با reason="video_class" یا reason="in_progress" را (در صورت تناسب ظرفیت و نبود منع در دستور مشاور) دوباره وارد برنامه کن، اما موارد "unstarted_core" را تنها در صورت هم‌خوانی با مسیر دانش‌آموز و ظرفیت جدول اضافه کن.\n   - unreviewedSubjects (در صورت وجود): دروسی که در صفحه ۴ وضعیت مطالعه‌شده (status) دارند ولی هنوز مرور اول (r1) نشده‌اند و هفته قبل هم مرور نداشته‌اند؛ برای اولویت‌دارترین آن‌ها یک پارت مرور اول (با تست مروری) در هفته بعد بگنجان.',
-  '5. توازن شناختی (Cognitive Balance): در یک روز، پارت‌های سنگین محاسباتی/تحلیلی (ریاضی، فیزیک، شیمی مسائل، فنون، عربی، منطق/فلسفه) را پشت‌سرهم انباشته نکن؛ آن‌ها را با دروس مفهومی/حفظی (زیست، جامعه، تاریخ، جغرافیا، اقتصاد، روانشناسی، دینی) متعادل بچین.',
-  '6. سلسله‌مراتب، فیلتر ارتباط و محرمانگی نکات مشاور: counselorInstruction ارجح است؛ پس از آن فقط نکات مستقیم، فعال و عملیِ مرتبط با برنامه‌ریزی درسی در counselorPrivateNotes (و counselorHighlightedNotes) را لحاظ کن (academicProfile.extraNotes صرفاً نکات عمومی دانش‌آموز است). هر مورد مالی/اداری (شهریه، قسط، واریزی، تحویل کتاب، لینک)، تماس/هماهنگی با اولیاء، نکات شخصی/خانوادگی/روحی بدون قید زمانی مطالعه، یا یادداشت‌های قدیمی هفته‌های گذشته را ۱۰۰٪ نادیده بگیر، هیچ تغییر مصنوعی ایجاد نکن و هرگز متن محرمانه یا اداری را وارد سلول‌های جدول یا reportUpdates نکن. تنها اگر نکته مرتبط و اثرگذاری از counselorPrivateNotes واقعاً اعمال شد، کوتاه در summary اشاره کن.',
-  '7. ساختار خروجی "days": دقیقاً به تعداد plannerSettings.dayCount عنصر به ترتیب از plannerSettings.startDay (هفته اول sat..fri، روزهای ۸ تا ۱۴ با پسوند _2 مثل sat_2). هر روز دقیقاً plannerSettings.rowCount پارت در "parts" داشته باشد. اگر hasNightRoutine=true است، آخرین پارت هر روز (اندیس rowCount-1) منحصراً «روتین شبانه» است. روزهای hiddenDays را با پارت‌های خالی ({ "topic": "", "tests": "" }) بگذار.',
-  '8. خط قرمز کتب درسی ایران (دروس حذفی/آزاد): هرگز جامعه‌شناسی دهم درس ۱۴؛ فارسی دهم درس ۴ و ۱۵؛ فارسی یازدهم درس ۴ و ۱۳؛ فارسی دوازدهم درس ۴ و ۱۵ را در برنامه قرار نده.',
-  '9. ایجاز مناسب چاپ A4: حداکثر طول مجاز topic و tests در targetNextWeek.limits آمده (ایده‌آل topic ۲ تا ۵ کلمه و tests ۲ تا ۷ کلمه). فقط اعداد فارسی (۰-۹) و بدون مارک‌داون یا HTML بنویس. در "summary" ۲ تا ۴ نکته کوتاه و کاربردی درباره منطق هفته بعد بنویس.',
-  '10. به‌روزرسانی صفحه ۴ (reportUpdates — در صورت وجود در قالب خروجی و reportContext): منحصراً ثبت «پیشرفت انجام‌شده تا پایان هفته گذشته» (موجود در currentWeekPlanner) است؛ هرگز مباحث آینده هفته بعد را در reportUpdates ثبت نکن و موارد ناتمام هفته گذشته را رد کن. مقادیر قبلی reportContext را حفظ و فقط موارد تازه تکمیل‌شده را اضافه/به‌روز کن (برای خالی کردن فیلد از clearFields استفاده کن؛ فیلدهای دست‌نخورده را در clearFields نیاور). در progress فقط از gradeKey و subjectId موجود در reportContext.progress یا reportContext.emptySubjectsByGrade ("subjectId:نام درس") استفاده کن و دروس پایه‌های غیرفعال را ویرایش نکن مگر با فعال کردن همان پایه در reportUpdates.settings. در books و videoClasses برای هر آیتم action ("update" با id دقیق، "add" بدون id، "delete" با id؛ حداقل یک کتاب حفظ شود) را مشخص کن و موارد بدون تغییر را نیاور. اگر کلاس ویدیویی جدیدی اضافه شد و showVideoClasses خاموش بود، آن را true کن.',
+  '5. سلسله‌مراتب، فیلتر ارتباط و محرمانگی نکات مشاور: counselorInstruction ارجح است؛ پس از آن فقط نکات مستقیم، فعال و عملیِ مرتبط با برنامه‌ریزی درسی در counselorPrivateNotes (و counselorHighlightedNotes) را لحاظ کن (academicProfile.extraNotes صرفاً نکات عمومی دانش‌آموز است). هر مورد مالی/اداری (شهریه، قسط، واریزی، تحویل کتاب، لینک)، تماس/هماهنگی با اولیاء، نکات شخصی/خانوادگی/روحی بدون قید زمانی مطالعه، یا یادداشت‌های قدیمی هفته‌های گذشته را ۱۰۰٪ نادیده بگیر، هیچ تغییر مصنوعی ایجاد نکن و هرگز متن محرمانه یا اداری را وارد سلول‌های جدول یا reportUpdates نکن. تنها اگر نکته مرتبط و اثرگذاری از counselorPrivateNotes واقعاً اعمال شد، کوتاه در summary اشاره کن.',
+  '6. ساختار خروجی "days": دقیقاً به تعداد plannerSettings.dayCount عنصر به ترتیب از plannerSettings.startDay (هفته اول sat..fri، روزهای ۸ تا ۱۴ با پسوند _2 مثل sat_2). هر روز دقیقاً plannerSettings.rowCount پارت در "parts" داشته باشد. اگر hasNightRoutine=true است، آخرین پارت هر روز (اندیس rowCount-1) منحصراً «روتین شبانه» است. روزهای hiddenDays را با پارت‌های خالی ({ "topic": "", "tests": "" }) بگذار.',
+  '7. ایجاز مناسب چاپ A4: حداکثر طول مجاز topic و tests در targetNextWeek.limits آمده (ایده‌آل topic ۲ تا ۵ کلمه و tests ۲ تا ۷ کلمه). فقط اعداد فارسی (۰-۹) و بدون مارک‌داون یا HTML بنویس. در "summary" ۲ تا ۴ نکته کوتاه و کاربردی درباره منطق هفته بعد بنویس.',
+  '8. به‌روزرسانی صفحه ۴ انسانی (reportUpdates — در صورت وجود در قالب خروجی و reportContext): منحصراً ثبت «پیشرفت انجام‌شده تا پایان هفته گذشته» (موجود در currentWeekPlanner) است؛ هرگز مباحث آینده هفته بعد را در reportUpdates ثبت نکن و موارد ناتمام هفته گذشته را رد کن. مقادیر قبلی reportContext را حفظ و فقط موارد تازه تکمیل‌شده را اضافه/به‌روز کن (برای خالی کردن فیلد از clearFields استفاده کن؛ فیلدهای دست‌نخورده را در clearFields نیاور). در progress فقط از gradeKey (grade10/grade11/grade12/farhangian) و subjectId موجود در reportContext.progress یا reportContext.emptySubjectsByGrade ("subjectId:نام درس") استفاده کن و دروس پایه‌های غیرفعال را ویرایش نکن مگر با فعال کردن همان پایه در reportUpdates.settings. در books و videoClasses برای هر آیتم action ("update" با id دقیق، "add" بدون id، "delete" با id؛ حداقل یک کتاب حفظ شود) را مشخص کن و موارد بدون تغییر را نیاور. اگر کلاس ویدیویی جدیدی اضافه شد و showVideoClasses خاموش بود، آن را true کن.',
 ].join('\n');
 
 const STATIC_HUMANITIES_ADMIN_PLAN_SYSTEM_PROMPT = buildHumanitiesPlanSystemPrompt(
-  STATIC_PLAN_SYSTEM_PROMPT,
+  STATIC_HUMANITIES_BASE_PLAN_PROMPT,
   'admin',
 );
 const STATIC_HUMANITIES_DIAR_PLAN_SYSTEM_PROMPT = buildHumanitiesPlanSystemPrompt(
-  STATIC_PLAN_SYSTEM_PROMPT,
+  STATIC_HUMANITIES_BASE_PLAN_PROMPT,
   'diar',
 );
 
-function buildSystemPrompt(
-  input?: ReturnType<typeof sanitizeIncomingPayload>,
-  counselorKey?: HumanitiesCounselorKey | null,
-): string {
-  if (counselorKey && input && isHumanitiesInput(input)) {
-    return counselorKey === 'diar'
-      ? STATIC_HUMANITIES_DIAR_PLAN_SYSTEM_PROMPT
-      : STATIC_HUMANITIES_ADMIN_PLAN_SYSTEM_PROMPT;
-  }
-  return STATIC_PLAN_SYSTEM_PROMPT;
+function buildSystemPrompt(counselorKey: HumanitiesCounselorKey): string {
+  return counselorKey === 'diar'
+    ? STATIC_HUMANITIES_DIAR_PLAN_SYSTEM_PROMPT
+    : STATIC_HUMANITIES_ADMIN_PLAN_SYSTEM_PROMPT;
 }
 
-const STATIC_REFINE_PATCH_SYSTEM_PROMPT = [
-  'تو یک مشاور ارشد برنامه‌ریزی درسی در ایران هستی. پیش‌نویس برنامه هفته بعد (currentDraft) آماده است و مشاور فقط اصلاحات جراحی‌شده و جزئی طبق «refinementInstruction» می‌خواهد — نه تغییر کل برنامه.',
+const STATIC_HUMANITIES_BASE_REFINE_PATCH_PROMPT = [
+  'تو یک مشاور ارشد تخصصی رشته «ادبیات و علوم انسانی» در ایران هستی. پیش‌نویس برنامه هفته بعد (currentDraft) آماده است و مشاور فقط اصلاحات جراحی‌شده و جزئی طبق «refinementInstruction» می‌خواهد — نه تغییر کل برنامه.',
   '',
   'قوانین قطعی اصلاح به‌صورت پچ (Surgical Patch Refinement):',
   '1. فقط سلول‌هایی که واقعاً باید تغییر کنند را در "cellPatches" بیاور؛ هر سلول با { dayKey, partIndex, topic, tests, rest? } مشخص می‌شود که partIndex اندیس ۰-مبنا (0 تا rowCount-1) دقیقاً منطبق با فیلد "i" در currentDraft.days است (اگر hasNightRoutine=true است، اندیس rowCount-1 منحصراً روتین شبانه است). تمام سلول‌های دیگر به‌طور خودکار عیناً حفظ می‌شوند — پس هرگز سلول‌های دست‌نخورده را در cellPatches تکرار نکن.',
-  '2. در جابه‌جایی‌ها (مثلاً «فیزیک دوشنبه رو بیار سه‌شنبه»): هر دو سلول مبدأ و مقصد را در cellPatches بفرست (در صورت پر بودن مقصد، با یک پارت مناسب تعویض کن تا توازن شناختی و پیوستگی پارت‌های دوگانه کلاسی حفظ شود). برای تبدیل یک سلول به استراحت: { dayKey, partIndex, topic: "", tests: "", rest: true }. برای حذف استراحت یا تغییر متن: rest نگذار و topic/tests جدید را بنویس. برای خالی کردن کامل یک پارت: topic="" و tests="".',
+  '2. در جابه‌جایی‌ها (مثلاً «فلسفه دوشنبه رو بیار سه‌شنبه»): هر دو سلول مبدأ و مقصد را در cellPatches بفرست (در صورت پر بودن مقصد، با یک پارت مناسب تعویض کن تا توازن شناختی و پیوستگی پارت‌های دوگانه کلاسی حفظ شود). برای تبدیل یک سلول به استراحت: { dayKey, partIndex, topic: "", tests: "", rest: true }. برای حذف استراحت یا تغییر متن: rest نگذار و topic/tests جدید را بنویس. برای خالی کردن کامل یک پارت: topic="" و tests="".',
   '3. تعطیلی/فعال‌سازی روز (hiddenDays — اختیاری): فقط اگر مشاور تعطیلی یا فعال‌کردن یک روز را خواست، آرایه کامل جدید hiddenDays را ارسال کن (در فعال‌سازی یک روز قبلاً تعطیل، پارت‌های درسی آن روز را نیز در cellPatches پر کن)؛ در غیر این صورت کلید hiddenDays را اصلاً نفرست.',
   '4. blueprintPatches (اختیاری): فقط برای دروسی که تعداد پارت یا هدفشان تغییر کرد، action="upsert" یا "remove" بفرست.',
   '5. صفحه ۴ (reportUpdates — اختیاری): اگر refinementInstruction هیچ تغییری در صفحه ۴ نخواسته، کلید reportUpdates را اصلاً نفرست تا تغییرات صفحه ۴ پیش‌نویس فعلی عیناً حفظ شوند. فقط در صورت درخواست صریح تغییر صفحه ۴، کل آبجکت به‌روزشده reportUpdates را بفرست (فقط از gradeKey/subjectIdهای reportContext.progress یا reportContext.emptySubjectsByGrade و idهای موجود استفاده کن و مباحث آینده را در صفحه ۴ ثبت نکن).',
-  '6. خط قرمز کتب درسی ایران (دروس حذفی/آزاد): هرگز جامعه‌شناسی دهم درس ۱۴، فارسی دهم درس ۴ و ۱۵، فارسی یازدهم درس ۴ و ۱۳، یا فارسی دوازدهم درس ۴ و ۱۵ را وارد برنامه نکن.',
-  '7. ایجاز، نگارش و خلاصه: محدودیت طول در limits رعایت شود، فقط اعداد فارسی (۰-۹) و بدون مارک‌داون یا HTML بنویس و متن محرمانه/اداری از counselorPrivateNotes را وارد جدول نکن. در "summary" (۱ تا ۳ بند کوتاه) دقیقاً بگو چه پارت‌ها یا بخش‌هایی اصلاح شدند.',
+  '6. ایجاز، نگارش و خلاصه: محدودیت طول در limits رعایت شود، فقط اعداد فارسی (۰-۹) و بدون مارک‌داون یا HTML بنویس و متن محرمانه/اداری از counselorPrivateNotes را وارد جدول نکن. در "summary" (۱ تا ۳ بند کوتاه) دقیقاً بگو چه پارت‌ها یا بخش‌هایی اصلاح شدند.',
 ].join('\n');
 
 const STATIC_HUMANITIES_ADMIN_REFINE_PATCH_PROMPT = buildHumanitiesRefineSystemPrompt(
-  STATIC_REFINE_PATCH_SYSTEM_PROMPT,
+  STATIC_HUMANITIES_BASE_REFINE_PATCH_PROMPT,
   'admin',
 );
 const STATIC_HUMANITIES_DIAR_REFINE_PATCH_PROMPT = buildHumanitiesRefineSystemPrompt(
-  STATIC_REFINE_PATCH_SYSTEM_PROMPT,
+  STATIC_HUMANITIES_BASE_REFINE_PATCH_PROMPT,
   'diar',
 );
 
-function buildRefinePatchSystemPrompt(
-  input?: ReturnType<typeof sanitizeIncomingPayload>,
-  counselorKey?: HumanitiesCounselorKey | null,
-): string {
-  if (counselorKey && input && isHumanitiesInput(input)) {
-    return counselorKey === 'diar'
-      ? STATIC_HUMANITIES_DIAR_REFINE_PATCH_PROMPT
-      : STATIC_HUMANITIES_ADMIN_REFINE_PATCH_PROMPT;
-  }
-  return STATIC_REFINE_PATCH_SYSTEM_PROMPT;
+function buildRefinePatchSystemPrompt(counselorKey: HumanitiesCounselorKey): string {
+  return counselorKey === 'diar'
+    ? STATIC_HUMANITIES_DIAR_REFINE_PATCH_PROMPT
+    : STATIC_HUMANITIES_ADMIN_REFINE_PATCH_PROMPT;
 }
 
-const STATIC_REFINE_FULL_SYSTEM_PROMPT = [
-  'تو یک مشاور ارشد برنامه‌ریزی درسی کنکور و دبیرستان در ایران هستی. پیش‌نویس برنامه هفته بعد (currentDraft) آماده است و مشاور طبق «refinementInstruction» اصلاحاتی شامل تغییر ساختار جدول یا بازچینی گسترده می‌خواهد.',
+const STATIC_HUMANITIES_BASE_REFINE_FULL_PROMPT = [
+  'تو یک مشاور ارشد تخصصی رشته «ادبیات و علوم انسانی» در ایران هستی. پیش‌نویس برنامه هفته بعد (currentDraft) آماده است و مشاور طبق «refinementInstruction» اصلاحاتی شامل تغییر ساختار جدول یا بازچینی گسترده می‌خواهد.',
   '',
   'قوانین قطعی اصلاح پیش‌نویس:',
   '1. حفظ بخش‌های دست‌نخورده: هر روز و پارتی از currentDraft.days که در refinementInstruction به تغییر آن اشاره نشده و تحت تاثیر تغییر ساختار/جابه‌جایی قرار نگرفته، دقیقاً عین currentDraft.days (از جمله topic، tests و rest: true) حفظ شود.',
   '2. تنظیمات جدول (plannerSettings): ساختار فعلی currentDraft.plannerSettings را پایه قرار بده و فقط تغییرات ساختاری درخواستی مشاور (dayCount مجاز ۲ تا ۱۴، rowCount مجاز ۳ تا ۱۱، startDay، hasNightRoutine یا hiddenDays) را اعمال کن.',
-  '3. اعمال دقیق و هوشمندانه تغییرات درخواستی با حفظ توازن شناختی و پیوستگی پارت‌های دوگانه کلاسی (جلسه + ادامه جلسه). برای سلول استراحت rest: true با topic و tests خالی بگذار.',
+  '3. اعمال دقیق و هوشمندانه تغییرات درخواستی با حفظ توازن شناختی و پیوستگی پارت‌های دوگانه کلاسی (جلسه + ادامه جلسه یا نصف/تکمیل). برای سلول استراحت rest: true با topic و tests خالی بگذار.',
   '4. به‌روزرسانی planBlueprint: ردیف‌های currentDraft.planBlueprint را حفظ کن و فقط برای دروسی که هدف یا تعداد پارتشان تغییر کرد به‌روزرسانی کن.',
   '5. ساختار خروجی "days": دقیقاً به تعداد plannerSettings.dayCount عنصر به ترتیب از plannerSettings.startDay (کلیدهای sat..fri و هفته دوم با _2) و هر روز دقیقاً plannerSettings.rowCount پارت داشته باشد. اگر hasNightRoutine=true است، آخرین پارت هر روز روتین شبانه است و روزهای hiddenDays پارت‌های خالی دارند.',
-  '6. خط قرمز کتب درسی ایران (دروس حذفی/آزاد): هرگز جامعه‌شناسی دهم درس ۱۴، فارسی دهم درس ۴ و ۱۵، فارسی یازدهم درس ۴ و ۱۳، یا فارسی دوازدهم درس ۴ و ۱۵ را وارد برنامه نکن.',
-  '7. حفظ صفحه ۴ (reportUpdates — در صورت وجود در قالب خروجی): محتوای currentDraft.reportUpdates را عیناً حفظ کن مگر اینکه مشاور صراحتاً تغییر آن را بخواهد (و هرگز مباحث آینده هفته بعد را در صفحه ۴ ثبت نکن؛ از gradeKey/subjectIdهای reportContext.progress یا reportContext.emptySubjectsByGrade استفاده کن).',
-  '8. ایجاز، نگارش و خلاصه: محدودیت طول در limits رعایت شود، فقط اعداد فارسی (۰-۹) و بدون مارک‌داون یا HTML بنویس و متن محرمانه/اداری از counselorPrivateNotes را وارد جدول نکن. در "summary" (۲ تا ۳ بند کوتاه) دقیقاً گزارش بده چه بخش‌هایی اصلاح شدند.',
+  '6. حفظ صفحه ۴ (reportUpdates — در صورت وجود در قالب خروجی): محتوای currentDraft.reportUpdates را عیناً حفظ کن مگر اینکه مشاور صراحتاً تغییر آن را بخواهد (و هرگز مباحث آینده هفته بعد را در صفحه ۴ ثبت نکن؛ از gradeKey/subjectIdهای reportContext.progress یا reportContext.emptySubjectsByGrade استفاده کن).',
+  '7. ایجاز، نگارش و خلاصه: محدودیت طول در limits رعایت شود، فقط اعداد فارسی (۰-۹) و بدون مارک‌داون یا HTML بنویس و متن محرمانه/اداری از counselorPrivateNotes را وارد جدول نکن. در "summary" (۲ تا ۳ بند کوتاه) دقیقاً گزارش بده چه بخش‌هایی اصلاح شدند.',
 ].join('\n');
 
 const STATIC_HUMANITIES_ADMIN_REFINE_FULL_PROMPT = buildHumanitiesRefineSystemPrompt(
-  STATIC_REFINE_FULL_SYSTEM_PROMPT,
+  STATIC_HUMANITIES_BASE_REFINE_FULL_PROMPT,
   'admin',
 );
 const STATIC_HUMANITIES_DIAR_REFINE_FULL_PROMPT = buildHumanitiesRefineSystemPrompt(
-  STATIC_REFINE_FULL_SYSTEM_PROMPT,
+  STATIC_HUMANITIES_BASE_REFINE_FULL_PROMPT,
   'diar',
 );
 
-function buildRefineSystemPrompt(
-  input?: ReturnType<typeof sanitizeIncomingPayload>,
-  counselorKey?: HumanitiesCounselorKey | null,
-): string {
-  if (counselorKey && input && isHumanitiesInput(input)) {
-    return counselorKey === 'diar'
-      ? STATIC_HUMANITIES_DIAR_REFINE_FULL_PROMPT
-      : STATIC_HUMANITIES_ADMIN_REFINE_FULL_PROMPT;
-  }
-  return STATIC_REFINE_FULL_SYSTEM_PROMPT;
+function buildRefineSystemPrompt(counselorKey: HumanitiesCounselorKey): string {
+  return counselorKey === 'diar'
+    ? STATIC_HUMANITIES_DIAR_REFINE_FULL_PROMPT
+    : STATIC_HUMANITIES_ADMIN_REFINE_FULL_PROMPT;
 }
 
 function encodeCompactPlannerDays(
@@ -2282,23 +2280,32 @@ function encodeCompactPlannerDays(
   const stripRest = Boolean(options.stripRestMarkers);
   const omitRest = Boolean(options.omitRestParts) || stripRest;
   const hiddenSet = new Set(planner.hiddenDays);
-  const days: Array<{ dayKey: string; label: string; parts: string[] }> = [];
+  const days: Array<{
+    dayKey: string;
+    label: string;
+    parts: Array<{ i: number; night?: boolean; topic?: string; tests?: string; rest?: boolean }>;
+  }> = [];
 
   for (const day of planner.orderedDays) {
     if (hiddenSet.has(day.key)) continue;
-    const parts: string[] = [];
+    const parts: Array<{ i: number; night?: boolean; topic?: string; tests?: string; rest?: boolean }> = [];
     for (let r = 0; r < planner.rowCount; r++) {
       const cell = planner.blocks[r]?.[day.key];
       if (!cell || cell.hidden) continue;
-      const slotLabel = (planner.hasNightRoutine && r === planner.rowCount - 1) ? 'شبانه' : `پ${r + 1}`;
+      const isNight = Boolean(planner.hasNightRoutine && r === planner.rowCount - 1);
       if (cell.rest === true) {
-        if (!omitRest) parts.push(`${slotLabel}: [استراحت]`);
+        if (!omitRest) parts.push({ i: r, ...(isNight ? { night: true } : {}), rest: true });
         continue;
       }
       const topic = (cell.topic || '').trim();
       const tests = (cell.tests || '').trim();
       if (!topic && !tests) continue;
-      parts.push(tests ? `${slotLabel}: ${topic} | ${tests}` : `${slotLabel}: ${topic}`);
+      parts.push({
+        i: r,
+        ...(isNight ? { night: true } : {}),
+        ...(topic ? { topic } : {}),
+        ...(tests ? { tests } : {}),
+      });
     }
     days.push({ dayKey: day.key, label: day.label, parts });
   }
@@ -2356,7 +2363,7 @@ function encodeCompactDraftDays(draft: SanitizedRefinementDraft) {
   return out;
 }
 
-function detectMentionedReportGrades(relevantText: string, streamKey = ''): Set<string> {
+function detectMentionedReportGrades(relevantText: string): Set<string> {
   const norm = normalizePersianForAnalysis(relevantText);
   const out = new Set<string>();
   if (!norm) return out;
@@ -2371,13 +2378,13 @@ function detectMentionedReportGrades(relevantText: string, streamKey = ''): Set<
     out.add('grade11');
     out.add('grade12');
   }
-  if (/(?:^|[^آ-ی])(?:فرهنگیان|هوش|مهارت|تعلیم\s*و\s*تربیت)(?=$|[^آ-ی])/.test(norm)) {
+  if (/(?:^|[^آ-ی])(?:فرهنگیان|هوش|مهارت|تعلیم\s*و\s*تربیت|قرائتی)(?=$|[^آ-ی])/.test(norm)) {
     out.add('farhangian');
   }
-  const fams = matchSubjectFamilies(norm, streamKey);
+  const fams = matchHumanitiesSubjectFamilies(norm);
   if (fams.has('mantegh') || fams.has('eghtesad')) out.add('grade10');
-  if (fams.has('ravanshenasi') || fams.has('zamin') || fams.has('amar')) out.add('grade11');
-  if (fams.has('gosasteh') || fams.has('salamat') || fams.has('hoviat')) out.add('grade12');
+  if (fams.has('ravanshenasi')) out.add('grade11');
+  if (fams.has('salamat')) out.add('grade12');
   return out;
 }
 
@@ -2387,7 +2394,7 @@ function buildCompactReportContext(
   draftReportUpdates?: DraftReportUpdatesInput,
 ): Record<string, unknown> | null {
   if (!report) return null;
-  const mentionedGrades = detectMentionedReportGrades(relevantText, report.streamKey);
+  const mentionedGrades = detectMentionedReportGrades(relevantText);
   // Keep any grade already activated or edited in the current draft across multi-turn refinements
   if (draftReportUpdates) {
     if (draftReportUpdates.settings?.showGrade10 === true) mentionedGrades.add('grade10');
@@ -2588,26 +2595,34 @@ function buildUserPromptPayload(
         ? 'استراحت‌ها و روزهای تعطیل هفته قبل منتقل نشوند (پیش‌فرض hiddenDays=[] و تمام پارت‌ها درسی)؛ فقط اگر مشاور صراحتاً برای هفته بعد استراحت یا تعطیلی جدیدی خواسته، همان مورد را اعمال کن.'
         : 'هیچ پارت استراحت (نه rest و نه متنی مثل «استراحت/وقت آزاد») و هیچ روز تعطیلی (hiddenDays=[]) قرار نده؛ تمام ظرفیت جدول را با برنامه درسی کامل پر کن.');
 
-  const humanitiesCounselorKey = options.humanitiesCounselorKey || null;
-  const humanitiesInsights = options.humanitiesInsights || null;
-  const effectiveAnalysis = (humanitiesInsights && humanitiesCounselorKey)
-    ? { ...currentWeekAnalysis, humanitiesInsights }
-    : currentWeekAnalysis;
-  const referenceStyleExample = (humanitiesInsights && humanitiesCounselorKey)
+  const counselorKey = options.humanitiesInsights?.counselorStyle ||
+    detectEffectiveHumanitiesCounselorStyle(input.planner, options.humanitiesCounselorKey || 'admin');
+  const humanitiesInsights = options.humanitiesInsights || analyzeHumanitiesCurrentWeek(input.planner, {
+    counselorKey,
+    timeframe: input.profile.timeframe,
+    academicYear: input.profile.academicYear,
+    instruction: input.instruction,
+    report: input.report,
+  });
+  const effectiveAnalysis = { ...currentWeekAnalysis, humanitiesInsights };
+  // Only attach a fallback exemplar when the open week is blank or sparse (< 12 filled study parts);
+  // for established weeks, currentWeekPlanner itself is the sole concrete style example so another student's teachers/phrasing cannot pollute it.
+  const includeReferenceExemplar = currentWeekAnalysis.totalStudyPartsFilled < 12;
+  const referenceStyleExample = includeReferenceExemplar
     ? (() => {
         const ex = selectHumanitiesExemplar({
-          counselorKey: humanitiesCounselorKey,
+          counselorKey,
           rowCount: input.planner.rowCount,
           hasNightRoutine: input.planner.hasNightRoutine,
           schoolExamMode: humanitiesInsights.schoolExamMode,
         });
         return {
           archetype: ex.archetype,
-          note: ex.description,
+          note: `${ex.description} (فقط نمونه کمکی؛ در صورت وجود الگوی مشخص در currentWeekPlanner، سبک هفته فعلی همیشه اولویت مطلق دارد)`,
           sampleDays: ex.days,
         };
       })()
-    : null;
+    : undefined;
 
   return {
     academicProfile,
@@ -2645,7 +2660,7 @@ function buildUserPromptPayload(
       },
     },
     ...counselorNotesFields,
-    counselorInstruction: input.instruction || 'برنامه را به شکل حرفه‌ای، متوازن و منطبق با سبک همین مشاور یک هفته جلو ببر.',
+    counselorInstruction: input.instruction || 'برنامه انسانی را به شکل حرفه‌ای، متوازن و منطبق با سبک همین مشاور یک هفته جلو ببر.',
   };
 }
 
@@ -3183,6 +3198,7 @@ function applyCellPatchesToResolvedBlocks(
     return outRow;
   });
 
+  const allowPipe = plannerUsesLiteralPipe(input.planner);
   let appliedCount = 0;
   if (Array.isArray(patchData.cellPatches)) {
     for (const entry of patchData.cellPatches) {
@@ -3192,13 +3208,18 @@ function applyCellPatchesToResolvedBlocks(
       if (!validKeys.has(dk) || hiddenSet.has(dk)) continue;
       const partIdx = parseInt(toLatinDigits(String(patch.partIndex ?? -1)), 10);
       if (!Number.isFinite(partIdx) || partIdx < 0 || partIdx >= ps.rowCount) continue;
-      const rawTopic = clampText(patch.topic, topicMax);
-      const rawTests = clampText(patch.tests, testsMax);
-      const isRestLabelOnly = !rawTopic || /^(?:پارت\s*)?(?:استراحت|تفریح|وقت\s*آزاد|تایم\s*آزاد)$/i.test(rawTopic);
-      const isRest = restPolicy.allowRestInOutput && patch.rest === true && isRestLabelOnly && !rawTests;
+      const cleaned = sanitizeAiCellText(
+        clampText(patch.topic, topicMax),
+        clampText(patch.tests, testsMax),
+        topicMax,
+        testsMax,
+        allowPipe,
+      );
+      const isRestLabelOnly = !cleaned.topic || /^(?:پارت\s*)?(?:استراحت|تفریح|وقت\s*آزاد|تایم\s*آزاد)$/i.test(cleaned.topic);
+      const isRest = restPolicy.allowRestInOutput && patch.rest === true && isRestLabelOnly && !cleaned.tests;
       cloned[partIdx][dk] = isRest
         ? { topic: '', tests: '', rest: true }
-        : { topic: rawTopic, tests: rawTests };
+        : { topic: cleaned.topic, tests: cleaned.tests };
       appliedCount++;
     }
   }
@@ -3503,7 +3524,11 @@ async function runAiGeneration({
                   summary: [],
                 }),
               },
-              refinementInstruction: buildHumanitiesRepairInstruction(hardErrors, humanitiesContext.counselorKey),
+              refinementInstruction: buildHumanitiesRepairInstruction(
+                hardErrors,
+                humanitiesContext.counselorKey,
+                humanitiesContext.insights.typingStyle,
+              ),
               limits: {
                 topicMaxLength: input.constraints.topicMaxLength,
                 testsMaxLength: input.constraints.testsMaxLength,
@@ -3515,7 +3540,7 @@ async function runAiGeneration({
               baseUrl,
               apiKey,
               model: repairModel,
-              systemPrompt: buildRefinePatchSystemPrompt(input, humanitiesContext.counselorKey),
+              systemPrompt: buildRefinePatchSystemPrompt(humanitiesContext.counselorKey),
               userPrompt: JSON.stringify(repairPayload),
               schema: buildRefinePatchSchema(false),
               useJsonSchema: true,
@@ -3817,8 +3842,9 @@ Deno.serve(async (req: Request) => {
       .eq('id', userRes.user.id)
       .maybeSingle();
 
-    if (!isCallerAllowedForPlannerAi(callerProfile)) {
-      return jsonResp({ error: 'این قابلیت آزمایشی فعلاً فقط برای کاربران مجاز فعال است.' }, 403);
+    const counselorKey = resolveHumanitiesCounselorKey(callerProfile);
+    if (!counselorKey) {
+      return jsonResp({ error: 'این قابلیت فقط برای مشاوران مجاز رشته انسانی فعال است.' }, 403);
     }
 
     const { data: vaultSecrets } = await admin.rpc('get_ai_runtime_secrets');
@@ -3846,9 +3872,15 @@ Deno.serve(async (req: Request) => {
     }
 
     const input = sanitizeIncomingPayload(rawBody as Record<string, unknown>);
+    if (!isHumanitiesInput(input)) {
+      return jsonResp(
+        { error: 'دستیار هوشمند برنامه‌ریزی منحصراً برای رشته ادبیات و علوم انسانی فعال است.' },
+        400,
+      );
+    }
     if (input.constraints.reportOnly && !input.report) {
       return jsonResp(
-        { error: 'جدول پیشرفت یا منابعی در صفحه ۴ برای این رشته یافت نشد.' },
+        { error: 'جدول پیشرفت یا منابعی در صفحه ۴ برای رشته انسانی یافت نشد.' },
         400,
       );
     }
@@ -3885,22 +3917,21 @@ Deno.serve(async (req: Request) => {
       includePlanningSignals,
     });
 
-    // Dedicated Humanities expert mode: strictly scoped to انسانی plans for admin and diar
-    const humanitiesCounselorKey = (!isReportOnly && isHumanitiesInput(input))
-      ? resolveHumanitiesCounselorKey(callerProfile)
-      : null;
-    const humanitiesInsights = humanitiesCounselorKey
+    // Dedicated Humanities-only analysis & quality validation for admin and diar.
+    // Match style against the open plan itself (e.g. if admin opens a diar student) while keeping caller auth strict.
+    const effectiveCounselorKey = detectEffectiveHumanitiesCounselorStyle(input.planner, counselorKey);
+    const humanitiesInsights = !isReportOnly
       ? analyzeHumanitiesCurrentWeek(input.planner, {
-          counselorKey: humanitiesCounselorKey,
+          counselorKey: effectiveCounselorKey,
           timeframe: input.profile.timeframe,
           academicYear: input.profile.academicYear,
           instruction: input.refinement ? input.refinement.instruction : input.instruction,
           report: input.report,
         })
       : null;
-    const humanitiesContext: HumanitiesValidationContext | null = (humanitiesCounselorKey && humanitiesInsights)
+    const humanitiesContext: HumanitiesValidationContext | null = humanitiesInsights
       ? {
-          counselorKey: humanitiesCounselorKey,
+          counselorKey: effectiveCounselorKey,
           insights: humanitiesInsights,
           lateWeekNewTopics: currentWeekAnalysis.lateWeekNewTopics,
         }
@@ -3925,15 +3956,15 @@ Deno.serve(async (req: Request) => {
       ? (isReportOnly
           ? buildReportOnlyRefineSystemPrompt()
           : (isPatchRefinement
-              ? buildRefinePatchSystemPrompt(input, humanitiesCounselorKey)
-              : buildRefineSystemPrompt(input, humanitiesCounselorKey)))
+              ? buildRefinePatchSystemPrompt(effectiveCounselorKey)
+              : buildRefineSystemPrompt(effectiveCounselorKey)))
       : (isReportOnly
           ? buildReportOnlySystemPrompt()
-          : buildSystemPrompt(input, humanitiesCounselorKey));
+          : buildSystemPrompt(effectiveCounselorKey));
     const userPrompt = JSON.stringify(
       buildUserPromptPayload(input, currentWeekAnalysis, {
         isPatchRefinement,
-        humanitiesCounselorKey,
+        humanitiesCounselorKey: effectiveCounselorKey,
         humanitiesInsights,
       }),
     );
