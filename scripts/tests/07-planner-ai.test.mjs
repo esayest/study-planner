@@ -566,17 +566,22 @@ export const tests = [
 
   ['Edge Function analyzeCurrentWeek emits late-week spaced-review and Page 2-4 gap signals accurately', (html) => {
     const edgePath = path.join(ROOT_DIR, 'supabase', 'functions', 'generate-next-plan', 'index.ts');
+    const humanitiesPath = path.join(ROOT_DIR, 'supabase', 'functions', 'generate-next-plan', 'humanities-expert.ts');
     const edgeSrc = fs.readFileSync(edgePath, 'utf8');
+    const humanitiesSrc = fs.readFileSync(humanitiesPath, 'utf8');
     assert.match(edgeSrc, /lateWeekNewTopics/);
     assert.match(edgeSrc, /neglectedSubjects/);
     assert.match(edgeSrc, /unreviewedSubjects/);
+    assert.equal(/\.from\(\s*['"]students['"]\s*\)/.test(humanitiesSrc), false, 'humanities-expert.ts must never query students table');
 
     if (typeof nodeModule.stripTypeScriptTypes !== 'function') return;
 
+    const strippedHumanities = nodeModule.stripTypeScriptTypes(humanitiesSrc, { mode: 'strip' })
+      .replace(/^export\s+/gm, '');
     const runnableTs = edgeSrc
-      .replace(/^import\s+.*$/m, '')
-      .replace(/Deno\.serve\([\s\S]*$/, '\n;globalThis.__edgeExports = { sanitizeIncomingPayload, analyzeCurrentWeek, buildSystemPrompt, buildRefineSystemPrompt, buildRefinePatchSystemPrompt, buildReportOnlySystemPrompt, buildReportOnlyRefineSystemPrompt, buildRefinePatchSchema, buildUserPromptPayload, refinementNeedsLayoutChange, refinementReferencesPreviousWeek, refinementReferencesReport, applyRefinePatchToDraft, resolveAdaptiveReasoningEffort };');
-    const jsCode = nodeModule.stripTypeScriptTypes(runnableTs, { mode: 'strip' });
+      .replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"];\s*$/gm, '')
+      .replace(/Deno\.serve\([\s\S]*$/, '\n;globalThis.__edgeExports = { sanitizeIncomingPayload, analyzeCurrentWeek, buildSystemPrompt, buildRefineSystemPrompt, buildRefinePatchSystemPrompt, buildReportOnlySystemPrompt, buildReportOnlyRefineSystemPrompt, buildRefinePatchSchema, buildUserPromptPayload, refinementNeedsLayoutChange, refinementReferencesPreviousWeek, refinementReferencesReport, applyRefinePatchToDraft, applyCellPatchesToResolvedBlocks, resolveAdaptiveReasoningEffort, resolveHumanitiesCounselorKey, isHumanitiesInput, analyzeHumanitiesCurrentWeek, selectHumanitiesExemplar, validateHumanitiesPlanDraft, buildHumanitiesRepairInstruction };');
+    const jsCode = `${strippedHumanities}\n${nodeModule.stripTypeScriptTypes(runnableTs, { mode: 'strip' })}`;
     const edgeSandbox = {
       console,
       Date,
@@ -613,7 +618,14 @@ export const tests = [
       refinementReferencesPreviousWeek,
       refinementReferencesReport,
       applyRefinePatchToDraft,
+      applyCellPatchesToResolvedBlocks,
       resolveAdaptiveReasoningEffort,
+      resolveHumanitiesCounselorKey,
+      isHumanitiesInput,
+      analyzeHumanitiesCurrentWeek,
+      selectHumanitiesExemplar,
+      validateHumanitiesPlanDraft,
+      buildHumanitiesRepairInstruction,
     } = edgeSandbox.__edgeExports;
 
     // 1. Sample humanities week (sun..sat, night routine): late-week new topics dedupe paired Arabic class, skip reviews & night routine
@@ -928,5 +940,141 @@ export const tests = [
     const listAnalysis = analyzeCurrentWeek(listInput.planner, { preserveRestParts: true, report: listInput.report, includePlanningSignals: true });
     assert.equal((listAnalysis.lateWeekNewTopics || []).some((x) => x.dayKey === 'thu'), false, '3-item review list must cover فصل ۳');
     assert.ok((listAnalysis.neglectedSubjects || []).some((n) => n.subjectId === 'shimi10'), '"تست پایه‌ای" must not falsely satisfy grade 10');
+
+    // 10. Humanities (انسانی) expert module: strictly scoped to admin & diar + Humanities stream
+    assert.equal(resolveHumanitiesCounselorKey({ role: 'admin', username: 'admin' }), 'admin');
+    assert.equal(resolveHumanitiesCounselorKey({ role: 'counselor', username: 'Diar' }), 'diar');
+    assert.equal(resolveHumanitiesCounselorKey({ role: 'counselor', username: 'other' }), null);
+    assert.equal(isHumanitiesInput(sampleInput), true);
+    assert.equal(isHumanitiesInput(tajInput), false);
+
+    // Per-counselor static KV-cached system prompts for Humanities, unchanged for non-Humanities
+    const adminHumPrompt1 = buildSystemPrompt(sampleInput, 'admin');
+    const adminHumPrompt2 = buildSystemPrompt(sampleInput, 'admin');
+    const diarHumPrompt = buildSystemPrompt(sampleInput, 'diar');
+    const tajWithAdminPrompt = buildSystemPrompt(tajInput, 'admin');
+    assert.equal(adminHumPrompt1, adminHumPrompt2, 'Admin Humanities prompt must be 100% static');
+    assert.notEqual(adminHumPrompt1, diarHumPrompt, 'Admin and diar must get distinct Humanities style overlays');
+    assert.equal(tajWithAdminPrompt, buildSystemPrompt(tajInput), 'Non-Humanities plans must not receive Humanities prompt');
+    assert.ok(adminHumPrompt1.includes('۱ ← ۴ ← ۷ ← ۱۰') && adminHumPrompt1.includes('Admin'));
+    assert.ok(diarHumPrompt.includes('عروض سماعی') && diarHumPrompt.includes('Diar'));
+    assert.notEqual(buildRefinePatchSystemPrompt(sampleInput, 'diar'), buildRefinePatchSystemPrompt(tajInput, 'diar'));
+
+    // Humanities current-week analysis: boundary alerts, fonoun 1/4/7/10 cadence, unfinished half-splits & academic phase
+    const humState = app.getInitialState();
+    humState.student.fieldOfStudy = 'ادبیات و علوم انسانی';
+    humState.student.timeframe = '۹ دی تا ۱۵ دی';
+    humState.meta.academicYear = '۱۴۰۵ - ۱۴۰۶';
+    humState.planner.startDay = 'sat';
+    humState.planner.dayCount = 7;
+    humState.planner.rowCount = 7;
+    humState.planner.hasNightRoutine = true;
+    humState.planner.blocks = Array.from({ length: 7 }, () => Object.fromEntries(['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'].map((k) => [k, { topic: '', tests: '' }])));
+    humState.planner.blocks[0].sat = { topic: 'فنون عطری', tests: 'جلسه ۲۰ [نصف]' };
+    humState.planner.blocks[1].sat = { topic: 'فنون عطری', tests: 'جلسه ۲۰ [تکمیل]' };
+    humState.planner.blocks[2].sat = { topic: 'جامعه ۱۰', tests: 'مطالعه درس ۱۳ + ۳۰ تست آموزشی' };
+    humState.planner.blocks[3].sat = { topic: 'فنون ۱۲', tests: 'مطالعه درس ۴ + ۳۰ تست آموزشی' };
+    humState.planner.blocks[4].sun = { topic: 'جغرافیا ۱۲', tests: 'مطالعه درس ۶ - نصف' };
+    humState.planner.blocks[4].mon = { topic: 'جغرافیا ۱۲', tests: 'مطالعه درس ۶ - تکمیل + ۲۵ تست آموزشی' };
+    humState.planner.blocks[3].fri = { topic: 'روانشناسی درس ۵', tests: 'مطالعه درس تا نیمه' };
+
+    const humInput = sanitizeIncomingPayload(app.buildAiNextPlanPayload(humState, { includeReportContext: true }));
+    const humBaseAnalysis = analyzeCurrentWeek(humInput.planner, { preserveRestParts: true, report: humInput.report, includePlanningSignals: true });
+    const humInsights = analyzeHumanitiesCurrentWeek(humInput.planner, {
+      counselorKey: 'diar',
+      timeframe: humInput.profile.timeframe,
+      academicYear: humInput.profile.academicYear,
+      report: humInput.report,
+    });
+    assert.ok(humInsights.academicPhase && humInsights.academicPhase.includes('دی'));
+    assert.equal(humInsights.usesFonounVideoClass, true);
+    assert.equal(humInsights.usesFonounStyleHistoryCadence, true);
+    assert.ok((humInsights.bookBoundaryAlerts || []).some((a) => a.family === 'jameeh' && a.guidance.includes('۱۵')));
+    assert.ok((humInsights.bookBoundaryAlerts || []).some((a) => a.family === 'joghrafa' && a.grade === 12 && a.guidance.includes('۶')));
+    assert.ok((humInsights.bookBoundaryAlerts || []).some((a) => a.family === 'fonoun' && a.guidance.includes('۷')));
+    assert.equal((humInsights.incompleteSplitLessons || []).length, 1);
+    assert.equal(humInsights.incompleteSplitLessons[0].family, 'ravanshenasi');
+
+    // User payload injects humanitiesInsights + referenceStyleExample for diar Humanities only
+    const humUserPayload = buildUserPromptPayload(humInput, humBaseAnalysis, {
+      humanitiesCounselorKey: 'diar',
+      humanitiesInsights: humInsights,
+    });
+    assert.ok(humUserPayload.currentWeekAnalysis.humanitiesInsights);
+    assert.ok(humUserPayload.referenceStyleExample && Array.isArray(humUserPayload.referenceStyleExample.sampleDays));
+    assert.equal(selectHumanitiesExemplar({ counselorKey: 'admin', rowCount: 4, hasNightRoutine: false }).id, 'admin_compact_4_6p');
+    assert.equal(selectHumanitiesExemplar({ counselorKey: 'admin', rowCount: 6, hasNightRoutine: false, schoolExamMode: true }).id, 'admin_school_exam');
+    assert.equal(selectHumanitiesExemplar({ counselorKey: 'diar', rowCount: 8, hasNightRoutine: true }).id, 'diar_dense_8p_exam');
+
+    // Post-generation Humanities validator catches invalid units, fonoun non-1/4/7/10, multi video classes, mantegh+falsafeh, unsplit jogh12, and ignored open split
+    const badBlocks = Array.from({ length: 7 }, () => Object.fromEntries(['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'].map((k) => [k, { topic: '', tests: '' }])));
+    badBlocks[0].sat = { topic: 'فنون عطری', tests: 'جلسه ۲۱ [نصف]' };
+    badBlocks[1].sat = { topic: 'فنون عطری', tests: 'جلسه ۲۱ [تکمیل]' };
+    badBlocks[2].sat = { topic: 'عربی فلاح', tests: 'جلسه ۱۳ [نصف]' };
+    badBlocks[3].sat = { topic: 'عربی فلاح', tests: 'جلسه ۱۳ [تکمیل]' };
+    badBlocks[4].sat = { topic: 'جغرافیا ۱۲ درس ۷', tests: '۲۰ تست آموزشی' };
+    badBlocks[0].sun = { topic: 'فنون ۱۲ درس ۵', tests: '۲۰ تست آموزشی' };
+    badBlocks[1].sun = { topic: 'منطق درس ۴', tests: '۲۰ تست آموزشی' };
+    badBlocks[2].sun = { topic: 'فلسفه ۱۲ درس ۳', tests: '۲۰ تست آموزشی' };
+    badBlocks[3].sun = { topic: 'جغرافیا ۱۲ درس ۴', tests: '۲۵ تست آموزشی' };
+    badBlocks[4].sun = { topic: 'روانشناسی درس ۶', tests: '۲۰ تست آموزشی' };
+    badBlocks[0].mon = { topic: 'ریاضی کرمی', tests: 'مرور جزوه جلسه ۲۴ + ۱۵ تست آموزشی' };
+    badBlocks[1].mon = { topic: 'فنون ۱۱ تاریخ ادبیات', tests: 'مطالعه درس ۴ + ۲۰ تست آموزشی' };
+    badBlocks[2].mon = { topic: 'فلسفه ۱۲ درس ۴', tests: '۲۰ تست آموزشی' };
+
+    const badResolved = {
+      plannerSettings: { dayCount: 7, rowCount: 7, startDay: 'sat', hasNightRoutine: true, hiddenDays: [] },
+      blocks: badBlocks,
+      planBlueprint: [],
+    };
+    const badWarnings = validateHumanitiesPlanDraft(badResolved, {
+      orderedDays: humInput.planner.orderedDays,
+      insights: humInsights,
+    });
+    const warnCodes = new Set(badWarnings.map((w) => w.code));
+    assert.ok(warnCodes.has('multi_video_class_same_day'), 'Must catch 2 paired video classes on same day');
+    assert.ok(warnCodes.has('invalid_textbook_unit'), 'Must catch جغرافیا ۱۲ درس ۷');
+    assert.ok(warnCodes.has('fonoun_non_history_lesson'), 'Must catch فنون ۱۲ درس ۵ when video-paired');
+    assert.ok(warnCodes.has('mantegh_falsafeh_same_day'), 'Must catch منطق + فلسفه same day');
+    assert.ok(warnCodes.has('heavy_lesson_unsplit'), 'Must catch unsplit جغرافیا ۱۲ درس ۴');
+    assert.ok(warnCodes.has('unfinished_split_ignored'), 'Must catch jumping to روانشناسی درس ۶ without completing درس ۵');
+    // Mon has مرور جزوه + فنون تاریخ ادبیات + فلسفه -> only 1 true new analytical subject -> must NOT trigger overload on mon!
+    assert.equal(badWarnings.some((w) => w.code === 'heavy_analytical_overload' && w.dayKey === 'mon'), false);
+
+    // Surgical micro-repair helper fixes violations cleanly via cellPatches
+    const repairInstr = buildHumanitiesRepairInstruction(badWarnings, 'diar');
+    assert.ok(repairInstr.includes('cellPatches'));
+    const repaired = applyCellPatchesToResolvedBlocks(badResolved, {
+      cellPatches: [
+        { dayKey: 'sat', partIndex: 2, topic: 'جامعه ۱۰', tests: 'مطالعه درس ۱۵ + ۳۰ تست آموزشی' },
+        { dayKey: 'sat', partIndex: 3, topic: 'تاریخ ۱۰', tests: 'مطالعه درس ۱۲ + ۳۰ تست آموزشی' },
+        { dayKey: 'sat', partIndex: 4, topic: 'جغرافیا ۱۲ درس ۴', tests: 'مطالعه درس ۴ - نصف + ۲۰ تست آموزشی' },
+        { dayKey: 'sun', partIndex: 0, topic: 'فنون ۱۲ درس ۷', tests: 'مطالعه درس ۷ + ۲۵ تست آموزشی' },
+        { dayKey: 'sun', partIndex: 1, topic: 'اقتصاد درس ۵', tests: 'مطالعه درس ۵ + ۲۵ تست آموزشی' },
+        { dayKey: 'sun', partIndex: 3, topic: 'جغرافیا ۱۲ درس ۴', tests: 'مطالعه درس ۴ - تکمیل + ۲۰ تست آموزشی' },
+        { dayKey: 'sun', partIndex: 4, topic: 'روانشناسی درس ۵', tests: 'مطالعه درس ۵ - تکمیل + ۲۵ تست آموزشی' },
+      ],
+    }, humInput);
+    assert.equal(repaired.appliedCount, 7);
+    const afterWarnings = validateHumanitiesPlanDraft(
+      { plannerSettings: badResolved.plannerSettings, blocks: repaired.blocks, planBlueprint: [] },
+      { orderedDays: humInput.planner.orderedDays, insights: humInsights },
+    );
+    assert.equal(afterWarnings.filter((w) => w.severity === 'error').length, 0, 'Repaired Humanities draft must have 0 hard errors');
+
+    // Client normalizeAiPlanDraft preserves Humanities metadata & qualityWarnings
+    const clientDraft = app.normalizeAiPlanDraft({
+      blocks: sample.planner.blocks,
+      summary: ['تغییرات انسانی'],
+      model: 'gemini-helium',
+      humanitiesExpertApplied: true,
+      humanitiesStyle: 'diar',
+      humanitiesAutoRepaired: true,
+      qualityWarnings: [{ severity: 'warning', code: 'tarikh_joghrafa_double_new', dayKey: 'sun', dayLabel: 'یکشنبه', message: 'تاریخ و جغرافیا هم‌زمان' }],
+    }, sample, { preserveRestParts: true, advanceMetadata: true, includeReportContext: true });
+    assert.equal(clientDraft.humanitiesExpertApplied, true);
+    assert.equal(clientDraft.humanitiesStyle, 'diar');
+    assert.equal(clientDraft.humanitiesAutoRepaired, true);
+    assert.equal(clientDraft.qualityWarnings.length, 1);
   }],
 ];

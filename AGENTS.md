@@ -93,7 +93,7 @@
 - **Supabase `push_subscriptions` & `push_notification_logs` tables**: Per-counselor Web Push device subscriptions (with RLS) and per-`(counselor, student, plan_end_date, slot)` deduplication logs (`morning` / `afternoon`).
 - **Edge Functions**:
   - `POST /functions/v1/manage-counselors` (admin counselor CRUD).
-  - `POST /functions/v1/generate-next-plan` (`supabase/functions/generate-next-plan/index.ts`) — admin/`diar` AI next-week planner & Page 4 completion (PII-free single-week input, no `students` table access).
+  - `POST /functions/v1/generate-next-plan` (`supabase/functions/generate-next-plan/index.ts` + `humanities-expert.ts`) — admin/`diar` AI next-week planner & Page 4 completion (PII-free single-week input, no `students` table access, with dedicated Humanities curriculum specs, `admin`/`diar` style overlays, anonymized exemplars, and quality validation/auto-repair).
   - `POST /functions/v1/send-plan-reminders` — Web Push reminder dispatcher on Supabase (invoked automatically by Supabase `pg_cron` + `pg_net` at 09:00 & 15:00 `Asia/Tehran` via `private.trigger_plan_reminders`, with optional manual trigger in `.github/workflows/plan-reminders.yml` and authenticated `{ action: 'test' }` self-test).
 
 ## Conventions & Version Bumps

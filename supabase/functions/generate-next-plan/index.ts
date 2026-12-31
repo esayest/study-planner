@@ -1,4 +1,17 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import {
+  type HumanitiesCounselorKey,
+  type HumanitiesQualityWarning,
+  type HumanitiesWeekInsights,
+  analyzeHumanitiesCurrentWeek,
+  buildHumanitiesPlanSystemPrompt,
+  buildHumanitiesRefineSystemPrompt,
+  buildHumanitiesRepairInstruction,
+  isHumanitiesInput,
+  resolveHumanitiesCounselorKey,
+  selectHumanitiesExemplar,
+  validateHumanitiesPlanDraft,
+} from './humanities-expert.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -23,6 +36,8 @@ const POST_FIRST_TOKEN_EXTENSION_MS = 60000;
 const MIN_ATTEMPT_BUDGET_MS = 25000;
 const CONTINUATION_MIN_BUDGET_MS = 110000;
 const PASS2_MIN_BUDGET_MS = 45000;
+const HUMANITIES_REPAIR_MIN_BUDGET_MS = 24000;
+const HUMANITIES_REPAIR_TIMEOUT_MS = 28000;
 const MAX_STREAMED_CONTENT_CHARS = 80000;
 const CLIENT_HEARTBEAT_INTERVAL_MS = 4500;
 const RETRYABLE_UPSTREAM_STATUSES = new Set([404, 408, 429, 500, 502, 503, 504, 520, 522, 524]);
@@ -2162,7 +2177,24 @@ const STATIC_PLAN_SYSTEM_PROMPT = [
   '10. به‌روزرسانی صفحه ۴ (reportUpdates — در صورت وجود در قالب خروجی و reportContext): منحصراً ثبت «پیشرفت انجام‌شده تا پایان هفته گذشته» (موجود در currentWeekPlanner) است؛ هرگز مباحث آینده هفته بعد را در reportUpdates ثبت نکن و موارد ناتمام هفته گذشته را رد کن. مقادیر قبلی reportContext را حفظ و فقط موارد تازه تکمیل‌شده را اضافه/به‌روز کن (برای خالی کردن فیلد از clearFields استفاده کن؛ فیلدهای دست‌نخورده را در clearFields نیاور). در progress فقط از gradeKey و subjectId موجود در reportContext.progress یا reportContext.emptySubjectsByGrade ("subjectId:نام درس") استفاده کن و دروس پایه‌های غیرفعال را ویرایش نکن مگر با فعال کردن همان پایه در reportUpdates.settings. در books و videoClasses برای هر آیتم action ("update" با id دقیق، "add" بدون id، "delete" با id؛ حداقل یک کتاب حفظ شود) را مشخص کن و موارد بدون تغییر را نیاور. اگر کلاس ویدیویی جدیدی اضافه شد و showVideoClasses خاموش بود، آن را true کن.',
 ].join('\n');
 
-function buildSystemPrompt(_input?: ReturnType<typeof sanitizeIncomingPayload>): string {
+const STATIC_HUMANITIES_ADMIN_PLAN_SYSTEM_PROMPT = buildHumanitiesPlanSystemPrompt(
+  STATIC_PLAN_SYSTEM_PROMPT,
+  'admin',
+);
+const STATIC_HUMANITIES_DIAR_PLAN_SYSTEM_PROMPT = buildHumanitiesPlanSystemPrompt(
+  STATIC_PLAN_SYSTEM_PROMPT,
+  'diar',
+);
+
+function buildSystemPrompt(
+  input?: ReturnType<typeof sanitizeIncomingPayload>,
+  counselorKey?: HumanitiesCounselorKey | null,
+): string {
+  if (counselorKey && input && isHumanitiesInput(input)) {
+    return counselorKey === 'diar'
+      ? STATIC_HUMANITIES_DIAR_PLAN_SYSTEM_PROMPT
+      : STATIC_HUMANITIES_ADMIN_PLAN_SYSTEM_PROMPT;
+  }
   return STATIC_PLAN_SYSTEM_PROMPT;
 }
 
@@ -2179,7 +2211,24 @@ const STATIC_REFINE_PATCH_SYSTEM_PROMPT = [
   '7. ایجاز، نگارش و خلاصه: محدودیت طول در limits رعایت شود، فقط اعداد فارسی (۰-۹) و بدون مارک‌داون یا HTML بنویس و متن محرمانه/اداری از counselorPrivateNotes را وارد جدول نکن. در "summary" (۱ تا ۳ بند کوتاه) دقیقاً بگو چه پارت‌ها یا بخش‌هایی اصلاح شدند.',
 ].join('\n');
 
-function buildRefinePatchSystemPrompt(): string {
+const STATIC_HUMANITIES_ADMIN_REFINE_PATCH_PROMPT = buildHumanitiesRefineSystemPrompt(
+  STATIC_REFINE_PATCH_SYSTEM_PROMPT,
+  'admin',
+);
+const STATIC_HUMANITIES_DIAR_REFINE_PATCH_PROMPT = buildHumanitiesRefineSystemPrompt(
+  STATIC_REFINE_PATCH_SYSTEM_PROMPT,
+  'diar',
+);
+
+function buildRefinePatchSystemPrompt(
+  input?: ReturnType<typeof sanitizeIncomingPayload>,
+  counselorKey?: HumanitiesCounselorKey | null,
+): string {
+  if (counselorKey && input && isHumanitiesInput(input)) {
+    return counselorKey === 'diar'
+      ? STATIC_HUMANITIES_DIAR_REFINE_PATCH_PROMPT
+      : STATIC_HUMANITIES_ADMIN_REFINE_PATCH_PROMPT;
+  }
   return STATIC_REFINE_PATCH_SYSTEM_PROMPT;
 }
 
@@ -2197,7 +2246,24 @@ const STATIC_REFINE_FULL_SYSTEM_PROMPT = [
   '8. ایجاز، نگارش و خلاصه: محدودیت طول در limits رعایت شود، فقط اعداد فارسی (۰-۹) و بدون مارک‌داون یا HTML بنویس و متن محرمانه/اداری از counselorPrivateNotes را وارد جدول نکن. در "summary" (۲ تا ۳ بند کوتاه) دقیقاً گزارش بده چه بخش‌هایی اصلاح شدند.',
 ].join('\n');
 
-function buildRefineSystemPrompt(_input?: ReturnType<typeof sanitizeIncomingPayload>): string {
+const STATIC_HUMANITIES_ADMIN_REFINE_FULL_PROMPT = buildHumanitiesRefineSystemPrompt(
+  STATIC_REFINE_FULL_SYSTEM_PROMPT,
+  'admin',
+);
+const STATIC_HUMANITIES_DIAR_REFINE_FULL_PROMPT = buildHumanitiesRefineSystemPrompt(
+  STATIC_REFINE_FULL_SYSTEM_PROMPT,
+  'diar',
+);
+
+function buildRefineSystemPrompt(
+  input?: ReturnType<typeof sanitizeIncomingPayload>,
+  counselorKey?: HumanitiesCounselorKey | null,
+): string {
+  if (counselorKey && input && isHumanitiesInput(input)) {
+    return counselorKey === 'diar'
+      ? STATIC_HUMANITIES_DIAR_REFINE_FULL_PROMPT
+      : STATIC_HUMANITIES_ADMIN_REFINE_FULL_PROMPT;
+  }
   return STATIC_REFINE_FULL_SYSTEM_PROMPT;
 }
 
@@ -2391,7 +2457,11 @@ function buildCompactReportContext(
 function buildUserPromptPayload(
   input: ReturnType<typeof sanitizeIncomingPayload>,
   currentWeekAnalysis: ReturnType<typeof analyzeCurrentWeek>,
-  options: { isPatchRefinement?: boolean } = {},
+  options: {
+    isPatchRefinement?: boolean;
+    humanitiesCounselorKey?: HumanitiesCounselorKey | null;
+    humanitiesInsights?: HumanitiesWeekInsights | null;
+  } = {},
 ): Record<string, unknown> {
   const academicProfile = {
     fieldOfStudy: input.profile.fieldOfStudy,
@@ -2518,12 +2588,34 @@ function buildUserPromptPayload(
         ? 'استراحت‌ها و روزهای تعطیل هفته قبل منتقل نشوند (پیش‌فرض hiddenDays=[] و تمام پارت‌ها درسی)؛ فقط اگر مشاور صراحتاً برای هفته بعد استراحت یا تعطیلی جدیدی خواسته، همان مورد را اعمال کن.'
         : 'هیچ پارت استراحت (نه rest و نه متنی مثل «استراحت/وقت آزاد») و هیچ روز تعطیلی (hiddenDays=[]) قرار نده؛ تمام ظرفیت جدول را با برنامه درسی کامل پر کن.');
 
+  const humanitiesCounselorKey = options.humanitiesCounselorKey || null;
+  const humanitiesInsights = options.humanitiesInsights || null;
+  const effectiveAnalysis = (humanitiesInsights && humanitiesCounselorKey)
+    ? { ...currentWeekAnalysis, humanitiesInsights }
+    : currentWeekAnalysis;
+  const referenceStyleExample = (humanitiesInsights && humanitiesCounselorKey)
+    ? (() => {
+        const ex = selectHumanitiesExemplar({
+          counselorKey: humanitiesCounselorKey,
+          rowCount: input.planner.rowCount,
+          hasNightRoutine: input.planner.hasNightRoutine,
+          schoolExamMode: humanitiesInsights.schoolExamMode,
+        });
+        return {
+          archetype: ex.archetype,
+          note: ex.description,
+          sampleDays: ex.days,
+        };
+      })()
+    : null;
+
   return {
     academicProfile,
-    currentWeekAnalysis,
+    currentWeekAnalysis: effectiveAnalysis,
     currentWeekPlanner: encodeCompactPlannerDays(input.planner, {
       stripRestMarkers: restPolicy.stripPreviousRestMarkers,
     }),
+    ...(referenceStyleExample ? { referenceStyleExample } : {}),
     ...(input.constraints.advanceReportProgress
       ? { reportContext: buildCompactReportContext(input.report, relevantReportText) }
       : {}),
@@ -3044,12 +3136,74 @@ interface GenerationOutcome {
 }
 
 interface GenerationProgressEvent {
-  stage: 'starting' | 'fallback' | 'retry';
+  stage: 'starting' | 'fallback' | 'retry' | 'repairing';
   model: string;
   attempt: number;
   totalModels: number;
   pass: number;
   elapsedMs: number;
+}
+
+interface HumanitiesValidationContext {
+  counselorKey: HumanitiesCounselorKey;
+  insights: HumanitiesWeekInsights;
+  lateWeekNewTopics?: Array<{ dayKey: string; subject: string; entry: string }>;
+}
+
+function applyCellPatchesToResolvedBlocks(
+  resolved: {
+    plannerSettings: {
+      dayCount: number;
+      rowCount: number;
+      startDay: string;
+      hasNightRoutine: boolean;
+      hiddenDays: string[];
+    };
+    blocks: Array<Record<string, PlanCell>>;
+  },
+  patchData: Record<string, unknown>,
+  input: ReturnType<typeof sanitizeIncomingPayload>,
+): { blocks: Array<Record<string, PlanCell>>; appliedCount: number } {
+  const ps = resolved.plannerSettings;
+  const orderedDays = buildOrderedDays(ps.startDay, ps.dayCount);
+  const validKeys = new Set(orderedDays.map((d) => d.key));
+  const hiddenSet = new Set(ps.hiddenDays);
+  const restPolicy = getRestAndHolidayPolicy(input);
+  const topicMax = input.constraints.topicMaxLength;
+  const testsMax = input.constraints.testsMaxLength;
+
+  const cloned: Array<Record<string, PlanCell>> = resolved.blocks.map((row) => {
+    const outRow: Record<string, PlanCell> = {};
+    for (const d of orderedDays) {
+      const c = row?.[d.key];
+      outRow[d.key] = c?.rest === true
+        ? { topic: '', tests: '', rest: true }
+        : { topic: c?.topic || '', tests: c?.tests || '' };
+    }
+    return outRow;
+  });
+
+  let appliedCount = 0;
+  if (Array.isArray(patchData.cellPatches)) {
+    for (const entry of patchData.cellPatches) {
+      if (!entry || typeof entry !== 'object') continue;
+      const patch = entry as Record<string, unknown>;
+      const dk = normalizeDayKeyAlias(String(patch.dayKey || ''));
+      if (!validKeys.has(dk) || hiddenSet.has(dk)) continue;
+      const partIdx = parseInt(toLatinDigits(String(patch.partIndex ?? -1)), 10);
+      if (!Number.isFinite(partIdx) || partIdx < 0 || partIdx >= ps.rowCount) continue;
+      const rawTopic = clampText(patch.topic, topicMax);
+      const rawTests = clampText(patch.tests, testsMax);
+      const isRestLabelOnly = !rawTopic || /^(?:پارت\s*)?(?:استراحت|تفریح|وقت\s*آزاد|تایم\s*آزاد)$/i.test(rawTopic);
+      const isRest = restPolicy.allowRestInOutput && patch.rest === true && isRestLabelOnly && !rawTests;
+      cloned[partIdx][dk] = isRest
+        ? { topic: '', tests: '', rest: true }
+        : { topic: rawTopic, tests: rawTests };
+      appliedCount++;
+    }
+  }
+
+  return { blocks: cloned, appliedCount };
 }
 
 async function runAiGeneration({
@@ -3063,6 +3217,7 @@ async function runAiGeneration({
   userPrompt,
   schema,
   isPatchRefinement = false,
+  humanitiesContext = null,
   requestStartedAt = Date.now(),
   startModelIndex = 0,
   allowContinuation = false,
@@ -3079,6 +3234,7 @@ async function runAiGeneration({
   userPrompt: string;
   schema: Record<string, unknown>;
   isPatchRefinement?: boolean;
+  humanitiesContext?: HumanitiesValidationContext | null;
   requestStartedAt?: number;
   startModelIndex?: number;
   allowContinuation?: boolean;
@@ -3291,6 +3447,125 @@ async function runAiGeneration({
           continue;
         }
 
+        let finalBlocks = resolved.blocks;
+        let qualityWarnings: HumanitiesQualityWarning[] = [];
+        let humanitiesAutoRepaired = false;
+
+        if (humanitiesContext) {
+          const resolvedDays = buildOrderedDays(resolved.plannerSettings.startDay, resolved.plannerSettings.dayCount);
+          const validateOpts = {
+            orderedDays: resolvedDays,
+            insights: humanitiesContext.insights,
+            lateWeekNewTopics: humanitiesContext.lateWeekNewTopics,
+            instruction: input.refinement ? input.refinement.instruction : input.instruction,
+          };
+          qualityWarnings = validateHumanitiesPlanDraft(
+            {
+              plannerSettings: resolved.plannerSettings,
+              blocks: finalBlocks,
+              planBlueprint: resolved.planBlueprint as Array<{ subject?: string; nextWeekGoal?: string; targetParts?: number }>,
+            },
+            validateOpts,
+          );
+
+          const hardErrors = qualityWarnings.filter((w) => w.severity === 'error');
+          const remForRepair = overallDeadlineMs - Date.now();
+          if (
+            hardErrors.length > 0 &&
+            !input.refinement &&
+            !parentSignal?.aborted &&
+            remForRepair >= HUMANITIES_REPAIR_MIN_BUDGET_MS
+          ) {
+            onProgress?.({
+              stage: 'repairing',
+              model: attempt.model,
+              attempt: passNumber === 1 ? entry.globalIndex + 1 : idx + 1,
+              totalModels: passNumber === 1 ? modelsList.length : passEntries.length,
+              pass: passNumber,
+              elapsedMs: Date.now() - requestStartedAt,
+            });
+            const repairDays = resolvedDays.map((d) => ({
+              dayKey: d.key,
+              parts: Array.from({ length: resolved.plannerSettings.rowCount }, (_, r) => {
+                const c = finalBlocks[r]?.[d.key] || { topic: '', tests: '' };
+                return c.rest === true ? { topic: '', tests: '', rest: true } : { topic: c.topic || '', tests: c.tests || '' };
+              }),
+            }));
+            const repairPayload = {
+              mode: 'refine_plan_patch',
+              academicProfile: { fieldOfStudy: input.profile.fieldOfStudy },
+              currentDraft: {
+                plannerSettings: resolved.plannerSettings,
+                days: encodeCompactDraftDays({
+                  reportOnly: false,
+                  plannerSettings: resolved.plannerSettings,
+                  days: repairDays,
+                  summary: [],
+                }),
+              },
+              refinementInstruction: buildHumanitiesRepairInstruction(hardErrors, humanitiesContext.counselorKey),
+              limits: {
+                topicMaxLength: input.constraints.topicMaxLength,
+                testsMaxLength: input.constraints.testsMaxLength,
+              },
+            };
+            const repairModel = modelsList[2] || model;
+            const repairBudget = Math.min(HUMANITIES_REPAIR_TIMEOUT_MS, Math.max(8000, overallDeadlineMs - Date.now() - 2000));
+            const repairAttempt = await callOpenAiCompatibleModel({
+              baseUrl,
+              apiKey,
+              model: repairModel,
+              systemPrompt: buildRefinePatchSystemPrompt(input, humanitiesContext.counselorKey),
+              userPrompt: JSON.stringify(repairPayload),
+              schema: buildRefinePatchSchema(false),
+              useJsonSchema: true,
+              reasoningEffort: 'low',
+              useStream: true,
+              omitTemperature: shouldOmitTemperatureForModel(repairModel),
+              firstTokenTimeoutMs: repairBudget,
+              totalAttemptTimeoutMs: repairBudget,
+              overallDeadlineMs,
+              parentSignal,
+            });
+
+            if (repairAttempt.ok) {
+              const patched = applyCellPatchesToResolvedBlocks(
+                { plannerSettings: resolved.plannerSettings, blocks: finalBlocks },
+                repairAttempt.data,
+                input,
+              );
+              if (patched.appliedCount > 0) {
+                const afterWarnings = validateHumanitiesPlanDraft(
+                  {
+                    plannerSettings: resolved.plannerSettings,
+                    blocks: patched.blocks,
+                    planBlueprint: resolved.planBlueprint as Array<{ subject?: string; nextWeekGoal?: string; targetParts?: number }>,
+                  },
+                  validateOpts,
+                );
+                const afterHardErrors = afterWarnings.filter((w) => w.severity === 'error');
+                if (
+                  afterHardErrors.length < hardErrors.length ||
+                  (afterHardErrors.length === hardErrors.length && afterWarnings.length < qualityWarnings.length)
+                ) {
+                  console.log('[generate-next-plan] Humanities quality repair applied', {
+                    counselor: humanitiesContext.counselorKey,
+                    repairModel: repairAttempt.model,
+                    patchedCells: patched.appliedCount,
+                    errorsBefore: hardErrors.length,
+                    errorsAfter: afterHardErrors.length,
+                    warningsAfter: afterWarnings.length,
+                    repairMs: repairAttempt.elapsedMs,
+                  });
+                  finalBlocks = patched.blocks;
+                  qualityWarnings = afterWarnings;
+                  humanitiesAutoRepaired = true;
+                }
+              }
+            }
+          }
+        }
+
         console.log('[generate-next-plan] Success', {
           mode: input.refinement ? (isPatchRefinement ? 'refine_plan_patch' : 'refine_plan') : 'plan',
           pass: passNumber,
@@ -3303,6 +3578,13 @@ async function runAiGeneration({
           rowCount: resolved.plannerSettings.rowCount,
           preserveRestParts: input.constraints.preserveRestParts,
           hiddenDaysCount: resolved.plannerSettings.hiddenDays.length,
+          ...(humanitiesContext
+            ? {
+                humanitiesStyle: humanitiesContext.counselorKey,
+                humanitiesAutoRepaired,
+                humanitiesWarningsCount: qualityWarnings.length,
+              }
+            : {}),
         });
         return {
           status: 200,
@@ -3310,10 +3592,18 @@ async function runAiGeneration({
             reportOnly: false,
             plannerSettings: resolved.plannerSettings,
             planBlueprint: resolved.planBlueprint,
-            blocks: resolved.blocks,
+            blocks: finalBlocks,
             summary: rawSummary,
             reportUpdates: input.constraints.advanceReportProgress ? resolved.reportUpdates : null,
             model: attempt.model,
+            ...(humanitiesContext
+              ? {
+                  humanitiesExpertApplied: true,
+                  humanitiesStyle: humanitiesContext.counselorKey,
+                  humanitiesAutoRepaired,
+                  qualityWarnings,
+                }
+              : {}),
           },
         };
       }
@@ -3595,6 +3885,27 @@ Deno.serve(async (req: Request) => {
       includePlanningSignals,
     });
 
+    // Dedicated Humanities expert mode: strictly scoped to انسانی plans for admin and diar
+    const humanitiesCounselorKey = (!isReportOnly && isHumanitiesInput(input))
+      ? resolveHumanitiesCounselorKey(callerProfile)
+      : null;
+    const humanitiesInsights = humanitiesCounselorKey
+      ? analyzeHumanitiesCurrentWeek(input.planner, {
+          counselorKey: humanitiesCounselorKey,
+          timeframe: input.profile.timeframe,
+          academicYear: input.profile.academicYear,
+          instruction: input.refinement ? input.refinement.instruction : input.instruction,
+          report: input.report,
+        })
+      : null;
+    const humanitiesContext: HumanitiesValidationContext | null = (humanitiesCounselorKey && humanitiesInsights)
+      ? {
+          counselorKey: humanitiesCounselorKey,
+          insights: humanitiesInsights,
+          lateWeekNewTopics: currentWeekAnalysis.lateWeekNewTopics,
+        }
+      : null;
+
     const configuredEffortRaw = (
       Deno.env.get('AI_REASONING_EFFORT') ||
       Deno.env.get('ai_reasoning_effort') ||
@@ -3613,12 +3924,18 @@ Deno.serve(async (req: Request) => {
     const systemPrompt = input.refinement
       ? (isReportOnly
           ? buildReportOnlyRefineSystemPrompt()
-          : (isPatchRefinement ? buildRefinePatchSystemPrompt() : buildRefineSystemPrompt()))
+          : (isPatchRefinement
+              ? buildRefinePatchSystemPrompt(input, humanitiesCounselorKey)
+              : buildRefineSystemPrompt(input, humanitiesCounselorKey)))
       : (isReportOnly
           ? buildReportOnlySystemPrompt()
-          : buildSystemPrompt());
+          : buildSystemPrompt(input, humanitiesCounselorKey));
     const userPrompt = JSON.stringify(
-      buildUserPromptPayload(input, currentWeekAnalysis, { isPatchRefinement }),
+      buildUserPromptPayload(input, currentWeekAnalysis, {
+        isPatchRefinement,
+        humanitiesCounselorKey,
+        humanitiesInsights,
+      }),
     );
 
     const schema = isReportOnly
@@ -3701,12 +4018,13 @@ Deno.serve(async (req: Request) => {
             userPrompt,
             schema,
             isPatchRefinement,
+            humanitiesContext,
             requestStartedAt,
             startModelIndex,
             allowContinuation,
             parentSignal: requestAbort.signal,
             onProgress(ev) {
-              const isDuplicateInitial = ev.attempt === startModelIndex + 1 && ev.pass === 1;
+              const isDuplicateInitial = ev.stage === 'starting' && ev.attempt === startModelIndex + 1 && ev.pass === 1;
               latestProgress = ev;
               if (!isDuplicateInitial) {
                 emit({ type: 'status', ...ev });
@@ -3779,6 +4097,7 @@ Deno.serve(async (req: Request) => {
         userPrompt,
         schema,
         isPatchRefinement,
+        humanitiesContext,
         requestStartedAt,
         startModelIndex,
         allowContinuation: false,

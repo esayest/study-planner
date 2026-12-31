@@ -1448,6 +1448,19 @@
       : null;
     const nextTimeframe = nextTimeframeObj ? nextTimeframeObj.timeframe : String(student.timeframe || '').trim();
 
+    const qualityWarnings = Array.isArray(rawResponse && rawResponse.qualityWarnings)
+      ? rawResponse.qualityWarnings
+          .filter((w) => w && typeof w === 'object' && typeof w.message === 'string' && w.message.trim())
+          .slice(0, 8)
+          .map((w) => ({
+            severity: w.severity === 'error' ? 'error' : 'warning',
+            code: String(w.code || '').trim().slice(0, 40),
+            dayKey: typeof w.dayKey === 'string' ? w.dayKey.trim().slice(0, 16) : '',
+            dayLabel: typeof w.dayLabel === 'string' ? stripHighlightMarkup(w.dayLabel).trim().slice(0, 40) : '',
+            message: stripHighlightMarkup(w.message).trim().slice(0, 220),
+          }))
+      : [];
+
     return {
       reportOnly: false,
       plannerSettings: {
@@ -1465,6 +1478,10 @@
       reportUpdates,
       model: String((rawResponse && rawResponse.model) || '').trim(),
       warnings,
+      qualityWarnings,
+      humanitiesExpertApplied: Boolean(rawResponse && rawResponse.humanitiesExpertApplied),
+      humanitiesStyle: String((rawResponse && rawResponse.humanitiesStyle) || '').trim(),
+      humanitiesAutoRepaired: Boolean(rawResponse && rawResponse.humanitiesAutoRepaired),
       filledCount,
       changedCount,
       orderedDays,
@@ -2401,13 +2418,15 @@
   }
 
   function formatAiLoadingLabelText(stage, startedAt, { isReportOnly = false, isRefine = false } = {}) {
-    const baseLabel = stage === 'fallback'
-      ? 'تلاش با مدل جایگزین...'
-      : (stage === 'retry'
-          ? 'تلاش مجدد خودکار...'
-          : (isRefine
-              ? 'در حال اصلاح پیش‌نویس...'
-              : (isReportOnly ? 'در حال تکمیل صفحه ۴...' : 'در حال طراحی هفته بعد...')));
+    const baseLabel = stage === 'repairing'
+      ? 'در حال کنترل کیفیت و اصلاح خودکار...'
+      : (stage === 'fallback'
+          ? 'تلاش با مدل جایگزین...'
+          : (stage === 'retry'
+              ? 'تلاش مجدد خودکار...'
+              : (isRefine
+                  ? 'در حال اصلاح پیش‌نویس...'
+                  : (isReportOnly ? 'در حال تکمیل صفحه ۴...' : 'در حال طراحی هفته بعد...'))));
     const elapsedSec = startedAt
       ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000))
       : 0;
@@ -2646,8 +2665,15 @@
         const warningsHtml = draft.warnings.length > 0
           ? `<div class="planner-ai-warning-box rounded-xl border border-amber-200/90 bg-amber-50/70 px-3.5 py-2.5 space-y-1.5"><div class="flex items-center gap-1.5 text-[11px] font-bold text-amber-900"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86l-7.5 13A1.75 1.75 0 004.31 19.5h15.38a1.75 1.75 0 001.52-2.64l-7.5-13a1.75 1.75 0 00-3.42 0z"/></svg><span>هشدار دروس حذفی یا آزاد (${toPersianDigits(draft.warnings.length)} مورد)</span></div><ul class="list-disc pr-4 space-y-0.5 text-[10.5px] text-amber-900/90">${draft.warnings.slice(0, 4).map((w) => `<li><strong>${sanitizeHtml(w.dayLabel)} (${sanitizeHtml(w.partLabel)}):</strong> ${sanitizeHtml(w.message)}</li>`).join('')}</ul></div>`
           : '';
+        const qualityWarningsList = Array.isArray(draft.qualityWarnings) ? draft.qualityWarnings : [];
+        const qualityWarningsHtml = (!isReviewReportOnly && qualityWarningsList.length > 0)
+          ? `<div class="planner-ai-warning-box rounded-xl border border-amber-200/90 bg-amber-50/70 px-3.5 py-2.5 space-y-1.5"><div class="flex items-center gap-1.5 text-[11px] font-bold text-amber-900"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86l-7.5 13A1.75 1.75 0 004.31 19.5h15.38a1.75 1.75 0 001.52-2.64l-7.5-13a1.75 1.75 0 00-3.42 0z"/></svg><span>نکات کنترل کیفیت انسانی (${toPersianDigits(qualityWarningsList.length)} مورد)</span></div><ul class="list-disc pr-4 space-y-0.5 text-[10.5px] text-amber-900/90">${qualityWarningsList.slice(0, 5).map((w) => `<li>${sanitizeHtml(toPersianDigits(w.message))}</li>`).join('')}</ul></div>`
+          : '';
+        const humanitiesBadgeHtml = (!isReviewReportOnly && draft.humanitiesExpertApplied)
+          ? `<span class="planner-ai-added-badge text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700">${draft.humanitiesAutoRepaired ? 'تخصصی انسانی • اصلاح خودکار' : 'تخصصی انسانی'}</span>`
+          : '';
         const summaryHtml = draft.summary.length > 0
-          ? `<div class="planner-ai-summary-box rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-3 space-y-2"><div class="flex items-center justify-between gap-2"><span class="text-[11px] font-bold text-slate-800">${hasPrevRevision ? 'خلاصه آخرین اصلاح' : 'خلاصه تغییرات پیشنهادی'}</span><div class="flex items-center gap-1.5">${hasPrevRevision ? `<span class="planner-ai-revision-pill text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700">نسخه ${toPersianDigits(revisionNum)}</span>` : ''}${draft.model ? `<span class="planner-ai-model-chip text-[10px] font-mono px-2 py-0.5 rounded-md bg-white text-slate-600 border border-slate-200/80" dir="ltr">${sanitizeHtml(draft.model)}</span>` : ''}</div></div><ul class="list-disc pr-4 space-y-1 text-[11.5px] text-slate-600 leading-relaxed">${draft.summary.map((s) => `<li>${sanitizeHtml(toPersianDigits(s))}</li>`).join('')}</ul></div>`
+          ? `<div class="planner-ai-summary-box rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-3 space-y-2"><div class="flex items-center justify-between gap-2 flex-wrap"><span class="text-[11px] font-bold text-slate-800">${hasPrevRevision ? 'خلاصه آخرین اصلاح' : 'خلاصه تغییرات پیشنهادی'}</span><div class="flex items-center gap-1.5 flex-wrap">${humanitiesBadgeHtml}${hasPrevRevision ? `<span class="planner-ai-revision-pill text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700">نسخه ${toPersianDigits(revisionNum)}</span>` : ''}${draft.model ? `<span class="planner-ai-model-chip text-[10px] font-mono px-2 py-0.5 rounded-md bg-white text-slate-600 border border-slate-200/80" dir="ltr">${sanitizeHtml(draft.model)}</span>` : ''}</div></div><ul class="list-disc pr-4 space-y-1 text-[11.5px] text-slate-600 leading-relaxed">${draft.summary.map((s) => `<li>${sanitizeHtml(toPersianDigits(s))}</li>`).join('')}</ul></div>`
           : '';
         const reviewTfText = st.currentTimeframe && draft.nextTimeframe
           ? `${toPersianDigits(st.currentTimeframe)} ← ${toPersianDigits(draft.nextTimeframe)}`
@@ -2702,6 +2728,7 @@
             ${refineBoxHtml}
             ${isReviewReportOnly ? '' : renderAiBlueprintDetailsHtml(draft.blueprint)}
             ${warningsHtml}
+            ${qualityWarningsHtml}
             ${isReviewReportOnly ? '' : `
               <div class="space-y-2">
                 <div class="text-[11px] font-bold text-slate-700">پیش‌نمایش برنامه جدید</div>

@@ -365,7 +365,7 @@
     return str.replace(NON_LATIN_DIGITS_RE, nonLatinDigitToLatin);
   }
 
-  const APP_VERSION = '3.1.2';
+  const APP_VERSION = '3.1.3';
 
   function updateAppVersionBadge() {
     if (typeof document !== 'undefined') {
