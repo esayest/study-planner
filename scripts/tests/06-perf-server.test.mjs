@@ -46,10 +46,12 @@ export const tests = [
     const compactedTpl = compactHtmlTemplate('<!-- strip -->\n  <div>ok</div>\n  <pre>\n    keep\n  </pre>');
     assert.ok(!compactedTpl.includes('strip') && compactedTpl.includes('\n    keep\n'));
 
-    // 4. Isolated dark stylesheet and zero :has() selectors across all CSS
+    // 4. Isolated dark & comfort stylesheets and zero :has() selectors across all CSS
     const mainCss = html.match(/<style\s+id="custom-app-styles"[^>]*>([\s\S]*?)<\/style>/)?.[1] || '';
     const darkCss = html.match(/<style\s+id="editor-dark-mode-styles"\s+media="screen"[^>]*>([\s\S]*?)<\/style>/)?.[1] || '';
+    const comfortCss = html.match(/<style\s+id="editor-comfort-mode-styles"\s+media="screen"[^>]*>([\s\S]*?)<\/style>/)?.[1] || '';
     assert.ok(mainCss && darkCss && !mainCss.includes('body.editor-dark:not(.is-printing)') && darkCss.includes('body.editor-dark:not(.is-printing)'));
+    assert.ok(comfortCss && !mainCss.includes('body.editor-comfort:not(.is-printing)') && comfortCss.includes('body.editor-comfort:not(.is-printing)'));
     for (const cssFile of listOrderedFiles(path.join(ROOT_DIR, 'src', 'styles'), '.css')) {
       assert.equal(fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', cssFile), 'utf8').includes(':has('), false, `${cssFile} must not use :has()`);
     }

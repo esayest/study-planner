@@ -21,6 +21,7 @@ export const DIST_STANDALONE_PATH = path.join(DIST_DIR, 'index-mobile-standalone
 
 const STYLES_MARKER = '/* @INJECT_STYLES */';
 const DARK_STYLES_MARKER = '/* @INJECT_DARK_STYLES */';
+const COMFORT_STYLES_MARKER = '/* @INJECT_COMFORT_STYLES */';
 const SCRIPT_MARKER = '/* @INJECT_APP_SCRIPT */';
 
 const STATIC_ROOT_FILES = ['manifest.json', 'sw.js'];
@@ -649,6 +650,9 @@ export function buildIndexHtmlString() {
   if (!template.includes(DARK_STYLES_MARKER)) {
     throw new Error(`Missing ${DARK_STYLES_MARKER} marker in src/template.html`);
   }
+  if (!template.includes(COMFORT_STYLES_MARKER)) {
+    throw new Error(`Missing ${COMFORT_STYLES_MARKER} marker in src/template.html`);
+  }
   if (!template.includes(SCRIPT_MARKER)) {
     throw new Error(`Missing ${SCRIPT_MARKER} marker in src/template.html`);
   }
@@ -664,14 +668,18 @@ export function buildIndexHtmlString() {
   }
 
   const tailwindCss = compileTailwindCss();
-  const mainStyleFiles = styleFiles.filter((file) => file !== '06-editor-dark-mode.css');
+  const mainStyleFiles = styleFiles.filter(
+    (file) => file !== '06-editor-dark-mode.css' && file !== '07-editor-comfort-mode.css'
+  );
   const darkStyleFiles = styleFiles.filter((file) => file === '06-editor-dark-mode.css');
+  const comfortStyleFiles = styleFiles.filter((file) => file === '07-editor-comfort-mode.css');
   const readCssFiles = (files) => files
     .map((file) => fs.readFileSync(path.join(STYLES_DIR, file), 'utf8').replace(/\r\n/g, '\n').replace(/\n$/, ''))
     .join('\n');
   const customCssBundle = minifyCss(readCssFiles(mainStyleFiles));
   const cssBundle = escapeInlineStyle(`${tailwindCss}\n${customCssBundle}`);
   const darkCssBundle = escapeInlineStyle(minifyCss(readCssFiles(darkStyleFiles)));
+  const comfortCssBundle = escapeInlineStyle(minifyCss(readCssFiles(comfortStyleFiles)));
 
   const jsBundleRaw = jsFiles
     .map((file) => fs.readFileSync(path.join(JS_DIR, file), 'utf8').replace(/\r\n/g, '\n').replace(/\n$/, ''))
@@ -682,6 +690,7 @@ export function buildIndexHtmlString() {
   const html = compactedTemplate
     .replace(STYLES_MARKER, () => cssBundle)
     .replace(DARK_STYLES_MARKER, () => darkCssBundle)
+    .replace(COMFORT_STYLES_MARKER, () => comfortCssBundle)
     .replace(SCRIPT_MARKER, () => jsBundle);
 
   return { html, styleFiles, jsFiles, tailwindSizeKB: (Buffer.byteLength(tailwindCss, 'utf8') / 1024).toFixed(1) };

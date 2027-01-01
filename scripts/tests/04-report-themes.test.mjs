@@ -170,29 +170,36 @@ export const tests = [
     assert.ok(ctx.getPreviewHtml().includes('data-grade="tahsili"') && ctx.getPreviewHtml().includes('data-grade="tahlili"'));
   }],
 
-  ['app-wide theme follows OS mode, overrides login & main app, syncs across tabs, and stays isolated from A4 print & appState', (html) => {
+  ['app-wide theme follows OS mode, supports light/comfort/dark across login & main app, syncs across tabs, and stays isolated from A4 print & appState', (html) => {
     const bootstrapMatch = html.match(/<script id="theme-bootstrap">([\s\S]*?)<\/script>/);
     assert.ok(bootstrapMatch, 'Expected #theme-bootstrap in compiled HTML');
 
     // 1. Structural CSS safety invariants (screen-only, print-guarded, isolated from .a4-page & login overlay)
     const darkCss = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', '06-editor-dark-mode.css'), 'utf8');
+    const comfortCss = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', '07-editor-comfort-mode.css'), 'utf8');
     const authCss = fs.readFileSync(path.join(ROOT_DIR, 'src', 'styles', '04-print-auth.css'), 'utf8');
-    assert.ok(darkCss.includes('@media screen') && darkCss.includes(':not(.is-printing)'));
-    assert.ok(!darkCss.includes('.a4-page') && !darkCss.includes('#auth-login-overlay') && !darkCss.includes(':has('));
-    assert.ok(authCss.includes('html:not([data-editor-theme="dark"]) #auth-login-overlay'));
+    for (const [label, css] of [['dark', darkCss], ['comfort', comfortCss]]) {
+      assert.ok(css.includes('@media screen') && css.includes(':not(.is-printing)'), `${label} CSS must stay screen-only and print-guarded`);
+      assert.ok(!css.includes('.a4-page') && !css.includes('#auth-login-overlay') && !css.includes(':has('), `${label} CSS must stay isolated from .a4-page, #auth-login-overlay, and :has()`);
+    }
+    assert.ok(authCss.includes('html:not([data-editor-theme="dark"]):not([data-editor-theme="comfort"]) #auth-login-overlay'));
     assert.ok(authCss.includes('html[data-editor-theme="light"] #auth-login-overlay'));
+    assert.ok(authCss.includes('html[data-editor-theme="comfort"] #auth-login-overlay'));
 
-    // 2. Pre-paint #theme-bootstrap resolves all combinations of saved override & OS theme + disables dark stylesheet in light mode
+    // 2. Pre-paint #theme-bootstrap resolves all combinations of saved override & OS theme + disables inactive theme stylesheets
     const runBootstrap = ({ saved, systemDark }) => {
       const rootEl = createFakeElement('html');
       const metaEl = createFakeElement('meta');
       const darkStyleEl = { disabled: false, media: 'screen' };
+      const comfortStyleEl = { disabled: false, media: 'screen' };
       const bootSandbox = {
         localStorage: { getItem: (k) => (k === 'forootan_kia_editor_dark_mode' ? saved : null) },
         matchMedia: (q) => ({ matches: q.includes('dark') ? systemDark : !systemDark }),
         document: {
           documentElement: rootEl,
-          getElementById: (id) => (id === 'editor-dark-mode-styles' ? darkStyleEl : null),
+          getElementById: (id) => (
+            id === 'editor-dark-mode-styles' ? darkStyleEl : (id === 'editor-comfort-mode-styles' ? comfortStyleEl : null)
+          ),
           querySelector: (sel) => (sel === 'meta[name="theme-color"]' ? metaEl : null),
         },
       };
@@ -200,39 +207,56 @@ export const tests = [
       vm.runInNewContext(bootstrapMatch[1], bootSandbox);
       return {
         isDark: rootEl.classList.contains('editor-dark'),
+        isComfort: rootEl.classList.contains('editor-comfort'),
         attr: rootEl.getAttribute('data-editor-theme'),
         themeColor: metaEl.getAttribute('content'),
         darkSheetDisabled: darkStyleEl.disabled,
+        comfortSheetDisabled: comfortStyleEl.disabled,
       };
     };
-    assert.deepEqual(runBootstrap({ saved: null, systemDark: true }), { isDark: true, attr: 'dark', themeColor: '#0f172a', darkSheetDisabled: false });
-    assert.deepEqual(runBootstrap({ saved: null, systemDark: false }), { isDark: false, attr: 'light', themeColor: '#f1f5f9', darkSheetDisabled: true });
-    assert.deepEqual(runBootstrap({ saved: 'dark', systemDark: false }), { isDark: true, attr: 'dark', themeColor: '#0f172a', darkSheetDisabled: false });
-    assert.deepEqual(runBootstrap({ saved: 'light', systemDark: true }), { isDark: false, attr: 'light', themeColor: '#f1f5f9', darkSheetDisabled: true });
+    assert.deepEqual(runBootstrap({ saved: null, systemDark: true }), { isDark: true, isComfort: false, attr: 'dark', themeColor: '#0f172a', darkSheetDisabled: false, comfortSheetDisabled: true });
+    assert.deepEqual(runBootstrap({ saved: null, systemDark: false }), { isDark: false, isComfort: false, attr: 'light', themeColor: '#f1f5f9', darkSheetDisabled: true, comfortSheetDisabled: true });
+    assert.deepEqual(runBootstrap({ saved: 'dark', systemDark: false }), { isDark: true, isComfort: false, attr: 'dark', themeColor: '#0f172a', darkSheetDisabled: false, comfortSheetDisabled: true });
+    assert.deepEqual(runBootstrap({ saved: 'light', systemDark: true }), { isDark: false, isComfort: false, attr: 'light', themeColor: '#f1f5f9', darkSheetDisabled: true, comfortSheetDisabled: true });
+    assert.deepEqual(runBootstrap({ saved: 'comfort', systemDark: true }), { isDark: false, isComfort: true, attr: 'comfort', themeColor: '#d8ceba', darkSheetDisabled: true, comfortSheetDisabled: false });
+    assert.deepEqual(runBootstrap({ saved: 'comfort', systemDark: false }), { isDark: false, isComfort: true, attr: 'comfort', themeColor: '#d8ceba', darkSheetDisabled: true, comfortSheetDisabled: false });
 
-    // 3. Auto OS detection, live matchMedia switch, and manual menu override locking out OS changes
+    // 3. Auto OS detection, live matchMedia switch, and manual comfort/light override locking out OS changes
     const darkSysCtx = createAppTestContext({ html, prefersDark: true, initialAuthLocked: true, exposeUndoForTest: true });
     const darkOverlay = darkSysCtx.ensureElement('auth-login-overlay');
     darkSysCtx.sandbox.undoTest.bindGlobalEvents();
     darkSysCtx.sandbox.undoTest.syncAuthColorScheme();
+    assert.equal(darkSysCtx.app.getEditorTheme(), 'dark');
     assert.equal(darkSysCtx.app.isEditorDarkMode(), true);
+    assert.equal(darkSysCtx.app.isEditorComfortMode(), false);
     assert.equal(darkOverlay.classList.contains('auth-light'), false);
+    assert.equal(darkOverlay.classList.contains('auth-comfort'), false);
     assert.equal(darkSysCtx.storage.has('forootan_kia_editor_dark_mode'), false);
 
     darkSysCtx.setSystemPrefersDark(false);
-    assert.equal(darkSysCtx.app.isEditorDarkMode(), false);
+    assert.equal(darkSysCtx.app.getEditorTheme(), 'light');
     assert.equal(darkOverlay.classList.contains('auth-light'), true);
 
     darkSysCtx.setSystemPrefersDark(true);
     assert.equal(darkSysCtx.app.isEditorDarkMode(), true);
-    darkSysCtx.app.toggleEditorDarkMode(); // explicit light choice
-    assert.equal(darkSysCtx.storage.get('forootan_kia_editor_dark_mode'), 'light');
+    darkSysCtx.app.setEditorTheme('comfort');
+    assert.equal(darkSysCtx.storage.get('forootan_kia_editor_dark_mode'), 'comfort');
+    assert.equal(darkSysCtx.app.isEditorComfortMode(), true);
+    assert.equal(darkOverlay.classList.contains('auth-comfort'), true);
+    assert.equal(darkOverlay.classList.contains('auth-light'), false);
     darkSysCtx.setSystemPrefersDark(false);
     darkSysCtx.setSystemPrefersDark(true);
-    assert.equal(darkSysCtx.app.isEditorDarkMode(), false, 'Saved choice must not be overwritten by OS changes');
+    assert.equal(darkSysCtx.app.getEditorTheme(), 'comfort', 'Saved comfort choice must not be overwritten by OS changes');
+    assert.equal(darkOverlay.classList.contains('auth-comfort'), true);
+
+    darkSysCtx.app.toggleEditorDarkMode(); // comfort -> dark
+    assert.equal(darkSysCtx.app.getEditorTheme(), 'dark');
+    darkSysCtx.app.toggleEditorDarkMode(); // dark -> light
+    assert.equal(darkSysCtx.storage.get('forootan_kia_editor_dark_mode'), 'light');
+    assert.equal(darkSysCtx.app.isEditorDarkMode(), false);
     assert.equal(darkOverlay.classList.contains('auth-light'), true);
 
-    // 4. Interactive PC + mobile controls, A4/appState isolation, and cross-tab storage sync
+    // 4. Interactive PC + mobile 3-way segmented controls, A4/appState isolation, and cross-tab storage sync
     const ctx = createAppTestContext({ html, prefersDark: false, exposeUndoForTest: true });
     const { app, sandbox, storage, ensureElement } = ctx;
     const windowListeners = new Map();
@@ -243,47 +267,95 @@ export const tests = [
 
     const loginOverlay = ensureElement('auth-login-overlay');
     const darkStyleNode = ensureElement('editor-dark-mode-styles');
-    const pcBtn = ensureElement('btn-editor-dark-mode');
+    const comfortStyleNode = ensureElement('editor-comfort-mode-styles');
+    const desktopSwitcher = ensureElement('desktop-editor-theme-switcher');
+    const desktopLightBtn = ensureElement('desktop-theme-light');
+    const desktopComfortBtn = ensureElement('desktop-theme-comfort');
+    const desktopDarkBtn = ensureElement('desktop-theme-dark');
+    for (const [btn, mode] of [[desktopLightBtn, 'light'], [desktopComfortBtn, 'comfort'], [desktopDarkBtn, 'dark']]) {
+      btn.setAttribute('data-editor-theme-mode', mode);
+      btn.closest = (sel) => (sel === '[data-editor-theme-mode]' ? btn : null);
+    }
+
     const mobilePanel = ensureElement('mobile-header-menu-panel');
     const mobileLightBtn = ensureElement('mobile-menu-theme-light');
+    const mobileComfortBtn = ensureElement('mobile-menu-theme-comfort');
     const mobileDarkBtn = ensureElement('mobile-menu-theme-dark');
-    mobileLightBtn.setAttribute('data-mobile-theme-mode', 'light');
-    mobileLightBtn.closest = (sel) => (sel === '[data-mobile-theme-mode]' ? mobileLightBtn : null);
-    mobileDarkBtn.setAttribute('data-mobile-theme-mode', 'dark');
-    mobileDarkBtn.closest = (sel) => (sel === '[data-mobile-theme-mode]' ? mobileDarkBtn : null);
+    for (const [btn, mode] of [[mobileLightBtn, 'light'], [mobileComfortBtn, 'comfort'], [mobileDarkBtn, 'dark']]) {
+      btn.setAttribute('data-mobile-theme-mode', mode);
+      btn.closest = (sel) => (sel === '[data-mobile-theme-mode]' ? btn : null);
+    }
 
     sandbox.undoTest.bindGlobalEvents();
     app.setState(app.getSampleState());
     const stateBefore = JSON.stringify(app.getState());
     const previewBefore = ctx.getPreviewHtml();
 
-    pcBtn.dispatchEvent(new Event('click'));
-    assert.equal(app.isEditorDarkMode(), true);
-    assert.equal(darkStyleNode.disabled, false);
+    // Desktop click -> comfort
+    const comfortClick = new Event('click');
+    Object.defineProperty(comfortClick, 'target', { value: desktopComfortBtn });
+    desktopSwitcher.dispatchEvent(comfortClick);
+    assert.equal(app.getEditorTheme(), 'comfort');
+    assert.equal(app.isEditorComfortMode(), true);
+    assert.equal(app.isEditorDarkMode(), false);
+    assert.equal(darkStyleNode.disabled, true);
+    assert.equal(comfortStyleNode.disabled, false);
+    assert.equal(loginOverlay.classList.contains('auth-comfort'), true);
     assert.equal(loginOverlay.classList.contains('auth-light'), false);
+    assert.equal(desktopComfortBtn.classList.contains('is-selected'), true);
+    assert.equal(mobileComfortBtn.classList.contains('is-selected'), true);
+    assert.equal(ctx.metaThemeColor.getAttribute('content'), '#2d261e');
+    assert.equal(JSON.stringify(app.getState()), stateBefore);
+    assert.equal(ctx.getPreviewHtml(), previewBefore);
+
+    // Desktop click -> dark
+    const darkClick = new Event('click');
+    Object.defineProperty(darkClick, 'target', { value: desktopDarkBtn });
+    desktopSwitcher.dispatchEvent(darkClick);
+    assert.equal(app.getEditorTheme(), 'dark');
+    assert.equal(darkStyleNode.disabled, false);
+    assert.equal(comfortStyleNode.disabled, true);
+    assert.equal(loginOverlay.classList.contains('auth-light'), false);
+    assert.equal(loginOverlay.classList.contains('auth-comfort'), false);
     assert.equal(mobileDarkBtn.classList.contains('is-selected'), true);
     assert.equal(JSON.stringify(app.getState()), stateBefore);
     assert.equal(ctx.getPreviewHtml(), previewBefore);
 
     // Mobile segmented toggle updates theme without closing menu
     mobilePanel.classList.remove('hidden');
+    const mobileComfortEv = new Event('click');
+    Object.defineProperty(mobileComfortEv, 'target', { value: mobileComfortBtn });
+    mobilePanel.dispatchEvent(mobileComfortEv);
+    assert.equal(app.getEditorTheme(), 'comfort');
+    assert.equal(comfortStyleNode.disabled, false);
+    assert.equal(darkStyleNode.disabled, true);
+    assert.equal(mobilePanel.classList.contains('hidden'), false);
+    assert.equal(storage.get('forootan_kia_editor_dark_mode'), 'comfort');
+
     const lightEv = new Event('click');
     Object.defineProperty(lightEv, 'target', { value: mobileLightBtn });
     mobilePanel.dispatchEvent(lightEv);
-    assert.equal(app.isEditorDarkMode(), false);
+    assert.equal(app.getEditorTheme(), 'light');
     assert.equal(darkStyleNode.disabled, true);
+    assert.equal(comfortStyleNode.disabled, true);
     assert.equal(mobilePanel.classList.contains('hidden'), false);
     assert.equal(storage.get('forootan_kia_editor_dark_mode'), 'light');
 
-    // Cross-tab storage sync + fallback to OS when cleared
+    // Cross-tab storage sync for comfort, dark, and fallback to OS when cleared
     sandbox.document.body.classList.add('auth-locked');
+    for (const fn of windowListeners.get('storage') || []) fn({ key: 'forootan_kia_editor_dark_mode', newValue: 'comfort' });
+    assert.equal(app.getEditorTheme(), 'comfort');
+    assert.equal(comfortStyleNode.disabled, false);
+    assert.equal(darkStyleNode.disabled, true);
+    assert.equal(ctx.metaThemeColor.getAttribute('content'), '#d8ceba');
+
     for (const fn of windowListeners.get('storage') || []) fn({ key: 'forootan_kia_editor_dark_mode', newValue: 'dark' });
     assert.equal(app.isEditorDarkMode(), true);
     assert.equal(ctx.metaThemeColor.getAttribute('content'), '#0f172a');
 
     ctx.setSystemPrefersDark(false);
     for (const fn of windowListeners.get('storage') || []) fn({ key: 'forootan_kia_editor_dark_mode', newValue: null });
-    assert.equal(app.isEditorDarkMode(), false);
+    assert.equal(app.getEditorTheme(), 'light');
     assert.equal(ctx.metaThemeColor.getAttribute('content'), '#f1f5f9');
   }],
 ];

@@ -30,7 +30,10 @@
   <style id="editor-dark-mode-styles" media="screen">
 /* @INJECT_DARK_STYLES */
   </style>
-  <script id="theme-bootstrap">(function(){try{var s=typeof localStorage!=='undefined'?localStorage.getItem('forootan_kia_editor_dark_mode'):null;var d=s==='dark'?true:(s==='light'?false:Boolean(typeof window!=='undefined'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches));var r=document.documentElement;if(r){r.classList.toggle('editor-dark',d);r.classList.toggle('auth-locked-light',!d);r.setAttribute('data-editor-theme',d?'dark':'light');}var ds=typeof document.getElementById==='function'?document.getElementById('editor-dark-mode-styles'):null;if(ds){ds.disabled=!d;ds.media=d?'screen':'not all';}var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',d?'#0f172a':'#f1f5f9');}catch(e){}})();</script>
+  <style id="editor-comfort-mode-styles" media="screen">
+/* @INJECT_COMFORT_STYLES */
+  </style>
+  <script id="theme-bootstrap">(function(){try{var s=typeof localStorage!=='undefined'?localStorage.getItem('forootan_kia_editor_dark_mode'):null;var t=(s==='dark'||s==='light'||s==='comfort')?s:(Boolean(typeof window!=='undefined'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light');var d=t==='dark';var c=t==='comfort';var l=t==='light';var r=document.documentElement;if(r){r.classList.toggle('editor-dark',d);r.classList.toggle('editor-comfort',c);r.classList.toggle('auth-locked-light',l);r.classList.toggle('auth-locked-comfort',c);r.setAttribute('data-editor-theme',t);}var ds=typeof document.getElementById==='function'?document.getElementById('editor-dark-mode-styles'):null;if(ds){ds.disabled=!d;ds.media=d?'screen':'not all';}var cs=typeof document.getElementById==='function'?document.getElementById('editor-comfort-mode-styles'):null;if(cs){cs.disabled=!c;cs.media=c?'screen':'not all';}var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',d?'#0f172a':(c?'#d8ceba':'#f1f5f9'));}catch(e){}})();</script>
 </head>
 <body class="auth-locked bg-slate-900 text-slate-800 antialiased overflow-hidden flex flex-col selection:bg-amber-500 selection:text-white">
   <svg class="no-print" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;"><defs><symbol id="sp-ico-copy" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></symbol><symbol id="sp-ico-trash" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></symbol><symbol id="sp-ico-paste" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></symbol><symbol id="sp-ico-check" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></symbol><symbol id="sp-ico-warn" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></symbol><symbol id="sp-ico-x" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M6 18L18 6M6 6l12 12"/></symbol><symbol id="sp-ico-eye" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></symbol><symbol id="sp-ico-eye-off" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/></symbol></defs></svg>
@@ -121,7 +124,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 sm:gap-2">
             <h1 class="text-sm sm:text-base font-bold text-white tracking-wide truncate">سامانه برنامه‌ریزی</h1>
-            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۳.۱.۶</span>
+            <span id="app-version-badge" class="app-version-badge text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">۳.۱.۷</span>
           </div>
           <p class="text-[10px] sm:text-xs text-slate-400 font-medium hidden sm:block">آکادمی مشاوره دکتر فروتن کیا</p>
         </div>
@@ -172,10 +175,18 @@
 
         <div id="header-logout-divider" class="h-5 sm:h-6 w-px bg-slate-700 mx-0.5 sm:mx-1 hidden lg:block"></div>
 
-        <button type="button" id="btn-editor-dark-mode" class="hidden lg:inline-flex p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-amber-300 transition border border-slate-700 hover:border-slate-600 shrink-0 cursor-pointer items-center justify-center" title="حالت تاریک" aria-label="تغییر به حالت تاریک" aria-pressed="false">
-          <svg id="icon-editor-theme-moon" class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
-          <svg id="icon-editor-theme-sun" class="w-3.5 h-3.5 sm:w-4 sm:h-4 hidden text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-        </button>
+        <div id="desktop-editor-theme-switcher" role="radiogroup" aria-label="حالت نمایش" data-active-theme="light" class="hidden lg:inline-grid editor-theme-segmented editor-theme-segmented-compact shrink-0">
+          <span class="editor-theme-segmented-thumb" aria-hidden="true"></span>
+          <button type="button" role="radio" aria-checked="true" id="desktop-theme-light" data-editor-theme-mode="light" class="editor-theme-segment editor-theme-segment-light is-selected" title="حالت روشن" aria-label="حالت روشن">
+            <svg class="editor-theme-segment-icon w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          </button>
+          <button type="button" role="radio" aria-checked="false" id="desktop-theme-comfort" data-editor-theme-mode="comfort" class="editor-theme-segment editor-theme-segment-comfort" title="حالت ملایم (راحتی چشم)" aria-label="حالت ملایم (راحتی چشم)">
+            <svg class="editor-theme-segment-icon w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 21c.5-4.5 2.5-8 7-10M9 18c6.218 0 10.5-3.288 11-12V4h-4.014c-9 0-11.986 4-12 9 0 1 0 3 2 5h3z"/></svg>
+          </button>
+          <button type="button" role="radio" aria-checked="false" id="desktop-theme-dark" data-editor-theme-mode="dark" class="editor-theme-segment editor-theme-segment-dark" title="حالت تاریک" aria-label="حالت تاریک">
+            <svg class="editor-theme-segment-icon w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+          </button>
+        </div>
 
         <button type="button" id="btn-logout" class="hidden lg:inline-flex p-1.5 sm:p-2 rounded-xl bg-slate-800 hover:bg-rose-950/80 text-rose-300 hover:text-rose-200 transition border border-slate-700 hover:border-rose-500/40 shrink-0 cursor-pointer items-center justify-center" title="خروج از حساب کاربری" aria-label="خروج از حساب کاربری">
           <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
@@ -186,19 +197,23 @@
             <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="18.5" r="2"/></svg>
             <span id="mobile-menu-pwa-dot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-sky-400 ring-2 ring-slate-950"></span>
           </button>
-          <div id="mobile-header-menu-panel" role="menu" aria-labelledby="btn-mobile-header-menu" class="hidden absolute left-0 top-full mt-2 w-56 rounded-2xl bg-slate-900 border border-slate-700/90 shadow-2xl p-1.5 z-[60] text-right">
+          <div id="mobile-header-menu-panel" role="menu" aria-labelledby="btn-mobile-header-menu" class="hidden absolute left-0 top-full mt-2 w-60 rounded-2xl bg-slate-900 border border-slate-700/90 shadow-2xl p-1.5 z-[60] text-right">
             <div class="px-3 py-2 mb-1 border-b border-slate-800 sm:hidden">
               <div class="text-[11px] font-bold text-white">سامانه برنامه‌ریزی</div>
               <div class="text-[10px] text-slate-400">آکادمی مشاوره دکتر فروتن کیا</div>
             </div>
             <div class="pb-1.5 mb-1 border-b border-slate-800">
-              <div id="mobile-menu-editor-dark-mode" role="group" aria-label="حالت نمایش" class="editor-theme-segmented">
+              <div id="mobile-menu-editor-dark-mode" role="group" aria-label="حالت نمایش" data-active-theme="light" class="editor-theme-segmented">
                 <span class="editor-theme-segmented-thumb" aria-hidden="true"></span>
-                <button type="button" role="menuitemradio" aria-checked="true" id="mobile-menu-theme-light" data-mobile-theme-mode="light" class="editor-theme-segment editor-theme-segment-light is-selected" aria-label="حالت روشن">
+                <button type="button" role="menuitemradio" aria-checked="true" id="mobile-menu-theme-light" data-mobile-theme-mode="light" class="editor-theme-segment editor-theme-segment-light is-selected" title="حالت روشن" aria-label="حالت روشن">
                   <svg class="editor-theme-segment-icon w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
                   <span>روشن</span>
                 </button>
-                <button type="button" role="menuitemradio" aria-checked="false" id="mobile-menu-theme-dark" data-mobile-theme-mode="dark" class="editor-theme-segment editor-theme-segment-dark" aria-label="حالت تاریک">
+                <button type="button" role="menuitemradio" aria-checked="false" id="mobile-menu-theme-comfort" data-mobile-theme-mode="comfort" class="editor-theme-segment editor-theme-segment-comfort" title="حالت ملایم (راحتی چشم)" aria-label="حالت ملایم (راحتی چشم)">
+                  <svg class="editor-theme-segment-icon w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 21c.5-4.5 2.5-8 7-10M9 18c6.218 0 10.5-3.288 11-12V4h-4.014c-9 0-11.986 4-12 9 0 1 0 3 2 5h3z"/></svg>
+                  <span>ملایم</span>
+                </button>
+                <button type="button" role="menuitemradio" aria-checked="false" id="mobile-menu-theme-dark" data-mobile-theme-mode="dark" class="editor-theme-segment editor-theme-segment-dark" title="حالت تاریک" aria-label="حالت تاریک">
                   <svg class="editor-theme-segment-icon w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
                   <span>تاریک</span>
                 </button>

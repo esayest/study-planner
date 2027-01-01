@@ -255,7 +255,7 @@
 
   function syncAuthColorScheme() {
     try {
-      syncThemeSurfaceClasses(editorDarkMode);
+      syncThemeSurfaceClasses(editorTheme);
       syncAuthOfflineNoticeUI();
     } catch (e) {
       console.warn('[Auth Theme]', e);
@@ -286,6 +286,7 @@
     document.documentElement.classList.remove('auth-locked');
     document.body.classList.remove('auth-locked');
     document.body.classList.remove('auth-light');
+    document.body.classList.remove('auth-comfort');
     const overlay = document.getElementById('auth-login-overlay');
     if (overlay) {
       overlay.classList.add('hidden');
@@ -556,7 +557,7 @@
         syncSupabaseAutoRefreshForConnectivity();
       });
     }
-    syncEditorDarkModeUI(editorDarkMode);
+    syncEditorThemeUI(editorTheme);
     syncAuthOfflineNoticeUI();
 
     const sb = initSupabaseClient();

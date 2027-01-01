@@ -2,10 +2,10 @@
  * Service Worker for Study Planner PWA
  * آکادمی دکتر شهروز فروتن کیا
  * طراح و توسعه‌دهنده: محمد شکیبا (Mohammad Shakiba)
- * نسخه: 3.1.6
+ * نسخه: 3.1.7
  */
 
-const CACHE_NAME = 'study-planner-pwa-v3.1.6';
+const CACHE_NAME = 'study-planner-pwa-v3.1.7';
 const NAVIGATE_NETWORK_TIMEOUT_MS = 3000;
 
 // Critical offline shell assets (includes all 4 cover themes so every theme renders offline)

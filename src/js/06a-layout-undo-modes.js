@@ -2,7 +2,14 @@
   let activeTab = 'cover';
   let mobileView = 'editor';
   let pcEditorFullscreen = false;
+  const EDITOR_THEME_MODES = ['light', 'comfort', 'dark'];
+  let editorTheme = 'light';
   let editorDarkMode = false;
+
+  function normalizeEditorTheme(value) {
+    if (value === 'dark' || value === 'light' || value === 'comfort') return value;
+    return null;
+  }
 
   function getSystemPrefersDark() {
     try {
@@ -19,23 +26,23 @@
   function readSavedThemePreference() {
     try {
       if (typeof localStorage === 'undefined') return null;
-      const val = localStorage.getItem(STORAGE_KEY_EDITOR_DARK_MODE);
-      if (val === 'dark' || val === 'light') return val;
+      return normalizeEditorTheme(localStorage.getItem(STORAGE_KEY_EDITOR_DARK_MODE));
     } catch (e) {}
     return null;
   }
 
-  function readSavedEditorDarkMode() {
+  function readSavedEditorTheme() {
     const saved = readSavedThemePreference();
-    if (saved === 'dark') return true;
-    if (saved === 'light') return false;
-    return getSystemPrefersDark();
+    if (saved) return saved;
+    return getSystemPrefersDark() ? 'dark' : 'light';
   }
 
-  function syncThemeSurfaceClasses(enabled = editorDarkMode) {
+  function syncThemeSurfaceClasses(theme = editorTheme) {
     if (typeof document === 'undefined') return;
-    const isDark = Boolean(enabled);
-    const isLight = !isDark;
+    const resolved = normalizeEditorTheme(theme) || (theme === true ? 'dark' : 'light');
+    const isDark = resolved === 'dark';
+    const isComfort = resolved === 'comfort';
+    const isLight = resolved === 'light';
     const isLocked = Boolean(document.body && document.body.classList && document.body.classList.contains('auth-locked'));
     const overlay = document.getElementById('auth-login-overlay');
     const metaThemeColor = typeof document.querySelector === 'function'
@@ -44,112 +51,153 @@
 
     if (overlay && overlay.classList) {
       overlay.classList.toggle('auth-light', isLight);
+      overlay.classList.toggle('auth-comfort', isComfort);
     }
     if (document.body && document.body.classList) {
       document.body.classList.toggle('auth-light', isLocked && isLight);
+      document.body.classList.toggle('auth-comfort', isLocked && isComfort);
     }
     if (document.documentElement && document.documentElement.classList) {
       document.documentElement.classList.toggle('auth-locked', isLocked);
       document.documentElement.classList.toggle('auth-locked-light', isLocked && isLight);
+      document.documentElement.classList.toggle('auth-locked-comfort', isLocked && isComfort);
     }
     if (metaThemeColor && typeof metaThemeColor.setAttribute === 'function') {
-      metaThemeColor.setAttribute('content', (isLocked && isLight) ? '#f1f5f9' : '#0f172a');
+      const nextColor = isLocked
+        ? (isLight ? '#f1f5f9' : (isComfort ? '#d8ceba' : '#0f172a'))
+        : (isComfort ? '#2d261e' : '#0f172a');
+      metaThemeColor.setAttribute('content', nextColor);
     }
   }
 
-  function syncEditorDarkModeUI(enabled = editorDarkMode) {
-    const next = Boolean(enabled);
+  function syncSegmentedThemeControl(groupEl, buttonsByTheme, activeTheme) {
+    if (groupEl) {
+      if (typeof groupEl.setAttribute === 'function') {
+        groupEl.setAttribute('data-active-theme', activeTheme);
+      }
+      if (groupEl.classList) {
+        groupEl.classList.toggle('is-dark', activeTheme === 'dark');
+        groupEl.classList.toggle('is-comfort', activeTheme === 'comfort');
+      }
+    }
+    for (const mode of EDITOR_THEME_MODES) {
+      const btn = buttonsByTheme[mode];
+      if (!btn) continue;
+      const selected = activeTheme === mode;
+      if (typeof btn.setAttribute === 'function') {
+        btn.setAttribute('aria-checked', selected ? 'true' : 'false');
+      }
+      if (btn.classList) {
+        btn.classList.toggle('is-selected', selected);
+      }
+    }
+  }
+
+  function toggleIsolatedThemeStyleSheet(id, active) {
+    const el = typeof document.getElementById === 'function' ? document.getElementById(id) : null;
+    if (!el) return;
+    el.disabled = !active;
+    if (typeof el.setAttribute === 'function') {
+      el.setAttribute('media', active ? 'screen' : 'not all');
+    } else {
+      el.media = active ? 'screen' : 'not all';
+    }
+  }
+
+  function syncEditorThemeUI(theme = editorTheme) {
+    const nextTheme = normalizeEditorTheme(theme) || (theme === true ? 'dark' : 'light');
+    const isDark = nextTheme === 'dark';
+    const isComfort = nextTheme === 'comfort';
     if (typeof document === 'undefined') return;
     if (document.documentElement) {
       if (document.documentElement.classList) {
-        document.documentElement.classList.toggle('editor-dark', next);
+        document.documentElement.classList.toggle('editor-dark', isDark);
+        document.documentElement.classList.toggle('editor-comfort', isComfort);
       }
       if (typeof document.documentElement.setAttribute === 'function') {
-        document.documentElement.setAttribute('data-editor-theme', next ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-editor-theme', nextTheme);
       }
     }
     if (document.body && document.body.classList) {
-      document.body.classList.toggle('editor-dark', next);
+      document.body.classList.toggle('editor-dark', isDark);
+      document.body.classList.toggle('editor-comfort', isComfort);
     }
-    const darkStylesEl = typeof document.getElementById === 'function' ? document.getElementById('editor-dark-mode-styles') : null;
-    if (darkStylesEl) {
-      darkStylesEl.disabled = !next;
-      if (typeof darkStylesEl.setAttribute === 'function') {
-        darkStylesEl.setAttribute('media', next ? 'screen' : 'not all');
-      } else {
-        darkStylesEl.media = next ? 'screen' : 'not all';
-      }
-    }
-    syncThemeSurfaceClasses(next);
+    toggleIsolatedThemeStyleSheet('editor-dark-mode-styles', isDark);
+    toggleIsolatedThemeStyleSheet('editor-comfort-mode-styles', isComfort);
+    syncThemeSurfaceClasses(nextTheme);
 
-    const pcBtn = document.getElementById('btn-editor-dark-mode');
-    if (pcBtn) {
-      pcBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
-      pcBtn.setAttribute('title', next ? 'حالت روشن' : 'حالت تاریک');
-      pcBtn.setAttribute('aria-label', next ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک');
-      if (pcBtn.classList) {
-        pcBtn.classList.toggle('border-amber-400/40', next);
-        pcBtn.classList.toggle('hover:border-amber-400/60', next);
-        pcBtn.classList.toggle('border-slate-700', !next);
-        pcBtn.classList.toggle('hover:border-slate-600', !next);
-        pcBtn.classList.toggle('text-amber-300', next);
-        pcBtn.classList.toggle('text-slate-300', !next);
-      }
-    }
-    const pcMoon = document.getElementById('icon-editor-theme-moon');
-    const pcSun = document.getElementById('icon-editor-theme-sun');
-    if (pcMoon && pcMoon.classList) pcMoon.classList.toggle('hidden', next);
-    if (pcSun && pcSun.classList) pcSun.classList.toggle('hidden', !next);
+    syncSegmentedThemeControl(
+      document.getElementById('desktop-editor-theme-switcher'),
+      {
+        light: document.getElementById('desktop-theme-light'),
+        comfort: document.getElementById('desktop-theme-comfort'),
+        dark: document.getElementById('desktop-theme-dark'),
+      },
+      nextTheme
+    );
 
-    const mobileThemeGroup = document.getElementById('mobile-menu-editor-dark-mode');
-    const mobileLightBtn = document.getElementById('mobile-menu-theme-light');
-    const mobileDarkBtn = document.getElementById('mobile-menu-theme-dark');
-    if (mobileThemeGroup && mobileThemeGroup.classList) {
-      mobileThemeGroup.classList.toggle('is-dark', next);
-    }
-    if (mobileLightBtn) {
-      mobileLightBtn.setAttribute('aria-checked', next ? 'false' : 'true');
-      if (mobileLightBtn.classList) mobileLightBtn.classList.toggle('is-selected', !next);
-    }
-    if (mobileDarkBtn) {
-      mobileDarkBtn.setAttribute('aria-checked', next ? 'true' : 'false');
-      if (mobileDarkBtn.classList) mobileDarkBtn.classList.toggle('is-selected', next);
-    }
+    syncSegmentedThemeControl(
+      document.getElementById('mobile-menu-editor-dark-mode'),
+      {
+        light: document.getElementById('mobile-menu-theme-light'),
+        comfort: document.getElementById('mobile-menu-theme-comfort'),
+        dark: document.getElementById('mobile-menu-theme-dark'),
+      },
+      nextTheme
+    );
   }
 
-  function setEditorDarkMode(enabled, { persist = true } = {}) {
-    const next = Boolean(enabled);
-    editorDarkMode = next;
+  function syncEditorDarkModeUI(enabled = editorTheme) {
+    syncEditorThemeUI(typeof enabled === 'string' ? enabled : (enabled ? 'dark' : 'light'));
+  }
+
+  function setEditorTheme(theme, { persist = true } = {}) {
+    const nextTheme = normalizeEditorTheme(theme) || (theme === true ? 'dark' : 'light');
+    editorTheme = nextTheme;
+    editorDarkMode = nextTheme === 'dark';
     if (persist) {
       try {
         if (typeof localStorage !== 'undefined') {
-          localStorage.setItem(STORAGE_KEY_EDITOR_DARK_MODE, next ? 'dark' : 'light');
+          localStorage.setItem(STORAGE_KEY_EDITOR_DARK_MODE, nextTheme);
         }
       } catch (e) {}
     }
-    syncEditorDarkModeUI(next);
-    return next;
+    syncEditorThemeUI(nextTheme);
+    return nextTheme;
+  }
+
+  function getEditorTheme() {
+    return editorTheme;
+  }
+
+  function isEditorComfortMode() {
+    return editorTheme === 'comfort';
+  }
+
+  function setEditorDarkMode(enabled, { persist = true } = {}) {
+    const nextTheme = setEditorTheme(Boolean(enabled) ? 'dark' : 'light', { persist });
+    return nextTheme === 'dark';
   }
 
   function toggleEditorDarkMode() {
-    return setEditorDarkMode(!editorDarkMode);
+    return setEditorDarkMode(editorTheme !== 'dark');
   }
 
   function isEditorDarkMode() {
-    return editorDarkMode;
+    return editorTheme === 'dark';
   }
 
   function handleSystemColorSchemeChange() {
     if (readSavedThemePreference() !== null) return;
-    setEditorDarkMode(getSystemPrefersDark(), { persist: false });
+    setEditorTheme(getSystemPrefersDark() ? 'dark' : 'light', { persist: false });
   }
 
   function handleThemeStorageEvent(e) {
     if (!e || (e.key !== STORAGE_KEY_EDITOR_DARK_MODE && e.key !== null)) return false;
-    const nextDark = e.key === null
-      ? readSavedEditorDarkMode()
-      : (e.newValue === 'dark' ? true : (e.newValue === 'light' ? false : getSystemPrefersDark()));
-    setEditorDarkMode(nextDark, { persist: false });
+    const nextTheme = e.key === null
+      ? readSavedEditorTheme()
+      : (normalizeEditorTheme(e.newValue) || (getSystemPrefersDark() ? 'dark' : 'light'));
+    setEditorTheme(nextTheme, { persist: false });
     return e.key === STORAGE_KEY_EDITOR_DARK_MODE;
   }
 
@@ -176,7 +224,7 @@
   }
 
   // Apply saved preference or device/browser color scheme immediately to avoid theme flash
-  setEditorDarkMode(readSavedEditorDarkMode(), { persist: false });
+  setEditorTheme(readSavedEditorTheme(), { persist: false });
   let pendingFullscreenPreviewTab = null;
   let currentZoom = 0.68;
   let isZoomManuallyLocked = false;

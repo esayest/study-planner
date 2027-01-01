@@ -25,7 +25,7 @@
 - `scripts/tests/08-offline-resilience.test.mjs` — SW navigate fallback/Lie-Fi timeouts, expired-JWT offline launch, offline multi-student stash/drain, local `offline_*` migration & JSON import
 
 ## Source File Map (`src/`)
-- `src/template.html` — HTML shell, `<head>`, modals, and `/* @INJECT_STYLES */` / `/* @INJECT_DARK_STYLES */` / `/* @INJECT_APP_SCRIPT */` markers
+- `src/template.html` — HTML shell, `<head>`, modals, and `/* @INJECT_STYLES */` / `/* @INJECT_DARK_STYLES */` / `/* @INJECT_COMFORT_STYLES */` / `/* @INJECT_APP_SCRIPT */` markers
 - `tailwind.config.cjs` & `src/tailwind.css` — Build-time Tailwind CSS configuration and entry directives (compiled and minified into `/* @INJECT_STYLES */` by `scripts/build.mjs`)
 - `src/styles/01-fonts-typography.css` — `@font-face` (Dana & Peyda) and typography weight adjustments
 - `src/styles/02-a4-preview.css` — `.a4-page` (297mm×210mm) and 4-page print preview styling
@@ -33,7 +33,8 @@
 - `src/styles/03b-editor-mobile.css` — Responsive mobile/tablet media queries, PC fullscreen rules, keyboard-open layout, compact mobile Undo/copy/rest bars, and mobile header light/dark segmented toggle
 - `src/styles/04-print-auth.css` — `@page` / `@media print` A4 rules and login overlay light/dark themes
 - `src/styles/05-highlight-marker.css` — Theme-synced text highlight marker styling, `.hl-editable` fields, and floating marker toolbar
-- `src/styles/06-editor-dark-mode.css` — Screen-only editor & in-app modals dark mode (flat styling matching light mode), injected into isolated `#editor-dark-mode-styles` and disabled in light mode
+- `src/styles/06-editor-dark-mode.css` — Screen-only editor & in-app modals dark mode (flat styling matching light mode), injected into isolated `#editor-dark-mode-styles` and disabled when inactive
+- `src/styles/07-editor-comfort-mode.css` — Screen-only eye-comfort / warm-paper mode (low-blue matte parchment surfaces & softened contrast), injected into isolated `#editor-comfort-mode-styles` and disabled when inactive
 - `src/js/01-viewport-utils.js` — Mobile viewport/keyboard height, `APP_VERSION`, Persian digits, Jalali dates, `sanitizeHtml`, `showToast`, input limits
 - `src/js/01b1-highlight-markup.js` — Text highlight markup (`[[hl]]...[[/hl]]`) parsing, stripping, slicing, and editor/preview HTML renderers
 - `src/js/01b2-highlight-dom.js` — `contenteditable` DOM serialization, selection offset measurement/restoration, range highlight application

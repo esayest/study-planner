@@ -1,6 +1,6 @@
   function initApp({ deferInitialRender = false } = {}) {
     updateAppVersionBadge();
-    syncEditorDarkModeUI(editorDarkMode);
+    syncEditorThemeUI(editorTheme);
     try {
       let saved = null;
       if (!deferInitialRender) {
@@ -103,9 +103,28 @@
   function bindGlobalEvents() {
     initHighlightSystem();
     bindSystemThemeListeners();
-    syncEditorDarkModeUI(editorDarkMode);
+    syncEditorThemeUI(editorTheme);
     document.getElementById('btn-new-plan')?.addEventListener('click', handleNewPlan);
-    document.getElementById('btn-editor-dark-mode')?.addEventListener('click', toggleEditorDarkMode);
+    const desktopThemeSwitcher = document.getElementById('desktop-editor-theme-switcher');
+    desktopThemeSwitcher?.addEventListener('click', (e) => {
+      const themeBtn = e.target && typeof e.target.closest === 'function'
+        ? e.target.closest('[data-editor-theme-mode]')
+        : null;
+      if (!themeBtn) return;
+      const mode = normalizeEditorTheme(themeBtn.getAttribute('data-editor-theme-mode'));
+      if (mode) setEditorTheme(mode);
+    });
+    desktopThemeSwitcher?.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const idx = EDITOR_THEME_MODES.indexOf(editorTheme);
+      if (idx < 0) return;
+      e.preventDefault();
+      // RTL order: right-to-left is light (0) -> comfort (1) -> dark (2)
+      const delta = e.key === 'ArrowLeft' ? 1 : -1;
+      const nextMode = EDITOR_THEME_MODES[(idx + delta + EDITOR_THEME_MODES.length) % EDITOR_THEME_MODES.length];
+      setEditorTheme(nextMode);
+      document.getElementById(`desktop-theme-${nextMode}`)?.focus();
+    });
     document.getElementById('btn-logout')?.addEventListener('click', handleLogout);
     document.getElementById('btn-load-sample')?.addEventListener('click', handleLoadSample);
     document.getElementById('btn-export-json')?.addEventListener('click', handleExportJson);
@@ -171,9 +190,9 @@
         ? e.target.closest('[data-mobile-theme-mode]')
         : null;
       if (themeBtn) {
-        const mode = themeBtn.getAttribute('data-mobile-theme-mode');
-        if (mode === 'dark' || mode === 'light') {
-          setEditorDarkMode(mode === 'dark');
+        const mode = normalizeEditorTheme(themeBtn.getAttribute('data-mobile-theme-mode'));
+        if (mode) {
+          setEditorTheme(mode);
         }
         return;
       }
