@@ -532,42 +532,42 @@ html[data-editor-theme="comfort"] #auth-login-overlay,
     radial-gradient(at 12% 12%, rgba(196, 174, 138, 0.55) 0px, transparent 56%),
     radial-gradient(at 88% 12%, rgba(176, 192, 170, 0.44) 0px, transparent 52%),
     radial-gradient(at 50% 92%, rgba(198, 184, 158, 0.58) 0px, transparent 58%);
-  --auth-card-bg: #e5dccb;
-  --auth-card-image: linear-gradient(180deg, #e8dfd0 0%, #dfd5c2 100%);
-  --auth-card-border: #bfb29a;
+  --auth-card-bg: #dfd6c3;
+  --auth-card-image: linear-gradient(180deg, #e2d9c7 0%, #dad0bc 100%);
+  --auth-card-border: #b8aa92;
   --auth-card-shadow:
     0 20px 28px -8px rgba(48, 36, 20, 0.16),
     0 8px 12px -6px rgba(48, 36, 20, 0.08),
-    0 0 0 1px rgba(191, 178, 154, 0.88);
-  --auth-text-primary: #251e15;
+    0 0 0 1px rgba(184, 170, 146, 0.88);
+  --auth-text-primary: #241d14;
   --auth-topbar-bg: linear-gradient(to right, #47695a, #b87b26, #47695a);
-  --auth-badge-image: linear-gradient(135deg, #e6d9bf 0%, #dacaa9 100%);
-  --auth-badge-border: #c4ae86;
+  --auth-badge-image: linear-gradient(135deg, #e2d5ba 0%, #d6c6a5 100%);
+  --auth-badge-border: #c0aa82;
   --auth-badge-shadow: 0 10px 15px -3px rgba(132, 92, 34, 0.16), 0 4px 6px -4px rgba(132, 92, 34, 0.10);
   --auth-glow-bg: rgba(184, 123, 38, 0.16);
   --auth-logo-icon-color: #8f5a16;
   --auth-subtitle-color: #784b14;
-  --auth-error-bg: #e7d0cb;
-  --auth-error-border: #c8968c;
-  --auth-error-color: #7c241e;
-  --auth-error-icon-color: #a6342c;
-  --auth-offline-bg: #e6d9be;
-  --auth-offline-border: #c7ab78;
-  --auth-offline-color: #613f10;
+  --auth-error-bg: #e2cac4;
+  --auth-error-border: #c49288;
+  --auth-error-color: #7c231c;
+  --auth-error-icon-color: #a5362f;
+  --auth-offline-bg: #e1d4b8;
+  --auth-offline-border: #c4a874;
+  --auth-offline-color: #5e3c0e;
   --auth-offline-icon-color: #965f16;
   --auth-label-color: #463a2c;
-  --auth-input-bg: #ece4d5;
-  --auth-input-border: #b8a98f;
-  --auth-input-placeholder: #7d6f5d;
-  --auth-input-focus-bg: #f1eadc;
-  --auth-input-focus-border: #a86f20;
-  --auth-input-focus-shadow: 0 0 0 2px rgba(168, 111, 32, 0.24);
-  --auth-text-muted: #635544;
-  --auth-toggle-hover-color: #251e15;
-  --auth-remember-color: #4d4132;
-  --auth-checkbox-bg: #ece4d5;
-  --auth-checkbox-border: #b8a98f;
-  --auth-checkbox-accent: #9a641b;
+  --auth-input-bg: #e3dac7;
+  --auth-input-border: #b3a48a;
+  --auth-input-placeholder: #7a6c5a;
+  --auth-input-focus-bg: #e8e0ce;
+  --auth-input-focus-border: #a46b1e;
+  --auth-input-focus-shadow: 0 0 0 2px rgba(164, 107, 30, 0.24);
+  --auth-text-muted: #625443;
+  --auth-toggle-hover-color: #241d14;
+  --auth-remember-color: #4c4031;
+  --auth-checkbox-bg: #e3dac7;
+  --auth-checkbox-border: #b3a48a;
+  --auth-checkbox-accent: #966018;
   --auth-submit-color: #231a0f;
   --auth-submit-shadow: 0 10px 15px -3px rgba(148, 100, 32, 0.22), 0 4px 6px -4px rgba(148, 100, 32, 0.14);
   --auth-submit-hover-image: linear-gradient(to right, #c28528, #ae721c, #c28528);
