@@ -378,4 +378,407 @@ export const tests = [
     assert.ok(drainRes.synced >= 1);
     assert.equal(inserted.length, 2);
   }],
+
+  ['sw.js caches all 4 cover themes in CORE_ASSETS, serves instant offline shell, rejects captive-portal responses, and warms cache on message', async () => {
+    const swText = fs.readFileSync(path.join(ROOT_DIR, 'sw.js'), 'utf8');
+    assert.ok(swText.includes("'./assets/cover-autumn-bg.jpg'") && swText.includes("'./assets/cover-winter-bg.jpg'"));
+    const coreBlock = swText.slice(swText.indexOf('const CORE_ASSETS = ['), swText.indexOf('const OPTIONAL_ASSETS = ['));
+    assert.ok(coreBlock.includes('./assets/cover-autumn-bg.jpg') && coreBlock.includes('./assets/cover-winter-bg.jpg'));
+    assert.ok(coreBlock.includes('./assets/academy-logo-transparent.png') && coreBlock.includes('./js/supabase.min.js'));
+
+    const makeSw = ({ onLine = true, fetchImpl, cacheMap = new Map() } = {}) => {
+      const listeners = {};
+      const putCalls = [];
+      const swSandbox = {
+        self: null, URL, Headers,
+        navigator: { onLine },
+        Response: class FakeResponse {
+          constructor(body, init = {}) {
+            this.body = body;
+            this.status = init.status ?? 200;
+            this.ok = this.status >= 200 && this.status < 300;
+            this.type = 'basic';
+            this.redirected = false;
+            this.url = init.url || '';
+            const hdrs = init.headers || {};
+            this.headers = { get: (k) => hdrs[k] ?? hdrs[k.toLowerCase()] ?? null };
+          }
+          clone() { return new FakeResponse(this.body, { status: this.status, url: this.url, headers: { 'content-type': this.headers.get('content-type') || '' } }); }
+        },
+        Request: class { constructor(url, opts) { this.url = url; this.opts = opts; } },
+        location: { origin: 'https://planner.example', href: 'https://planner.example/sw.js', toString() { return this.href; } },
+        addEventListener: (t, fn) => { listeners[t] = fn; },
+        caches: {
+          open: async () => ({
+            match: async (req, opts) => {
+              const raw = typeof req === 'string' ? req : req.url;
+              if (cacheMap.has(raw)) return cacheMap.get(raw);
+              if (opts && opts.ignoreSearch) {
+                const base = raw.split('?')[0];
+                for (const [k, v] of cacheMap.entries()) {
+                  if (k.split('?')[0] === base) return v;
+                }
+              }
+              return null;
+            },
+            put: async (key, val) => { cacheMap.set(key, val); putCalls.push({ key, body: val.body }); },
+          }),
+        },
+        fetch: fetchImpl, setTimeout, clearTimeout, console: { log: noop, warn: noop, error: noop }, Promise, Symbol,
+      };
+      swSandbox.self = swSandbox;
+      vm.runInNewContext(swText, swSandbox, { filename: 'sw.js' });
+      return { listeners, putCalls, cacheMap, Response: swSandbox.Response };
+    };
+
+    // 1. Offline navigate returns cached shell immediately with 0 network fetch calls
+    let offlineFetchCalls = 0;
+    const cachedShell = { ok: true, status: 200, type: 'basic', redirected: false, body: '<html>cached</html>', clone() { return { ...this }; } };
+    const swOff = makeSw({
+      onLine: false,
+      cacheMap: new Map([['./index.html', cachedShell]]),
+      fetchImpl: async () => { offlineFetchCalls++; return cachedShell; },
+    });
+    let resp = null;
+    swOff.listeners.fetch({
+      request: { method: 'GET', mode: 'navigate', url: 'https://planner.example/' },
+      respondWith: (p) => { resp = p; },
+      waitUntil: noop,
+    });
+    assert.equal((await resp).body, '<html>cached</html>');
+    assert.equal(offlineFetchCalls, 0);
+
+    // 2. Captive portal 200 OK with non-HTML or cross-origin URL falls back to cached shell without overwriting cache
+    const swPortal = makeSw({
+      onLine: true,
+      cacheMap: new Map([['./index.html', cachedShell]]),
+      fetchImpl: async () => ({
+        ok: true, status: 200, type: 'basic', redirected: false,
+        url: 'https://captive.isp.local/login',
+        headers: { get: () => 'text/html' },
+        body: '<html>captive-portal</html>',
+        clone() { return { ...this }; },
+      }),
+    });
+    let portalResp = null;
+    let portalWait = null;
+    swPortal.listeners.fetch({
+      request: { method: 'GET', mode: 'navigate', url: 'https://planner.example/' },
+      respondWith: (p) => { portalResp = p; },
+      waitUntil: (p) => { portalWait = p; },
+    });
+    assert.equal((await portalResp).body, '<html>cached</html>');
+    await portalWait;
+    assert.equal(swPortal.putCalls.length, 0);
+
+    // 3. Immutable asset with query mismatch serves immediately from cache (0 network calls)
+    let fontFetchCalls = 0;
+    const cachedIcon = { ok: true, status: 200, type: 'basic', body: 'icon-bytes' };
+    const swStatic = makeSw({
+      onLine: true,
+      cacheMap: new Map([['https://planner.example/assets/icons/icon-192.png?v=2', cachedIcon]]),
+      fetchImpl: async () => { fontFetchCalls++; throw new Error('should not hit network'); },
+    });
+    let staticResp = null;
+    swStatic.listeners.fetch({
+      request: { method: 'GET', mode: 'no-cors', url: 'https://planner.example/assets/icons/icon-192.png' },
+      respondWith: (p) => { staticResp = p; },
+      waitUntil: noop,
+    });
+    assert.equal((await staticResp).body, 'icon-bytes');
+    assert.equal(fontFetchCalls, 0);
+
+    // 4. WARM_OFFLINE_CACHE fetches missing assets and reports complete readiness
+    const swWarm = makeSw({
+      onLine: true,
+      cacheMap: new Map([['./index.html', cachedShell]]),
+      fetchImpl: async (req) => ({
+        ok: true, status: 200, type: 'basic', redirected: false,
+        body: `asset:${req.url}`,
+        clone() { return { ...this }; },
+      }),
+    });
+    let warmReply = null;
+    let warmWait = null;
+    swWarm.listeners.message({
+      data: { type: 'WARM_OFFLINE_CACHE' },
+      ports: [{ postMessage: (msg) => { warmReply = msg; } }],
+      waitUntil: (p) => { warmWait = p; },
+    });
+    await warmWait;
+    assert.equal(warmReply?.ok, true);
+    assert.equal(warmReply?.missing?.length, 0);
+    assert.equal(warmReply?.cachedCount, warmReply?.totalCount);
+  }],
+
+  ['auth blackout guard blocks ISP HTML block pages, preserves offline session on unexpected SIGNED_OUT, and skips redundant Lie-Fi getUser', async (html) => {
+    const uid = 'u-blackout-auth';
+    const tokenKey = 'sb-ovdkgboxpiretvhfeuzq-auth-token';
+    const storedSession = JSON.stringify({
+      access_token: 'exp-tok',
+      refresh_token: 'rt-1',
+      expires_at: Math.floor(Date.now() / 1000) - 7200,
+      user: { id: uid },
+    });
+    const { app, sandbox, storage } = createAppTestContext({
+      html, exposeCloudSyncForTest: true, initialAuthLocked: true,
+      initialStorage: {
+        [tokenKey]: storedSession,
+        [`forootan_kia_profile_${uid}`]: JSON.stringify({ id: uid, username: 'c_guard', display_name: 'مشاور مقاوم', role: 'counselor' }),
+      },
+    });
+    const sync = sandbox.cloudSyncTest;
+
+    // 1. Blackout-safe Supabase fetch rejects immediately offline & converts HTML 403 firewall pages into network errors
+    const safeFetch = sync.createBlackoutSafeSupabaseFetch();
+    let rawFetchCalls = 0;
+    sandbox.fetch = async () => {
+      rawFetchCalls++;
+      return { ok: false, status: 403, headers: { get: () => 'text/html; charset=utf-8' } };
+    };
+    sandbox.navigator.onLine = false;
+    await assert.rejects(() => safeFetch('https://ovdkgboxpiretvhfeuzq.supabase.co/auth/v1/token'), { name: 'TypeError', message: /Failed to fetch/ });
+    assert.equal(rawFetchCalls, 0);
+
+    sandbox.navigator.onLine = true;
+    await assert.rejects(() => safeFetch('https://ovdkgboxpiretvhfeuzq.supabase.co/auth/v1/token'), { name: 'TypeError', message: /HTML network block page/ });
+    assert.equal(rawFetchCalls, 1);
+
+    assert.equal(sync.isDefinitiveAuthError({ name: 'AuthUnknownError', status: 403, message: '<html>Blocked</html>' }), false);
+    assert.equal(sync.isDefinitiveAuthError({ name: 'AuthApiError', status: 401, message: 'invalid jwt' }), true);
+
+    // 2. Lie-Fi startup skips redundant getUser() when getSession() already failed transiently
+    let authChangeCb = null;
+    let getUserCalls = 0;
+    const retryErr = async () => ({ data: { session: null }, error: Object.assign(new Error('Failed to fetch'), { name: 'AuthRetryableFetchError' }) });
+    sync.setMockClient({
+      auth: {
+        onAuthStateChange: (cb) => { authChangeCb = cb; return { data: { subscription: { unsubscribe: noop } } }; },
+        getSession: retryErr,
+        refreshSession: retryErr,
+        getUser: async () => { getUserCalls++; throw new TypeError('Failed to fetch'); },
+        signOut: async () => ({ error: null }),
+      },
+      from: () => { const c = { select: () => c, eq: () => c, order: async () => { throw new TypeError('Failed to fetch'); }, maybeSingle: async () => { throw new TypeError('Failed to fetch'); } }; return c; },
+    });
+
+    sync.initAuthSystem();
+    assert.equal(await app.getAuthReadyPromise(), true);
+    assert.equal(getUserCalls, 0, 'must skip redundant getUser() after getSession Lie-Fi fallback');
+    assert.equal(sync.getStatus().isServerTemporarilyUnreachable, true);
+
+    // 3. Unexpected SIGNED_OUT & removeItem while offline must NOT wipe token or lock out counselor
+    sandbox.navigator.onLine = false;
+    sync.getSwitchableAuthStorage().removeItem(tokenKey);
+    assert.ok(storage.has(tokenKey), 'persisted auth token must survive accidental background removal while offline');
+    authChangeCb('SIGNED_OUT', null);
+    assert.equal(sandbox.document.body.classList.contains('auth-locked'), false);
+    assert.equal(app.getCurrentUserProfile()?.display_name, 'مشاور مقاوم');
+  }],
+
+  ['Lie-Fi blackout falls back to offline_* on student create/import, prevents stranded dirty edits, and allows clean tab close', async (html) => {
+    const uid = 'u-liefi-crud';
+    const { app, sandbox } = createAppTestContext({ html, exposeCloudSyncForTest: true });
+    const sync = sandbox.cloudSyncTest;
+    const windowListeners = new Map();
+    sandbox.addEventListener = (t, fn) => { if (!windowListeners.has(t)) windowListeners.set(t, []); windowListeners.get(t).push(fn); };
+
+    const planA = app.getSampleState();
+    planA.student.fullName = 'دانش‌آموز الف';
+    planA.student.schoolName = 'مدرسه الف';
+    let serverOnline = false;
+    let updatedSchoolOnServer = '';
+    const failNet = async () => { throw new TypeError('Failed to fetch'); };
+
+    sync.setAuthSession({ access_token: 'tok', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: uid } });
+    sync.setUserProfile({ id: uid, role: 'counselor', display_name: 'مشاور' });
+    sync.setStudentsListCache([
+      { id: 'stu-a', counselor_id: uid, full_name: 'دانش‌آموز الف', updated_at: '2026-12-20T10:00:00.000Z' },
+      { id: 'stu-uncached', counselor_id: uid, full_name: 'کش‌نشده', updated_at: '2026-12-20T10:00:00.000Z' },
+    ]);
+    sync.setMockClient({
+      auth: { getUser: async () => ({ data: { user: { id: uid } }, error: null }) },
+      from: () => {
+        const filters = {};
+        let op = 'select';
+        let payload = null;
+        const b = {
+          select: () => b,
+          insert: (p) => { op = 'insert'; payload = p; return b; },
+          update: (p) => { op = 'update'; payload = p; return b; },
+          eq: (k, v) => { filters[k] = v; return b; },
+          order: async () => (serverOnline ? { data: [{ id: 'stu-a', counselor_id: uid, full_name: 'دانش‌آموز الف', updated_at: '2026-12-20T10:00:00.000Z' }], error: null } : failNet()),
+          single: async () => (serverOnline ? { data: { id: 'srv-1', counselor_id: uid, ...payload, updated_at: '2026-12-21T10:00:00.000Z' }, error: null } : failNet()),
+          maybeSingle: async () => {
+            if (!serverOnline) return failNet();
+            if (op === 'select') return { data: { id: 'stu-a', full_name: 'دانش‌آموز الف', updated_at: '2026-12-20T10:00:00.000Z' }, error: null };
+            updatedSchoolOnServer = payload.school_name;
+            return { data: { id: 'stu-a', counselor_id: uid, ...payload }, error: null };
+          },
+        };
+        return b;
+      },
+    });
+    sync.initApp({ deferInitialRender: true });
+    sync.bindCloudAndModalEvents();
+
+    // 1. Stranded-dirty regression: dirty active stu-a tries to open uncached stu-uncached on Lie-Fi -> fails -> stu-a stays dirty (not stranded!)
+    app.setState(planA);
+    sync.setActiveStudentTracking('stu-a', uid, 'دانش‌آموز الف', '2026-12-20T10:00:00.000Z');
+    app.getState().student.schoolName = 'ویرایش حین بلک‌اوت';
+    sync.markLocalEditDirty();
+    assert.equal(await sync.openStudentById('stu-uncached', { silent: true }), false);
+    assert.equal(app.getActiveStudentId(), 'stu-a');
+    assert.equal(sync.getStatus().pendingCloudSync, true, 'active student dirty flag must be restored if opening target fails');
+    assert.equal(sync.getStatus().isServerTemporarilyUnreachable, true);
+
+    // 2. beforeunload during Lie-Fi blackout does not falsely trap user
+    let prevented = false;
+    for (const fn of windowListeners.get('beforeunload') || []) fn({ preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, false);
+
+    // 3. Reconnecting syncs the recovered dirty active student to server
+    serverOnline = true;
+    for (const fn of windowListeners.get('online') || []) await fn();
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(updatedSchoolOnServer, 'ویرایش حین بلک‌اوت');
+    assert.equal(sync.getStatus().pendingCloudSync, false);
+
+    // 4. Lie-Fi blackout student creation & JSON import fall back to offline_* local students instead of failing
+    serverOnline = false;
+    const planNew = app.getSampleState();
+    planNew.student.fullName = 'کیان لای‌فای';
+    app.setState(planNew);
+    sync.setActiveStudentTracking(null);
+    const createdLieFi = await sync.createNewCloudStudent({ fromCurrentState: true });
+    assert.ok(createdLieFi && app.isOfflineLocalStudentId(createdLieFi.id));
+
+    const planImp = app.getSampleState();
+    planImp.student.fullName = 'باربد ورودی لای‌فای';
+    app.setState(planImp);
+    const importedLieFi = await sync.syncImportedJsonWithServer(planImp, { confirmOverwrite: false });
+    assert.ok(importedLieFi && app.isOfflineLocalStudentId(importedLieFi.id));
+  }],
+
+  ['IndexedDB offline vault & bulk pre-blackout sync survive localStorage L1 eviction and power offline open + Batch PDF', async (html) => {
+    const uid = 'u-idb-vault';
+    const { app, sandbox, storage, ensureElement } = createAppTestContext({ html, exposeCloudSyncForTest: true });
+    const sync = sandbox.cloudSyncTest;
+
+    // Minimal in-memory IndexedDB mock matching the subset used by 04b-offline-vault.js
+    const idbRecords = new Map();
+    const fireAsync = (fn) => setTimeout(() => { if (typeof fn === 'function') fn(); }, 0);
+    sandbox.IDBKeyRange = { only: (v) => ({ only: v }) };
+    sandbox.indexedDB = {
+      open: () => {
+        const req = {};
+        const db = {
+          objectStoreNames: { contains: () => true },
+          transaction: () => {
+            const tx = { oncomplete: null, onerror: null, onabort: null };
+            const store = {
+              put: (val) => { idbRecords.set(val.storageKey, structuredClone(val)); },
+              delete: (key) => { idbRecords.delete(key); },
+              get: (key) => {
+                const gReq = { result: null, onsuccess: null, onerror: null };
+                fireAsync(() => { gReq.result = idbRecords.has(key) ? structuredClone(idbRecords.get(key)) : undefined; gReq.onsuccess?.(); });
+                return gReq;
+              },
+              index: () => ({
+                openCursor: (range) => {
+                  const cReq = { result: null, onsuccess: null, onerror: null };
+                  const targetUid = range && typeof range === 'object' ? range.only : range;
+                  const matching = Array.from(idbRecords.values()).filter((r) => r.uid === targetUid);
+                  let idx = 0;
+                  const emitNext = () => {
+                    fireAsync(() => {
+                      if (idx >= matching.length) {
+                        cReq.result = null;
+                        cReq.onsuccess?.({ target: cReq });
+                        return;
+                      }
+                      const curVal = structuredClone(matching[idx++]);
+                      cReq.result = {
+                        value: curVal,
+                        delete: () => { idbRecords.delete(curVal.storageKey); },
+                        continue: emitNext,
+                      };
+                      cReq.onsuccess?.({ target: cReq });
+                    });
+                  };
+                  emitNext();
+                  return cReq;
+                },
+              }),
+            };
+            tx.objectStore = () => store;
+            fireAsync(() => { tx.oncomplete?.(); });
+            return tx;
+          },
+        };
+        fireAsync(() => { req.result = db; req.onsuccess?.(); });
+        return req;
+      },
+    };
+
+    const makePlan = (name, school) => {
+      const p = app.getSampleState();
+      p.student.fullName = name;
+      p.student.schoolName = school;
+      return p;
+    };
+    const dbRows = new Map([
+      ['s1', { id: 's1', counselor_id: uid, full_name: 'زهرا یک', weeks_passed: '۱', updated_at: '2026-12-20T10:00:00.000Z', plan_data: makePlan('زهرا یک', 'مدرسه ۱') }],
+      ['s2', { id: 's2', counselor_id: uid, full_name: 'مریم دو', weeks_passed: '۲', updated_at: '2026-12-20T11:00:00.000Z', plan_data: makePlan('مریم دو', 'مدرسه ۲') }],
+      ['s3', { id: 's3', counselor_id: uid, full_name: 'نگار سه', weeks_passed: '۳', updated_at: '2026-12-20T12:00:00.000Z', plan_data: makePlan('نگار سه', 'مدرسه ۳') }],
+    ]);
+
+    const inQueries = [];
+    sync.setAuthSession({ access_token: 'tok', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: uid } });
+    sync.setUserProfile({ id: uid, role: 'counselor', display_name: 'مشاور' });
+    sync.setStudentsListCache(Array.from(dbRows.values()).map(({ plan_data, ...meta }) => meta));
+    sync.setMockClient({
+      from: () => ({
+        select: () => ({
+          order: async () => ({ data: Array.from(dbRows.values()).map(({ plan_data, ...meta }) => meta), error: null }),
+          in: async (_col, ids) => {
+            inQueries.push(ids.slice());
+            return { data: ids.map((id) => dbRows.get(id)).filter(Boolean), error: null };
+          },
+        }),
+      }),
+    });
+
+    // Pre-seed s1 as already up-to-date in IndexedDB vault -> automatic sync should only fetch s2 & s3
+    await sync.putStudentSnapshotsBatchInVault([dbRows.get('s1')], uid);
+    const syncRes = await sync.syncStudentsSnapshotsForOffline({ scope: 'auto' });
+    assert.equal(syncRes.ok, true);
+    assert.equal(syncRes.downloaded, 2);
+    assert.equal(syncRes.ready, 3);
+    assert.deepEqual(Array.from(inQueries[0]).sort(), ['s2', 's3']);
+
+    // Wipe localStorage L1 snapshots completely -> go offline -> IndexedDB L2 must still serve open & Batch PDF
+    storage.delete(`forootan_kia_student_snapshots_${uid}`);
+    sandbox.navigator.onLine = false;
+
+    const opened = await sync.openStudentById('s2', { silent: true });
+    assert.equal(opened, true);
+    assert.equal(app.getState().student.schoolName, 'مدرسه ۲');
+
+    const batchRes = await app.collectAndValidateBatchPlans(['s1', 's2', 's3']);
+    assert.equal(batchRes.ok, true);
+    assert.equal(batchRes.plans.length, 3);
+    assert.equal(batchRes.plans[2].state.student.schoolName, 'مدرسه ۳');
+
+    // Offline "Select All" in Batch mode skips uncached s4, and collecting s4 names it explicitly
+    sync.setStudentsListCache([
+      ...app.getStudentsList(),
+      { id: 's4-uncached', counselor_id: uid, full_name: 'حسین کش‌نشده', weeks_passed: '۴', updated_at: '2026-12-20T13:00:00.000Z' },
+    ]);
+    ensureElement('students-manager-modal').classList.remove('hidden');
+    app.setStudentsBatchSelectMode(true);
+    app.toggleSelectAllVisibleBatchStudents();
+    assert.deepEqual(Array.from(app.getSelectedBatchStudentIds()).sort(), ['s1', 's2', 's3']);
+    await assert.rejects(() => app.collectAndValidateBatchPlans(['s1', 's4-uncached']), /حسین کش‌نشده/);
+  }],
 ];

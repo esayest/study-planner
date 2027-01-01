@@ -16,9 +16,15 @@
     currentAuthSession = null;
     currentUserProfile = null;
     needsOnlineAuthVerification = false;
+    serverUnreachableUntil = 0;
     offlineSnapshotIdsCache.clear();
+    offlineVaultSnapshotIdsCache.clear();
+    offlineSnapshotUpdatedAtCache.clear();
     offlinePendingIdsCache.clear();
     offlineCachesHydratedUid = '';
+    if (typeof cancelBackgroundOfflineSnapshotSync === 'function') {
+      cancelBackgroundOfflineSnapshotSync();
+    }
     activeStudentId = null;
     activeStudentCounselorId = null;
     activeStudentOriginalName = null;
@@ -168,7 +174,7 @@
     if (isLoggingOut) return;
     setMobileHeaderMenuOpen(false);
     const displayName = (currentUserProfile && (currentUserProfile.display_name || currentUserProfile.username)) || '';
-    const offlineNow = isAppOffline();
+    const offlineNow = isEffectivelyOffline();
     const hasUnsyncedChanges = Boolean(
       (activeStudentId && pendingCloudSync) || getOfflinePendingCount() > 0
     );
@@ -227,33 +233,10 @@
 
             const sb = initSupabaseClient();
             if (sb && sb.auth) {
-              const isOffline = isAppOffline();
-              if (isOffline) {
-                try {
-                  await sb.auth.signOut({ scope: 'local' });
-                } catch (localSignOutErr) {
-                  console.warn('[Logout] offline local signOut error:', localSignOutErr);
-                }
-              } else {
-                let needsLocalSignOut = false;
-                try {
-                  const { error } = await withNetworkTimeout(sb.auth.signOut(), 5000);
-                  if (error) {
-                    needsLocalSignOut = true;
-                    console.warn('[Logout] signOut error, falling back to local sign-out:', error);
-                  }
-                } catch (signOutErr) {
-                  needsLocalSignOut = true;
-                  console.warn('[Logout] signOut threw, falling back to local sign-out:', signOutErr);
-                }
-                if (needsLocalSignOut) {
-                  try {
-                    await sb.auth.signOut({ scope: 'local' });
-                  } catch (localSignOutErr) {
-                    console.warn('[Logout] local signOut fallback error:', localSignOutErr);
-                  }
-                }
-              }
+              await performLocalAuthSignOut(sb, {
+                timeoutMs: 5000,
+                globalFirst: !isAppOffline(),
+              });
             }
           } finally {
             try {

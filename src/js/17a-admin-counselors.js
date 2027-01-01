@@ -734,9 +734,23 @@
     });
 
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      let reconnectRetryTimer = null;
+      let reconnectRetryAttempt = 0;
+      const clearReconnectRetry = () => {
+        if (reconnectRetryTimer) {
+          clearTimeout(reconnectRetryTimer);
+          reconnectRetryTimer = null;
+        }
+      };
+
       const retryFailedOrPendingSync = async ({ fromOnlineEvent = false } = {}) => {
-        if (fromOnlineEvent && typeof clearFailedPdfInlineAssetCache === 'function') {
-          clearFailedPdfInlineAssetCache();
+        clearReconnectRetry();
+        if (fromOnlineEvent) {
+          markServerReachable();
+          reconnectRetryAttempt = 0;
+          if (typeof clearFailedPdfInlineAssetCache === 'function') {
+            clearFailedPdfInlineAssetCache();
+          }
         }
         if (typeof syncAuthOfflineNoticeUI === 'function') {
           syncAuthOfflineNoticeUI();
@@ -759,9 +773,38 @@
           currentAuthSession.user.id === startUid
         );
 
+        const scheduleReconnectRetryIfNeeded = () => {
+          if (!isStillSame() || isAppOffline() || reconnectRetryAttempt >= 3) return;
+          const delays = [4000, 10000, 20000];
+          const delayMs = delays[Math.min(reconnectRetryAttempt, delays.length - 1)];
+          reconnectRetryAttempt++;
+          clearReconnectRetry();
+          reconnectRetryTimer = setTimeout(() => {
+            reconnectRetryTimer = null;
+            if (!isStillSame() || isAppOffline()) return;
+            const stillHasWork = Boolean(
+              needsOnlineAuthVerification ||
+              (activeStudentId && (pendingCloudSync || cloudSyncFailed || hasStudentOfflinePending(activeStudentId))) ||
+              getOfflinePendingCount({ excludeStudentId: activeStudentId }) > 0
+            );
+            if (stillHasWork) {
+              markServerReachable();
+              retryFailedOrPendingSync({ fromOnlineEvent: false });
+            }
+          }, delayMs);
+        };
+
+        if (activeStudentId && hasStudentOfflinePending(activeStudentId) && !pendingCloudSync) {
+          setCloudDirtyFlag(true);
+        }
+
         if (isAuthSessionTokenExpired(currentAuthSession, 30) || needsOnlineAuthVerification) {
           const refreshRes = await ensureFreshAuthSessionIfOnline();
           if (!isStillSame() || (refreshRes && refreshRes.authExpired)) {
+            return;
+          }
+          if (refreshRes && refreshRes.transient) {
+            scheduleReconnectRetryIfNeeded();
             return;
           }
           if (needsOnlineAuthVerification) {
@@ -771,17 +814,29 @@
                 const { data: userCheck, error: userErr } = await withNetworkTimeout(sb.auth.getUser(), 6000);
                 if (!isStillSame()) return;
                 if (userErr && isDefinitiveAuthError(userErr)) {
-                  try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+                  await performLocalAuthSignOut(sb, { timeoutMs: 4000 });
                   if (isStillSame()) {
                     resetWorkspaceOnSignOut();
                     showToast('نشست کاربری منقضی شده است؛ لطفاً مجدداً وارد شوید.', 'warning');
                   }
                   return;
                 }
+                if (userErr && isNetworkOrOfflineError(userErr)) {
+                  markServerUnreachable();
+                  scheduleReconnectRetryIfNeeded();
+                  return;
+                }
                 if (!userErr && userCheck && userCheck.user) {
                   needsOnlineAuthVerification = false;
+                  markServerReachable();
                 }
-              } catch (e) {}
+              } catch (e) {
+                if (isNetworkOrOfflineError(e)) {
+                  markServerUnreachable();
+                  scheduleReconnectRetryIfNeeded();
+                  return;
+                }
+              }
             }
           }
         }
@@ -809,21 +864,37 @@
           }
         }
 
+        let encounteredOfflineErr = false;
         if (shouldFlushActive) {
           cloudSyncRetryCount = 0;
           cloudSyncFailed = false;
-          await flushCloudSync({ silent: true });
+          const flushRes = await flushCloudSync({ silent: true });
+          if (flushRes && flushRes.offline) {
+            encounteredOfflineErr = true;
+          }
         }
 
-        if (isStillSame() && !isAppOffline() && getOfflinePendingCount({ excludeStudentId: activeStudentId }) > 0) {
+        if (isStillSame() && !isAppOffline() && !encounteredOfflineErr && getOfflinePendingCount({ excludeStudentId: activeStudentId }) > 0) {
           await drainOfflinePendingSyncQueue({ silent: !fromOnlineEvent });
+          if (isServerTemporarilyUnreachable()) {
+            encounteredOfflineErr = true;
+          }
         }
 
-        if (isStillSame() && !isAppOffline()) {
+        if (encounteredOfflineErr) {
+          scheduleReconnectRetryIfNeeded();
+        } else {
+          reconnectRetryAttempt = 0;
+        }
+
+        if (isStillSame() && !isEffectivelyOffline()) {
           const studentsModal = typeof document !== 'undefined' ? document.getElementById('students-manager-modal') : null;
           const isStudentsModalOpen = Boolean(studentsModal && !studentsModal.classList.contains('hidden'));
           if (!lastStudentsFetchSucceeded || isStudentsModalOpen) {
-            fetchStudentsList();
+            await fetchStudentsList();
+          }
+          if (isStillSame() && lastStudentsFetchSucceeded && typeof scheduleBackgroundOfflineSnapshotSync === 'function') {
+            scheduleBackgroundOfflineSnapshotSync(startUid, 1500);
           }
           if (isStudentsModalOpen) {
             renderStudentsModalList();
@@ -840,18 +911,24 @@
           deferredSyncConflictKey && activeStudentId && deferredSyncConflictKey.startsWith(`${activeStudentId}|`)
         );
         const hasOfflineQueued = getOfflinePendingCount({ excludeStudentId: activeStudentId }) > 0;
+        const activeHasStashed = Boolean(activeStudentId && hasStudentOfflinePending(activeStudentId));
         if (
           !isAppOffline() &&
           currentAuthSession &&
           (
-            (cloudSyncFailed && activeStudentId && pendingCloudSync && !isCloudSyncInFlight && !isSyncConflictModalOpen && !hasDeferredConflictForActive) ||
+            ((cloudSyncFailed || isServerTemporarilyUnreachable() || activeHasStashed) && activeStudentId && (pendingCloudSync || activeHasStashed) && !isCloudSyncInFlight && !isSyncConflictModalOpen && !hasDeferredConflictForActive) ||
             hasOfflineQueued
           )
         ) {
+          markServerReachable();
           retryFailedOrPendingSync({ fromOnlineEvent: false });
         }
       });
       window.addEventListener('offline', () => {
+        clearReconnectRetry();
+        if (typeof cancelBackgroundOfflineSnapshotSync === 'function') {
+          cancelBackgroundOfflineSnapshotSync();
+        }
         if (cloudSaveTimeout) {
           clearTimeout(cloudSaveTimeout);
           cloudSaveTimeout = null;

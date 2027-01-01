@@ -42,8 +42,12 @@
   let needsOnlineAuthVerification = false;
   let offlinePendingDrainPromise = null;
   const offlineSnapshotIdsCache = new Set();
+  const offlineVaultSnapshotIdsCache = new Set();
+  const offlineSnapshotUpdatedAtCache = new Map();
   const offlinePendingIdsCache = new Set();
   let offlineCachesHydratedUid = '';
+  const SERVER_UNREACHABLE_COOLDOWN_MS = 20000;
+  let serverUnreachableUntil = 0;
   let activeStudentId = null;
   let activeStudentCounselorId = null;
   let activeStudentOriginalName = null;
@@ -158,6 +162,36 @@
     return typeof navigator !== 'undefined' && navigator.onLine === false;
   }
 
+  function isServerTemporarilyUnreachable() {
+    return serverUnreachableUntil > Date.now();
+  }
+
+  function isEffectivelyOffline() {
+    return isAppOffline() || isServerTemporarilyUnreachable();
+  }
+
+  function markServerUnreachable(cooldownMs = SERVER_UNREACHABLE_COOLDOWN_MS) {
+    const duration = Math.max(1000, Number(cooldownMs) || SERVER_UNREACHABLE_COOLDOWN_MS);
+    const wasUnreachable = isServerTemporarilyUnreachable();
+    const nextUntil = Date.now() + duration;
+    if (nextUntil > serverUnreachableUntil) {
+      serverUnreachableUntil = nextUntil;
+    }
+    if (!wasUnreachable) {
+      if (typeof updateActiveStudentBarUI === 'function') updateActiveStudentBarUI();
+      if (typeof updateStudentsModalOfflineBanner === 'function') updateStudentsModalOfflineBanner();
+    }
+  }
+
+  function markServerReachable() {
+    const hadCooldown = serverUnreachableUntil > 0;
+    serverUnreachableUntil = 0;
+    if (hadCooldown) {
+      if (typeof updateActiveStudentBarUI === 'function') updateActiveStudentBarUI();
+      if (typeof updateStudentsModalOfflineBanner === 'function') updateStudentsModalOfflineBanner();
+    }
+  }
+
   function withNetworkTimeout(promise, timeoutMs, timeoutCode = 'OFFLINE_TIMEOUT') {
     if (!timeoutMs || timeoutMs <= 0) return Promise.resolve(promise);
     return new Promise((resolve, reject) => {
@@ -217,6 +251,12 @@
   function isDefinitiveAuthError(err) {
     if (!err) return false;
     if (isNetworkOrOfflineError(err)) return false;
+    const name = String(err.name || '').toLowerCase();
+    const rawMsg = String(err.message || err || '').toLowerCase();
+    // National firewall / captive-portal HTML responses cause JSON parse failures or AuthUnknownError
+    if (name === 'authunknownerror' || /<!doctype|<html|unexpected token\s*['"]?</i.test(rawMsg)) {
+      return false;
+    }
     const status = Number(err.status || err.statusCode) || 0;
     if (status >= 500 && status < 600) return false;
     if (status === 401 || status === 403) return true;
@@ -259,13 +299,21 @@
   function syncOfflineCacheIdSets(uidOverride = null) {
     const uid = resolveOfflineCacheUid(uidOverride);
     offlineSnapshotIdsCache.clear();
+    offlineVaultSnapshotIdsCache.clear();
+    offlineSnapshotUpdatedAtCache.clear();
     offlinePendingIdsCache.clear();
     offlineCachesHydratedUid = uid;
     if (!uid) return;
     const snapMap = loadStudentSnapshotsMapFromStorage(uid);
-    Object.keys(snapMap).forEach((id) => offlineSnapshotIdsCache.add(id));
+    Object.entries(snapMap).forEach(([id, val]) => {
+      offlineSnapshotIdsCache.add(id);
+      offlineSnapshotUpdatedAtCache.set(id, (val && val.updated_at) || '');
+    });
     const pendingMap = loadOfflinePendingMapFromStorage(uid);
     Object.keys(pendingMap).forEach((id) => offlinePendingIdsCache.add(id));
+    if (typeof hydrateOfflineVaultIds === 'function') {
+      hydrateOfflineVaultIds(uid).catch(() => {});
+    }
   }
 
   function ensureOfflineCacheIdSetsSynced() {
@@ -376,12 +424,11 @@
     return false;
   }
 
-  function saveStudentSnapshotToOfflineCache(row, uidOverride = null) {
+  function saveStudentSnapshotToOfflineCache(row, uidOverride = null, { vaultOnly = false } = {}) {
     if (!row || typeof row !== 'object' || !row.id || !row.plan_data) return false;
     const uid = resolveOfflineCacheUid(uidOverride);
     if (!uid) return false;
-    const map = loadStudentSnapshotsMapFromStorage(uid);
-    map[row.id] = {
+    const record = {
       id: row.id,
       counselor_id: row.counselor_id || null,
       full_name: row.full_name || '',
@@ -400,6 +447,15 @@
       plan_data: row.plan_data,
       cachedAt: Date.now(),
     };
+    if (uid === resolveOfflineCacheUid()) {
+      offlineSnapshotUpdatedAtCache.set(row.id, record.updated_at || '');
+    }
+    if (typeof putStudentSnapshotInVault === 'function' && typeof isOfflineVaultSupported === 'function' && isOfflineVaultSupported()) {
+      putStudentSnapshotInVault(record, uid).catch(() => {});
+      if (vaultOnly) return true;
+    }
+    const map = loadStudentSnapshotsMapFromStorage(uid);
+    map[row.id] = record;
     return persistStudentSnapshotsMap(map, uid);
   }
 
@@ -413,13 +469,22 @@
   function hasStudentOfflineSnapshot(studentId) {
     if (!studentId) return false;
     ensureOfflineCacheIdSetsSynced();
-    return offlineSnapshotIdsCache.has(studentId) || offlinePendingIdsCache.has(studentId);
+    return offlineSnapshotIdsCache.has(studentId) ||
+      offlineVaultSnapshotIdsCache.has(studentId) ||
+      offlinePendingIdsCache.has(studentId);
   }
 
   function removeStudentSnapshotFromOfflineCache(studentId, uidOverride = null) {
     if (!studentId) return;
     const uid = resolveOfflineCacheUid(uidOverride);
     if (!uid) return;
+    if (uid === resolveOfflineCacheUid()) {
+      offlineVaultSnapshotIdsCache.delete(studentId);
+      offlineSnapshotUpdatedAtCache.delete(studentId);
+    }
+    if (typeof deleteStudentSnapshotFromVault === 'function') {
+      deleteStudentSnapshotFromVault(studentId, uid).catch(() => {});
+    }
     const map = loadStudentSnapshotsMapFromStorage(uid);
     if (Object.prototype.hasOwnProperty.call(map, studentId)) {
       delete map[studentId];
@@ -431,11 +496,17 @@
     if (!(validIdsSet instanceof Set)) return;
     const uid = resolveOfflineCacheUid(uidOverride);
     if (!uid) return;
+    if (typeof pruneStudentSnapshotsInVault === 'function') {
+      pruneStudentSnapshotsInVault(validIdsSet, uid).catch(() => {});
+    }
     const map = loadStudentSnapshotsMapFromStorage(uid);
     let changed = false;
     Object.keys(map).forEach((id) => {
       if (!validIdsSet.has(id)) {
         delete map[id];
+        if (uid === resolveOfflineCacheUid()) {
+          offlineSnapshotUpdatedAtCache.delete(id);
+        }
         changed = true;
       }
     });
@@ -854,12 +925,15 @@
         clearTimeout(cloudSaveTimeout);
         cloudSaveTimeout = null;
       }
-      // Skip cloud autosave if offline or student was renamed to avoid unnecessary failures / overwriting original record
+      // Skip immediate cloud autosave if offline, server is in Lie-Fi cooldown, or student was renamed
       if (!isAppOffline() && !hasActiveStudentNameChanged()) {
+        const autosaveDelay = isServerTemporarilyUnreachable()
+          ? Math.max(2500, serverUnreachableUntil - Date.now() + 500)
+          : 1200;
         cloudSaveTimeout = setTimeout(() => {
           cloudSaveTimeout = null;
           flushCloudSync({ silent: true });
-        }, 1200);
+        }, autosaveDelay);
       }
     }
   }
@@ -888,7 +962,7 @@
     if (cloudSyncFailed) {
       return { sent: false, reason: 'syncFailed' };
     }
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (isEffectivelyOffline()) {
       return { sent: false, reason: 'offline' };
     }
     if (lastSyncedEditVersion === localEditVersion) {
@@ -1111,6 +1185,20 @@
             baseUpdatedAt: null,
             planData: appState,
             isNewLocal: true,
+          });
+        } else if (isEffectivelyOffline()) {
+          // Keep offline snapshot in sync on close while active dirty draft remains persisted in STORAGE_KEY_CURRENT
+          const cachedMeta = studentsListCache.find((s) => s.id === activeStudentId);
+          saveStudentSnapshotToOfflineCache({
+            ...(cachedMeta || {}),
+            id: activeStudentId,
+            counselor_id: activeStudentCounselorId || (cachedMeta && cachedMeta.counselor_id) || resolveOfflineCacheUid(),
+            full_name: getStudentFullName(appState && appState.student) || activeStudentOriginalName || (cachedMeta && cachedMeta.full_name) || '',
+            field_of_study: (appState && appState.student && appState.student.fieldOfStudy) || '',
+            weeks_passed: (appState && appState.student && appState.student.weeksPassed) || '',
+            school_name: (appState && appState.student && appState.student.schoolName) || '',
+            updated_at: activeStudentUpdatedAt || (cachedMeta && cachedMeta.updated_at) || null,
+            plan_data: appState,
           });
         }
         const res = flushCloudSyncKeepalive();

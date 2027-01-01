@@ -11,6 +11,70 @@
   let switchableAuthStorage = null;
   let lastSeenSupabaseAuthKey = '';
   let authRefreshInFlightPromise = null;
+  let isIntentionalAuthSignOut = false;
+
+  function createBlackoutSafeSupabaseFetch() {
+    return async (input, init) => {
+      if (isAppOffline()) {
+        throw new TypeError('Failed to fetch');
+      }
+      const res = await fetch(input, init);
+      if (res && !res.ok && res.headers && typeof res.headers.get === 'function') {
+        const ct = String(res.headers.get('content-type') || '').toLowerCase();
+        // National firewall / ISP block page / captive portal returning HTML instead of Supabase JSON
+        if (ct.includes('text/html')) {
+          throw new TypeError('Failed to fetch (HTML network block page)');
+        }
+      }
+      return res;
+    };
+  }
+
+  function syncSupabaseAutoRefreshForConnectivity(sb = supabaseClient) {
+    if (!sb || !sb.auth) return;
+    try {
+      if (isAppOffline()) {
+        if (typeof sb.auth.stopAutoRefresh === 'function') sb.auth.stopAutoRefresh();
+      } else if (typeof sb.auth.startAutoRefresh === 'function') {
+        sb.auth.startAutoRefresh();
+      }
+    } catch (e) {}
+  }
+
+  async function performLocalAuthSignOut(sb, { timeoutMs = 4000, globalFirst = false } = {}) {
+    isIntentionalAuthSignOut = true;
+    try {
+      if (!sb || !sb.auth || typeof sb.auth.signOut !== 'function') return;
+      if (globalFirst && !isAppOffline()) {
+        let needsLocalSignOut = false;
+        try {
+          const res = await withNetworkTimeout(sb.auth.signOut(), timeoutMs);
+          if (res && res.error) {
+            needsLocalSignOut = true;
+            console.warn('[Logout] signOut error, falling back to local sign-out:', res.error);
+          }
+        } catch (signOutErr) {
+          needsLocalSignOut = true;
+          console.warn('[Logout] signOut threw, falling back to local sign-out:', signOutErr);
+        }
+        if (needsLocalSignOut) {
+          try {
+            await sb.auth.signOut({ scope: 'local' });
+          } catch (localSignOutErr) {
+            console.warn('[Logout] local signOut fallback error:', localSignOutErr);
+          }
+        }
+        return;
+      }
+      try {
+        await withNetworkTimeout(sb.auth.signOut({ scope: 'local' }), timeoutMs);
+      } catch (localSignOutErr) {
+        console.warn('[Logout] local signOut error:', localSignOutErr);
+      }
+    } finally {
+      isIntentionalAuthSignOut = false;
+    }
+  }
 
   function createSwitchableAuthStorage() {
     const memoryFallback = new Map();
@@ -61,6 +125,15 @@
         } catch (e) {}
       },
       removeItem(key) {
+        if (
+          typeof key === 'string' &&
+          key.endsWith('-auth-token') &&
+          !isIntentionalAuthSignOut &&
+          isEffectivelyOffline()
+        ) {
+          // Guard persisted session against background auto-refresh eviction while offline
+          return;
+        }
         memoryFallback.delete(key);
         const tabMode = (() => {
           try { return typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(AUTH_PERSIST_MODE_KEY) : null; } catch (e) { return null; }
@@ -147,8 +220,12 @@
           persistSession: true,
           autoRefreshToken: true,
           detectSessionInUrl: false,
-        }
+        },
+        global: {
+          fetch: createBlackoutSafeSupabaseFetch(),
+        },
       });
+      syncSupabaseAutoRefreshForConnectivity(supabaseClient);
     }
     return supabaseClient;
   }
@@ -194,26 +271,33 @@
         const err = res ? res.error : null;
         if (nextSession && nextSession.access_token) {
           currentAuthSession = nextSession;
+          markServerReachable();
           return { ok: true, session: nextSession };
         }
         if (err && isDefinitiveAuthError(err)) {
-          try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+          await performLocalAuthSignOut(sb, { timeoutMs: 4000 });
           if (isSame()) {
             resetWorkspaceOnSignOut();
             showToast('نشست کاربری منقضی شده است؛ تغییرات شما روی دستگاه محفوظ است، لطفاً مجدداً وارد شوید.', 'warning');
           }
           return { ok: false, authExpired: true, error: err };
+        }
+        if (err && isNetworkOrOfflineError(err)) {
+          markServerUnreachable();
         }
         return { ok: false, transient: true, error: err || null };
       } catch (err) {
         if (!isSame()) return { ok: false, skipped: true };
         if (isDefinitiveAuthError(err)) {
-          try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+          await performLocalAuthSignOut(sb, { timeoutMs: 4000 });
           if (isSame()) {
             resetWorkspaceOnSignOut();
             showToast('نشست کاربری منقضی شده است؛ تغییرات شما روی دستگاه محفوظ است، لطفاً مجدداً وارد شوید.', 'warning');
           }
           return { ok: false, authExpired: true, error: err };
+        }
+        if (isNetworkOrOfflineError(err)) {
+          markServerUnreachable();
         }
         return { ok: false, transient: true, error: err };
       } finally {
@@ -353,7 +437,7 @@
     const displayName = activeStudentId
       ? (liveName || (cachedRow && cachedRow.full_name) || 'دانش‌آموز بدون نام')
       : (liveName || 'دانش‌آموز بدون نام');
-    const offlineNow = isAppOffline();
+    const offlineNow = isEffectivelyOffline();
     const otherOfflinePendingCount = getOfflinePendingCount({ excludeStudentId: activeStudentId });
 
     if (nameEl && nameEl.textContent !== displayName) {
@@ -716,6 +800,13 @@
       }
       return { ok: false, offline: true };
     }
+    if (!silent) {
+      // Explicit user save always probes the server immediately
+      markServerReachable();
+    } else if (isServerTemporarilyUnreachable()) {
+      updateActiveStudentBarUI();
+      return { ok: false, offline: true };
+    }
 
     if (isAuthSessionTokenExpired(currentAuthSession, 30)) {
       const refreshRes = await ensureFreshAuthSessionIfOnline();
@@ -788,6 +879,7 @@
           if (!insertedRow || !insertedRow.id) {
             throw new Error('خطا در ثبت پرونده آفلاین روی سرور');
           }
+          markServerReachable();
 
           studentsListCache = [
             insertedRow,
@@ -885,6 +977,7 @@
         );
 
         if (error) throw error;
+        markServerReachable();
         if (!data) {
           if (!forceOverwrite && lockUpdatedAt) {
             if (activeStudentId === syncStudentId && lastSyncedEditVersion > syncVersion) {
@@ -1001,6 +1094,7 @@
             showToast('دانش‌آموزی با این نام از قبل در لیست شما وجود دارد.', 'warning');
           }
         } else if (isNetErr) {
+          markServerUnreachable();
           if (!alreadySupersededByNewerSync && !isAppOffline() && cloudSyncRetryCount < 3) {
             shouldScheduleRetry = true;
           } else if (!alreadySupersededByNewerSync && activeStudentId === syncStudentId && !isAppOffline()) {
@@ -1172,6 +1266,7 @@
                 conflicts++;
                 continue;
               }
+              markServerReachable();
               removeOfflinePendingStudent(sid, startUid);
               removeStudentSnapshotFromOfflineCache(sid, startUid);
               studentsListCache = [
@@ -1217,10 +1312,12 @@
             );
             if (!isSame()) break;
             if (error) throw error;
+        markServerReachable();
             if (!data) {
               conflicts++;
               continue;
             }
+            markServerReachable();
 
             removeOfflinePendingStudent(sid, startUid);
             const idx = studentsListCache.findIndex((item) => item.id === sid);
@@ -1237,6 +1334,7 @@
           } catch (itemErr) {
             console.warn('[Offline Queue Drain]', sid, itemErr);
             if (isNetworkOrOfflineError(itemErr)) {
+              markServerUnreachable();
               break;
             }
           }

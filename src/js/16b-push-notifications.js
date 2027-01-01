@@ -426,7 +426,7 @@
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     if (!currentAuthSession || !currentAuthSession.user) return;
     if (isPushSubscribedLocal || shouldSuppressPushOptInPopup()) return;
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (isEffectivelyOffline()) return;
 
     const support = getPushSupportStatus();
     if (!support.supported && support.reason !== 'ios-install-required') return;
@@ -534,7 +534,7 @@
       console.warn('[Push Init]', e);
       if (isStillCurrent()) {
         isPushSubscribedLocal = false;
-        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (isNetworkOrOfflineError(e)) {
           pendingPushOnlineSync = true;
         }
       }

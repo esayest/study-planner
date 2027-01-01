@@ -319,7 +319,10 @@
       window.addEventListener('beforeunload', (e) => {
         const res = flushPendingSave({ forUnload: true });
         const hasUnsavedRename = Boolean(currentAuthSession && activeStudentId && hasActiveStudentNameChanged());
-        const savedSafelyOffline = Boolean(res && (res.reason === 'offline' || (res.reason === 'offlineLocal' && isAppOffline())));
+        const savedSafelyOffline = Boolean(
+          isEffectivelyOffline() ||
+          (res && (res.reason === 'offline' || res.reason === 'offlineLocal'))
+        );
         const hasUnflushableCloudChanges = Boolean(
           currentAuthSession && activeStudentId && pendingCloudSync && (!res || !res.sent) && !savedSafelyOffline
         );

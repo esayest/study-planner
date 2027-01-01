@@ -627,12 +627,75 @@
       closeBatchPdfModal: (opts) => closeBatchPdfModal(opts),
       resetStudentsBatchShareState: () => resetStudentsBatchShareState(),
       isOfflineLocalStudentId: (id) => isOfflineLocalStudentId(id),
+      getOfflineReadinessStats: (list) => getOfflineReadinessStats(list),
+      syncStudentsSnapshotsForOffline: (opts) => syncStudentsSnapshotsForOffline(opts),
+      warmServiceWorkerOfflineCache: (ms) => warmServiceWorkerOfflineCache(ms),
     };
+  }
+
+  async function requestPersistentOfflineStorage() {
+    try {
+      if (
+        typeof navigator !== 'undefined' &&
+        navigator.storage &&
+        typeof navigator.storage.persisted === 'function' &&
+        typeof navigator.storage.persist === 'function'
+      ) {
+        const already = await navigator.storage.persisted();
+        if (already) return true;
+        return Boolean(await navigator.storage.persist());
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  async function warmServiceWorkerOfflineCache(timeoutMs = 12000) {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator) || typeof MessageChannel === 'undefined') {
+      return { ok: false, unsupported: true };
+    }
+    try {
+      let worker = navigator.serviceWorker.controller || null;
+      if (!worker) {
+        const reg = await navigator.serviceWorker.getRegistration('./').catch(() => null)
+          || await navigator.serviceWorker.getRegistration().catch(() => null);
+        worker = (reg && (reg.active || reg.waiting || reg.installing)) || null;
+      }
+      if (!worker || typeof worker.postMessage !== 'function') {
+        return { ok: false, noWorker: true };
+      }
+      return await new Promise((resolve) => {
+        let settled = false;
+        const channel = new MessageChannel();
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          resolve({ ok: false, timedOut: true });
+        }, timeoutMs);
+        channel.port1.onmessage = (ev) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve((ev && ev.data) || { ok: false });
+        };
+        try {
+          worker.postMessage({ type: 'WARM_OFFLINE_CACHE' }, [channel.port2]);
+        } catch (err) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve({ ok: false, error: err });
+        }
+      });
+    } catch (err) {
+      return { ok: false, error: err };
+    }
   }
 
   function initPWA() {
     if (initPWA._initialized) return;
     initPWA._initialized = true;
+
+    requestPersistentOfflineStorage().catch(() => {});
 
     if ('serviceWorker' in navigator && typeof window !== 'undefined' && window.location) {
       const hostname = window.location.hostname || '';

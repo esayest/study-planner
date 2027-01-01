@@ -110,10 +110,14 @@ window.cloudSyncTest = {
   initAuthSystem, bindCloudAndModalEvents, drainOfflinePendingSyncQueue,
   getOfflinePendingStudent, getOfflinePendingCount, stashStudentToOfflinePendingQueue,
   deleteCloudStudent, callManageCounselors, fetchUrlAsDataUri, syncImportedJsonWithServer,
+  createBlackoutSafeSupabaseFetch, getSwitchableAuthStorage, isDefinitiveAuthError,
+  markServerUnreachable, markServerReachable, isEffectivelyOffline,
+  syncStudentsSnapshotsForOffline, getOfflineReadinessStats, hydrateOfflineVaultIds,
+  getStudentSnapshotFromOfflineCacheAsync, putStudentSnapshotsBatchInVault,
   getStatus: () => ({
     activeStudentId, activeStudentOriginalName, pendingCloudSync, cloudSyncFailed,
     isSyncConflictModalOpen, deferredSyncConflictKey, cloudSyncInFlightPromise,
-    needsOnlineAuthVerification,
+    needsOnlineAuthVerification, isServerTemporarilyUnreachable: isServerTemporarilyUnreachable(),
   }),
 };`;
 

@@ -2,13 +2,13 @@
  * Service Worker for Study Planner PWA
  * آکادمی دکتر شهروز فروتن کیا
  * طراح و توسعه‌دهنده: محمد شکیبا (Mohammad Shakiba)
- * نسخه: 3.1.5
+ * نسخه: 3.1.6
  */
 
-const CACHE_NAME = 'study-planner-pwa-v3.1.5';
-const NAVIGATE_NETWORK_TIMEOUT_MS = 4500;
+const CACHE_NAME = 'study-planner-pwa-v3.1.6';
+const NAVIGATE_NETWORK_TIMEOUT_MS = 3000;
 
-// Critical offline shell assets
+// Critical offline shell assets (includes all 4 cover themes so every theme renders offline)
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -26,15 +26,15 @@ const CORE_ASSETS = [
   './assets/fonts/PeydaWeb-SemiBold.woff2',
   './assets/fonts/PeydaWeb-Bold.woff2',
   './assets/academy-logo-dark-transparent.png',
-  './assets/academy-logo-transparent.png'
+  './assets/academy-logo-transparent.png',
+  './assets/cover-autumn-bg.jpg',
+  './assets/cover-winter-bg.jpg'
 ];
 
 // Non-critical large assets pre-cached after activation
 const OPTIONAL_ASSETS = [
   './assets/icons/icon-512.png?v=2',
-  './assets/icons/icon-maskable-512.png?v=2',
-  './assets/cover-autumn-bg.jpg',
-  './assets/cover-winter-bg.jpg'
+  './assets/icons/icon-maskable-512.png?v=2'
 ];
 
 async function cleanRedirectedResponse(response) {
@@ -68,14 +68,49 @@ function getAppCache() {
   return appCachePromise;
 }
 
+async function safeCacheMatch(cache, request, options) {
+  if (!cache || typeof cache.match !== 'function') return null;
+  if (options) {
+    try {
+      const matched = await cache.match(request, options);
+      if (matched) return matched;
+    } catch (e) {}
+  }
+  return cache.match(request);
+}
+
+function isValidHtmlNavigationResponse(response) {
+  if (!response || !response.ok || response.status !== 200 || response.type !== 'basic') {
+    return false;
+  }
+  if (response.url) {
+    try {
+      if (new URL(response.url).origin !== self.location.origin) return false;
+    } catch (e) {
+      return false;
+    }
+  }
+  if (response.headers && typeof response.headers.get === 'function') {
+    const ct = String(response.headers.get('content-type') || '').toLowerCase();
+    if (ct && !ct.includes('text/html') && !ct.includes('application/xhtml+xml')) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isSwNavigatorOffline() {
+  return typeof navigator !== 'undefined' && navigator && navigator.onLine === false;
+}
+
 async function matchCachedNavigation(cache, request, isShellRoute) {
   const cached = isShellRoute
-    ? ((await cache.match('./index.html')) || (await cache.match('./')))
+    ? ((await safeCacheMatch(cache, './index.html', { ignoreVary: true })) || (await safeCacheMatch(cache, './', { ignoreVary: true })))
     : (
-        (await cache.match(request)) ||
-        (await cache.match(request, { ignoreSearch: true })) ||
-        (await cache.match('./index.html')) ||
-        (await cache.match('./'))
+        (await safeCacheMatch(cache, request, { ignoreVary: true })) ||
+        (await safeCacheMatch(cache, request, { ignoreSearch: true, ignoreVary: true })) ||
+        (await safeCacheMatch(cache, './index.html', { ignoreVary: true })) ||
+        (await safeCacheMatch(cache, './', { ignoreVary: true }))
       );
   return cached ? cleanRedirectedResponse(cached) : null;
 }
@@ -125,7 +160,7 @@ self.addEventListener('activate', (event) => {
       await Promise.allSettled(
         OPTIONAL_ASSETS.map(async (asset) => {
           try {
-            const existing = await cache.match(asset);
+            const existing = await safeCacheMatch(cache, asset, { ignoreVary: true });
             if (!existing) {
               await fetchAndCacheClean(cache, asset);
             }
@@ -144,47 +179,55 @@ self.addEventListener('fetch', (event) => {
   if (!url.protocol.startsWith('http')) return;
   if (url.origin !== self.location.origin) return;
 
-  // Network-First with Navigation Preload + Lie-Fi timeout fallback for HTML shell
+  // Network-First with Navigation Preload + instant offline & Lie-Fi timeout fallback for HTML shell
   if (event.request.mode === 'navigate') {
     const rootPath = new URL('./', self.location).pathname;
     const indexPath = new URL('./index.html', self.location).pathname;
     const isShellRoute = url.pathname === rootPath || url.pathname === indexPath;
     let cacheUpdatePromise = Promise.resolve();
     let backgroundWork = Promise.resolve();
-    const preloadPromise = event.preloadResponse
-      ? Promise.resolve(event.preloadResponse).catch(() => null)
-      : Promise.resolve(null);
 
     const cacheLookupPromise = getAppCache()
       .then((cache) => matchCachedNavigation(cache, event.request, isShellRoute))
       .catch(() => null);
 
-    const networkPromise = preloadPromise
-      .then((preloaded) => preloaded || fetch(event.request))
-      .then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-          const responseToCache = networkResponse.clone();
-          cacheUpdatePromise = (async () => {
-            try {
-              const cache = await getAppCache();
-              const clean = await cleanRedirectedResponse(responseToCache);
-              if (isShellRoute) {
-                await cache.put('./', clean.clone());
-                await cache.put('./index.html', clean);
-              } else {
-                await cache.put(event.request, clean);
+    const startNetworkNavigation = () => {
+      const preloadPromise = event.preloadResponse
+        ? Promise.resolve(event.preloadResponse).catch(() => null)
+        : Promise.resolve(null);
+      return preloadPromise
+        .then((preloaded) => preloaded || fetch(event.request))
+        .then((networkResponse) => {
+          if (isValidHtmlNavigationResponse(networkResponse)) {
+            const responseToCache = networkResponse.clone();
+            cacheUpdatePromise = (async () => {
+              try {
+                const cache = await getAppCache();
+                const clean = await cleanRedirectedResponse(responseToCache);
+                if (isShellRoute) {
+                  await cache.put('./', clean.clone());
+                  await cache.put('./index.html', clean);
+                } else {
+                  await cache.put(event.request, clean);
+                }
+              } catch (err) {
+                console.warn('[SW] Navigate cache update failed:', err);
               }
-            } catch (err) {
-              console.warn('[SW] Navigate cache update failed:', err);
-            }
-          })();
-        }
-        return networkResponse;
-      });
+            })();
+          }
+          return networkResponse;
+        });
+    };
+
+    const offlineNow = isSwNavigatorOffline();
+    const networkPromise = offlineNow ? null : startNetworkNavigation();
 
     const responsePromise = (async () => {
       const cached = await cacheLookupPromise;
       if (cached) {
+        if (offlineNow) {
+          return cached;
+        }
         let timeoutId = null;
         const timedOut = Symbol('timeout');
         try {
@@ -199,7 +242,7 @@ self.addEventListener('fetch', (event) => {
             backgroundWork = networkPromise.then(() => cacheUpdatePromise, () => {});
             return cached;
           }
-          if (winner && winner.ok) {
+          if (isValidHtmlNavigationResponse(winner)) {
             backgroundWork = cacheUpdatePromise;
             return winner;
           }
@@ -211,7 +254,7 @@ self.addEventListener('fetch', (event) => {
       }
 
       try {
-        const res = await networkPromise;
+        const res = await (networkPromise || startNetworkNavigation());
         if (res) {
           backgroundWork = cacheUpdatePromise;
           return res;
@@ -230,7 +273,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-First for versioned immutable assets
+  // Cache-First for versioned immutable assets (with immediate ignoreSearch + ignoreVary match to avoid Lie-Fi hangs)
   const isImmutableCoreAsset =
     url.pathname.includes('/assets/fonts/') ||
     url.pathname.includes('/assets/icons/') ||
@@ -239,54 +282,97 @@ self.addEventListener('fetch', (event) => {
     url.pathname.includes('/assets/cover-');
 
   let staticBackgroundWork = Promise.resolve();
-  const staticResponsePromise = getAppCache().then((cache) =>
-    cache.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        if (!isImmutableCoreAsset) {
-          // Stale-While-Revalidate for mutable static assets (e.g., manifest.json)
-          staticBackgroundWork = fetch(event.request).then(async (networkResponse) => {
-            if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-              await cache.put(event.request, await cleanRedirectedResponse(networkResponse));
-            }
-          }).catch(() => {});
-        }
+  const staticResponsePromise = getAppCache().then(async (cache) => {
+    let cachedResponse = await safeCacheMatch(cache, event.request, { ignoreVary: true });
+    if (!cachedResponse && isImmutableCoreAsset) {
+      cachedResponse = await safeCacheMatch(cache, event.request, { ignoreSearch: true, ignoreVary: true });
+    }
+    if (cachedResponse) {
+      if (!isImmutableCoreAsset && !isSwNavigatorOffline()) {
+        // Stale-While-Revalidate for mutable static assets (e.g., manifest.json)
+        staticBackgroundWork = fetch(event.request).then(async (networkResponse) => {
+          if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+            await cache.put(event.request, await cleanRedirectedResponse(networkResponse));
+          }
+        }).catch(() => {});
+      }
+      return cachedResponse;
+    }
 
-        return cachedResponse;
+    return fetch(event.request).then(async (networkResponse) => {
+      if (!networkResponse || networkResponse.status >= 500) {
+        const fallback = await safeCacheMatch(cache, event.request, { ignoreSearch: true, ignoreVary: true });
+        if (fallback) return fallback;
+      }
+      if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
+        return networkResponse;
       }
 
-      return fetch(event.request).then(async (networkResponse) => {
-        if (!networkResponse || networkResponse.status >= 500) {
-          const fallback = await cache.match(event.request, { ignoreSearch: true });
-          if (fallback) return fallback;
-        }
-        if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
-          return networkResponse;
-        }
+      const responseToCache = networkResponse.clone();
+      staticBackgroundWork = (async () => {
+        try {
+          await cache.put(event.request, await cleanRedirectedResponse(responseToCache));
+        } catch (err) {}
+      })();
 
-        const responseToCache = networkResponse.clone();
-        staticBackgroundWork = (async () => {
-          try {
-            await cache.put(event.request, await cleanRedirectedResponse(responseToCache));
-          } catch (err) {}
-        })();
+      return networkResponse;
+    }).catch(async () => {
+      const fallback = await safeCacheMatch(cache, event.request, { ignoreSearch: true, ignoreVary: true });
+      if (fallback) {
+        return fallback;
+      }
 
-        return networkResponse;
-      }).catch(async () => {
-        const fallback = await cache.match(event.request, { ignoreSearch: true });
-        if (fallback) {
-          return fallback;
-        }
-
-        return new Response('', {
-          status: 503,
-          statusText: 'Service Unavailable'
-        });
+      return new Response('', {
+        status: 503,
+        statusText: 'Service Unavailable'
       });
-    })
-  );
+    });
+  });
 
   event.respondWith(staticResponsePromise);
   event.waitUntil(staticResponsePromise.then(() => staticBackgroundWork, () => {}));
+});
+
+self.addEventListener('message', (event) => {
+  const data = event && event.data;
+  if (!data || data.type !== 'WARM_OFFLINE_CACHE') return;
+  const replyPort = event.ports && event.ports[0];
+  const work = (async () => {
+    const cache = await getAppCache();
+    const allAssets = Array.from(new Set([...CORE_ASSETS, ...OPTIONAL_ASSETS]));
+    const missing = [];
+    let cachedCount = 0;
+    await Promise.all(allAssets.map(async (asset) => {
+      try {
+        const existing = await safeCacheMatch(cache, asset, { ignoreVary: true });
+        if (existing) {
+          cachedCount++;
+          return;
+        }
+        if (isSwNavigatorOffline()) {
+          missing.push(asset);
+          return;
+        }
+        await fetchAndCacheClean(cache, asset);
+        cachedCount++;
+      } catch (err) {
+        missing.push(asset);
+      }
+    }));
+    const result = {
+      ok: missing.length === 0,
+      cachedCount,
+      totalCount: allAssets.length,
+      missing,
+    };
+    if (replyPort && typeof replyPort.postMessage === 'function') {
+      replyPort.postMessage(result);
+    }
+    return result;
+  })();
+  if (typeof event.waitUntil === 'function') {
+    event.waitUntil(work.catch(() => {}));
+  }
 });
 
 self.addEventListener('push', (event) => {

@@ -55,9 +55,13 @@
       : null;
     activeStudentOriginalName = savedActiveId ? savedActiveName : null;
     activeStudentUpdatedAt = savedActiveId ? savedActiveUpdatedAt : null;
-    pendingCloudSync = hadDirtyFlag;
+    const activeHasStashedOfflinePending = Boolean(savedActiveId && hasStudentOfflinePending(savedActiveId));
+    pendingCloudSync = hadDirtyFlag || activeHasStashedOfflinePending;
     lastPersistedDirtyCloudKey = `${STORAGE_KEY_DIRTY_CLOUD_PREFIX}${uid}`;
     lastPersistedDirtyCloudVal = hadDirtyFlag;
+    if (activeHasStashedOfflinePending && !hadDirtyFlag) {
+      setCloudDirtyFlag(true);
+    }
 
     const preloadedDraft = (preexistingLocalDraft && typeof preexistingLocalDraft === 'object') ? preexistingLocalDraft : null;
     const savedDraft = preloadedDraft || (preexistingLocalDraft === false ? null : loadCurrentFromLocalStorage());
@@ -105,6 +109,15 @@
 
     const list = await studentsListPromise;
     if (!currentAuthSession || currentAuthSession.user.id !== uid) return;
+
+    if (!hadRealDraft && isEffectivelyOffline() && typeof hydrateOfflineVaultIds === 'function') {
+      await hydrateOfflineVaultIds(uid);
+      if (!currentAuthSession || currentAuthSession.user.id !== uid) return;
+    }
+
+    if (!isEffectivelyOffline() && lastStudentsFetchSucceeded && typeof scheduleBackgroundOfflineSnapshotSync === 'function') {
+      scheduleBackgroundOfflineSnapshotSync(uid);
+    }
 
     if (typeof initPushNotificationState === 'function') {
       initPushNotificationState().catch(() => {});
@@ -175,7 +188,7 @@
 
     const activeRow = activeStudentId ? list.find(s => s.id === activeStudentId) : null;
     if (activeRow) {
-      const isOnline = !isAppOffline();
+      const isOnline = !isEffectivelyOffline();
       const userEditedDuringStartup = localEditVersion !== startupEditVersion;
       const localDraftMatchesServerVersion = Boolean(
         hadRealDraft &&
@@ -202,7 +215,7 @@
     }
 
     if (!activeStudentId && !hadRealDraft && localEditVersion === startupEditVersion && list.length > 0) {
-      const targetStudent = !isAppOffline()
+      const targetStudent = !isEffectivelyOffline()
         ? list[0]
         : list.find((s) => s && hasStudentOfflineSnapshot(s.id));
       if (targetStudent) {
@@ -534,17 +547,29 @@
     bindSystemThemeListeners();
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('storage', handleThemeStorageEvent);
-      window.addEventListener('online', syncAuthOfflineNoticeUI);
-      window.addEventListener('offline', syncAuthOfflineNoticeUI);
+      window.addEventListener('online', () => {
+        syncAuthOfflineNoticeUI();
+        syncSupabaseAutoRefreshForConnectivity();
+      });
+      window.addEventListener('offline', () => {
+        syncAuthOfflineNoticeUI();
+        syncSupabaseAutoRefreshForConnectivity();
+      });
     }
     syncEditorDarkModeUI(editorDarkMode);
     syncAuthOfflineNoticeUI();
 
     const sb = initSupabaseClient();
+    syncSupabaseAutoRefreshForConnectivity(sb);
     if (sb && sb.auth) {
       sb.auth.onAuthStateChange((event, session) => {
         if (event === 'SIGNED_OUT') {
           if (!currentAuthSession) return;
+          if (!isIntentionalAuthSignOut && isEffectivelyOffline()) {
+            console.warn('[Auth] Ignored unexpected SIGNED_OUT while offline to preserve local workspace.');
+            needsOnlineAuthVerification = true;
+            return;
+          }
           resetWorkspaceOnSignOut();
         } else if (event === 'SIGNED_IN' && session && session.user) {
           if (isManualLoginInFlight) return;
@@ -559,6 +584,7 @@
         } else if (event === 'TOKEN_REFRESHED' && session) {
           if (currentAuthSession && currentAuthSession.user && session.user && currentAuthSession.user.id === session.user.id) {
             currentAuthSession = session;
+            markServerReachable();
           }
         }
       });
@@ -596,6 +622,9 @@
               if (isAppOffline() || !sessionErr || !isDefinitiveAuthError(sessionErr)) {
                 session = cachedPersistedSession;
                 needsOnlineAuthVerification = true;
+                if (sessionErr && isNetworkOrOfflineError(sessionErr)) {
+                  markServerUnreachable();
+                }
               }
             }
           } catch (sessionFetchErr) {
@@ -604,6 +633,9 @@
               console.warn('[Auth] Session fetch timed out or failed offline; using cached session:', sessionFetchErr);
               session = cachedPersistedSession;
               needsOnlineAuthVerification = true;
+              if (isNetworkOrOfflineError(sessionFetchErr)) {
+                markServerUnreachable();
+              }
             } else {
               throw sessionFetchErr;
             }
@@ -618,14 +650,14 @@
 
         let prefetchedProfilePromise = null;
         let prefetchedStudentsPromise = null;
-        if (!isAppOffline()) {
+        if (!isAppOffline() && !needsOnlineAuthVerification) {
           // Prefetch profile & students in parallel with getUser() to eliminate sequential startup RTTs
           prefetchedProfilePromise = prefetchCurrentUserProfile(session.user);
           prefetchedStudentsPromise = prefetchStudentsList(session.user);
           let userCheck = null;
           let userErr = null;
           try {
-            const res = await withNetworkTimeout(sb.auth.getUser(), 5000);
+            const res = await withNetworkTimeout(sb.auth.getUser(), cachedPersistedSession ? 3500 : 5000);
             userCheck = res && res.data ? res.data : null;
             userErr = res ? res.error : null;
           } catch (fetchErr) {
@@ -636,23 +668,27 @@
           if (userErr) {
             if (isDefinitiveAuthError(userErr)) {
               console.warn('[Auth] Definitive authentication error:', userErr);
-              try { await withNetworkTimeout(sb.auth.signOut({ scope: 'local' }), 4000); } catch (e) {}
+              await performLocalAuthSignOut(sb, { timeoutMs: 4000 });
               if (startupSeq !== authTransitionSeq) return false;
               applyLockedUI();
               return false;
             } else {
               // Transient error or Lie-Fi timeout: keep cached session for offline access
               needsOnlineAuthVerification = true;
+              if (isNetworkOrOfflineError(userErr)) {
+                markServerUnreachable();
+              }
               console.warn('[Auth] Transient network/server error verifying session. Keeping cached session for offline mode:', userErr);
             }
           } else if (!userCheck || !userCheck.user) {
             console.warn('[Auth] User object missing from server response. Signing out.');
-            try { await withNetworkTimeout(sb.auth.signOut({ scope: 'local' }), 4000); } catch (e) {}
+            await performLocalAuthSignOut(sb, { timeoutMs: 4000 });
             if (startupSeq !== authTransitionSeq) return false;
             applyLockedUI();
             return false;
           } else {
             needsOnlineAuthVerification = false;
+            markServerReachable();
           }
         } else {
           needsOnlineAuthVerification = true;

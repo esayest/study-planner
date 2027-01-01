@@ -47,7 +47,8 @@
 - `src/js/02e-rest-part.js` — Rest planner part presets, shared special-parts registry (`SPECIAL_PLANNER_PARTS`), segment merger (`getPlannerDaySegments`), inline SVG artwork, and A4 preview banner renderer (`renderPlannerRestPreviewBannerHtml`)
 - `src/js/03a-state-migration.js` — Legacy schema migration (`CURRENT_SCHEMA_VERSION`, `MIGRATIONS`), `getInitialState`
 - `src/js/03b-sample-state.js` — Sample Persian plan payload (`getSampleState`)
-- `src/js/04-storage-tracking.js` — Active student tracking (`activeStudentId`, `activeStudentUpdatedAt`), `localStorage`, debounced save, dirty-flag persistence caching, conditional `flushPendingSave`, serialized keepalive sync, JWT expiry check, offline student snapshots & multi-student pending sync queue
+- `src/js/04-storage-tracking.js` — Active student tracking (`activeStudentId`, `activeStudentUpdatedAt`), `localStorage`, debounced save, dirty-flag persistence caching, conditional `flushPendingSave`, serialized keepalive sync, JWT expiry check, Lie-Fi server-unreachable circuit breaker, offline student snapshots & multi-student pending sync queue
+- `src/js/04b-offline-vault.js` — IndexedDB L2 offline snapshot vault (`forootan_kia_offline_vault_v1`) for unlimited per-counselor offline student snapshots, L1/L2 async lookups, and offline readiness stats
 - `src/js/05-validation-mutations.js` — `validateState`, planner row/day/nightRoutine mutations, books & video classes mutations
 - `src/js/06a-layout-undo-modes.js` — UI mode state, app-wide dark/light theme sync (`isEditorDarkMode`, `toggleEditorDarkMode`, `syncAuthColorScheme`), copy/rest history back, mobile Undo routing, zoom auto-fit, horizontal scroll hints, PC fullscreen & mobile view
 - `src/js/06b-state-normalize.js` — `normalizeProgressMatrix`, `normalizeState`, `sanitizeMeasuredHeightsCache`, corrupt backup recovery modal

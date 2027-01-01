@@ -147,16 +147,30 @@
     if (!isStudentsBatchSelectMode || isBatchPdfGenerating) return;
     const visibleItems = getFilteredStudentsForModal();
     if (visibleItems.length === 0) return;
-    const allVisibleSelected = visibleItems.every((item) => selectedBatchStudentIds.has(item.id));
-    if (allVisibleSelected) {
+    const offlineNow = isEffectivelyOffline();
+    const isItemOfflineReady = (item) => Boolean(
+      item && (
+        item.id === activeStudentId ||
+        hasStudentOfflinePending(item.id) ||
+        hasStudentOfflineSnapshot(item.id)
+      )
+    );
+    const offlineReadyItems = offlineNow ? visibleItems.filter(isItemOfflineReady) : visibleItems;
+    const targetItems = (offlineNow && offlineReadyItems.length > 0) ? offlineReadyItems : visibleItems;
+    const allTargetSelected = targetItems.every((item) => selectedBatchStudentIds.has(item.id));
+    if (allTargetSelected) {
       visibleItems.forEach((item) => {
         selectedBatchStudentIds.delete(item.id);
         batchInvalidStudentErrors.delete(item.id);
       });
     } else {
-      visibleItems.forEach((item) => {
+      targetItems.forEach((item) => {
         selectedBatchStudentIds.add(item.id);
       });
+      if (offlineNow && offlineReadyItems.length > 0 && offlineReadyItems.length < visibleItems.length) {
+        const skipped = visibleItems.length - offlineReadyItems.length;
+        showToast(`${toPersianDigits(offlineReadyItems.length)} پرونده آماده آفلاین انتخاب شد (${toPersianDigits(skipped)} مورد بدون نسخه آفلاین انتخاب نشد).`, 'info');
+      }
     }
     updateStudentsBatchSelectionUI();
     renderStudentsModalList();
@@ -494,13 +508,26 @@
     }
 
     if (remoteNeededIds.length > 0) {
-      const resolveMissingFromOfflineSnapshots = () => {
+      const formatMissingOfflineError = (missingIds) => {
+        const cacheMap = new Map(studentsListCache.map((s) => [s.id, s]));
+        const names = missingIds
+          .map((id) => (cacheMap.get(id) && cacheMap.get(id).full_name) || '')
+          .filter(Boolean);
+        if (names.length === 0) {
+          return 'اتصال اینترنت برقرار نیست و نسخه آفلاین برخی پرونده‌های انتخابی در دستگاه ذخیره نشده است.';
+        }
+        const preview = names.slice(0, 3).map((n) => `«${n}»`).join('، ');
+        const extra = names.length > 3 ? ` و ${toPersianDigits(names.length - 3)} مورد دیگر` : '';
+        return `اتصال اینترنت برقرار نیست و نسخه آفلاین پرونده ${preview}${extra} در دستگاه ذخیره نشده است.`;
+      };
+
+      const resolveMissingFromOfflineSnapshots = async () => {
         const stillMissing = [];
         for (const id of remoteNeededIds) {
           if (fetchedById.has(id)) continue;
-          const snap = typeof getStudentSnapshotFromOfflineCache === 'function'
-            ? getStudentSnapshotFromOfflineCache(id)
-            : null;
+          const snap = typeof getStudentSnapshotFromOfflineCacheAsync === 'function'
+            ? await getStudentSnapshotFromOfflineCacheAsync(id)
+            : (typeof getStudentSnapshotFromOfflineCache === 'function' ? getStudentSnapshotFromOfflineCache(id) : null);
           if (snap && snap.plan_data) {
             fetchedById.set(id, snap);
           } else {
@@ -510,15 +537,18 @@
         return stillMissing;
       };
 
-      if (isAppOffline()) {
-        const missingOffline = resolveMissingFromOfflineSnapshots();
-        if (missingOffline.length > 0) {
-          throw new Error('اتصال اینترنت برقرار نیست و نسخه آفلاین برخی پرونده‌های انتخابی در دستگاه ذخیره نشده است.');
+      if (isEffectivelyOffline()) {
+        const missingOffline = await resolveMissingFromOfflineSnapshots();
+        if (missingOffline.length > 0 && isAppOffline()) {
+          throw new Error(formatMissingOfflineError(missingOffline));
         }
-      } else {
+      }
+
+      const stillUnfetchedIds = remoteNeededIds.filter((id) => !fetchedById.has(id));
+      if (stillUnfetchedIds.length > 0) {
         const sb = initSupabaseClient();
         if (!sb || !currentAuthSession || !currentAuthSession.user) {
-          const missingOffline = resolveMissingFromOfflineSnapshots();
+          const missingOffline = await resolveMissingFromOfflineSnapshots();
           if (missingOffline.length > 0) {
             throw new Error('نشست کاربری فعال نیست؛ لطفاً مجدداً وارد شوید.');
           }
@@ -534,12 +564,13 @@
               sb
                 .from('students')
                 .select('id, counselor_id, full_name, weeks_passed, plan_data, updated_at, counselor:profiles(display_name)')
-                .in('id', remoteNeededIds),
+                .in('id', stillUnfetchedIds),
               15000
             );
             if (error) {
               throw error;
             }
+            markServerReachable();
             (Array.isArray(data) ? data : []).forEach((row) => {
               if (row && row.id) {
                 fetchedById.set(row.id, row);
@@ -550,9 +581,10 @@
             });
           } catch (fetchErr) {
             if (isNetworkOrOfflineError(fetchErr)) {
-              const missingOffline = resolveMissingFromOfflineSnapshots();
+              markServerUnreachable();
+              const missingOffline = await resolveMissingFromOfflineSnapshots();
               if (missingOffline.length > 0) {
-                throw new Error('اتصال اینترنت برقرار نیست و نسخه آفلاین برخی پرونده‌های انتخابی در دستگاه ذخیره نشده است.');
+                throw new Error(formatMissingOfflineError(missingOffline));
               }
             } else {
               throw new Error((fetchErr && fetchErr.message) || 'خطا در دریافت پرونده دانش‌آموزان از سرور.');

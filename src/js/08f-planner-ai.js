@@ -1916,21 +1916,36 @@
   }
 
   async function resolveFreshAiAccessToken(sb, { forceRefresh = false } = {}) {
-    const { data: sessionRes, error: sessionErr } = await sb.auth.getSession();
+    let sessionRes = null;
+    let sessionErr = null;
+    try {
+      const res = await withNetworkTimeout(sb.auth.getSession(), 10000);
+      sessionRes = res && res.data ? res.data : null;
+      sessionErr = res ? res.error : null;
+    } catch (err) {
+      if (isNetworkOrOfflineError(err)) {
+        throw new Error('خطا در برقراری ارتباط با سرور؛ اتصال اینترنت یا فیلترشکن خود را بررسی کرده و دوباره تلاش کنید.');
+      }
+      sessionErr = err;
+    }
     let session = sessionRes && sessionRes.session;
     const isExpired = !session || !session.access_token ||
       (typeof isAuthSessionTokenExpired === 'function' && isAuthSessionTokenExpired(session, 60));
 
     if ((forceRefresh || isExpired) && typeof sb.auth.refreshSession === 'function') {
       try {
-        const refreshed = await sb.auth.refreshSession();
+        const refreshed = await withNetworkTimeout(sb.auth.refreshSession(), 10000);
         if (refreshed && !refreshed.error && refreshed.data && refreshed.data.session && refreshed.data.session.access_token) {
           session = refreshed.data.session;
           if (typeof currentAuthSession !== 'undefined') {
             currentAuthSession = session;
           }
         }
-      } catch (e) {}
+      } catch (e) {
+        if (isNetworkOrOfflineError(e)) {
+          throw new Error('خطا در برقراری ارتباط با سرور احراز هویت؛ اتصال اینترنت خود را بررسی کرده و دوباره تلاش کنید.');
+        }
+      }
     }
 
     const token = session && session.access_token;

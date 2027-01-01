@@ -239,7 +239,7 @@
         return trimmed;
       }
       try {
-        const res = await fetch(trimmed, { cache: 'force-cache' });
+        const res = await withNetworkTimeout(fetch(trimmed, { cache: 'force-cache' }), 5000);
         if (!res || !res.ok) {
           pdfInlineAssetCache.delete(cacheKey);
           return trimmed;
