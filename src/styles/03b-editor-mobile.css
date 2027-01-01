@@ -867,9 +867,9 @@
 .editor-theme-segmented.is-comfort .editor-theme-segmented-thumb,
 .editor-theme-segmented[data-active-theme="comfort"] .editor-theme-segmented-thumb {
   transform: translateX(-100%);
-  background-color: #dfd4be;
-  border-color: rgba(196, 174, 136, 0.88);
-  box-shadow: 0 1px 2px rgba(34, 24, 12, 0.34);
+  background-color: #bbb097;
+  border-color: rgba(84, 68, 44, 0.44);
+  box-shadow: 0 1px 2px rgba(28, 21, 12, 0.26);
 }
 
 .editor-theme-segmented.is-dark .editor-theme-segmented-thumb,
@@ -928,11 +928,11 @@
 }
 
 .editor-theme-segment-comfort.is-selected {
-  color: #251e15;
+  color: #1e1810;
 }
 
 .editor-theme-segment-comfort.is-selected .editor-theme-segment-icon {
-  color: #336246;
+  color: #254a36;
 }
 
 .editor-theme-segment-dark.is-selected {

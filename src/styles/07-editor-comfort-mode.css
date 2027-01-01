@@ -1,91 +1,108 @@
-/* Editor & in-app modals Eye-Comfort / Dimmed Warm Parchment mode (screen-only; A4 print preview & login overlay stay untouched) */
+/* Editor & in-app modals Ultra Eye-Comfort / Dim Dusk Parchment mode (screen-only; print preview sheets & login overlay stay untouched) */
 
 @media screen and (max-width: 1023px) {
   /* Mobile editor viewport & safe-area backdrop */
   body.editor-comfort.mobile-view-editor:not(.auth-locked):not(.is-printing) {
-    background-color: #d8ceba !important;
+    background-color: #a99d83 !important;
   }
 
   body.editor-comfort:not(.is-printing) #active-student-bar {
-    background-color: #dfd6c3 !important;
-    border-color: rgba(84, 66, 42, 0.24) !important;
+    background-color: #a69a7f !important;
+    border-color: rgba(48, 37, 22, 0.22) !important;
   }
 }
 
 @media screen {
-  /* Shared eye-comfort design tokens: dimmed low-blue matte parchment + crisp espresso ink (no bright whites, no cool blues) */
+  /* Shared dim dusk-parchment tokens (~34-40% lum, ~72% less blue light than white) + crisp warm espresso ink */
   body.editor-comfort:not(.is-printing) {
-    --cm-bg-deep: #ccc0a9;
-    --cm-bg-base: #d8ceba;
-    --cm-bg-surface: #dfd6c3;
-    --cm-bg-elevated: #e5ddc9;
-    --cm-bg-control: #d1c6b0;
-    --cm-bg-control-hover: #c5b89f;
-    --cm-bg-input: #e3dac7;
-    --cm-bg-input-focus: #e8e0ce;
-    --cm-border-hairline: rgba(84, 66, 42, 0.14);
-    --cm-border-subtle: rgba(84, 66, 42, 0.22);
-    --cm-border-default: rgba(84, 66, 42, 0.31);
-    --cm-border-strong: rgba(84, 66, 42, 0.45);
-    --cm-text-strong: #241d14;
-    --cm-text-primary: #332a1f;
-    --cm-text-secondary: #4c4031;
-    --cm-text-muted: #625443;
-    --cm-text-placeholder: #7a6c5a;
-    --cm-modal-shadow: 0 24px 48px -12px rgba(36, 26, 14, 0.32);
+    --cm-bg-header: #9b8f75;
+    --cm-bg-deep: #9e9278;
+    --cm-bg-base: #a99d83;
+    --cm-bg-surface: #b1a58b;
+    --cm-bg-elevated: #b7ac92;
+    --cm-bg-control: #a1957b;
+    --cm-bg-control-hover: #94886e;
+    --cm-bg-input: #b5a98f;
+    --cm-bg-input-focus: #bbb097;
+    --cm-border-hairline: rgba(48, 37, 22, 0.13);
+    --cm-border-subtle: rgba(48, 37, 22, 0.20);
+    --cm-border-default: rgba(48, 37, 22, 0.28);
+    --cm-border-strong: rgba(48, 37, 22, 0.40);
+    --cm-text-strong: #1e1810;
+    --cm-text-primary: #282016;
+    --cm-text-secondary: #372d20;
+    --cm-text-muted: #453a2a;
+    --cm-text-placeholder: #5c4f3d;
+    --cm-modal-shadow: 0 20px 42px -12px rgba(28, 21, 12, 0.34);
   }
 
-  body.editor-comfort:not(.is-printing) #editor-panel-wrapper ::selection {
-    background-color: rgba(176, 120, 34, 0.32);
-    color: #241d14;
+  /* Soft selection & warm bronze caret */
+  body.editor-comfort:not(.is-printing) #editor-panel-wrapper ::selection,
+  body.editor-comfort:not(.is-printing) #students-manager-modal ::selection,
+  body.editor-comfort:not(.is-printing) #admin-counselors-modal ::selection,
+  body.editor-comfort:not(.is-printing) #planner-ai-modal-card ::selection {
+    background-color: rgba(140, 100, 34, 0.28);
+    color: #19130c;
   }
 
-  /* Softened warm checkbox accents across editor & modals (no bright indigo/sky/purple neon) */
+  body.editor-comfort:not(.is-printing) #editor-panel-wrapper input,
+  body.editor-comfort:not(.is-printing) #editor-panel-wrapper textarea,
+  body.editor-comfort:not(.is-printing) #editor-panel-wrapper .hl-editable,
+  body.editor-comfort:not(.is-printing) #students-manager-modal input,
+  body.editor-comfort:not(.is-printing) #admin-counselors-modal input,
+  body.editor-comfort:not(.is-printing) #admin-reset-pass-modal-overlay input,
+  body.editor-comfort:not(.is-printing) #planner-ai-modal-card textarea,
+  body.editor-comfort:not(.is-printing) #mobile-rest-message-popover input {
+    caret-color: #6b4616;
+  }
+
+  /* Softened earthy checkbox accents across editor & modals */
   body.editor-comfort:not(.is-printing) #editor-panel-wrapper input[type="checkbox"],
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card input[type="checkbox"] {
-    accent-color: #5b4c3a;
+    accent-color: #493d2d;
   }
 
   body.editor-comfort:not(.is-printing) #planner-night-routine-toggle {
-    accent-color: #664c82;
+    accent-color: #544361;
   }
 
   body.editor-comfort:not(.is-printing) #report-farhangian-toggle {
-    accent-color: #326b53;
+    accent-color: #305745;
   }
 
   body.editor-comfort:not(.is-printing) #report-video-classes-toggle,
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card input[type="checkbox"].accent-indigo-600 {
-    accent-color: #465d78;
+    accent-color: #3c515d;
   }
 
   body.editor-comfort:not(.is-printing) .report-grade-toggle {
-    accent-color: #39627e;
+    accent-color: #315463;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-opt-counselor-notes {
-    accent-color: #966018;
+    accent-color: #754e16;
   }
 
-  /* Warm espresso top header & mobile dropdown (reduces blue-slate glare) */
+  /* Unified dim dusk-stone header & mobile dropdown (seamless with dimmed editor, no glare) */
   body.editor-comfort:not(.is-printing) #app-header {
-    background-color: #2d261e !important;
-    border-bottom-color: rgba(196, 174, 142, 0.20);
-    color: #efe5d5;
+    background-color: var(--cm-bg-header) !important;
+    border-bottom-color: rgba(48, 37, 22, 0.25);
+    box-shadow: 0 1px 4px rgba(32, 24, 14, 0.14);
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #app-header h1 {
-    color: #f2e9da;
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #app-header p.text-slate-400 {
-    color: #bfb09a;
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #app-header .app-version-badge {
-    background-color: rgba(132, 176, 160, 0.20);
-    border-color: rgba(154, 198, 182, 0.34);
-    color: #d2e6de;
+    background-color: rgba(48, 87, 69, 0.18);
+    border-color: rgba(48, 87, 69, 0.34);
+    color: #163628;
   }
 
   body.editor-comfort:not(.is-printing) #app-header #btn-new-plan,
@@ -94,9 +111,9 @@
   body.editor-comfort:not(.is-printing) #app-header #btn-import-json,
   body.editor-comfort:not(.is-printing) #app-header #btn-mobile-new-plan,
   body.editor-comfort:not(.is-printing) #app-header #btn-mobile-header-menu {
-    background-color: #3d342a;
-    border-color: #54483a;
-    color: #eae0cf;
+    background-color: #a99d82;
+    border-color: rgba(48, 37, 22, 0.28);
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #app-header #btn-new-plan:hover,
@@ -105,432 +122,479 @@
   body.editor-comfort:not(.is-printing) #app-header #btn-import-json:hover,
   body.editor-comfort:not(.is-printing) #app-header #btn-mobile-new-plan:hover,
   body.editor-comfort:not(.is-printing) #app-header #btn-mobile-header-menu:hover {
-    background-color: #4d4235;
-    border-color: #6b5c4b;
-    color: #f5ede0;
+    background-color: #b2a68c;
+    border-color: rgba(48, 37, 22, 0.42);
+    color: #17120b;
   }
 
   body.editor-comfort:not(.is-printing) #app-header #btn-new-plan svg,
-  body.editor-comfort:not(.is-printing) #app-header #btn-mobile-new-plan svg {
-    color: #d8ccb8;
+  body.editor-comfort:not(.is-printing) #app-header #btn-mobile-new-plan svg,
+  body.editor-comfort:not(.is-printing) #app-header #btn-export-json svg,
+  body.editor-comfort:not(.is-printing) #app-header #btn-import-json svg {
+    color: var(--cm-text-primary);
+  }
+
+  body.editor-comfort:not(.is-printing) #app-header #btn-load-sample svg {
+    color: #633f0f;
   }
 
   body.editor-comfort:not(.is-printing) #app-header #btn-pwa-install {
-    background-color: #3a6880;
-    color: #f2eae0;
+    background-color: #315463;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #app-header #btn-pwa-install:hover {
-    background-color: #467892;
+    background-color: #274653;
   }
 
   body.editor-comfort:not(.is-printing) #app-header #btn-admin-counselors {
-    background-color: #634982;
-    border-color: rgba(203, 182, 228, 0.36);
+    background-color: #544361;
+    border-color: rgba(70, 55, 82, 0.50);
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #app-header #btn-admin-counselors:hover {
-    background-color: #745796;
+    background-color: #463752;
+  }
+
+  body.editor-comfort:not(.is-printing) #app-header #btn-admin-counselors svg {
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #app-header #btn-print-pdf {
-    background-color: #cf9434;
-    color: #231a0f;
+    background-color: #ad8036;
+    border: 1px solid rgba(94, 60, 14, 0.36);
+    color: #1b140a;
+    box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #app-header #btn-print-pdf:hover {
-    background-color: #bf8426;
+    background-color: #9e722b;
   }
 
   body.editor-comfort:not(.is-printing) #app-header #btn-print-pdf svg {
-    color: #231a0f;
+    color: #1b140a;
   }
 
   body.editor-comfort:not(.is-printing) #app-header #header-logout-divider,
   body.editor-comfort:not(.is-printing) #app-header .bg-slate-700 {
-    background-color: rgba(196, 174, 142, 0.25);
+    background-color: rgba(48, 37, 22, 0.24);
   }
 
   body.editor-comfort:not(.is-printing) #app-header .editor-theme-segmented-compact {
-    background-color: #221c15;
-    border-color: #4f4437;
+    background-color: #90846a;
+    border-color: rgba(48, 37, 22, 0.28);
   }
 
   body.editor-comfort:not(.is-printing) #app-header .editor-theme-segment:not(.is-selected) {
-    color: #b8a892;
+    color: #241d14;
   }
 
   body.editor-comfort:not(.is-printing) #app-header .editor-theme-segment:hover:not(.is-selected) {
-    color: #eee4d4;
+    color: #140f09;
   }
 
   body.editor-comfort:not(.is-printing) #app-header #btn-logout {
-    background-color: #3d342a;
-    border-color: #54483a;
-    color: #e8ada9;
+    background-color: #ac9d89;
+    border-color: rgba(127, 52, 45, 0.36);
+    color: #631e18;
   }
 
   body.editor-comfort:not(.is-printing) #app-header #btn-logout:hover {
-    background-color: rgba(140, 48, 44, 0.55);
-    border-color: rgba(224, 128, 120, 0.45);
-    color: #f8dedc;
+    background-color: #aa9086;
+    border-color: rgba(127, 52, 45, 0.54);
+    color: #4d1410;
   }
 
   body.editor-comfort:not(.is-printing) #mobile-menu-pwa-dot {
-    background-color: #7eb0c4;
-    box-shadow: 0 0 0 2px #2d261e;
+    background-color: #315463;
+    box-shadow: 0 0 0 2px var(--cm-bg-header);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel {
-    background-color: #2d261e;
-    border-color: #524638;
+    background-color: #a99d82;
+    border-color: rgba(48, 37, 22, 0.34);
+    box-shadow: 0 18px 36px -10px rgba(28, 21, 12, 0.34);
+    color: var(--cm-text-strong);
+  }
+
+  body.editor-comfort:not(.is-printing) #mobile-header-menu-panel .text-white {
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel .border-slate-800,
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel .border-slate-800\/80 {
-    border-color: rgba(196, 174, 142, 0.16);
+    border-color: rgba(48, 37, 22, 0.18);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel .editor-theme-segmented {
-    background-color: #211b14;
-    border-color: rgba(196, 174, 142, 0.22);
+    background-color: #93876d;
+    border-color: rgba(48, 37, 22, 0.26);
+  }
+
+  body.editor-comfort:not(.is-printing) #mobile-header-menu-panel .editor-theme-segment:not(.is-selected) {
+    color: #241d14;
+  }
+
+  body.editor-comfort:not(.is-printing) #mobile-header-menu-panel .editor-theme-segment:hover:not(.is-selected) {
+    color: #140f09;
   }
 
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel button[data-mobile-menu-action]:not(#mobile-menu-logout):not(#mobile-menu-pwa-install):not(#mobile-menu-admin-counselors) {
-    color: #eae0cf;
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel button[data-mobile-menu-action]:not(#mobile-menu-logout):not(#mobile-menu-pwa-install):not(#mobile-menu-admin-counselors):hover {
-    background-color: #3d342a;
+    background-color: rgba(48, 37, 22, 0.11);
+  }
+
+  body.editor-comfort:not(.is-printing) #mobile-header-menu-panel button[data-mobile-menu-action] svg.text-slate-300 {
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel #mobile-menu-pwa-install {
-    background-color: rgba(74, 124, 148, 0.22);
-    color: #c2dde8;
+    background-color: rgba(49, 84, 99, 0.16);
+    color: #183440;
   }
 
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel #mobile-menu-pwa-install svg {
-    color: #8ec0d4;
+    color: #234654;
   }
 
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel #mobile-menu-pwa-install:hover {
-    background-color: rgba(74, 124, 148, 0.34);
+    background-color: rgba(49, 84, 99, 0.26);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel #mobile-menu-admin-counselors {
-    color: #dfd0ec;
+    color: #362445;
   }
 
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel #mobile-menu-admin-counselors svg {
-    color: #c9b2df;
+    color: #483359;
   }
 
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel #mobile-menu-admin-counselors:hover {
-    background-color: rgba(110, 82, 144, 0.36);
+    background-color: rgba(84, 67, 97, 0.16);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel #mobile-menu-load-sample,
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel #mobile-menu-load-sample svg {
-    color: #e2ba72;
+    color: #54350a;
   }
 
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel #mobile-menu-logout {
-    color: #ebb2ae;
+    color: #631e18;
   }
 
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel #mobile-menu-logout svg {
-    color: #df9690;
+    color: #7a2c25;
   }
 
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel #mobile-menu-logout:hover {
-    background-color: rgba(140, 48, 44, 0.45);
+    background-color: rgba(127, 52, 45, 0.16);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel .text-slate-500,
   body.editor-comfort:not(.is-printing) #mobile-header-menu-panel .text-slate-400 {
-    color: #b2a28b;
+    color: var(--cm-text-secondary);
   }
 
-  /* Warm espresso preview panel backdrop & floating pill toolbars (A4 pages inside stay untouched) */
+  /* Deep warm dusk-stone preview backdrop (dim and restful, softer than pitch black) */
   body.editor-comfort:not(.is-printing) #preview-panel-wrapper {
-    background-color: #29231c;
+    background-color: #6e6452;
   }
 
+  /* Dim warm dusk-stone floating toolbars */
   body.editor-comfort:not(.is-printing) #preview-toolbar > div,
   body.editor-comfort:not(.is-printing) #mobile-view-toggle-bar > div,
   body.editor-comfort:not(.is-printing) #mobile-view-toggle-bar[data-copy-mode="true"] > div {
-    background: rgba(40, 33, 25, 0.95);
-    border-color: rgba(176, 154, 124, 0.36);
-    box-shadow: 0 12px 28px -4px rgba(22, 16, 10, 0.55), 0 0 0 1px rgba(235, 222, 200, 0.06) inset;
+    background: rgba(152, 140, 114, 0.96);
+    border-color: rgba(48, 37, 22, 0.34);
+    color: var(--cm-text-strong);
+    box-shadow: 0 10px 24px -6px rgba(28, 21, 12, 0.32), 0 0 0 1px rgba(226, 214, 188, 0.22) inset;
   }
 
   body.editor-comfort:not(.is-printing) #preview-toolbar .bg-slate-700\/80,
   body.editor-comfort:not(.is-printing) #mobile-view-toggle-bar .bg-slate-700\/80 {
-    background-color: rgba(176, 154, 124, 0.28);
+    background-color: rgba(48, 37, 22, 0.24);
   }
 
   body.editor-comfort:not(.is-printing) #preview-toolbar #btn-zoom-in,
   body.editor-comfort:not(.is-printing) #preview-toolbar #btn-zoom-out {
-    background-color: rgba(66, 56, 44, 0.92);
-    border-color: rgba(176, 154, 124, 0.30);
-    color: #eae0cf;
+    background-color: #a99d82;
+    border-color: rgba(48, 37, 22, 0.28);
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #preview-toolbar #btn-zoom-in:hover,
   body.editor-comfort:not(.is-printing) #preview-toolbar #btn-zoom-out:hover {
-    background-color: rgba(84, 71, 56, 0.96);
-    color: #f5ede0;
+    background-color: #b3a78d;
+    border-color: rgba(48, 37, 22, 0.40);
+    color: #16110a;
   }
 
   body.editor-comfort:not(.is-printing) #preview-toolbar #zoom-percentage {
-    color: #dfb264;
+    color: #3d2606;
   }
 
   body.editor-comfort:not(.is-printing) #preview-toolbar #btn-zoom-reset {
-    background-color: rgba(207, 148, 52, 0.16);
-    border-color: rgba(207, 148, 52, 0.38);
-    color: #e8ca94;
+    background-color: rgba(117, 78, 22, 0.18);
+    border-color: rgba(117, 78, 22, 0.36);
+    color: #352105;
   }
 
   body.editor-comfort:not(.is-printing) #preview-toolbar #btn-zoom-reset:hover {
-    background-color: rgba(207, 148, 52, 0.26);
+    background-color: rgba(117, 78, 22, 0.28);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-tab-editor.bg-blue-600,
   body.editor-comfort:not(.is-printing) #mobile-tab-preview.bg-blue-600,
   body.editor-comfort:not(.is-printing) #btn-preview-back-editor {
-    background-color: #3f627e;
-    color: #f4eee2;
+    background-color: #3c515d;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #btn-preview-back-editor:hover {
-    background-color: #34546d;
+    background-color: #31444f;
   }
 
   body.editor-comfort:not(.is-printing) #mobile-tab-editor.text-slate-300,
   body.editor-comfort:not(.is-printing) #mobile-tab-preview.text-slate-300 {
-    color: #cbbda7;
+    color: #292117;
   }
 
   body.editor-comfort:not(.is-printing) #mobile-tab-editor.text-slate-300:hover,
   body.editor-comfort:not(.is-printing) #mobile-tab-preview.text-slate-300:hover {
-    background-color: rgba(84, 71, 56, 0.65);
-    color: #f2e9da;
+    background-color: rgba(48, 37, 22, 0.12);
+    color: #18120b;
   }
 
   body.editor-comfort:not(.is-printing) #btn-mobile-undo:not(:disabled) {
-    background: linear-gradient(145deg, #4b6e8a, #3a5972);
-    border-color: rgba(196, 178, 152, 0.32);
-    color: #f4eee2;
-    box-shadow: 0 3px 9px rgba(24, 18, 12, 0.32), inset 0 1px 0 rgba(255, 248, 236, 0.14);
+    background: linear-gradient(145deg, #455c69, #354954);
+    border-color: rgba(49, 68, 79, 0.48);
+    color: #e6dcc5;
+    box-shadow: 0 2px 6px rgba(28, 21, 12, 0.24), inset 0 1px 0 rgba(230, 220, 197, 0.12);
   }
 
   body.editor-comfort:not(.is-printing) #btn-mobile-undo:hover:not(:disabled) {
-    border-color: rgba(214, 196, 168, 0.52);
-    box-shadow: 0 4px 12px rgba(24, 18, 12, 0.42), inset 0 1px 0 rgba(255, 248, 236, 0.18);
+    border-color: rgba(49, 68, 79, 0.66);
+    box-shadow: 0 3px 9px rgba(28, 21, 12, 0.30), inset 0 1px 0 rgba(230, 220, 197, 0.16);
   }
 
   body.editor-comfort:not(.is-printing) #btn-mobile-undo:disabled {
-    color: #8f806c;
-    border-color: rgba(176, 154, 124, 0.18);
-    background: rgba(176, 154, 124, 0.12);
+    color: #5b4e3c;
+    border-color: rgba(48, 37, 22, 0.20);
+    background: rgba(48, 37, 22, 0.10);
   }
 
   body.editor-comfort:not(.is-printing) #btn-mobile-undo:focus-visible,
   body.editor-comfort:not(.is-printing) #btn-mobile-copy-to-student:focus-visible {
-    outline-color: #dfb264;
+    outline-color: #754e16;
   }
 
   body.editor-comfort:not(.is-printing) #btn-mobile-cancel-copy:focus-visible {
-    outline-color: #e09892;
+    outline-color: #7f342d;
   }
 
-  /* Mobile Copy Mode & Cross-Student Paste Floating Pill (warm espresso + muted ochre/sage) */
+  /* Mobile Copy Mode & Cross-Student Paste Floating Pill */
   body.editor-comfort:not(.is-printing) #mobile-copy-selected-count {
-    color: #efe5d5;
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #btn-mobile-copy-to-student {
-    background: linear-gradient(145deg, #cf9434, #b87e22);
-    border-color: rgba(235, 198, 132, 0.48);
-    color: #231a0f;
+    background: linear-gradient(145deg, #b3853a, #9e722b);
+    border-color: rgba(94, 60, 14, 0.42);
+    color: #1b140a;
   }
 
   body.editor-comfort:not(.is-printing) #btn-mobile-copy-to-student:hover {
-    background: linear-gradient(145deg, #d89e3e, #c28728);
+    background: linear-gradient(145deg, #bc8e42, #a87a32);
   }
 
   body.editor-comfort:not(.is-printing) #btn-mobile-cancel-copy {
-    color: #f0c7c2;
-    border-color: rgba(208, 122, 112, 0.38);
-    background: rgba(168, 72, 62, 0.26);
+    color: #631e18;
+    border-color: rgba(127, 52, 45, 0.38);
+    background: rgba(127, 52, 45, 0.16);
   }
 
   body.editor-comfort:not(.is-printing) #btn-mobile-cancel-copy:hover {
-    color: #fae3e0;
-    border-color: rgba(224, 138, 128, 0.52);
-    background: rgba(168, 72, 62, 0.42);
+    color: #4d1410;
+    border-color: rgba(127, 52, 45, 0.54);
+    background: rgba(127, 52, 45, 0.26);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-view-toggle-bar[data-copy-mode="true"][data-cross-paste="true"] > div {
-    background: rgba(34, 46, 38, 0.95);
-    border-color: rgba(128, 170, 142, 0.48);
+    background: rgba(148, 160, 142, 0.96);
+    border-color: rgba(48, 87, 69, 0.44);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-view-toggle-bar[data-copy-mode="true"][data-cross-paste="true"] #mobile-copy-selected-count {
-    color: #dce9df;
+    color: #142b1f;
   }
 
   body.editor-comfort:not(.is-printing) #mobile-view-toggle-bar[data-copy-mode="true"][data-cross-paste="true"] #btn-mobile-copy-to-student {
-    background: rgba(68, 118, 88, 0.48);
-    border-color: rgba(140, 184, 156, 0.46);
-    color: #e4f0e7;
+    background: #305745;
+    border-color: #264838;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #mobile-view-toggle-bar[data-copy-mode="true"][data-cross-paste="true"] #btn-mobile-copy-to-student:hover {
-    background: rgba(78, 132, 98, 0.62);
-    border-color: rgba(158, 200, 172, 0.60);
+    background: #264838;
+    border-color: #1d392c;
   }
 
   /* Mobile Rest Mode Floating Pill & Message Popover */
   body.editor-comfort:not(.is-printing) #mobile-view-toggle-bar[data-rest-available="true"]:not([data-copy-mode="true"]):not([data-rest-mode="true"]) #btn-mobile-rest {
-    border-color: rgba(154, 186, 168, 0.46);
-    background: linear-gradient(145deg, #436c5e, #315448);
-    box-shadow: 0 3px 9px rgba(24, 18, 12, 0.34), inset 0 1px 0 rgba(255, 248, 236, 0.14);
+    border-color: rgba(48, 87, 69, 0.48);
+    background: linear-gradient(145deg, #3c6551, #2e5241);
+    box-shadow: 0 2px 6px rgba(28, 21, 12, 0.24), inset 0 1px 0 rgba(230, 220, 197, 0.12);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-view-toggle-bar[data-rest-mode="true"] > div {
-    background: rgba(34, 44, 38, 0.95);
-    border-color: rgba(124, 168, 146, 0.48);
+    background: rgba(148, 160, 144, 0.96);
+    border-color: rgba(48, 87, 69, 0.46);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-rest-count {
-    color: #dceae2;
+    color: #142d22;
   }
 
   body.editor-comfort:not(.is-printing) #btn-mobile-rest-text {
-    color: #d0e6dc;
-    border-color: rgba(132, 178, 158, 0.38);
-    background: rgba(62, 112, 94, 0.40);
+    color: #142d22;
+    border-color: rgba(48, 87, 69, 0.38);
+    background: #a5b4a1;
   }
 
   body.editor-comfort:not(.is-printing) #btn-mobile-rest-text[aria-expanded="true"] {
-    color: #eff7f3;
-    border-color: rgba(156, 200, 180, 0.62);
-    background: rgba(62, 112, 94, 0.72);
+    color: #e6dcc5;
+    border-color: #264838;
+    background: #305745;
   }
 
   body.editor-comfort:not(.is-printing) #btn-mobile-rest-done {
-    color: #eff7f3;
-    border-color: rgba(138, 186, 160, 0.44);
-    background: linear-gradient(145deg, #3c7559, #2f6048);
+    color: #e6dcc5;
+    border-color: #264838;
+    background: linear-gradient(145deg, #355f4b, #284b3a);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-rest-message-popover .mobile-rest-popover-card {
-    background-color: rgba(40, 35, 28, 0.97);
-    border-color: rgba(132, 172, 150, 0.42);
-    color: #efe5d5;
+    background-color: #aea287;
+    border-color: rgba(48, 87, 69, 0.38);
+    box-shadow: var(--cm-modal-shadow);
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-rest-message-popover .text-teal-200 {
-    color: #cde3d7;
+    color: #153327;
   }
 
   body.editor-comfort:not(.is-printing) #mobile-rest-message-popover .bg-teal-400 {
-    background-color: #6ea88f;
+    background-color: #305745;
   }
 
   body.editor-comfort:not(.is-printing) #btn-mobile-rest-popover-close {
-    background-color: #3f362c;
-    color: #d6c8b4;
+    background-color: rgba(48, 37, 22, 0.14);
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #btn-mobile-rest-popover-close:hover {
-    background-color: #504538;
-    color: #f4ece0;
+    background-color: rgba(48, 37, 22, 0.24);
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-rest-presets .btn-rest-preset {
-    background-color: rgba(58, 96, 80, 0.45);
-    border-color: rgba(132, 172, 150, 0.36);
-    color: #d8eae0;
+    background-color: #a3b19f;
+    border-color: rgba(48, 87, 69, 0.34);
+    color: #153327;
   }
 
   body.editor-comfort:not(.is-printing) #mobile-rest-presets .btn-rest-preset:hover {
-    background-color: rgba(68, 114, 94, 0.65);
+    background-color: #97a793;
   }
 
   body.editor-comfort:not(.is-printing) #mobile-rest-presets .btn-rest-preset.bg-teal-600 {
-    background-color: #3d735b;
-    border-color: rgba(164, 206, 186, 0.56);
-    color: #f2f8f5;
+    background-color: #305745;
+    border-color: #264838;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #mobile-rest-title-input,
   body.editor-comfort:not(.is-printing) #mobile-rest-subtitle-input {
-    background-color: #2c261e;
-    border-color: #574c3e;
-    color: #efe5d5;
+    background-color: var(--cm-bg-input);
+    border-color: rgba(48, 87, 69, 0.36);
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-rest-title-input::placeholder,
   body.editor-comfort:not(.is-printing) #mobile-rest-subtitle-input::placeholder {
-    color: #9e8f7b;
+    color: var(--cm-text-placeholder);
   }
 
   body.editor-comfort:not(.is-printing) #mobile-rest-title-input:focus,
   body.editor-comfort:not(.is-printing) #mobile-rest-subtitle-input:focus {
-    border-color: #6ea88f;
+    background-color: var(--cm-bg-input-focus);
+    border-color: #305745;
   }
 
+  /* Dim warm floating highlight marker toolbar */
   body.editor-comfort:not(.is-printing) #highlight-floating-toolbar {
-    background: rgba(43, 35, 27, 0.95);
-    border-color: rgba(196, 174, 142, 0.28);
+    background: rgba(155, 143, 117, 0.97);
+    border-color: rgba(48, 37, 22, 0.36);
+    box-shadow: 0 10px 24px -6px rgba(28, 21, 12, 0.32);
   }
 
   body.editor-comfort:not(.is-printing) #highlight-floating-toolbar .hl-toolbar-btn {
-    color: #f2eae0;
+    color: var(--cm-text-strong);
+  }
+
+  body.editor-comfort:not(.is-printing) #highlight-floating-toolbar .hl-toolbar-btn-mark {
+    background: rgba(48, 37, 22, 0.10);
+    border-color: rgba(48, 37, 22, 0.20);
+  }
+
+  body.editor-comfort:not(.is-printing) #highlight-floating-toolbar .hl-toolbar-btn:hover {
+    background: rgba(48, 37, 22, 0.18);
   }
 
   body.editor-comfort:not(.is-printing) #highlight-floating-toolbar .hl-toolbar-btn-clear {
-    color: #efb8b2;
+    color: #631e18;
   }
 
   body.editor-comfort:not(.is-printing) #highlight-floating-toolbar .hl-toolbar-btn-clear:hover {
-    background: rgba(168, 72, 62, 0.30);
-    color: #fae0dc;
+    background: rgba(127, 52, 45, 0.16);
+    color: #4d1410;
   }
 
-  /* Warm harmonious toast notifications (no cold slate-900 or neon emerald/rose) */
+  /* Dim warm toast notifications */
   body.editor-comfort:not(.is-printing) #toast-container .toast.toast-info {
-    background-color: rgba(43, 35, 27, 0.96);
-    border-color: rgba(176, 154, 124, 0.36);
-    color: #f2eae0;
+    background-color: rgba(58, 49, 36, 0.96);
+    border-color: rgba(168, 152, 124, 0.34);
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #toast-container .toast.toast-success {
-    background-color: rgba(38, 86, 65, 0.96);
-    border-color: rgba(132, 178, 154, 0.38);
-    color: #eef6f1;
+    background-color: rgba(42, 76, 60, 0.96);
+    border-color: rgba(138, 174, 152, 0.34);
+    color: #e4ede6;
   }
 
   body.editor-comfort:not(.is-printing) #toast-container .toast.toast-error {
-    background-color: rgba(128, 44, 38, 0.96);
-    border-color: rgba(216, 134, 126, 0.38);
-    color: #f8ecea;
+    background-color: rgba(114, 46, 40, 0.96);
+    border-color: rgba(196, 132, 124, 0.34);
+    color: #efe2de;
   }
 
   body.editor-comfort:not(.is-printing) #toast-container .toast.toast-warning {
-    background-color: rgba(134, 88, 22, 0.96);
-    border-color: rgba(216, 174, 102, 0.38);
-    color: #f9f2e4;
+    background-color: rgba(116, 78, 22, 0.96);
+    border-color: rgba(198, 162, 100, 0.34);
+    color: #f0e6d2;
   }
 
   /* Editor shell, tabs, fullscreen button & active student bar */
   body.editor-comfort:not(.is-printing) #editor-panel-wrapper {
     background-color: var(--cm-bg-base);
     border-left-color: var(--cm-border-subtle);
-    box-shadow: -8px 0 24px rgba(36, 26, 14, 0.18);
+    box-shadow: -6px 0 18px rgba(28, 21, 12, 0.18);
     color: var(--cm-text-primary);
     color-scheme: light;
   }
@@ -542,44 +606,44 @@
   }
 
   body.editor-comfort:not(.is-printing) #editor-nav-tabs .editor-tab-btn.text-slate-600 {
-    color: var(--cm-text-secondary);
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #editor-nav-tabs .editor-tab-btn.text-slate-600:hover {
-    background-color: rgba(84, 66, 42, 0.12);
+    background-color: rgba(48, 37, 22, 0.11);
     color: var(--cm-text-strong);
   }
 
-  /* Softened flat active nav tabs */
+  /* Softened dim earthy flat active nav tabs */
   body.editor-comfort:not(.is-printing) #editor-nav-tabs .editor-tab-btn.bg-blue-600 {
-    background-color: #3f627e;
+    background-color: #3c515d;
     background-image: none;
     border-color: transparent;
-    color: #f2ece0;
+    color: #e6dcc5;
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #editor-nav-tabs .editor-tab-btn.bg-purple-600 {
-    background-color: #664c82;
+    background-color: #544361;
     background-image: none;
     border-color: transparent;
-    color: #f2ece0;
+    color: #e6dcc5;
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #editor-nav-tabs .editor-tab-btn.bg-emerald-600 {
-    background-color: #306f56;
+    background-color: #305745;
     background-image: none;
     border-color: transparent;
-    color: #eff6f1;
+    color: #e6dcc5;
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #editor-nav-tabs .editor-tab-btn.bg-amber-500 {
-    background-color: #b87c20;
+    background-color: #ad8036;
     background-image: none;
     border-color: transparent;
-    color: #22190c;
+    color: #1b140a;
     box-shadow: none;
   }
 
@@ -590,31 +654,31 @@
   body.editor-comfort:not(.is-printing) #btn-editor-fullscreen {
     background-color: var(--cm-bg-surface);
     border-color: var(--cm-border-default);
-    color: var(--cm-text-secondary);
+    color: var(--cm-text-primary);
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #btn-editor-fullscreen:hover {
     background-color: var(--cm-bg-elevated);
-    border-color: rgba(70, 93, 120, 0.48);
-    color: #32465e;
+    border-color: rgba(60, 81, 93, 0.46);
+    color: #20313a;
   }
 
   body.editor-comfort.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #btn-editor-fullscreen {
-    background-color: #3c342b;
-    border-color: #54493c;
-    color: #efe7d8;
+    background-color: #93876d;
+    border-color: rgba(48, 37, 22, 0.36);
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #btn-editor-fullscreen:hover {
-    background-color: #4d4236;
-    border-color: #6c5e4d;
-    color: #f6efe2;
+    background-color: #887c62;
+    border-color: rgba(48, 37, 22, 0.48);
+    color: #16110a;
   }
 
   body.editor-comfort:not(.is-printing) #active-student-bar,
   body.editor-comfort.pc-editor-fullscreen:not(.is-printing):not(.auth-locked) #active-student-bar {
-    background-color: #ddd4c1 !important;
+    background-color: #a69a7f !important;
     border-color: var(--cm-border-subtle) !important;
   }
 
@@ -623,47 +687,47 @@
   }
 
   body.editor-comfort:not(.is-printing) #active-student-bar #cloud-sync-dot.bg-slate-400 {
-    background-color: #8a7c68;
+    background-color: #655946;
   }
 
   body.editor-comfort:not(.is-printing) #active-student-bar #cloud-sync-dot.bg-emerald-500 {
-    background-color: #34785a;
+    background-color: #2f5e48;
   }
 
   body.editor-comfort:not(.is-printing) #active-student-bar #cloud-sync-dot.bg-rose-500 {
-    background-color: #b0423a;
+    background-color: #843730;
   }
 
   body.editor-comfort:not(.is-printing) #active-student-bar #cloud-sync-dot.bg-amber-400 {
-    background-color: #c28728;
+    background-color: #9b6c20;
   }
 
   body.editor-comfort:not(.is-printing) #active-student-bar .offline-status-pill {
-    background-color: rgba(184, 124, 32, 0.18);
-    border-color: rgba(168, 110, 22, 0.36);
-    color: #613e0f;
+    background-color: rgba(117, 78, 22, 0.18);
+    border-color: rgba(117, 78, 22, 0.36);
+    color: #3f2707;
   }
 
   body.editor-comfort:not(.is-printing) #btn-save-student-cloud {
-    background-color: #465d78;
-    color: #f2ece0;
+    background-color: #3c515d;
+    color: #e6dcc5;
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #btn-save-student-cloud:hover {
-    background-color: #3a4f68;
+    background-color: #31444f;
   }
 
   body.editor-comfort:not(.is-printing) #btn-switch-student {
     background-color: var(--cm-bg-surface);
     border-color: var(--cm-border-default);
-    color: var(--cm-text-primary);
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #btn-switch-student:hover {
     background-color: var(--cm-bg-control);
     border-color: var(--cm-border-strong);
-    color: var(--cm-text-strong);
+    color: #16110a;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel {
@@ -671,7 +735,7 @@
     color: var(--cm-text-primary);
   }
 
-  /* Warm custom scrollbars inside editor & modals */
+  /* Dim warm scrollbars inside editor & modals */
   body.editor-comfort:not(.is-printing) #editor-panel-wrapper .custom-scrollbar,
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card textarea,
   body.editor-comfort:not(.is-printing) #editor-content-panel,
@@ -682,7 +746,7 @@
   body.editor-comfort:not(.is-printing) #report-editor-root .overflow-x-auto,
   body.editor-comfort:not(.is-printing) #admin-create-counselor-panel,
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .overflow-y-auto {
-    scrollbar-color: rgba(98, 80, 58, 0.42) #d1c6b0;
+    scrollbar-color: rgba(56, 44, 28, 0.40) #9e9278;
     scrollbar-width: thin;
   }
 
@@ -690,7 +754,7 @@
   body.editor-comfort:not(.is-printing) #admin-counselors-list,
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-modal-body,
   body.editor-comfort:not(.is-printing) #planner-ai-counselor-notes-text {
-    scrollbar-color: rgba(98, 80, 58, 0.42) transparent;
+    scrollbar-color: rgba(56, 44, 28, 0.40) transparent;
     scrollbar-width: thin;
   }
 
@@ -702,7 +766,7 @@
   body.editor-comfort:not(.is-printing) #report-editor-root .overflow-x-auto::-webkit-scrollbar-track,
   body.editor-comfort:not(.is-printing) #admin-create-counselor-panel::-webkit-scrollbar-track,
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .overflow-y-auto::-webkit-scrollbar-track {
-    background: #d1c6b0;
+    background: #9e9278;
     border-radius: 6px;
   }
 
@@ -714,9 +778,9 @@
   body.editor-comfort:not(.is-printing) #report-editor-root .overflow-x-auto::-webkit-scrollbar-thumb,
   body.editor-comfort:not(.is-printing) #admin-create-counselor-panel::-webkit-scrollbar-thumb,
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .overflow-y-auto::-webkit-scrollbar-thumb {
-    background: rgba(98, 80, 58, 0.40);
+    background: rgba(56, 44, 28, 0.38);
     border-radius: 6px;
-    border: 1.5px solid #d1c6b0;
+    border: 1.5px solid #9e9278;
   }
 
   body.editor-comfort:not(.is-printing) #editor-panel-wrapper .custom-scrollbar::-webkit-scrollbar-thumb:hover,
@@ -727,7 +791,7 @@
   body.editor-comfort:not(.is-printing) #report-editor-root .overflow-x-auto::-webkit-scrollbar-thumb:hover,
   body.editor-comfort:not(.is-printing) #admin-create-counselor-panel::-webkit-scrollbar-thumb:hover,
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .overflow-y-auto::-webkit-scrollbar-thumb:hover {
-    background: rgba(98, 80, 58, 0.56);
+    background: rgba(56, 44, 28, 0.52);
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list::-webkit-scrollbar-track,
@@ -741,14 +805,14 @@
   body.editor-comfort:not(.is-printing) #admin-counselors-list::-webkit-scrollbar-thumb,
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-modal-body::-webkit-scrollbar-thumb,
   body.editor-comfort:not(.is-printing) #planner-ai-counselor-notes-text::-webkit-scrollbar-thumb {
-    background: rgba(98, 80, 58, 0.40);
+    background: rgba(56, 44, 28, 0.38);
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list::-webkit-scrollbar-thumb:hover,
   body.editor-comfort:not(.is-printing) #admin-counselors-list::-webkit-scrollbar-thumb:hover,
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-modal-body::-webkit-scrollbar-thumb:hover,
   body.editor-comfort:not(.is-printing) #planner-ai-counselor-notes-text::-webkit-scrollbar-thumb:hover {
-    background: rgba(98, 80, 58, 0.56);
+    background: rgba(56, 44, 28, 0.52);
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel::-webkit-scrollbar-track,
@@ -758,14 +822,14 @@
 
   body.editor-comfort:not(.is-printing) #editor-content-panel::-webkit-scrollbar-thumb,
   body.editor-comfort:not(.is-printing) #editor-scroll-body::-webkit-scrollbar-thumb {
-    background: rgba(98, 80, 58, 0.36);
+    background: rgba(56, 44, 28, 0.36);
     border-radius: 6px;
     border: 2px solid var(--cm-bg-base);
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel::-webkit-scrollbar-thumb:hover,
   body.editor-comfort:not(.is-printing) #editor-scroll-body::-webkit-scrollbar-thumb:hover {
-    background: rgba(98, 80, 58, 0.52);
+    background: rgba(56, 44, 28, 0.50);
   }
 
   body.editor-comfort:not(.is-printing) #editor-panel-wrapper input::placeholder,
@@ -774,7 +838,7 @@
   }
 
   body.editor-comfort:not(.is-printing) #editor-panel-wrapper select option {
-    background-color: #dfd6c3;
+    background-color: #b1a58b;
     color: var(--cm-text-strong);
   }
 
@@ -783,36 +847,36 @@
   }
 
   body.editor-comfort:not(.is-printing) #editor-panel-wrapper .planner-input-tests.hl-editable:empty::before {
-    color: rgba(110, 74, 24, 0.50);
+    color: rgba(78, 52, 16, 0.52);
   }
 
-  /* Gentle matte marker highlight tuned for dimmed parchment paper inside editor only */
+  /* Subdued matte marker highlights tuned for dim dusk parchment inside editor only */
   body.editor-comfort:not(.is-printing) #editor-panel-wrapper {
-    --hl-edge: rgba(196, 150, 40, 0.18);
-    --hl-soft: rgba(216, 180, 82, 0.66);
-    --hl-main: rgba(206, 166, 64, 0.58);
-    --hl-deep: rgba(186, 140, 40, 0.46);
+    --hl-edge: rgba(164, 122, 34, 0.14);
+    --hl-soft: rgba(182, 144, 58, 0.46);
+    --hl-main: rgba(172, 132, 44, 0.40);
+    --hl-deep: rgba(154, 112, 30, 0.34);
   }
 
   body.editor-comfort[data-theme="pink"]:not(.is-printing) #editor-panel-wrapper {
-    --hl-edge: rgba(190, 112, 146, 0.18);
-    --hl-soft: rgba(212, 152, 176, 0.66);
-    --hl-main: rgba(202, 134, 164, 0.56);
-    --hl-deep: rgba(184, 108, 142, 0.46);
+    --hl-edge: rgba(154, 88, 112, 0.14);
+    --hl-soft: rgba(176, 122, 138, 0.44);
+    --hl-main: rgba(166, 108, 128, 0.38);
+    --hl-deep: rgba(150, 88, 110, 0.32);
   }
 
   body.editor-comfort[data-theme="autumn"]:not(.is-printing) #editor-panel-wrapper {
-    --hl-edge: rgba(194, 138, 54, 0.20);
-    --hl-soft: rgba(214, 172, 102, 0.68);
-    --hl-main: rgba(204, 154, 78, 0.58);
-    --hl-deep: rgba(180, 122, 42, 0.46);
+    --hl-edge: rgba(162, 110, 38, 0.15);
+    --hl-soft: rgba(182, 138, 72, 0.46);
+    --hl-main: rgba(172, 124, 54, 0.40);
+    --hl-deep: rgba(152, 100, 32, 0.34);
   }
 
   body.editor-comfort[data-theme="winter"]:not(.is-printing) #editor-panel-wrapper {
-    --hl-edge: rgba(102, 154, 184, 0.18);
-    --hl-soft: rgba(152, 188, 206, 0.66);
-    --hl-main: rgba(126, 170, 196, 0.56);
-    --hl-deep: rgba(90, 144, 174, 0.46);
+    --hl-edge: rgba(86, 122, 130, 0.14);
+    --hl-soft: rgba(122, 152, 154, 0.44);
+    --hl-main: rgba(104, 138, 144, 0.38);
+    --hl-deep: rgba(78, 116, 124, 0.32);
   }
 
   /* Page 1: Cover editor */
@@ -832,7 +896,7 @@
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .cover-setup-card .cover-section-dot.bg-indigo-600 {
-    background-color: #465d78;
+    background-color: #3c515d;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .theme-picker-btn {
@@ -842,12 +906,23 @@
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .theme-picker-btn:focus-visible {
-    outline-color: #465d78;
+    outline-color: #3c515d;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .theme-picker-btn[data-active="false"]:hover {
-    background-color: var(--cm-bg-input-focus);
+    background-color: var(--cm-bg-elevated);
     border-color: var(--cm-border-strong);
+  }
+
+  body.editor-comfort:not(.is-printing) #editor-content-panel .theme-picker-btn .cover-theme-preview {
+    --cover-preview-ring: rgba(48, 37, 22, 0.28);
+    opacity: 0.84;
+    transition: opacity 0.16s ease;
+  }
+
+  body.editor-comfort:not(.is-printing) #editor-content-panel .theme-picker-btn:hover .cover-theme-preview,
+  body.editor-comfort:not(.is-printing) #editor-content-panel .theme-picker-btn[data-active="true"] .cover-theme-preview {
+    opacity: 0.94;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .theme-picker-btn .theme-picker-label {
@@ -860,51 +935,51 @@
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="navy"][data-active="true"] {
-    background-color: rgba(70, 93, 120, 0.14);
-    border-color: rgba(70, 93, 120, 0.68);
-    box-shadow: 0 0 0 2px rgba(70, 93, 120, 0.18);
+    background-color: rgba(60, 81, 93, 0.16);
+    border-color: rgba(60, 81, 93, 0.66);
+    box-shadow: 0 0 0 2px rgba(60, 81, 93, 0.18);
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="navy"][data-active="true"] .theme-picker-indicator {
-    background-color: #465d78;
-    border-color: #465d78;
-    color: #f2ece0;
+    background-color: #3c515d;
+    border-color: #3c515d;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="pink"][data-active="true"] {
-    background-color: rgba(154, 62, 96, 0.13);
-    border-color: rgba(154, 62, 96, 0.62);
-    box-shadow: 0 0 0 2px rgba(154, 62, 96, 0.18);
+    background-color: rgba(122, 56, 78, 0.15);
+    border-color: rgba(122, 56, 78, 0.60);
+    box-shadow: 0 0 0 2px rgba(122, 56, 78, 0.18);
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="pink"][data-active="true"] .theme-picker-indicator {
-    background-color: #9a3e60;
-    border-color: #9a3e60;
-    color: #f2ece0;
+    background-color: #7a384e;
+    border-color: #7a384e;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="autumn"][data-active="true"] {
-    background-color: rgba(164, 96, 24, 0.15);
-    border-color: rgba(160, 92, 22, 0.64);
-    box-shadow: 0 0 0 2px rgba(164, 96, 24, 0.20);
+    background-color: rgba(128, 78, 22, 0.17);
+    border-color: rgba(128, 78, 22, 0.62);
+    box-shadow: 0 0 0 2px rgba(128, 78, 22, 0.18);
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="autumn"][data-active="true"] .theme-picker-indicator {
-    background-color: #9c5916;
-    border-color: #9c5916;
-    color: #f2ece0;
+    background-color: #7d4e16;
+    border-color: #7d4e16;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="winter"][data-active="true"] {
-    background-color: rgba(52, 98, 128, 0.14);
-    border-color: rgba(52, 98, 128, 0.64);
-    box-shadow: 0 0 0 2px rgba(52, 98, 128, 0.18);
+    background-color: rgba(49, 84, 99, 0.16);
+    border-color: rgba(49, 84, 99, 0.62);
+    box-shadow: 0 0 0 2px rgba(49, 84, 99, 0.18);
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .theme-picker-btn[data-theme="winter"][data-active="true"] .theme-picker-indicator {
-    background-color: #346280;
-    border-color: #346280;
-    color: #f2ece0;
+    background-color: #315463;
+    border-color: #315463;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #cover-academic-year-input {
@@ -920,43 +995,43 @@
 
   body.editor-comfort:not(.is-printing) #cover-academic-year-input:focus {
     background-color: var(--cm-bg-input-focus);
-    border-color: rgba(70, 93, 120, 0.68);
-    box-shadow: 0 0 0 2px rgba(70, 93, 120, 0.20);
+    border-color: rgba(60, 81, 93, 0.68);
+    box-shadow: 0 0 0 2px rgba(60, 81, 93, 0.20);
   }
 
-  /* Inspirational quote card: warm calm matte parchment when opened (no bright cream, no cool lilac) */
+  /* Inspirational quote card */
   body.editor-comfort:not(.is-printing) #editor-content-panel .cover-quote-card[data-enabled="false"] .cover-section-title {
     color: var(--cm-text-secondary);
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .cover-quote-card[data-enabled="false"] .cover-quote-header:hover {
-    background-color: rgba(84, 66, 42, 0.09);
+    background-color: rgba(48, 37, 22, 0.09);
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .cover-quote-card[data-enabled="true"] {
-    background-color: #d7ceba;
-    border-color: rgba(94, 76, 50, 0.34);
+    background-color: #a79b80;
+    border-color: rgba(48, 37, 22, 0.30);
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .cover-quote-card[data-enabled="true"] .cover-section-title {
-    color: #362a1c;
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .cover-quote-composer {
-    background-color: #dfd6c3;
-    border-color: rgba(94, 76, 50, 0.30);
+    background-color: var(--cm-bg-input);
+    border-color: rgba(48, 37, 22, 0.26);
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .cover-quote-composer:focus-within {
-    background-color: #e4dbc9;
-    border-color: rgba(114, 88, 52, 0.62);
-    box-shadow: 0 0 0 2px rgba(114, 88, 52, 0.20);
+    background-color: var(--cm-bg-input-focus);
+    border-color: rgba(98, 72, 36, 0.60);
+    box-shadow: 0 0 0 2px rgba(98, 72, 36, 0.20);
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .cover-quote-accent-bar {
-    background-color: rgba(128, 96, 52, 0.72);
+    background-color: rgba(112, 80, 36, 0.66);
   }
 
   body.editor-comfort:not(.is-printing) #cover-quote-input,
@@ -965,24 +1040,24 @@
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .cover-quote-footer {
-    background-color: #d3c9b4;
-    border-top-color: rgba(94, 76, 50, 0.22);
+    background-color: #a5997d;
+    border-top-color: rgba(48, 37, 22, 0.20);
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .cover-quote-author-label {
-    color: #54432e;
+    color: var(--cm-text-secondary);
   }
 
   body.editor-comfort:not(.is-printing) #cover-quote-counter {
-    background-color: #dfd6c3;
-    border-color: rgba(94, 76, 50, 0.30);
-    color: #54432e;
+    background-color: var(--cm-bg-surface);
+    border-color: rgba(48, 37, 22, 0.26);
+    color: var(--cm-text-secondary);
   }
 
   body.editor-comfort:not(.is-printing) #cover-quote-counter.text-amber-700 {
-    background-color: #e2d4b8;
-    border-color: rgba(164, 108, 22, 0.44);
-    color: #70440e;
+    background-color: #b3a481;
+    border-color: rgba(117, 78, 22, 0.42);
+    color: #462a06;
   }
 
   body.editor-comfort:not(.is-printing) #btn-clear-cover-quote {
@@ -990,8 +1065,8 @@
   }
 
   body.editor-comfort:not(.is-printing) #btn-clear-cover-quote:hover {
-    color: #99322b;
-    background-color: rgba(166, 60, 52, 0.16);
+    color: #6b221c;
+    background-color: rgba(127, 52, 45, 0.16);
   }
 
   /* Page 2: Weekly Planner setup bar & clipboard/undo/rest bars */
@@ -1006,7 +1081,7 @@
   }
 
   body.editor-comfort:not(.is-printing) #editor-panel-wrapper .planner-setup-bar label .bg-blue-600 {
-    background-color: #3f627e;
+    background-color: #3c515d;
   }
 
   body.editor-comfort:not(.is-printing) #editor-panel-wrapper .planner-setting-select {
@@ -1021,8 +1096,8 @@
   }
 
   body.editor-comfort:not(.is-printing) #editor-panel-wrapper .planner-setting-select:focus {
-    border-color: rgba(70, 93, 120, 0.68) !important;
-    box-shadow: 0 0 0 2px rgba(70, 93, 120, 0.20) !important;
+    border-color: rgba(60, 81, 93, 0.68) !important;
+    box-shadow: 0 0 0 2px rgba(60, 81, 93, 0.20) !important;
   }
 
   body.editor-comfort:not(.is-printing) #editor-panel-wrapper .planner-night-toggle-chip {
@@ -1032,20 +1107,20 @@
   }
 
   body.editor-comfort:not(.is-printing) #editor-panel-wrapper .planner-night-toggle-chip:hover {
-    background-color: #d9d1da;
-    border-color: rgba(102, 76, 130, 0.40);
-    color: #3d2b54;
+    background-color: #aa9fa6;
+    border-color: rgba(84, 67, 97, 0.38);
+    color: #291c33;
   }
 
   body.editor-comfort:not(.is-printing) #editor-panel-wrapper .planner-night-toggle-chip.text-purple-950 {
-    background-color: #d7ceda;
-    border-color: rgba(102, 76, 130, 0.44);
-    color: #3a2750;
+    background-color: #a89da4;
+    border-color: rgba(84, 67, 97, 0.42);
+    color: #261930;
   }
 
   body.editor-comfort:not(.is-printing) #editor-panel-wrapper .planner-night-toggle-chip.text-purple-950:hover {
-    background-color: #cfc4d4;
-    border-color: rgba(102, 76, 130, 0.56);
+    background-color: #9f939b;
+    border-color: rgba(84, 67, 97, 0.54);
   }
 
   body.editor-comfort:not(.is-printing) #btn-desktop-rest-mode.bg-white {
@@ -1055,105 +1130,105 @@
   }
 
   body.editor-comfort:not(.is-printing) #btn-desktop-rest-mode.bg-white:hover {
-    background-color: #d3ded6;
-    border-color: rgba(50, 110, 90, 0.44);
-    color: #1f4739;
+    background-color: #a4ad9a;
+    border-color: rgba(48, 87, 69, 0.42);
+    color: #153327;
   }
 
   body.editor-comfort:not(.is-printing) #btn-desktop-rest-mode.text-teal-900 {
-    background-color: #d1dcd4;
-    border-color: rgba(50, 110, 90, 0.46);
-    color: #1c4436;
+    background-color: #a2ab98;
+    border-color: rgba(48, 87, 69, 0.44);
+    color: #133024;
   }
 
   body.editor-comfort:not(.is-printing) #btn-desktop-rest-mode.text-teal-900:hover {
-    background-color: #c7d5cb;
-    border-color: rgba(50, 110, 90, 0.58);
+    background-color: #98a38e;
+    border-color: rgba(48, 87, 69, 0.56);
   }
 
   body.editor-comfort:not(.is-printing) #btn-desktop-rest-mode.bg-teal-700 {
-    background-color: #2c6554;
+    background-color: #305745;
     background-image: none;
-    border-color: rgba(50, 110, 90, 0.58);
-    color: #eff6f1;
+    border-color: #264838;
+    color: #e6dcc5;
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #btn-desktop-rest-mode .desktop-rest-count-badge.bg-teal-600 {
-    background-color: #306b58;
-    color: #eff6f1;
+    background-color: #305745;
+    color: #e6dcc5;
   }
 
-  /* Desktop copy / cross-paste / undo / rest bar (warm parchment harmony, zero cool lilac or neon indigo) */
+  /* Desktop copy / cross-paste / undo / rest bar */
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar.text-indigo-950 {
-    background-color: #d5cab5;
-    border-color: rgba(108, 84, 52, 0.36);
-    color: #2d2318;
+    background-color: #a4987c;
+    border-color: rgba(74, 58, 34, 0.34);
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar.text-indigo-950 .bg-indigo-600 {
-    background-color: #9e6b20;
+    background-color: #754e16;
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar.text-indigo-950 #clipboard-selected-counter {
-    color: #2d2318;
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar.text-emerald-950 #clipboard-selected-counter {
-    color: #1c4435;
+    color: #133024;
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar #btn-clipboard-close {
     background-color: var(--cm-bg-input);
     border-color: var(--cm-border-default);
-    color: var(--cm-text-secondary);
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar #btn-clipboard-close:hover {
-    background-color: #e2ccc7;
-    border-color: rgba(164, 64, 56, 0.45);
-    color: #872720;
+    background-color: #b59d93;
+    border-color: rgba(127, 52, 45, 0.44);
+    color: #5e1b16;
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar.text-emerald-950 {
-    background-color: #d0dcd2;
-    border-color: rgba(48, 110, 84, 0.38);
-    color: #1c4435;
+    background-color: #a2ab98;
+    border-color: rgba(48, 87, 69, 0.38);
+    color: #133024;
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar.text-emerald-950 .bg-emerald-600 {
-    background-color: #306f56;
+    background-color: #305745;
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar .text-emerald-950 {
-    color: #1c4435;
+    color: #133024;
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar #btn-clipboard-switch-student {
     background-color: var(--cm-bg-input);
-    border-color: rgba(48, 110, 84, 0.40);
-    color: #1e4b3b;
+    border-color: rgba(48, 87, 69, 0.38);
+    color: #153327;
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar #btn-clipboard-switch-student:hover {
-    background-color: #c5d4c9;
-    border-color: rgba(48, 110, 84, 0.54);
+    background-color: #98a38e;
+    border-color: rgba(48, 87, 69, 0.52);
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar #btn-clipboard-copy-to-student {
-    background-color: #465d78;
-    border-color: #3a4f68;
-    color: #f2ece0;
+    background-color: #3c515d;
+    border-color: #31444f;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar #btn-clipboard-copy-to-student:hover {
-    background-color: #3a4f68;
+    background-color: #31444f;
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar #btn-dismiss-undo-bar {
     background-color: var(--cm-bg-input);
     border-color: var(--cm-border-default);
-    color: var(--cm-text-secondary);
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar #btn-dismiss-undo-bar:hover {
@@ -1163,76 +1238,77 @@
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar #btn-clipboard-undo {
-    background-color: #c28728;
+    background-color: #ad8036;
     background-image: none;
-    color: #22180c;
+    color: #1b140a;
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar #btn-clipboard-undo:hover {
-    background-color: #b2781d;
+    background-color: #9e722b;
     background-image: none;
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar.text-teal-950 {
-    background-color: #d0dbd4;
-    border-color: rgba(50, 110, 90, 0.38);
-    color: #1c4436;
+    background-color: #a2ab9a;
+    border-color: rgba(48, 87, 69, 0.38);
+    color: #133024;
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar .text-teal-950,
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar .text-teal-800 {
-    color: #1c4436;
+    color: #133024;
   }
 
   body.editor-comfort:not(.is-printing) #planner-clipboard-bar .border-teal-200\/80 {
-    border-color: rgba(50, 110, 90, 0.26);
+    border-color: rgba(48, 87, 69, 0.26);
   }
 
   body.editor-comfort:not(.is-printing) #btn-desktop-rest-text-toggle.bg-white,
   body.editor-comfort:not(.is-printing) .btn-desktop-rest-preset.bg-white {
     background-color: var(--cm-bg-input);
-    border-color: rgba(50, 110, 90, 0.36);
-    color: #1f4739;
+    border-color: rgba(48, 87, 69, 0.36);
+    color: #153327;
   }
 
   body.editor-comfort:not(.is-printing) #btn-desktop-rest-text-toggle.bg-white:hover,
   body.editor-comfort:not(.is-printing) .btn-desktop-rest-preset.bg-white:hover {
-    background-color: #c5d4cb;
-    border-color: rgba(50, 110, 90, 0.52);
+    background-color: #98a38e;
+    border-color: rgba(48, 87, 69, 0.50);
   }
 
   body.editor-comfort:not(.is-printing) #btn-desktop-rest-text-toggle.bg-teal-700,
   body.editor-comfort:not(.is-printing) .btn-desktop-rest-preset.bg-teal-700 {
-    background-color: #2c6554;
-    border-color: rgba(50, 110, 90, 0.54);
+    background-color: #305745;
+    border-color: #264838;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #btn-rest-mode-done {
-    background-color: #306f56;
-    border-color: #265c47;
-    color: #eff6f1;
+    background-color: #305745;
+    border-color: #264838;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #btn-rest-mode-done:hover {
-    background-color: #275d47;
+    background-color: #264838;
   }
 
   body.editor-comfort:not(.is-printing) #desktop-rest-title-input,
   body.editor-comfort:not(.is-printing) #desktop-rest-subtitle-input {
     background-color: var(--cm-bg-input);
-    border-color: rgba(50, 110, 90, 0.38);
+    border-color: rgba(48, 87, 69, 0.36);
     color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #desktop-rest-title-input:focus,
   body.editor-comfort:not(.is-printing) #desktop-rest-subtitle-input:focus {
     background-color: var(--cm-bg-input-focus);
-    border-color: #2c6554;
-    box-shadow: 0 0 0 1.5px rgba(44, 101, 84, 0.24);
+    border-color: #305745;
+    box-shadow: 0 0 0 1.5px rgba(48, 87, 69, 0.24);
   }
 
-  /* Page 2: Weekly Planner grid, warm charcoal-umber header & dimmed matte day tints */
+  /* Page 2: Weekly Planner grid — dim dusk-stone header & warm low-blue day tints */
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll {
     background-color: var(--cm-bg-surface);
     border-color: var(--cm-border-default);
@@ -1240,123 +1316,159 @@
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll thead tr {
-    background-color: #362e26;
-    border-bottom: 1px solid rgba(196, 174, 142, 0.22);
+    background-color: #9c9076;
+    border-bottom: 1px solid rgba(48, 37, 22, 0.24);
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll thead tr > th {
-    background-color: #362e26;
-    border-color: rgba(196, 174, 142, 0.16);
-    color: #efe5d5;
+    background-color: #9c9076;
+    border-color: rgba(48, 37, 22, 0.17);
+    color: var(--cm-text-strong);
+  }
+
+  body.editor-comfort:not(.is-printing) #planner-editor-table-scroll thead tr > th .text-white {
+    color: var(--cm-text-strong);
+  }
+
+  body.editor-comfort:not(.is-printing) #planner-editor-table-scroll thead tr > th .text-amber-300 {
+    color: #5c3a0a;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll thead tr > th.bg-\[\#131d3b\] {
-    background-color: #413537;
+    background-color: #9d918e;
+    color: #26182c;
+  }
+
+  body.editor-comfort:not(.is-printing) #planner-editor-table-scroll thead tr > th.bg-\[\#131d3b\] .text-white {
+    color: #26182c;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-copy-part-col.bg-white\/10,
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-clear-column {
-    background-color: rgba(240, 231, 216, 0.10);
-    border-color: rgba(240, 231, 216, 0.18);
+    background-color: rgba(181, 169, 143, 0.72);
+    border-color: rgba(48, 37, 22, 0.26);
+    color: var(--cm-text-primary);
+  }
+
+  body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-copy-part-col.bg-white\/5 {
+    background-color: rgba(158, 146, 120, 0.56);
+    border-color: var(--cm-border-hairline);
+    color: var(--cm-text-placeholder);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-copy-part-col.bg-white\/10:hover {
-    background-color: rgba(196, 152, 82, 0.30);
-    border-color: rgba(224, 186, 122, 0.44);
+    background-color: #3c515d;
+    border-color: #31444f;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-copy-part-col.bg-indigo-600 {
-    background-color: #b87e24;
-    border-color: rgba(235, 198, 132, 0.50);
-    color: #231a0f;
+    background-color: #3c515d;
+    border-color: #31444f;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-copy-part-col.bg-indigo-600:hover {
-    background-color: #c88d30;
+    background-color: #31444f;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-clear-column:hover {
-    background-color: #aa3934;
-    border-color: rgba(244, 172, 168, 0.45);
+    background-color: #7f342d;
+    border-color: #6c2a24;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll tbody,
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll tbody > tr,
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll tbody > tr > td {
-    border-color: var(--cm-border-subtle);
+    border-color: var(--cm-border-hairline);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll tbody tr[data-day^="sat"] {
-    background-color: #d3d0c7;
+    background-color: #a6a18e;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll tbody tr[data-day^="sun"] {
-    background-color: #d8cfcd;
+    background-color: #aa9e94;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll tbody tr[data-day^="mon"] {
-    background-color: #d0d4c9;
+    background-color: #a2a590;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll tbody tr[data-day^="tue"] {
-    background-color: #dbd2bf;
+    background-color: #aea187;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll tbody tr[data-day^="wed"] {
-    background-color: #ced4ce;
+    background-color: #a1a593;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll tbody tr[data-day^="thu"] {
-    background-color: #d9cecc;
+    background-color: #aa9e92;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll tbody tr[data-day^="fri"] {
-    background-color: #dbcfc6;
+    background-color: #aca092;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll tbody tr > td:first-child {
-    background-color: #d1c6b2;
+    background-color: #a0947a;
   }
 
-  /* Softened matte day badges inside comfort planner editor */
+  /* Soft dim earth-matte day badges */
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .day-badge-pill {
     border: 1px solid transparent;
     box-shadow: none !important;
-    color: #f2ece0;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .day-badge-pill.bg-blue-600 {
-    background-color: #3f627e;
+    background-color: #959c98;
+    border-color: rgba(46, 70, 78, 0.34);
+    color: #172529;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .day-badge-pill.bg-purple-600 {
-    background-color: #674d82;
+    background-color: #9f9599;
+    border-color: rgba(78, 58, 92, 0.34);
+    color: #291a2f;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .day-badge-pill.bg-emerald-600 {
-    background-color: #306f56;
+    background-color: #949f8b;
+    border-color: rgba(44, 80, 56, 0.34);
+    color: #142619;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .day-badge-pill.bg-amber-600 {
-    background-color: #a86c18;
+    background-color: #a89976;
+    border-color: rgba(114, 76, 20, 0.36);
+    color: #332006;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .day-badge-pill.bg-sky-600 {
-    background-color: #336a84;
+    background-color: #919c96;
+    border-color: rgba(40, 76, 80, 0.34);
+    color: #132528;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .day-badge-pill.bg-fuchsia-600 {
-    background-color: #82467c;
+    background-color: #a29495;
+    border-color: rgba(94, 56, 76, 0.34);
+    color: #2f1823;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .day-badge-pill.bg-rose-600 {
-    background-color: #9b404f;
+    background-color: #a6958b;
+    border-color: rgba(112, 54, 50, 0.34);
+    color: #361611;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll tbody tr > td:first-child .bg-white\/90 {
     background-color: var(--cm-bg-input);
     border-color: var(--cm-border-default);
-    color: var(--cm-text-secondary);
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-copy-day-row.bg-white,
@@ -1364,36 +1476,36 @@
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-toggle-hide-day.bg-white {
     background-color: var(--cm-bg-surface);
     border-color: var(--cm-border-subtle);
-    color: var(--cm-text-secondary);
+    color: var(--cm-text-primary);
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-copy-day-row.bg-white:hover {
-    background-color: #465d78;
-    border-color: #465d78;
-    color: #f2ece0;
+    background-color: #3c515d;
+    border-color: #3c515d;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-copy-day-row.bg-indigo-600 {
-    background-color: #465d78;
-    border-color: #3a4f68;
-    color: #f2ece0;
+    background-color: #3c515d;
+    border-color: #31444f;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-copy-day-row.bg-indigo-600:hover {
-    background-color: #3a4f68;
+    background-color: #31444f;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-copy-day-row:disabled {
-    background-color: rgba(208, 197, 176, 0.72);
+    background-color: rgba(161, 149, 123, 0.72);
     border-color: var(--cm-border-hairline);
     color: var(--cm-text-placeholder);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-clear-day:hover {
-    background-color: #aa3934;
-    border-color: #962f2a;
-    color: #f2ece0;
+    background-color: #7f342d;
+    border-color: #6c2a24;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-toggle-hide-day.bg-white:hover {
@@ -1403,18 +1515,18 @@
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-toggle-hide-day.bg-slate-200 {
-    background-color: #c2b49c;
+    background-color: #93876d;
     border-color: var(--cm-border-default);
     color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-toggle-hide-day.bg-slate-200:hover {
-    background-color: #b7a88e;
+    background-color: #887c62;
     border-color: var(--cm-border-strong);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-toggle-hide-day svg {
-    color: var(--cm-text-muted);
+    color: var(--cm-text-secondary);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-toggle-hide-day.bg-slate-200 svg,
@@ -1422,207 +1534,208 @@
     color: currentColor;
   }
 
-  /* Planner cards: dimmed warm parchment cards with gentle day-tinted borders */
+  /* Planner cards: dim dusk-parchment cards with gentle day-tinted borders */
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card {
-    background-color: #dfd6c3;
+    background-color: var(--cm-bg-surface);
     border-color: var(--cm-border-subtle);
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card[data-day^="sat"] {
-    border-color: rgba(66, 102, 138, 0.32);
+    border-color: rgba(54, 78, 92, 0.28);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card[data-day^="sun"] {
-    border-color: rgba(112, 86, 140, 0.32);
+    border-color: rgba(84, 67, 97, 0.28);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card[data-day^="mon"] {
-    border-color: rgba(56, 116, 88, 0.32);
+    border-color: rgba(48, 87, 69, 0.28);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card[data-day^="tue"] {
-    border-color: rgba(164, 108, 32, 0.34);
+    border-color: rgba(122, 82, 24, 0.30);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card[data-day^="wed"] {
-    border-color: rgba(58, 112, 136, 0.32);
+    border-color: rgba(48, 84, 92, 0.28);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card[data-day^="thu"] {
-    border-color: rgba(132, 78, 126, 0.32);
+    border-color: rgba(98, 62, 88, 0.28);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card[data-day^="fri"] {
-    border-color: rgba(156, 74, 86, 0.32);
+    border-color: rgba(116, 58, 60, 0.28);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card:hover {
-    background-color: #e5ddc9;
+    background-color: var(--cm-bg-elevated);
     border-color: var(--cm-border-strong);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card[data-day^="sat"]:hover {
-    border-color: rgba(66, 102, 138, 0.52);
+    border-color: rgba(54, 78, 92, 0.48);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card[data-day^="sun"]:hover {
-    border-color: rgba(112, 86, 140, 0.52);
+    border-color: rgba(84, 67, 97, 0.48);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card[data-day^="mon"]:hover {
-    border-color: rgba(56, 116, 88, 0.52);
+    border-color: rgba(48, 87, 69, 0.48);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card[data-day^="tue"]:hover {
-    border-color: rgba(164, 108, 32, 0.54);
+    border-color: rgba(122, 82, 24, 0.50);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card[data-day^="wed"]:hover {
-    border-color: rgba(58, 112, 136, 0.52);
+    border-color: rgba(48, 84, 92, 0.48);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card[data-day^="thu"]:hover {
-    border-color: rgba(132, 78, 126, 0.52);
+    border-color: rgba(98, 62, 88, 0.48);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card[data-day^="fri"]:hover {
-    border-color: rgba(156, 74, 86, 0.52);
+    border-color: rgba(116, 58, 60, 0.48);
   }
 
   /* Night routine card */
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.border-indigo-300 {
-    background-color: #d8d0d8;
-    border-color: rgba(98, 82, 128, 0.40);
-    box-shadow: 0 0 0 1px rgba(98, 82, 128, 0.14);
+    background-color: #a99fa0;
+    border-color: rgba(84, 67, 97, 0.36);
+    box-shadow: 0 0 0 1px rgba(84, 67, 97, 0.14);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.border-indigo-300:hover {
-    background-color: #dfd8df;
-    border-color: rgba(98, 82, 128, 0.56);
+    background-color: #b0a6a7;
+    border-color: rgba(84, 67, 97, 0.50);
   }
 
-  /* Selected card in copy mode (calm warm slate-parchment, zero neon indigo ring) */
+  /* Selected card in copy mode */
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.border-indigo-600,
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.border-indigo-600:hover {
-    background-color: #d2d6da;
+    background-color: #a4a9a5;
     border-width: 1.5px;
-    border-color: #465d78;
-    box-shadow: 0 0 0 2px rgba(70, 93, 120, 0.22);
+    border-color: #3c515d;
+    box-shadow: 0 0 0 2px rgba(60, 81, 93, 0.22);
   }
 
   /* Rest card */
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-rest {
-    background: linear-gradient(145deg, #d3ddd2 0%, #cfdad2 58%, #ddd5c4 100%);
-    border-color: rgba(72, 120, 102, 0.52);
+    background: linear-gradient(145deg, #a3ac9a 0%, #a0aa9a 58%, #aea48c 100%);
+    border-color: rgba(48, 87, 69, 0.46);
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-rest:hover {
-    border-color: rgba(56, 106, 88, 0.72);
+    border-color: rgba(38, 72, 56, 0.66);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll.planner-rest-mode-active .planner-editor-card:hover {
-    border-color: #4c7a69 !important;
-    box-shadow: 0 0 0 2px rgba(76, 122, 105, 0.22);
+    border-color: #3c6551 !important;
+    box-shadow: 0 0 0 2px rgba(48, 87, 69, 0.22);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-rest-editor-preview {
-    background: rgba(227, 218, 199, 0.78);
-    border-color: rgba(78, 124, 106, 0.38);
+    background: rgba(181, 169, 143, 0.72);
+    border-color: rgba(48, 87, 69, 0.34);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-rest-editor-badge {
-    background: #dad0bc;
-    border-color: rgba(100, 66, 38, 0.30);
-    color: #50331b;
+    background: #ab9f85;
+    border-color: rgba(78, 52, 28, 0.30);
+    color: #3a2410;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-rest-editor-title {
-    color: #1c4436;
+    color: #153327;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-rest-editor-preview .text-amber-800 {
-    background-color: #e2d5ba;
-    border-color: rgba(164, 108, 22, 0.36);
-    color: #613d0f;
+    background-color: #b3a481;
+    border-color: rgba(117, 78, 22, 0.34);
+    color: #3f2707;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-card-rest .text-teal-900 {
-    color: #1c4436;
+    color: #153327;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-remove-rest-part,
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-toggle-rest-part.bg-white {
     background-color: var(--cm-bg-input);
-    border-color: rgba(62, 114, 96, 0.40);
-    color: #1f4739;
+    border-color: rgba(48, 87, 69, 0.38);
+    color: #153327;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-remove-rest-part:hover {
-    background-color: #2c6554;
-    border-color: #245446;
-    color: #eff6f1;
+    background-color: #305745;
+    border-color: #264838;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-toggle-rest-part.bg-white:hover {
-    background-color: #c5d4cb;
-    border-color: rgba(52, 104, 86, 0.56);
-    color: #193b2f;
+    background-color: #98a38e;
+    border-color: rgba(38, 72, 56, 0.52);
+    color: #102a1f;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-toggle-rest-part.bg-teal-700 {
-    background-color: #2c6554;
-    border-color: #245446;
-    color: #eff6f1;
+    background-color: #305745;
+    border-color: #264838;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-toggle-rest-part.bg-teal-700:hover {
-    background-color: #235446;
+    background-color: #264838;
   }
 
-  /* Empty-unit warning card: clear muted terracotta urgency without glare */
+  /* Empty-unit warning card */
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-empty-unit-warning {
-    background-color: #e2cac4;
+    background-color: #b59d93;
     border-width: 1.5px;
-    border-color: #b04a3f;
-    box-shadow: 0 0 0 2px rgba(176, 74, 63, 0.16);
+    border-color: #853a32;
+    box-shadow: 0 0 0 2px rgba(133, 58, 50, 0.16);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-empty-unit-warning:hover {
-    background-color: #dcbfb8;
-    border-color: #9a3b31;
+    background-color: #ae948a;
+    border-color: #722f28;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-empty-unit-warning .btn-empty-unit-warning {
-    background-color: #a5362f;
-    border-color: #8f2b25;
+    background-color: #7f342d;
+    border-color: #6c2a24;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-empty-unit-warning .btn-empty-unit-warning:hover {
-    background-color: #8f2b25;
+    background-color: #6c2a24;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-empty-unit-warning .planner-input-topic {
-    border-color: rgba(172, 74, 64, 0.48);
+    border-color: rgba(127, 52, 45, 0.46);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-empty-unit-warning .planner-input-tests {
-    background-color: #e7d4cf;
-    border-color: rgba(172, 74, 64, 0.48);
-    color: #6d1d17;
+    background-color: #baa59b;
+    border-color: rgba(127, 52, 45, 0.46);
+    color: #4a1510;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-card-empty-unit-warning .btn-clear-single-part {
-    background-color: #e7d4cf;
-    border-color: rgba(172, 74, 64, 0.46);
-    color: #7c231c;
+    background-color: #baa59b;
+    border-color: rgba(127, 52, 45, 0.44);
+    color: #541813;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-card-empty-unit-warning .btn-clear-single-part:hover {
-    background-color: #a5362f;
-    border-color: #8f2b25;
-    color: #f2ece0;
+    background-color: #7f342d;
+    border-color: #6c2a24;
+    color: #e6dcc5;
   }
 
   /* Planner card action buttons & inputs */
@@ -1630,47 +1743,47 @@
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-clear-single-part,
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-toggle-part-tick.bg-white {
     background-color: var(--cm-bg-input);
-    border-color: var(--cm-border-subtle);
-    color: var(--cm-text-secondary);
+    border-color: var(--cm-border-hairline);
+    color: var(--cm-text-primary);
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-copy-single-part:hover {
-    background-color: #465d78;
-    border-color: #465d78;
-    color: #f2ece0;
+    background-color: #3c515d;
+    border-color: #3c515d;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-clear-single-part:hover {
-    background-color: #a5362f;
-    border-color: #912d27;
-    color: #f2ece0;
+    background-color: #7f342d;
+    border-color: #6c2a24;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-toggle-part-tick.bg-indigo-600 {
-    background-color: #465d78;
-    border-color: #3a4f68;
-    color: #f2ece0;
+    background-color: #3c515d;
+    border-color: #31444f;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-toggle-part-tick.bg-indigo-600:hover {
-    background-color: #3a4f68;
+    background-color: #31444f;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-paste-part.bg-emerald-600 {
-    background-color: #306f56;
-    border-color: #265c47;
-    color: #eff6f1;
+    background-color: #305745;
+    border-color: #264838;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-paste-part.bg-emerald-600:hover {
-    background-color: #265c47;
+    background-color: #264838;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-toggle-part-tick.bg-white:hover {
-    background-color: #d2d6da;
-    border-color: rgba(70, 93, 120, 0.48);
-    color: #2b3c50;
+    background-color: #a4a9a5;
+    border-color: rgba(60, 81, 93, 0.46);
+    color: #1c2930;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-toggle-part-tick.bg-white > span:first-child {
@@ -1679,14 +1792,14 @@
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .btn-paste-part:disabled {
-    background-color: rgba(208, 197, 176, 0.68);
+    background-color: rgba(161, 149, 123, 0.68);
     border-color: var(--cm-border-hairline);
     color: var(--cm-text-placeholder);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-input-topic {
     background-color: var(--cm-bg-input);
-    border-color: var(--cm-border-subtle);
+    border-color: var(--cm-border-hairline);
     color: var(--cm-text-strong);
     box-shadow: none;
   }
@@ -1697,82 +1810,82 @@
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-input-topic.hl-editable:focus {
     background-color: var(--cm-bg-input-focus);
-    border-color: #465d78 !important;
-    box-shadow: 0 0 0 1px rgba(70, 93, 120, 0.38) !important;
+    border-color: #3c515d !important;
+    box-shadow: 0 0 0 1px rgba(60, 81, 93, 0.36) !important;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-input-tests {
-    background-color: #e2d5ba;
-    border-color: rgba(160, 110, 36, 0.34);
-    color: #4d320d;
+    background-color: #b3a585;
+    border-color: rgba(117, 78, 22, 0.30);
+    color: #2e1f07;
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-input-tests:hover {
-    background-color: #dcceae;
-    border-color: rgba(160, 110, 36, 0.50);
+    background-color: #ae9f7e;
+    border-color: rgba(117, 78, 22, 0.44);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-input-tests.hl-editable:focus {
-    background-color: #e6dac2;
-    border-color: #a46b1e !important;
-    box-shadow: 0 0 0 1px rgba(164, 107, 30, 0.38) !important;
+    background-color: #b9ab8d;
+    border-color: #754e16 !important;
+    box-shadow: 0 0 0 1px rgba(117, 78, 22, 0.34) !important;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-empty-unit-warning .planner-input-topic:hover {
-    border-color: rgba(165, 60, 52, 0.64);
+    border-color: rgba(127, 52, 45, 0.60);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-empty-unit-warning .planner-input-tests:hover {
-    background-color: #e3cec7;
-    border-color: rgba(165, 60, 52, 0.64);
+    background-color: #b49e94;
+    border-color: rgba(127, 52, 45, 0.60);
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-empty-unit-warning .planner-input-topic.hl-editable:focus {
     background-color: var(--cm-bg-input-focus);
-    border-color: #a5362f !important;
-    box-shadow: 0 0 0 1px rgba(165, 54, 47, 0.36) !important;
+    border-color: #7f342d !important;
+    box-shadow: 0 0 0 1px rgba(127, 52, 45, 0.34) !important;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-empty-unit-warning .planner-input-tests.hl-editable:focus {
-    background-color: #ebdad4;
-    border-color: #a5362f !important;
-    box-shadow: 0 0 0 1px rgba(165, 54, 47, 0.36) !important;
+    background-color: #bfa99f;
+    border-color: #7f342d !important;
+    box-shadow: 0 0 0 1px rgba(127, 52, 45, 0.34) !important;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-editor-card.planner-card-empty-unit-warning .planner-input-tests.hl-editable:empty::before {
-    color: rgba(128, 40, 34, 0.48);
+    color: rgba(96, 28, 22, 0.50);
   }
 
   /* Hidden / holiday day row */
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-day-row-hidden td {
-    background-color: #c8beaa !important;
+    background-color: #998d74 !important;
     color: var(--cm-text-muted) !important;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-day-row-hidden .day-badge-pill {
-    background-color: #b0a38c !important;
-    color: #44382a !important;
-    border-color: #988b74 !important;
+    background-color: #8c8067 !important;
+    color: #2b2216 !important;
+    border-color: #776c55 !important;
     box-shadow: none !important;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-day-row-hidden .planner-editor-card {
-    background-color: #d6cdbb !important;
+    background-color: #a5997f !important;
     border-color: var(--cm-border-subtle) !important;
-    opacity: 0.70;
+    opacity: 0.74;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-day-row-hidden:hover .planner-editor-card,
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-day-row-hidden .planner-editor-card:focus-within {
-    background-color: #dfd6c3 !important;
+    background-color: var(--cm-bg-surface) !important;
     border-color: var(--cm-border-default) !important;
     opacity: 0.96;
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-day-row-hidden .planner-input-topic,
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-day-row-hidden .planner-input-tests {
-    background-color: #dcd3c1 !important;
+    background-color: #aba085 !important;
     color: var(--cm-text-muted) !important;
   }
 
@@ -1783,8 +1896,8 @@
   }
 
   body.editor-comfort:not(.is-printing) #planner-editor-table-scroll .planner-day-row-hidden .planner-editor-card.planner-card-empty-unit-warning {
-    background-color: #e2cac4 !important;
-    border-color: #b04a3f !important;
+    background-color: #b59d93 !important;
+    border-color: #853a32 !important;
   }
 
   /* Page 3: Student Dossier editor */
@@ -1793,7 +1906,7 @@
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel label.dossier-field-label .text-rose-500 {
-    color: #a5362f;
+    color: #7f342d;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel input.student-field,
@@ -1812,60 +1925,60 @@
   body.editor-comfort:not(.is-printing) #editor-content-panel input.student-field:focus,
   body.editor-comfort:not(.is-printing) #editor-content-panel select.student-field:focus {
     background-color: var(--cm-bg-input-focus);
-    border-color: #465d78;
-    box-shadow: 0 0 0 2px rgba(70, 93, 120, 0.20);
+    border-color: #3c515d;
+    box-shadow: 0 0 0 2px rgba(60, 81, 93, 0.20);
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel #dossier-timeframe-reminder-hint.text-emerald-700 {
-    color: #215943;
+    color: #163b2b;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel #dossier-timeframe-reminder-hint .bg-emerald-500 {
-    background-color: #306f56;
+    background-color: #305745;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel #dossier-timeframe-reminder-hint.text-amber-700 {
-    color: #784a10;
+    color: #4d2f07;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel #dossier-timeframe-reminder-hint .bg-amber-500 {
-    background-color: #a86c18;
+    background-color: #825718;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel #dossier-timeframe-reminder-hint [data-action="enable-push-reminder"] {
-    color: #374d68;
-    text-decoration-color: rgba(55, 77, 104, 0.52);
+    color: #213640;
+    text-decoration-color: rgba(33, 54, 64, 0.50);
   }
 
-  /* Student notes card: warm muted slate-parchment (no cool lilac, no bright cream) */
+  /* Student notes card */
   body.editor-comfort:not(.is-printing) #editor-content-panel .dossier-note-section-card.bg-indigo-50\/35 {
-    background-color: #d6d2c6;
-    border-color: rgba(70, 93, 120, 0.30);
+    background-color: #a6a190;
+    border-color: rgba(60, 81, 93, 0.28);
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .dossier-note-section-card.bg-indigo-50\/35 .bg-indigo-600 {
-    background-color: #465d78;
+    background-color: #3c515d;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel #dossier-extra-notes-label {
-    color: #293647;
+    color: #1c2930;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .dossier-note-section-card.bg-indigo-50\/35 .dossier-visibility-badge {
-    background-color: #dfd6c3;
-    border-color: rgba(70, 93, 120, 0.28);
-    color: #374d68;
+    background-color: var(--cm-bg-surface);
+    border-color: rgba(60, 81, 93, 0.28);
+    color: #21343e;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .dossier-note-section-card.bg-indigo-50\/35 .dossier-visibility-badge svg {
-    color: #465d78;
+    color: #3c515d;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel #dossier-notes-counter {
-    background-color: #dfd6c3;
-    border-color: rgba(70, 93, 120, 0.28);
-    color: #374d68;
+    background-color: var(--cm-bg-surface);
+    border-color: rgba(60, 81, 93, 0.28);
+    color: #21343e;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel #dossier-notes-counter.text-slate-400 {
@@ -1875,45 +1988,45 @@
 
   body.editor-comfort:not(.is-printing) #editor-content-panel #dossier-extra-notes-textarea {
     background-color: var(--cm-bg-input);
-    border-color: rgba(70, 93, 120, 0.28);
+    border-color: rgba(60, 81, 93, 0.26);
     color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel #dossier-extra-notes-textarea.hl-editable:focus {
     background-color: var(--cm-bg-input-focus);
-    border-color: #465d78 !important;
-    box-shadow: 0 0 0 2px rgba(70, 93, 120, 0.22) !important;
+    border-color: #3c515d !important;
+    box-shadow: 0 0 0 2px rgba(60, 81, 93, 0.20) !important;
   }
 
-  /* Private counselor notes card: warm muted sand-ochre */
+  /* Private counselor notes card */
   body.editor-comfort:not(.is-printing) #editor-content-panel .dossier-note-section-card.bg-amber-50\/45 {
-    background-color: #ded2bb;
-    border-color: rgba(160, 106, 32, 0.34);
+    background-color: #ae9f82;
+    border-color: rgba(117, 78, 22, 0.32);
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .dossier-note-section-card.bg-amber-50\/45 .bg-amber-500 {
-    background-color: #a86c18;
+    background-color: #825718;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel #dossier-counselor-notes-label {
-    color: #4d320d;
+    color: #362208;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .dossier-note-section-card.bg-amber-50\/45 .dossier-visibility-badge {
-    background-color: #e4d8c0;
-    border-color: rgba(160, 106, 32, 0.34);
-    color: #6b4310;
+    background-color: #b6a88a;
+    border-color: rgba(117, 78, 22, 0.32);
+    color: #462a06;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel .dossier-note-section-card.bg-amber-50\/45 .dossier-visibility-badge svg {
-    color: #915c14;
+    color: #6b430e;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel #dossier-counselor-notes-counter {
-    background-color: #e4d8c0;
-    border-color: rgba(160, 106, 32, 0.32);
-    color: #6b4310;
+    background-color: #b6a88a;
+    border-color: rgba(117, 78, 22, 0.30);
+    color: #462a06;
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel #dossier-counselor-notes-counter.text-slate-400 {
@@ -1923,14 +2036,14 @@
 
   body.editor-comfort:not(.is-printing) #editor-content-panel #dossier-counselor-notes-textarea {
     background-color: var(--cm-bg-input);
-    border-color: rgba(160, 106, 32, 0.32);
+    border-color: rgba(117, 78, 22, 0.30);
     color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #editor-content-panel #dossier-counselor-notes-textarea.hl-editable:focus {
     background-color: var(--cm-bg-input-focus);
-    border-color: #a46b1e !important;
-    box-shadow: 0 0 0 2px rgba(164, 107, 30, 0.24) !important;
+    border-color: #754e16 !important;
+    box-shadow: 0 0 0 2px rgba(117, 78, 22, 0.22) !important;
   }
 
   /* Page 4: Study Report editor */
@@ -1948,32 +2061,32 @@
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-grade-tabs button.text-slate-600 {
-    color: var(--cm-text-secondary);
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-grade-tabs button.text-slate-600:hover {
-    background-color: rgba(84, 66, 42, 0.12);
+    background-color: rgba(48, 37, 22, 0.11);
     color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-grade-tabs button.bg-indigo-600 {
-    background-color: #465d78;
+    background-color: #3c515d;
     background-image: none;
-    color: #f2ece0;
+    color: #e6dcc5;
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-grade-tabs button.bg-emerald-600 {
-    background-color: #306f56;
+    background-color: #305745;
     background-image: none;
-    color: #eff6f1;
+    color: #e6dcc5;
     box-shadow: none;
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-grade-tabs button.bg-purple-700 {
-    background-color: #664c82;
+    background-color: #544361;
     background-image: none;
-    color: #f2ece0;
+    color: #e6dcc5;
     box-shadow: none;
   }
 
@@ -1994,54 +2107,54 @@
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-toggle-chip.bg-white[for^="report-grade"]:hover {
-    background-color: #d0d8dd;
-    border-color: rgba(52, 102, 130, 0.44);
-    color: #1e4257;
+    background-color: #a2a9a5;
+    border-color: rgba(49, 84, 99, 0.42);
+    color: #142c37;
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-toggle-chip.bg-white[for="report-farhangian-toggle"]:hover {
-    background-color: #d0dcd2;
-    border-color: rgba(48, 110, 84, 0.44);
-    color: #1c4435;
+    background-color: #a2ab98;
+    border-color: rgba(48, 87, 69, 0.42);
+    color: #133024;
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-toggle-chip.bg-white[for="report-video-classes-toggle"]:hover {
-    background-color: #d2d6da;
-    border-color: rgba(70, 93, 120, 0.44);
-    color: #293647;
+    background-color: #a4a8a4;
+    border-color: rgba(60, 81, 93, 0.42);
+    color: #1c2930;
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-toggle-chip.text-sky-950 {
-    background-color: #cfd7dc;
-    border-color: rgba(52, 102, 130, 0.44);
-    color: #1d4054;
+    background-color: #a1a9a5;
+    border-color: rgba(49, 84, 99, 0.42);
+    color: #132b36;
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-toggle-chip.text-sky-950:hover {
-    background-color: #c5cfd6;
-    border-color: rgba(52, 102, 130, 0.56);
+    background-color: #96a09c;
+    border-color: rgba(49, 84, 99, 0.54);
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-toggle-chip.text-emerald-950 {
-    background-color: #cfdbd1;
-    border-color: rgba(48, 110, 84, 0.44);
-    color: #1c4435;
+    background-color: #a1aa98;
+    border-color: rgba(48, 87, 69, 0.42);
+    color: #133024;
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-toggle-chip.text-emerald-950:hover {
-    background-color: #c4d3c7;
-    border-color: rgba(48, 110, 84, 0.56);
+    background-color: #96a18d;
+    border-color: rgba(48, 87, 69, 0.54);
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-toggle-chip.text-indigo-950 {
-    background-color: #d1d5d9;
-    border-color: rgba(70, 93, 120, 0.44);
-    color: #273445;
+    background-color: #a3a7a3;
+    border-color: rgba(60, 81, 93, 0.42);
+    color: #1b282f;
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-toggle-chip.text-indigo-950:hover {
-    background-color: #c6cbd2;
-    border-color: rgba(70, 93, 120, 0.56);
+    background-color: #989e9a;
+    border-color: rgba(60, 81, 93, 0.54);
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .border-dashed.border-slate-300 {
@@ -2063,30 +2176,35 @@
     box-shadow: none;
   }
 
+  /* Dim dusk-stone report table banner */
   body.editor-comfort:not(.is-printing) #report-editor-root .report-stream-table-card > .bg-indigo-950 {
-    background-color: #362e26;
-    border-bottom-color: rgba(196, 174, 142, 0.22);
-    color: #efe5d5;
+    background-color: #9c9076;
+    border-bottom-color: rgba(48, 37, 22, 0.22);
+    color: var(--cm-text-strong);
+  }
+
+  body.editor-comfort:not(.is-printing) #report-editor-root .report-stream-table-card > .bg-indigo-950 .text-white {
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-stream-table-card > .bg-indigo-950 .text-indigo-200 {
-    color: #cbbca4;
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-stream-table-card > .bg-indigo-950 .bg-sky-400 {
-    background-color: #7aa8bf;
+    background-color: #274857;
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-stream-table-card > .bg-indigo-950 .bg-emerald-400 {
-    background-color: #68a88c;
+    background-color: #264c3b;
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-stream-table-card > .bg-indigo-950 .bg-amber-400 {
-    background-color: #cf9a44;
+    background-color: #754e16;
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-stream-table-card > .bg-indigo-950 .bg-purple-400 {
-    background-color: #a68ec2;
+    background-color: #4c3b59;
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-stream-table-card table,
@@ -2095,36 +2213,36 @@
   body.editor-comfort:not(.is-printing) #report-editor-root .report-stream-table-card tr,
   body.editor-comfort:not(.is-printing) #report-editor-root .report-stream-table-card th,
   body.editor-comfort:not(.is-printing) #report-editor-root .report-stream-table-card td {
-    border-color: var(--cm-border-subtle);
+    border-color: var(--cm-border-hairline);
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-stream-table-card thead {
-    background-color: #d3c8b3;
+    background-color: #a5997f;
     color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-stream-table-card thead th:first-child {
-    background-color: #cbc0a9;
+    background-color: #9c9076;
     color: var(--cm-text-strong);
-    box-shadow: -1px 0 0 0 rgba(84, 66, 42, 0.20);
+    box-shadow: -1px 0 0 0 rgba(48, 37, 22, 0.20);
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-stream-table-card thead th:not(:first-child) {
-    color: #332a1f;
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-stream-table-card tbody tr:hover {
-    background-color: rgba(84, 66, 42, 0.07);
+    background-color: rgba(48, 37, 22, 0.07);
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-stream-table-card tbody td:first-child {
-    background-color: #dbd1be;
-    color: var(--cm-text-secondary);
-    box-shadow: -1px 0 0 0 rgba(84, 66, 42, 0.20);
+    background-color: #aa9e84;
+    color: var(--cm-text-primary);
+    box-shadow: -1px 0 0 0 rgba(48, 37, 22, 0.20);
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .report-stream-table-card tbody tr:hover td:first-child {
-    background-color: #d2c7b2;
+    background-color: #a1957b;
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .humanities-progress-input,
@@ -2142,7 +2260,7 @@
   body.editor-comfort:not(.is-printing) #report-editor-root .tajrobi-progress-input:hover,
   body.editor-comfort:not(.is-printing) #report-editor-root .riyazi-progress-input:hover,
   body.editor-comfort:not(.is-printing) #report-editor-root .tizhooshan-progress-input:hover {
-    border-color: rgba(70, 93, 120, 0.48);
+    border-color: rgba(60, 81, 93, 0.46);
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .humanities-progress-input.hl-editable:focus,
@@ -2151,8 +2269,8 @@
   body.editor-comfort:not(.is-printing) #report-editor-root .riyazi-progress-input.hl-editable:focus,
   body.editor-comfort:not(.is-printing) #report-editor-root .tizhooshan-progress-input.hl-editable:focus {
     background-color: var(--cm-bg-input-focus);
-    border-color: #465d78 !important;
-    box-shadow: 0 0 0 2px rgba(70, 93, 120, 0.22) !important;
+    border-color: #3c515d !important;
+    box-shadow: 0 0 0 2px rgba(60, 81, 93, 0.20) !important;
   }
 
   /* Video classes & general books cards */
@@ -2162,20 +2280,20 @@
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root div.bg-white.border-slate-200.hover\:border-indigo-300:not(.hl-editable):not(.report-stream-table-card):hover {
-    border-color: rgba(70, 93, 120, 0.46);
+    border-color: rgba(60, 81, 93, 0.46);
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .bg-slate-50.border-b.border-slate-200 {
-    background-color: #d6ccb8;
+    background-color: #a5997f;
     border-bottom-color: var(--cm-border-subtle);
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .bg-slate-50.border-b .bg-indigo-500 {
-    background-color: #465d78;
+    background-color: #3c515d;
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .bg-slate-50\/40 {
-    background-color: #dbd2bf;
+    background-color: #aca086;
     border-color: var(--cm-border-hairline);
   }
 
@@ -2199,9 +2317,9 @@
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .book-source-badge {
-    background-color: #d2d6da;
-    border-color: rgba(70, 93, 120, 0.34);
-    color: #2c3e54;
+    background-color: #a4a8a4;
+    border-color: rgba(60, 81, 93, 0.34);
+    color: #1c2930;
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .video-class-input,
@@ -2219,29 +2337,29 @@
   body.editor-comfort:not(.is-printing) #report-editor-root .video-class-input.hl-editable:focus,
   body.editor-comfort:not(.is-printing) #report-editor-root .report-input-field.hl-editable:focus {
     background-color: var(--cm-bg-input-focus);
-    border-color: #465d78 !important;
-    box-shadow: 0 0 0 2px rgba(70, 93, 120, 0.22) !important;
+    border-color: #3c515d !important;
+    box-shadow: 0 0 0 2px rgba(60, 81, 93, 0.20) !important;
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .btn-remove-video-class,
   body.editor-comfort:not(.is-printing) #report-editor-root .btn-remove-book {
-    color: #99322c;
+    color: #6b221c;
   }
 
   body.editor-comfort:not(.is-printing) #report-editor-root .btn-remove-video-class:hover,
   body.editor-comfort:not(.is-printing) #report-editor-root .btn-remove-book:hover {
-    color: #7a231e;
+    color: #521611;
   }
 
   body.editor-comfort:not(.is-printing) #btn-add-video-class,
   body.editor-comfort:not(.is-printing) #btn-add-book {
-    background-color: #465d78;
-    color: #f2ece0;
+    background-color: #3c515d;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #btn-add-video-class:hover:not(:disabled),
   body.editor-comfort:not(.is-printing) #btn-add-book:hover:not(:disabled) {
-    background-color: #3a4f68;
+    background-color: #31444f;
   }
 
   body.editor-comfort:not(.is-printing) #btn-add-video-class:disabled,
@@ -2250,7 +2368,7 @@
     color: var(--cm-text-placeholder);
   }
 
-  /* Warm translucent overlay backdrops for all in-app modals */
+  /* Calm dim warm overlay backdrops for all in-app modals */
   body.editor-comfort:not(.is-printing) #students-manager-modal,
   body.editor-comfort:not(.is-printing) #admin-counselors-modal,
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay,
@@ -2259,7 +2377,7 @@
   body.editor-comfort:not(.is-printing) #push-optin-popup-overlay,
   body.editor-comfort:not(.is-printing) #admin-reset-pass-modal-overlay,
   body.editor-comfort:not(.is-printing) #planner-ai-modal-overlay {
-    background-color: rgba(30, 23, 16, 0.62);
+    background-color: rgba(28, 22, 15, 0.56);
   }
 
   /* In-app Modals: Students Manager & Admin Counselors */
@@ -2273,7 +2391,7 @@
   }
 
   body.editor-comfort:not(.is-printing) #students-manager-modal .bg-slate-50\/90 {
-    background-color: #d2c7b1;
+    background-color: #a0947a;
     border-bottom-color: var(--cm-border-subtle);
   }
 
@@ -2282,22 +2400,22 @@
   }
 
   body.editor-comfort:not(.is-printing) #students-manager-modal .bg-slate-50\/90 .bg-indigo-600 {
-    background-color: #465d78;
+    background-color: #3c515d;
   }
 
   body.editor-comfort:not(.is-printing) #students-count-badge {
-    background-color: #d1d5d9;
-    border-color: rgba(70, 93, 120, 0.34);
-    color: #2c3e54;
+    background-color: #a3a7a3;
+    border-color: rgba(60, 81, 93, 0.34);
+    color: #1c2930;
   }
 
   body.editor-comfort:not(.is-printing) #btn-close-students-modal {
-    background-color: rgba(84, 66, 42, 0.14);
-    color: var(--cm-text-secondary);
+    background-color: rgba(48, 37, 22, 0.14);
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #btn-close-students-modal:hover {
-    background-color: rgba(84, 66, 42, 0.24);
+    background-color: rgba(48, 37, 22, 0.24);
     color: var(--cm-text-strong);
   }
 
@@ -2308,72 +2426,72 @@
   }
 
   body.editor-comfort:not(.is-printing) #btn-create-new-student {
-    background-color: #465d78;
-    color: #f2ece0;
+    background-color: #3c515d;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #btn-create-new-student:hover {
-    background-color: #3a4f68;
+    background-color: #31444f;
   }
 
   body.editor-comfort:not(.is-printing) #btn-save-current-as-student {
-    background-color: #306f56;
-    color: #eff6f1;
+    background-color: #305745;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #btn-save-current-as-student:hover {
-    background-color: #265c47;
+    background-color: #264838;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-copy-banner {
-    background-color: #d0dcd2;
-    border-bottom-color: rgba(48, 110, 84, 0.32);
-    color: #1c4435;
+    background-color: #a2ab98;
+    border-bottom-color: rgba(48, 87, 69, 0.32);
+    color: #133024;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-copy-banner .bg-emerald-500 {
-    background-color: #306f56;
+    background-color: #305745;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-offline-banner {
-    background-color: #e1d4b8;
-    border-bottom-color: rgba(164, 110, 26, 0.34);
-    color: #5c3a0d;
+    background-color: #b3a481;
+    border-bottom-color: rgba(117, 78, 22, 0.34);
+    color: #3f2707;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-offline-banner .bg-amber-500 {
-    background-color: #a86c18;
+    background-color: #825718;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list .students-offline-pending-badge {
-    background-color: #e1d4b8;
-    border-color: rgba(164, 110, 26, 0.40);
-    color: #613d0f;
+    background-color: #b3a481;
+    border-color: rgba(117, 78, 22, 0.38);
+    color: #3f2707;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list .students-offline-ready-badge {
-    background-color: #d0dcd2;
-    border-color: rgba(48, 110, 84, 0.36);
-    color: #1c4435;
+    background-color: #a2ab98;
+    border-color: rgba(48, 87, 69, 0.34);
+    color: #133024;
   }
 
   body.editor-comfort:not(.is-printing) #btn-students-modal-cancel-copy {
     background-color: var(--cm-bg-input);
     border-color: var(--cm-border-default);
-    color: var(--cm-text-secondary);
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #btn-students-modal-cancel-copy:hover {
-    background-color: #e2ccc7;
-    border-color: rgba(164, 64, 56, 0.45);
-    color: #872720;
+    background-color: #b59d93;
+    border-color: rgba(127, 52, 45, 0.44);
+    color: #5e1b16;
   }
 
   body.editor-comfort:not(.is-printing) #btn-refresh-students,
   body.editor-comfort:not(.is-printing) #btn-refresh-counselors {
     background-color: var(--cm-bg-control);
     border-color: var(--cm-border-subtle);
-    color: var(--cm-text-secondary);
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #btn-refresh-students:not(:disabled):hover,
@@ -2394,19 +2512,19 @@
   body.editor-comfort:not(.is-printing) #students-search-input:focus,
   body.editor-comfort:not(.is-printing) #students-counselor-filter:focus {
     background-color: var(--cm-bg-input-focus);
-    border-color: #465d78;
-    box-shadow: 0 0 0 2px rgba(70, 93, 120, 0.20);
+    border-color: #3c515d;
+    box-shadow: 0 0 0 2px rgba(60, 81, 93, 0.20);
   }
 
   body.editor-comfort:not(.is-printing) #admin-counselors-search-input:focus {
     background-color: var(--cm-bg-input-focus);
-    border-color: #664c82;
-    box-shadow: 0 0 0 2px rgba(102, 76, 130, 0.20);
+    border-color: #544361;
+    box-shadow: 0 0 0 2px rgba(84, 67, 97, 0.20);
   }
 
   body.editor-comfort:not(.is-printing) #students-counselor-filter option,
   body.editor-comfort:not(.is-printing) #new-counselor-role option {
-    background-color: #dfd6c3;
+    background-color: #b1a58b;
     color: var(--cm-text-strong);
   }
 
@@ -2433,33 +2551,33 @@
 
   body.editor-comfort:not(.is-printing) #students-modal-list > div.border-dashed,
   body.editor-comfort:not(.is-printing) #admin-counselors-list > div.border-dashed {
-    background-color: rgba(223, 214, 195, 0.70);
+    background-color: rgba(177, 165, 139, 0.72);
     border-color: var(--cm-border-default);
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list > div.bg-white:not(.border-dashed):not(.animate-pulse):hover {
     background-color: var(--cm-bg-elevated);
-    border-color: rgba(70, 93, 120, 0.48);
+    border-color: rgba(60, 81, 93, 0.46);
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list > div.students-batch-row.bg-white:hover {
-    border-color: rgba(164, 110, 26, 0.50);
+    border-color: rgba(117, 78, 22, 0.48);
   }
 
   body.editor-comfort:not(.is-printing) #admin-counselors-list > div.bg-white:not(.border-dashed):not(.animate-pulse):not(.border-rose-200):hover {
     background-color: var(--cm-bg-elevated);
-    border-color: rgba(102, 76, 130, 0.48);
+    border-color: rgba(84, 67, 97, 0.46);
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list > div.border-indigo-500 {
-    background-color: #d3d6d9;
-    border-color: #465d78;
-    box-shadow: 0 0 0 1px rgba(70, 93, 120, 0.18);
+    background-color: #a5a9a5;
+    border-color: #3c515d;
+    box-shadow: 0 0 0 1px rgba(60, 81, 93, 0.18);
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list span.bg-indigo-600 {
-    background-color: #465d78;
-    color: #f2ece0;
+    background-color: #3c515d;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list strong.text-slate-900 {
@@ -2467,51 +2585,51 @@
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list .bg-amber-50 {
-    background-color: #e2d5ba;
-    border-color: rgba(164, 110, 26, 0.34);
-    color: #5c3a0d;
+    background-color: #b3a481;
+    border-color: rgba(117, 78, 22, 0.34);
+    color: #3f2707;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list [data-student-action="open"] {
-    background-color: #465d78;
-    color: #f2ece0;
+    background-color: #3c515d;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list [data-student-action="open"]:hover {
-    background-color: #3a4f68;
+    background-color: #31444f;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list [data-student-action="fix-invalid"] {
-    background-color: #a5362f;
-    color: #f2ece0;
+    background-color: #7f342d;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list [data-student-action="fix-invalid"]:hover {
-    background-color: #8f2b25;
+    background-color: #6c2a24;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list [data-student-action="delete"],
   body.editor-comfort:not(.is-printing) #admin-counselors-list [data-admin-action="delete-user"] {
-    background-color: #e4d0ca;
-    border-color: rgba(165, 62, 54, 0.34);
-    color: #8c2822;
+    background-color: #b7a298;
+    border-color: rgba(127, 52, 45, 0.34);
+    color: #601d17;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list [data-student-action="delete"]:hover,
   body.editor-comfort:not(.is-printing) #admin-counselors-list [data-admin-action="delete-user"]:hover {
-    background-color: #dcbfb8;
-    border-color: rgba(165, 62, 54, 0.50);
-    color: #6d1c17;
+    background-color: #ae948a;
+    border-color: rgba(127, 52, 45, 0.48);
+    color: #4a1410;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list .bg-slate-200,
   body.editor-comfort:not(.is-printing) #admin-counselors-list .bg-slate-200 {
-    background-color: #c6b9a2;
+    background-color: #978b70;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list .bg-slate-100,
   body.editor-comfort:not(.is-printing) #admin-counselors-list .bg-slate-100 {
-    background-color: #d1c6b0;
+    background-color: #a1957b;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list .text-slate-500,
@@ -2520,53 +2638,53 @@
   }
 
   body.editor-comfort:not(.is-printing) #btn-reset-students-filters {
-    background-color: #d1d5d9;
-    color: #2c3e54;
+    background-color: #a3a7a3;
+    color: #1c2930;
   }
 
   body.editor-comfort:not(.is-printing) #btn-reset-students-filters:hover {
-    background-color: #c5cbd2;
+    background-color: #979d99;
   }
 
   /* Admin Counselors modal specifics */
   body.editor-comfort:not(.is-printing) #admin-counselors-modal .bg-purple-50\/60 {
-    background-color: #d6cdd8;
-    border-bottom-color: rgba(102, 76, 130, 0.26);
+    background-color: #a89da3;
+    border-bottom-color: rgba(84, 67, 97, 0.26);
   }
 
   body.editor-comfort:not(.is-printing) #admin-counselors-modal .text-purple-950 {
-    color: #34224a;
+    color: #261832;
   }
 
   body.editor-comfort:not(.is-printing) #admin-counselors-modal .bg-purple-50\/60 .bg-purple-600 {
-    background-color: #664c82;
+    background-color: #544361;
   }
 
   body.editor-comfort:not(.is-printing) #admin-counselors-count-badge {
-    background-color: #cfc4d6;
-    border-color: rgba(102, 76, 130, 0.34);
-    color: #422e5e;
+    background-color: #a095a2;
+    border-color: rgba(84, 67, 97, 0.34);
+    color: #2e1e3d;
   }
 
   body.editor-comfort:not(.is-printing) #btn-close-admin-modal {
-    background-color: rgba(102, 76, 130, 0.16);
-    color: #473264;
+    background-color: rgba(84, 67, 97, 0.16);
+    color: #322142;
   }
 
   body.editor-comfort:not(.is-printing) #btn-close-admin-modal:hover {
-    background-color: rgba(102, 76, 130, 0.26);
-    color: #2e1d44;
+    background-color: rgba(84, 67, 97, 0.26);
+    color: #20132b;
   }
 
   body.editor-comfort:not(.is-printing) #btn-toggle-create-counselor.bg-purple-600,
   body.editor-comfort:not(.is-printing) #btn-submit-new-counselor {
-    background-color: #664c82;
-    color: #f2ece0;
+    background-color: #544361;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #btn-toggle-create-counselor.bg-purple-600:hover,
   body.editor-comfort:not(.is-printing) #btn-submit-new-counselor:hover {
-    background-color: #553e70;
+    background-color: #463752;
   }
 
   body.editor-comfort:not(.is-printing) #btn-toggle-create-counselor.bg-slate-200 {
@@ -2581,8 +2699,8 @@
   }
 
   body.editor-comfort:not(.is-printing) #admin-create-counselor-panel {
-    background-color: #d8d1da;
-    border-bottom-color: rgba(102, 76, 130, 0.28);
+    background-color: #aaa0a3;
+    border-bottom-color: rgba(84, 67, 97, 0.26);
   }
 
   body.editor-comfort:not(.is-printing) #admin-create-counselor-panel input,
@@ -2595,13 +2713,13 @@
   body.editor-comfort:not(.is-printing) #admin-create-counselor-panel input:focus,
   body.editor-comfort:not(.is-printing) #admin-create-counselor-panel select:focus {
     background-color: var(--cm-bg-input-focus);
-    border-color: #664c82;
-    box-shadow: 0 0 0 2px rgba(102, 76, 130, 0.20);
+    border-color: #544361;
+    box-shadow: 0 0 0 2px rgba(84, 67, 97, 0.20);
   }
 
   body.editor-comfort:not(.is-printing) #admin-counselors-list > div.border-purple-300 {
-    background-color: #d7cfda;
-    border-color: rgba(102, 76, 130, 0.40);
+    background-color: #a99fa3;
+    border-color: rgba(84, 67, 97, 0.38);
   }
 
   body.editor-comfort:not(.is-printing) #admin-counselors-list .text-slate-800 {
@@ -2609,33 +2727,33 @@
   }
 
   body.editor-comfort:not(.is-printing) #admin-counselors-list .bg-purple-100 {
-    background-color: #cfc4d6;
-    color: #422e5e;
+    background-color: #a095a2;
+    color: #2e1e3d;
   }
 
   body.editor-comfort:not(.is-printing) #admin-counselors-list .bg-sky-50 {
-    background-color: #cfd7dc;
-    border-color: rgba(52, 102, 130, 0.34);
-    color: #1f455c;
+    background-color: #a1a9a5;
+    border-color: rgba(49, 84, 99, 0.34);
+    color: #152e3a;
   }
 
   body.editor-comfort:not(.is-printing) #admin-counselors-list .bg-emerald-500 {
-    background-color: #306f56;
+    background-color: #305745;
   }
 
   body.editor-comfort:not(.is-printing) #admin-counselors-list .bg-amber-400 {
-    background-color: #b87c20;
+    background-color: #93661d;
   }
 
   body.editor-comfort:not(.is-printing) #admin-counselors-list [data-admin-action="reset-pass"] {
-    background-color: #e1d4b8;
-    border-color: rgba(164, 110, 26, 0.36);
-    color: #5e3c0e;
+    background-color: #b3a481;
+    border-color: rgba(117, 78, 22, 0.36);
+    color: #3f2707;
   }
 
   body.editor-comfort:not(.is-printing) #admin-counselors-list [data-admin-action="reset-pass"]:hover {
-    background-color: #d8c6a2;
-    border-color: rgba(164, 110, 26, 0.52);
+    background-color: #a9976f;
+    border-color: rgba(117, 78, 22, 0.50);
   }
 
   body.editor-comfort:not(.is-printing) #students-search-input::placeholder,
@@ -2651,18 +2769,18 @@
   }
 
   body.editor-comfort:not(.is-printing) #admin-counselors-list > div.border-rose-200 {
-    background-color: #e2cac4;
-    border-color: rgba(165, 62, 54, 0.38);
-    color: #7c231c;
+    background-color: #b59d93;
+    border-color: rgba(127, 52, 45, 0.38);
+    color: #541813;
   }
 
   body.editor-comfort:not(.is-printing) #btn-reset-admin-search {
-    background-color: #cfc4d6;
-    color: #422e5e;
+    background-color: #a095a2;
+    color: #2e1e3d;
   }
 
   body.editor-comfort:not(.is-printing) #btn-reset-admin-search:hover {
-    background-color: #c4b7ce;
+    background-color: #958997;
   }
 
   /* Admin Password Reset Modal */
@@ -2679,7 +2797,7 @@
   }
 
   body.editor-comfort:not(.is-printing) #admin-reset-pass-modal-overlay .bg-amber-500 {
-    background-color: #b57b24;
+    background-color: #885d1b;
   }
 
   body.editor-comfort:not(.is-printing) #admin-reset-pass-modal-overlay .text-slate-900 {
@@ -2691,16 +2809,16 @@
   }
 
   body.editor-comfort:not(.is-printing) #reset-pass-username {
-    color: #523b72;
+    color: #3a294d;
   }
 
   body.editor-comfort:not(.is-printing) #btn-reset-pass-close {
-    background-color: rgba(84, 66, 42, 0.14);
-    color: var(--cm-text-secondary);
+    background-color: rgba(48, 37, 22, 0.14);
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #btn-reset-pass-close:hover {
-    background-color: rgba(84, 66, 42, 0.24);
+    background-color: rgba(48, 37, 22, 0.24);
     color: var(--cm-text-strong);
   }
 
@@ -2712,18 +2830,18 @@
 
   body.editor-comfort:not(.is-printing) #admin-reset-pass-input:focus {
     background-color: var(--cm-bg-input-focus);
-    border-color: #a46b1e;
-    box-shadow: 0 0 0 2px rgba(164, 107, 30, 0.24);
+    border-color: #754e16;
+    box-shadow: 0 0 0 2px rgba(117, 78, 22, 0.22);
   }
 
   body.editor-comfort:not(.is-printing) #admin-reset-pass-err {
-    color: #962c26;
+    color: #6b1f19;
   }
 
   body.editor-comfort:not(.is-printing) #btn-reset-pass-cancel {
     background-color: var(--cm-bg-control);
     border-color: var(--cm-border-subtle);
-    color: var(--cm-text-primary);
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #btn-reset-pass-cancel:hover {
@@ -2732,12 +2850,12 @@
   }
 
   body.editor-comfort:not(.is-printing) #btn-reset-pass-submit {
-    background-color: #a86c1c;
-    color: #f4eee2;
+    background-color: #754e16;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #btn-reset-pass-submit:hover {
-    background-color: #925c15;
+    background-color: #634111;
   }
 
   /* Confirmation Modal */
@@ -2753,10 +2871,10 @@
     border-color: var(--cm-border-subtle);
   }
 
-  body.editor-comfort:not(.is-printing) #app-confirm-modal-overlay span.bg-rose-600 { background-color: #a5362f; }
-  body.editor-comfort:not(.is-printing) #app-confirm-modal-overlay span.bg-amber-500 { background-color: #b57b24; }
-  body.editor-comfort:not(.is-printing) #app-confirm-modal-overlay span.bg-indigo-600 { background-color: #465d78; }
-  body.editor-comfort:not(.is-printing) #app-confirm-modal-overlay span.bg-blue-600 { background-color: #3f627e; }
+  body.editor-comfort:not(.is-printing) #app-confirm-modal-overlay span.bg-rose-600 { background-color: #7f342d; }
+  body.editor-comfort:not(.is-printing) #app-confirm-modal-overlay span.bg-amber-500 { background-color: #885d1b; }
+  body.editor-comfort:not(.is-printing) #app-confirm-modal-overlay span.bg-indigo-600 { background-color: #3c515d; }
+  body.editor-comfort:not(.is-printing) #app-confirm-modal-overlay span.bg-blue-600 { background-color: #315463; }
 
   body.editor-comfort:not(.is-printing) #app-confirm-modal-title,
   body.editor-comfort:not(.is-printing) #app-confirm-modal-body strong {
@@ -2769,7 +2887,7 @@
   }
 
   body.editor-comfort:not(.is-printing) #btn-modal-cancel-x {
-    color: var(--cm-text-muted);
+    color: var(--cm-text-secondary);
   }
 
   body.editor-comfort:not(.is-printing) #btn-modal-cancel-x:hover {
@@ -2777,51 +2895,51 @@
   }
 
   body.editor-comfort:not(.is-printing) #app-confirm-modal-icon.bg-rose-100 {
-    background-color: #e0c8c2;
-    color: #8c2822;
+    background-color: #b39a90;
+    color: #601d17;
   }
 
   body.editor-comfort:not(.is-printing) #app-confirm-modal-icon.bg-amber-100 {
-    background-color: #e0d1b2;
-    color: #784a10;
+    background-color: #b3a481;
+    color: #4d2f07;
   }
 
   body.editor-comfort:not(.is-printing) #app-confirm-modal-icon.bg-indigo-100 {
-    background-color: #d1d5d9;
-    color: #32465e;
+    background-color: #a3a7a3;
+    color: #20313a;
   }
 
   body.editor-comfort:not(.is-printing) #app-confirm-modal-icon.bg-blue-100 {
-    background-color: #ced7dd;
-    color: #2a4f6d;
+    background-color: #a0a9a5;
+    color: #183644;
   }
 
-  body.editor-comfort:not(.is-printing) #app-confirm-modal-submessage.text-rose-700 { color: #8c2822; }
-  body.editor-comfort:not(.is-printing) #app-confirm-modal-submessage.text-amber-800 { color: #6b410e; }
-  body.editor-comfort:not(.is-printing) #app-confirm-modal-submessage.text-indigo-700 { color: #32465e; }
-  body.editor-comfort:not(.is-printing) #app-confirm-modal-submessage.text-emerald-700 { color: #1f5540; }
+  body.editor-comfort:not(.is-printing) #app-confirm-modal-submessage.text-rose-700 { color: #601d17; }
+  body.editor-comfort:not(.is-printing) #app-confirm-modal-submessage.text-amber-800 { color: #462a06; }
+  body.editor-comfort:not(.is-printing) #app-confirm-modal-submessage.text-indigo-700 { color: #20313a; }
+  body.editor-comfort:not(.is-printing) #app-confirm-modal-submessage.text-emerald-700 { color: #163b2b; }
   body.editor-comfort:not(.is-printing) #app-confirm-modal-submessage.text-slate-500 { color: var(--cm-text-muted); }
 
   body.editor-comfort:not(.is-printing) #btn-modal-cancel {
     background-color: var(--cm-bg-control);
     border-color: var(--cm-border-subtle);
-    color: var(--cm-text-primary);
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #btn-modal-cancel:hover {
     background-color: var(--cm-bg-control-hover);
     border-color: var(--cm-border-strong);
-    color: var(--cm-text-strong);
+    color: #16110a;
   }
 
-  body.editor-comfort:not(.is-printing) #btn-modal-confirm.bg-rose-600 { background-color: #a5362f; color: #f4eee2; }
-  body.editor-comfort:not(.is-printing) #btn-modal-confirm.bg-rose-600:hover { background-color: #8f2b25; }
-  body.editor-comfort:not(.is-printing) #btn-modal-confirm.bg-amber-600 { background-color: #a86c1c; color: #f4eee2; }
-  body.editor-comfort:not(.is-printing) #btn-modal-confirm.bg-amber-600:hover { background-color: #925c15; }
-  body.editor-comfort:not(.is-printing) #btn-modal-confirm.bg-indigo-600 { background-color: #465d78; color: #f4eee2; }
-  body.editor-comfort:not(.is-printing) #btn-modal-confirm.bg-indigo-600:hover { background-color: #3a4f68; }
-  body.editor-comfort:not(.is-printing) #btn-modal-confirm.bg-blue-600 { background-color: #3f627e; color: #f4eee2; }
-  body.editor-comfort:not(.is-printing) #btn-modal-confirm.bg-blue-600:hover { background-color: #33526b; }
+  body.editor-comfort:not(.is-printing) #btn-modal-confirm.bg-rose-600 { background-color: #7f342d; color: #e6dcc5; }
+  body.editor-comfort:not(.is-printing) #btn-modal-confirm.bg-rose-600:hover { background-color: #6c2a24; }
+  body.editor-comfort:not(.is-printing) #btn-modal-confirm.bg-amber-600 { background-color: #754e16; color: #e6dcc5; }
+  body.editor-comfort:not(.is-printing) #btn-modal-confirm.bg-amber-600:hover { background-color: #634111; }
+  body.editor-comfort:not(.is-printing) #btn-modal-confirm.bg-indigo-600 { background-color: #3c515d; color: #e6dcc5; }
+  body.editor-comfort:not(.is-printing) #btn-modal-confirm.bg-indigo-600:hover { background-color: #31444f; }
+  body.editor-comfort:not(.is-printing) #btn-modal-confirm.bg-blue-600 { background-color: #315463; color: #e6dcc5; }
+  body.editor-comfort:not(.is-printing) #btn-modal-confirm.bg-blue-600:hover { background-color: #274653; }
 
   /* Sync Conflict Modal */
   body.editor-comfort:not(.is-printing) #sync-conflict-modal-overlay .modal-card {
@@ -2833,30 +2951,30 @@
   }
 
   body.editor-comfort:not(.is-printing) #sync-conflict-modal-overlay .bg-amber-50.border-b {
-    background-color: #e0d2b7;
-    border-bottom-color: rgba(164, 110, 26, 0.32);
+    background-color: #afa07e;
+    border-bottom-color: rgba(117, 78, 22, 0.32);
   }
 
   body.editor-comfort:not(.is-printing) #sync-conflict-modal-overlay .bg-amber-100 {
-    background-color: #d8c49e;
-    border-color: rgba(164, 110, 26, 0.38);
-    color: #6b410e;
+    background-color: #a6946e;
+    border-color: rgba(117, 78, 22, 0.36);
+    color: #462a06;
   }
 
   body.editor-comfort:not(.is-printing) #sync-conflict-modal-title {
-    color: #442807;
+    color: #2d1b04;
   }
 
   body.editor-comfort:not(.is-printing) #sync-conflict-modal-overlay .text-amber-800 {
-    color: #663f0e;
+    color: #422706;
   }
 
   body.editor-comfort:not(.is-printing) #btn-sync-conflict-close-x {
-    color: var(--cm-text-secondary);
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #btn-sync-conflict-close-x:hover {
-    background-color: rgba(84, 66, 42, 0.16);
+    background-color: rgba(48, 37, 22, 0.16);
     color: var(--cm-text-strong);
   }
 
@@ -2873,7 +2991,7 @@
   }
 
   body.editor-comfort:not(.is-printing) #sync-conflict-modal-overlay .text-indigo-700 {
-    color: #32465e;
+    color: #20313a;
   }
 
   body.editor-comfort:not(.is-printing) #sync-conflict-modal-overlay .bg-slate-50 {
@@ -2882,39 +3000,39 @@
   }
 
   body.editor-comfort:not(.is-printing) #sync-conflict-modal-overlay p.bg-amber-50 {
-    background-color: #e1d4b8;
-    border-color: rgba(164, 110, 26, 0.34);
-    color: #5c3a0d;
+    background-color: #b3a481;
+    border-color: rgba(117, 78, 22, 0.34);
+    color: #3f2707;
   }
 
   body.editor-comfort:not(.is-printing) #btn-sync-conflict-load-server {
-    background-color: #465d78;
-    color: #f4eee2;
+    background-color: #3c515d;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #btn-sync-conflict-load-server:hover {
-    background-color: #3a4f68;
+    background-color: #31444f;
   }
 
   body.editor-comfort:not(.is-printing) #btn-sync-conflict-overwrite-server {
-    background-color: #a86c1c;
-    color: #f4eee2;
+    background-color: #754e16;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #btn-sync-conflict-overwrite-server:hover {
-    background-color: #925c15;
+    background-color: #634111;
   }
 
   body.editor-comfort:not(.is-printing) #btn-sync-conflict-cancel {
     background-color: var(--cm-bg-control);
     border-color: var(--cm-border-subtle);
-    color: var(--cm-text-primary);
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #btn-sync-conflict-cancel:hover {
     background-color: var(--cm-bg-control-hover);
     border-color: var(--cm-border-strong);
-    color: var(--cm-text-strong);
+    color: #16110a;
   }
 
   /* Push Notification Opt-In Popup */
@@ -2927,21 +3045,21 @@
   }
 
   body.editor-comfort:not(.is-printing) #push-optin-popup-overlay .bg-gradient-to-l.from-emerald-50 {
-    background-image: linear-gradient(to left, #cedbd1, #d5ddd6, #ddd4c1);
+    background-image: linear-gradient(to left, #9ea896, #a4ab99, #a89c82);
     border-bottom-color: var(--cm-border-subtle);
   }
 
   body.editor-comfort:not(.is-printing) #push-optin-popup-overlay .bg-gradient-to-l.from-indigo-50 {
-    background-image: linear-gradient(to left, #d1d5d9, #d3d9dc, #ddd4c1);
+    background-image: linear-gradient(to left, #a2a7a2, #a4a8a0, #a89c82);
     border-bottom-color: var(--cm-border-subtle);
   }
 
   body.editor-comfort:not(.is-printing) #push-optin-popup-overlay .bg-emerald-600 {
-    background-color: #306f56;
+    background-color: #305745;
   }
 
   body.editor-comfort:not(.is-printing) #push-optin-popup-overlay .bg-indigo-600 {
-    background-color: #465d78;
+    background-color: #3c515d;
   }
 
   body.editor-comfort:not(.is-printing) #push-optin-title {
@@ -2949,7 +3067,7 @@
   }
 
   body.editor-comfort:not(.is-printing) #push-optin-popup-overlay .text-emerald-800\/80 {
-    color: #1e503c;
+    color: #143627;
   }
 
   body.editor-comfort:not(.is-printing) #push-optin-popup-overlay .text-slate-500 {
@@ -2965,39 +3083,39 @@
   }
 
   body.editor-comfort:not(.is-printing) #btn-push-optin-close {
-    background-color: rgba(84, 66, 42, 0.14);
-    color: var(--cm-text-secondary);
+    background-color: rgba(48, 37, 22, 0.14);
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #btn-push-optin-close:hover {
-    background-color: rgba(84, 66, 42, 0.24);
+    background-color: rgba(48, 37, 22, 0.24);
     color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #btn-push-optin-enable {
-    color: #eff6f1;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #btn-push-optin-enable:hover {
-    background-color: #265c47;
+    background-color: #264838;
   }
 
   body.editor-comfort:not(.is-printing) #btn-push-optin-later.bg-indigo-600 {
-    color: #f2ece0;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #btn-push-optin-later.bg-indigo-600:hover {
-    background-color: #3a4f68;
+    background-color: #31444f;
   }
 
   body.editor-comfort:not(.is-printing) #btn-push-optin-later.bg-slate-100 {
     background-color: var(--cm-bg-control);
-    color: var(--cm-text-primary);
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #btn-push-optin-later.bg-slate-100:hover {
     background-color: var(--cm-bg-control-hover);
-    color: var(--cm-text-strong);
+    color: #16110a;
   }
 
   body.editor-comfort:not(.is-printing) #btn-push-optin-never {
@@ -3010,31 +3128,31 @@
 
   /* Students modal batch PDF selection & Batch PDF Share Modal */
   body.editor-comfort:not(.is-printing) #btn-toggle-students-batch-mode.bg-amber-50 {
-    background-color: #e1d4b8;
-    border-color: rgba(164, 110, 26, 0.40);
-    color: #5c3a0d;
+    background-color: #b3a481;
+    border-color: rgba(117, 78, 22, 0.38);
+    color: #3f2707;
   }
 
   body.editor-comfort:not(.is-printing) #btn-toggle-students-batch-mode.bg-amber-50:hover {
-    background-color: #d8c6a2;
-    border-color: rgba(164, 110, 26, 0.56);
+    background-color: #a9976f;
+    border-color: rgba(117, 78, 22, 0.52);
   }
 
   body.editor-comfort:not(.is-printing) #btn-students-batch-select-all {
-    background-color: #d1d5d9;
-    border-color: rgba(70, 93, 120, 0.36);
-    color: #2c3e54;
+    background-color: #a3a7a3;
+    border-color: rgba(60, 81, 93, 0.34);
+    color: #1c2930;
   }
 
   body.editor-comfort:not(.is-printing) #btn-students-batch-select-all:not(:disabled):hover {
-    background-color: #c5cbd2;
-    border-color: rgba(70, 93, 120, 0.50);
+    background-color: #979d99;
+    border-color: rgba(60, 81, 93, 0.48);
   }
 
   body.editor-comfort:not(.is-printing) #btn-students-batch-cancel {
     background-color: var(--cm-bg-control);
     border-color: var(--cm-border-subtle);
-    color: var(--cm-text-secondary);
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #btn-students-batch-cancel:not(:disabled):hover {
@@ -3044,7 +3162,7 @@
   }
 
   body.editor-comfort:not(.is-printing) #students-batch-selected-label {
-    color: var(--cm-text-secondary);
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #students-batch-footer {
@@ -3053,24 +3171,24 @@
   }
 
   body.editor-comfort:not(.is-printing) #btn-students-batch-export {
-    background-color: #cf9434;
-    color: #231a0f;
+    background-color: #ad8036;
+    color: #1b140a;
   }
 
   body.editor-comfort:not(.is-printing) #btn-students-batch-export:hover:not(:disabled) {
-    background-color: #bf8426;
+    background-color: #9e722b;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list > div.border-amber-400 {
-    background-color: #e1d4b8;
-    border-color: #b27822;
-    box-shadow: 0 0 0 1px rgba(178, 120, 34, 0.18);
+    background-color: #b3a481;
+    border-color: #885d1b;
+    box-shadow: 0 0 0 1px rgba(136, 93, 27, 0.18);
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list > div.border-rose-400 {
-    background-color: #e2cac4;
-    border-color: #b04a3f;
-    box-shadow: 0 0 0 1px rgba(176, 74, 63, 0.18);
+    background-color: #b59d93;
+    border-color: #853a32;
+    box-shadow: 0 0 0 1px rgba(133, 58, 50, 0.18);
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list .students-batch-checkbox.bg-white {
@@ -3079,12 +3197,12 @@
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list .students-batch-checkbox.bg-amber-500 {
-    background-color: #b5791e;
-    border-color: #996414;
+    background-color: #885d1b;
+    border-color: #704b13;
   }
 
   body.editor-comfort:not(.is-printing) #students-modal-list .text-rose-700 {
-    color: #8c2822;
+    color: #601d17;
   }
 
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .batch-pdf-modal-card {
@@ -3096,53 +3214,53 @@
   }
 
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .bg-slate-50\/90 {
-    background-color: #d2c7b1;
+    background-color: #a0947a;
     border-color: var(--cm-border-subtle);
   }
 
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .bg-emerald-50\/80 {
-    background-color: #d0dcd2;
-    border-bottom-color: rgba(48, 110, 84, 0.32);
+    background-color: #a2ab98;
+    border-bottom-color: rgba(48, 87, 69, 0.32);
   }
 
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .bg-emerald-500 {
-    background-color: #306f56;
+    background-color: #305745;
   }
 
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .bg-amber-500 {
-    background-color: #b57b24;
+    background-color: #885d1b;
   }
 
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .bg-rose-600 {
-    background-color: #a5362f;
+    background-color: #7f342d;
   }
 
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .bg-gradient-to-l {
-    background-image: linear-gradient(to left, #c98f32, #b57b24, #465d78);
+    background-image: linear-gradient(to left, #a4762e, #885d1b, #3c515d);
   }
 
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .text-emerald-950 {
-    color: #1c4435;
+    color: #133024;
   }
 
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .bg-rose-50\/80,
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .bg-rose-50\/50 {
-    background-color: #e2cac4;
-    border-color: rgba(165, 62, 54, 0.34);
+    background-color: #b59d93;
+    border-color: rgba(127, 52, 45, 0.34);
   }
 
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .text-rose-950,
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .text-rose-800 {
-    color: #7c231c;
+    color: #541813;
   }
 
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay [data-batch-fix-id] {
-    background-color: #465d78;
-    color: #f2ece0;
+    background-color: #3c515d;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay [data-batch-fix-id]:hover {
-    background-color: #3a4f68;
+    background-color: #31444f;
   }
 
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .bg-white:not(.batch-pdf-modal-card) {
@@ -3168,90 +3286,90 @@
   }
 
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .bg-slate-200 {
-    background-color: #c6b9a2;
+    background-color: #978b70;
   }
 
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .bg-amber-100 {
-    background-color: #e0d1b2;
-    border-color: rgba(164, 110, 26, 0.36);
-    color: #613d0f;
+    background-color: #b3a481;
+    border-color: rgba(117, 78, 22, 0.34);
+    color: #3f2707;
   }
 
   body.editor-comfort:not(.is-printing) #batch-pdf-modal-overlay .text-indigo-700 {
-    color: #32465e;
+    color: #20313a;
   }
 
   body.editor-comfort:not(.is-printing) #btn-batch-pdf-native-share,
   body.editor-comfort:not(.is-printing) #btn-batch-pdf-download-all:not(.batch-pdf-secondary-btn) {
-    background-color: #cf9434;
-    color: #231a0f;
+    background-color: #ad8036;
+    color: #1b140a;
   }
 
   body.editor-comfort:not(.is-printing) #btn-batch-pdf-native-share:hover,
   body.editor-comfort:not(.is-printing) #btn-batch-pdf-download-all:not(.batch-pdf-secondary-btn):hover {
-    background-color: #bf8426;
+    background-color: #9e722b;
   }
 
   body.editor-comfort:not(.is-printing) #btn-batch-pdf-cancel-job,
   body.editor-comfort:not(.is-printing) #btn-batch-pdf-download-all.batch-pdf-secondary-btn {
     background-color: var(--cm-bg-control);
     border-color: var(--cm-border-subtle);
-    color: var(--cm-text-primary);
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #btn-batch-pdf-download-all.batch-pdf-secondary-btn:hover {
     background-color: var(--cm-bg-control-hover);
     border-color: var(--cm-border-strong);
-    color: var(--cm-text-strong);
+    color: #16110a;
   }
 
   body.editor-comfort:not(.is-printing) #btn-batch-pdf-cancel-job:hover {
-    background-color: #e2ccc7;
-    border-color: rgba(164, 64, 56, 0.44);
-    color: #872720;
+    background-color: #b59d93;
+    border-color: rgba(127, 52, 45, 0.42);
+    color: #5e1b16;
   }
 
   body.editor-comfort:not(.is-printing) #btn-batch-pdf-close-x {
-    background-color: rgba(84, 66, 42, 0.14);
-    color: var(--cm-text-secondary);
+    background-color: rgba(48, 37, 22, 0.14);
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #btn-batch-pdf-close-x:hover {
-    background-color: rgba(84, 66, 42, 0.24);
+    background-color: rgba(48, 37, 22, 0.24);
     color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #btn-batch-pdf-close-x.bg-rose-100\/80 {
-    background-color: #dbbdb7;
-    color: #872720;
+    background-color: #ad9086;
+    color: #5e1b16;
   }
 
   body.editor-comfort:not(.is-printing) #btn-batch-pdf-close-x.bg-rose-100\/80:hover {
-    background-color: #d1aea7;
-    color: #6d1c17;
+    background-color: #a38277;
+    color: #4a1410;
   }
 
   body.editor-comfort:not(.is-printing) #btn-batch-pdf-close-x.bg-emerald-100\/80 {
-    background-color: #c1d5c8;
-    color: #1c4435;
+    background-color: #96a693;
+    color: #133024;
   }
 
   body.editor-comfort:not(.is-printing) #btn-batch-pdf-close-x.bg-emerald-100\/80:hover {
-    background-color: #b4cbbd;
-    color: #143328;
+    background-color: #899b86;
+    color: #0d241a;
   }
 
   /* Admin AI Next-Week Chip & Modal */
   body.editor-comfort:not(.is-printing) #btn-planner-ai-next-week {
-    background-color: #d2d6da;
-    border-color: rgba(70, 93, 120, 0.40);
-    color: #293a4f;
+    background-color: #a4a8a4;
+    border-color: rgba(60, 81, 93, 0.38);
+    color: #1b282f;
   }
 
   body.editor-comfort:not(.is-printing) #btn-planner-ai-next-week:hover {
-    background-color: #c7cdd4;
-    border-color: rgba(70, 93, 120, 0.54);
-    color: #1f2d3e;
+    background-color: #989e9a;
+    border-color: rgba(60, 81, 93, 0.50);
+    color: #131f26;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card {
@@ -3277,7 +3395,7 @@
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-meta-strip,
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-summary-box,
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-preview-day-head {
-    background-color: #d2c7b1;
+    background-color: #a0947a;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-options-card,
@@ -3289,58 +3407,58 @@
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-option-row:hover,
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-blueprint-details summary:hover {
-    background-color: rgba(84, 66, 42, 0.09);
+    background-color: rgba(48, 37, 22, 0.09);
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-header-icon {
-    color: #465d78;
+    color: #3c515d;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-model-chip {
     background-color: var(--cm-bg-control);
     border-color: var(--cm-border-subtle);
-    color: var(--cm-text-secondary);
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-close-btn {
-    background-color: rgba(84, 66, 42, 0.14);
-    color: var(--cm-text-secondary);
+    background-color: rgba(48, 37, 22, 0.14);
+    color: var(--cm-text-primary);
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-close-btn:hover {
-    background-color: rgba(84, 66, 42, 0.24);
+    background-color: rgba(48, 37, 22, 0.24);
     color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-secondary-btn {
     background-color: var(--cm-bg-control);
     border-color: var(--cm-border-subtle);
-    color: var(--cm-text-primary);
+    color: var(--cm-text-strong);
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-secondary-btn:not(:disabled):hover {
     background-color: var(--cm-bg-control-hover);
-    color: var(--cm-text-strong);
+    color: #16110a;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card #btn-planner-ai-generate,
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card #btn-planner-ai-refine {
-    background-color: #465d78;
-    color: #f2ece0;
+    background-color: #3c515d;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card #btn-planner-ai-generate:hover:not(:disabled),
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card #btn-planner-ai-refine:hover:not(:disabled) {
-    background-color: #3a4f68;
+    background-color: #31444f;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card #btn-planner-ai-apply {
-    background-color: #306f56;
-    color: #eff6f1;
+    background-color: #305745;
+    color: #e6dcc5;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card #btn-planner-ai-apply:hover:not(:disabled) {
-    background-color: #265c47;
+    background-color: #264838;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .text-slate-900,
@@ -3374,14 +3492,14 @@
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card textarea:focus {
     background-color: var(--cm-bg-input-focus);
-    border-color: #465d78;
-    box-shadow: 0 0 0 2px rgba(70, 93, 120, 0.20);
+    border-color: #3c515d;
+    box-shadow: 0 0 0 2px rgba(60, 81, 93, 0.20);
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-warning-box,
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box[data-included="true"] {
-    background-color: #e1d4b8;
-    border-color: rgba(164, 110, 26, 0.38);
+    background-color: #b3a481;
+    border-color: rgba(117, 78, 22, 0.36);
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box[data-included="false"] {
@@ -3390,23 +3508,23 @@
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box[data-included="true"] .planner-ai-counselor-notes-header:hover {
-    background-color: #d9caa8;
+    background-color: #aa9a74;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box[data-included="false"] .planner-ai-counselor-notes-header:hover {
-    background-color: rgba(84, 66, 42, 0.09);
+    background-color: rgba(48, 37, 22, 0.09);
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box[data-included="true"] #btn-planner-ai-toggle-counselor-notes:hover {
-    background-color: #d0bd96;
+    background-color: #a08f66;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box[data-included="false"] #btn-planner-ai-toggle-counselor-notes:hover {
-    background-color: rgba(84, 66, 42, 0.16);
+    background-color: rgba(48, 37, 22, 0.16);
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-counselor-notes-box .border-amber-200\/80 {
-    border-color: rgba(164, 110, 26, 0.32);
+    border-color: rgba(117, 78, 22, 0.30);
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .text-amber-950,
@@ -3416,58 +3534,58 @@
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .text-amber-800,
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .text-amber-800\/90,
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .text-amber-700 {
-    color: #5c3a0d;
+    color: #3f2707;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-error-box {
-    background-color: #e2cac4;
-    border-color: rgba(165, 62, 54, 0.38);
-    color: #7c231c;
+    background-color: #b59d93;
+    border-color: rgba(127, 52, 45, 0.36);
+    color: #541813;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .text-teal-700 {
-    color: #1f5540;
+    color: #163b2b;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-refine-box {
-    background-color: #d4d6d8;
-    border-color: rgba(70, 93, 120, 0.34);
+    background-color: #a6a79f;
+    border-color: rgba(60, 81, 93, 0.32);
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-preview-row-edited {
-    background-color: #d6d9dc;
+    background-color: #a8aaa3;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-preview-day.planner-ai-preview-row-edited {
-    border-color: rgba(70, 93, 120, 0.44);
+    border-color: rgba(60, 81, 93, 0.42);
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-edited-badge,
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-revision-pill {
-    background-color: #cad0d6;
-    color: #293a4f;
+    background-color: #9ba09d;
+    color: #1b282f;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-added-badge {
-    background-color: #c7d8cb;
-    color: #1c4435;
+    background-color: #9aa795;
+    color: #133024;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-removed-badge {
-    background-color: #dfc4be;
-    color: #7c231c;
+    background-color: #b0958c;
+    color: #541813;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-cleared-tag {
-    color: #8c2822;
+    color: #601d17;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-revert-btn,
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-diff-summary {
-    color: #32465e;
+    color: #20313a;
   }
 
   body.editor-comfort:not(.is-printing) #planner-ai-modal-card .planner-ai-revert-btn:not(:disabled):hover {
-    color: #223247;
+    color: #142229;
   }
 }

@@ -452,7 +452,7 @@ body.auth-locked.auth-light:not(.is-printing) {
 html.auth-locked-comfort:not(.is-printing),
 html[data-editor-theme="comfort"] body.auth-locked:not(.is-printing),
 body.auth-locked.auth-comfort:not(.is-printing) {
-  background-color: #d8ceba !important;
+  background-color: #a99d83 !important;
 }
 html.auth-locked[data-editor-theme="dark"]:not(.is-printing),
 body.editor-dark.auth-locked:not(.is-printing) {
@@ -526,78 +526,83 @@ html[data-editor-theme="light"] #auth-login-overlay::-webkit-scrollbar-thumb:hov
 html[data-editor-theme="comfort"] #auth-login-overlay,
 #auth-login-overlay.auth-comfort {
   color-scheme: light;
-  scrollbar-color: #a89982 #d8ceba;
-  --auth-overlay-bg: #d8ceba;
+  scrollbar-color: #7d7058 #a99d83;
+  --auth-overlay-bg: #a99d83;
   --auth-overlay-image:
-    radial-gradient(at 12% 12%, rgba(196, 174, 138, 0.55) 0px, transparent 56%),
-    radial-gradient(at 88% 12%, rgba(176, 192, 170, 0.44) 0px, transparent 52%),
-    radial-gradient(at 50% 92%, rgba(198, 184, 158, 0.58) 0px, transparent 58%);
-  --auth-card-bg: #dfd6c3;
-  --auth-card-image: linear-gradient(180deg, #e2d9c7 0%, #dad0bc 100%);
-  --auth-card-border: #b8aa92;
+    radial-gradient(at 12% 12%, rgba(154, 136, 102, 0.45) 0px, transparent 56%),
+    radial-gradient(at 88% 12%, rgba(134, 148, 124, 0.34) 0px, transparent 52%),
+    radial-gradient(at 50% 92%, rgba(152, 140, 114, 0.46) 0px, transparent 58%);
+  --auth-card-bg: #b1a58b;
+  --auth-card-image: linear-gradient(180deg, #b4a88e 0%, #ab9f85 100%);
+  --auth-card-border: #8b7e65;
   --auth-card-shadow:
-    0 20px 28px -8px rgba(48, 36, 20, 0.16),
-    0 8px 12px -6px rgba(48, 36, 20, 0.08),
-    0 0 0 1px rgba(184, 170, 146, 0.88);
-  --auth-text-primary: #241d14;
-  --auth-topbar-bg: linear-gradient(to right, #47695a, #b87b26, #47695a);
-  --auth-badge-image: linear-gradient(135deg, #e2d5ba 0%, #d6c6a5 100%);
-  --auth-badge-border: #c0aa82;
-  --auth-badge-shadow: 0 10px 15px -3px rgba(132, 92, 34, 0.16), 0 4px 6px -4px rgba(132, 92, 34, 0.10);
-  --auth-glow-bg: rgba(184, 123, 38, 0.16);
-  --auth-logo-icon-color: #8f5a16;
-  --auth-subtitle-color: #784b14;
-  --auth-error-bg: #e2cac4;
-  --auth-error-border: #c49288;
-  --auth-error-color: #7c231c;
-  --auth-error-icon-color: #a5362f;
-  --auth-offline-bg: #e1d4b8;
-  --auth-offline-border: #c4a874;
-  --auth-offline-color: #5e3c0e;
-  --auth-offline-icon-color: #965f16;
-  --auth-label-color: #463a2c;
-  --auth-input-bg: #e3dac7;
-  --auth-input-border: #b3a48a;
-  --auth-input-placeholder: #7a6c5a;
-  --auth-input-focus-bg: #e8e0ce;
-  --auth-input-focus-border: #a46b1e;
-  --auth-input-focus-shadow: 0 0 0 2px rgba(164, 107, 30, 0.24);
-  --auth-text-muted: #625443;
-  --auth-toggle-hover-color: #241d14;
-  --auth-remember-color: #4c4031;
-  --auth-checkbox-bg: #e3dac7;
-  --auth-checkbox-border: #b3a48a;
-  --auth-checkbox-accent: #966018;
-  --auth-submit-color: #231a0f;
-  --auth-submit-shadow: 0 10px 15px -3px rgba(148, 100, 32, 0.22), 0 4px 6px -4px rgba(148, 100, 32, 0.14);
-  --auth-submit-hover-image: linear-gradient(to right, #c28528, #ae721c, #c28528);
-  --auth-submit-hover-shadow: 0 12px 20px -3px rgba(148, 100, 32, 0.30);
-  --auth-footer-border: #c9bca5;
+    0 18px 26px -8px rgba(28, 21, 12, 0.22),
+    0 6px 10px -6px rgba(28, 21, 12, 0.12),
+    0 0 0 1px rgba(139, 126, 101, 0.85);
+  --auth-text-primary: #1e1810;
+  --auth-topbar-bg: linear-gradient(to right, #3a5648, #996b24, #3a5648);
+  --auth-badge-image: linear-gradient(135deg, #b3a586 0%, #a69776 100%);
+  --auth-badge-border: #907e5b;
+  --auth-badge-shadow: 0 8px 14px -4px rgba(96, 68, 24, 0.18), 0 3px 6px -4px rgba(96, 68, 24, 0.12);
+  --auth-glow-bg: rgba(153, 107, 36, 0.16);
+  --auth-logo-icon-color: #633e0f;
+  --auth-subtitle-color: #54340c;
+  --auth-error-bg: #b59d93;
+  --auth-error-border: #94665c;
+  --auth-error-color: #541813;
+  --auth-error-icon-color: #7f342d;
+  --auth-offline-bg: #b3a481;
+  --auth-offline-border: #947c4e;
+  --auth-offline-color: #3f2707;
+  --auth-offline-icon-color: #754e16;
+  --auth-label-color: #33291d;
+  --auth-input-bg: #b5a98f;
+  --auth-input-border: #877a61;
+  --auth-input-placeholder: #5c4f3d;
+  --auth-input-focus-bg: #bbb097;
+  --auth-input-focus-border: #754e16;
+  --auth-input-focus-shadow: 0 0 0 2px rgba(117, 78, 22, 0.22);
+  --auth-text-muted: #453a2a;
+  --auth-toggle-hover-color: #1e1810;
+  --auth-remember-color: #372d20;
+  --auth-checkbox-bg: #b5a98f;
+  --auth-checkbox-border: #877a61;
+  --auth-checkbox-accent: #754e16;
+  --auth-submit-color: #1b140a;
+  --auth-submit-shadow: 0 8px 14px -4px rgba(112, 76, 22, 0.22), 0 3px 6px -4px rgba(112, 76, 22, 0.14);
+  --auth-submit-hover-image: linear-gradient(to right, #9e722b, #8e6320, #9e722b);
+  --auth-submit-hover-shadow: 0 10px 18px -4px rgba(112, 76, 22, 0.28);
+  --auth-footer-border: #998b71;
 }
 
 html[data-editor-theme="comfort"] #auth-login-overlay #btn-submit-login,
 #auth-login-overlay.auth-comfort #btn-submit-login {
-  background-image: linear-gradient(to right, #cf9434, #bf8224, #cf9434) !important;
+  background-image: linear-gradient(to right, #ad8036, #9e722b, #ad8036) !important;
+}
+
+html[data-editor-theme="comfort"] #auth-login-overlay input,
+#auth-login-overlay.auth-comfort input {
+  caret-color: #6b4616;
 }
 
 html[data-editor-theme="comfort"] #auth-login-overlay .auth-input-icon,
 html[data-editor-theme="comfort"] #auth-login-overlay #auth-login-form .relative .pointer-events-none,
 #auth-login-overlay.auth-comfort .auth-input-icon,
 #auth-login-overlay.auth-comfort #auth-login-form .relative .pointer-events-none {
-  color: #776855 !important;
+  color: #544736 !important;
 }
 
 html[data-editor-theme="comfort"] #auth-login-overlay::-webkit-scrollbar-track,
 #auth-login-overlay.auth-comfort::-webkit-scrollbar-track {
-  background: #d8ceba;
+  background: #a99d83;
 }
 html[data-editor-theme="comfort"] #auth-login-overlay::-webkit-scrollbar-thumb,
 #auth-login-overlay.auth-comfort::-webkit-scrollbar-thumb {
-  background: #a89982;
+  background: #7d7058;
 }
 html[data-editor-theme="comfort"] #auth-login-overlay::-webkit-scrollbar-thumb:hover,
 #auth-login-overlay.auth-comfort::-webkit-scrollbar-thumb:hover {
-  background: #8c7d66;
+  background: #665a45;
 }
 
 #auth-login-overlay #auth-card {

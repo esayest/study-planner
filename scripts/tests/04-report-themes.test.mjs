@@ -218,8 +218,8 @@ export const tests = [
     assert.deepEqual(runBootstrap({ saved: null, systemDark: false }), { isDark: false, isComfort: false, attr: 'light', themeColor: '#f1f5f9', darkSheetDisabled: true, comfortSheetDisabled: true });
     assert.deepEqual(runBootstrap({ saved: 'dark', systemDark: false }), { isDark: true, isComfort: false, attr: 'dark', themeColor: '#0f172a', darkSheetDisabled: false, comfortSheetDisabled: true });
     assert.deepEqual(runBootstrap({ saved: 'light', systemDark: true }), { isDark: false, isComfort: false, attr: 'light', themeColor: '#f1f5f9', darkSheetDisabled: true, comfortSheetDisabled: true });
-    assert.deepEqual(runBootstrap({ saved: 'comfort', systemDark: true }), { isDark: false, isComfort: true, attr: 'comfort', themeColor: '#d8ceba', darkSheetDisabled: true, comfortSheetDisabled: false });
-    assert.deepEqual(runBootstrap({ saved: 'comfort', systemDark: false }), { isDark: false, isComfort: true, attr: 'comfort', themeColor: '#d8ceba', darkSheetDisabled: true, comfortSheetDisabled: false });
+    assert.deepEqual(runBootstrap({ saved: 'comfort', systemDark: true }), { isDark: false, isComfort: true, attr: 'comfort', themeColor: '#a99d83', darkSheetDisabled: true, comfortSheetDisabled: false });
+    assert.deepEqual(runBootstrap({ saved: 'comfort', systemDark: false }), { isDark: false, isComfort: true, attr: 'comfort', themeColor: '#a99d83', darkSheetDisabled: true, comfortSheetDisabled: false });
 
     // 3. Auto OS detection, live matchMedia switch, and manual comfort/light override locking out OS changes
     const darkSysCtx = createAppTestContext({ html, prefersDark: true, initialAuthLocked: true, exposeUndoForTest: true });
@@ -304,7 +304,7 @@ export const tests = [
     assert.equal(loginOverlay.classList.contains('auth-light'), false);
     assert.equal(desktopComfortBtn.classList.contains('is-selected'), true);
     assert.equal(mobileComfortBtn.classList.contains('is-selected'), true);
-    assert.equal(ctx.metaThemeColor.getAttribute('content'), '#2d261e');
+    assert.equal(ctx.metaThemeColor.getAttribute('content'), '#9b8f75');
     assert.equal(JSON.stringify(app.getState()), stateBefore);
     assert.equal(ctx.getPreviewHtml(), previewBefore);
 
@@ -347,7 +347,7 @@ export const tests = [
     assert.equal(app.getEditorTheme(), 'comfort');
     assert.equal(comfortStyleNode.disabled, false);
     assert.equal(darkStyleNode.disabled, true);
-    assert.equal(ctx.metaThemeColor.getAttribute('content'), '#d8ceba');
+    assert.equal(ctx.metaThemeColor.getAttribute('content'), '#a99d83');
 
     for (const fn of windowListeners.get('storage') || []) fn({ key: 'forootan_kia_editor_dark_mode', newValue: 'dark' });
     assert.equal(app.isEditorDarkMode(), true);

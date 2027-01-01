@@ -64,8 +64,8 @@
     }
     if (metaThemeColor && typeof metaThemeColor.setAttribute === 'function') {
       const nextColor = isLocked
-        ? (isLight ? '#f1f5f9' : (isComfort ? '#d8ceba' : '#0f172a'))
-        : (isComfort ? '#2d261e' : '#0f172a');
+        ? (isLight ? '#f1f5f9' : (isComfort ? '#a99d83' : '#0f172a'))
+        : (isComfort ? '#9b8f75' : '#0f172a');
       metaThemeColor.setAttribute('content', nextColor);
     }
   }
